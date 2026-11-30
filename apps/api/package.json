@@ -31,7 +31,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/node-cron": "^3.0.11",
     "ioredis-mock": "^8.13.1"
   }
