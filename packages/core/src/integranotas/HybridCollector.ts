@@ -57,7 +57,7 @@ export class HybridCollector implements StatusCollectorLike {
     // primário trouxe, buscamos o fallback e usamos ele só para COMPLETAR as
     // lacunas (o primário tem precedência por ser medição por estado, não
     // derivada do autorizador). Se o fallback falhar, ficamos com o primário.
-    let fallback: CollectedStatus[] = [];
+    let fallback: CollectedStatus[];
     try {
       fallback = await this.fallback.collect();
     } catch {
