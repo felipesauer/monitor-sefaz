@@ -17,23 +17,24 @@ const nfcomFixture = readFileSync(
 );
 
 describe('mapIntegraNotasState', () => {
-  const GREEN = 'rgb(46, 202, 139)';
-  it('normal=1 → Operational', () => {
-    expect(mapIntegraNotasState(1, 0, GREEN, 1)).toBe(ServiceState.Operational);
+  it('normal → Operational', () => {
+    expect(mapIntegraNotasState('normal')).toBe(ServiceState.Operational);
   });
-  it('normal=0 e svc=1 → Contingency', () => {
-    expect(mapIntegraNotasState(0, 1, 'rgb(47, 85, 212)', 1)).toBe(ServiceState.Contingency);
+  it('contingencia → Contingency', () => {
+    expect(mapIntegraNotasState('contingencia')).toBe(ServiceState.Contingency);
   });
-  it('vermelho → Down', () => {
-    expect(mapIntegraNotasState(0, 0, 'rgb(228, 63, 82)', 1)).toBe(ServiceState.Down);
+  it('instavel e lenta → SlowDown', () => {
+    expect(mapIntegraNotasState('instavel')).toBe(ServiceState.SlowDown);
+    expect(mapIntegraNotasState('lenta')).toBe(ServiceState.SlowDown);
   });
-  it('laranja (lentidão) e amarelo (instável) → SlowDown', () => {
-    expect(mapIntegraNotasState(0, 0, 'rgb(241, 116, 37)', 1)).toBe(ServiceState.SlowDown);
-    expect(mapIntegraNotasState(0, 0, 'rgb(255, 193, 7)', 1)).toBe(ServiceState.SlowDown);
+  it('parada → Down', () => {
+    expect(mapIntegraNotasState('parada')).toBe(ServiceState.Down);
   });
-  it('preto ou tMed=-1 → Error (sem dados)', () => {
-    expect(mapIntegraNotasState(0, null, 'rgb(0, 0, 0)', -1)).toBe(ServiceState.Error);
-    expect(mapIntegraNotasState(1, 0, GREEN, -1)).toBe(ServiceState.Error);
+  it('ignora maiúsculas', () => {
+    expect(mapIntegraNotasState('Normal')).toBe(ServiceState.Operational);
+  });
+  it('situação desconhecida → Error', () => {
+    expect(mapIntegraNotasState('manutencao')).toBe(ServiceState.Error);
   });
 });
 
@@ -53,7 +54,7 @@ describe('IntegraNotasProvider', () => {
       return nfcomFixture;
     });
     const { rows } = await provider.fetch(DocumentType.NFCom);
-    expect(urls[0]).toMatch(/\/monitor\/nfcom$/);
+    expect(urls[0]).toBe('https://integranotas.com.br/api/sefaz/nfcom');
     expect(rows).toHaveLength(27);
     expect(rows.map((r) => r.uf)).toContain('MG');
   });
@@ -91,43 +92,55 @@ describe('IntegraNotasProvider', () => {
   // Sleeper fake para os testes de erro não dormirem os retries de verdade.
   const skipSleep = async (): Promise<void> => {};
 
-  it('lança quando o payload não tem dados.labels', async () => {
-    const provider = new IntegraNotasProvider(async () => '{"dados":{}}', undefined, skipSleep);
+  const payloadOf = (estados: unknown): string =>
+    JSON.stringify({ tipo: 'nfe', consultado_em: '2026-12-07T14:00:00+00:00', estados });
+
+  it('mapeia situação, tempo médio e ignora UF inválida', async () => {
+    const payload = payloadOf([
+      { uf: 'SP', situacao: 'lenta', tempo_medio: 7, svc_disponivel: true },
+      { uf: 'rj', situacao: 'parada', tempo_medio: null, svc_disponivel: false },
+      { uf: 'AN', situacao: 'normal', tempo_medio: 1, svc_disponivel: false },
+    ]);
+    const provider = new IntegraNotasProvider(async () => payload);
+    const { rows } = await provider.fetch(DocumentType.NFe);
+    expect(rows).toEqual([
+      { uf: 'SP', state: ServiceState.SlowDown, tMedSeconds: 7 },
+      { uf: 'RJ', state: ServiceState.Down, tMedSeconds: null },
+    ]);
+  });
+
+  it('lança quando o payload não tem a lista de estados', async () => {
+    // A rota antiga passou a devolver HTML; o formato antigo (dados.labels) também
+    // tem de ser recusado, para o consenso saber que a fonte falhou.
+    const provider = new IntegraNotasProvider(
+      async () => JSON.stringify({ dados: { labels: ['SP'] } }),
+      undefined,
+      skipSleep
+    );
+    await expect(provider.fetch(DocumentType.NFe)).rejects.toThrow(/estados/);
+  });
+
+  it('lança quando a lista de estados vem vazia', async () => {
+    const provider = new IntegraNotasProvider(async () => payloadOf([]), undefined, skipSleep);
+    await expect(provider.fetch(DocumentType.NFe)).rejects.toThrow(/estados/);
+  });
+
+  it('lança quando um estado vem sem situação', async () => {
+    const provider = new IntegraNotasProvider(
+      async () => payloadOf([{ uf: 'SP', tempo_medio: 1 }]),
+      undefined,
+      skipSleep
+    );
+    await expect(provider.fetch(DocumentType.NFe)).rejects.toThrow(/situacao/);
+  });
+
+  it('lança quando a resposta é HTML', async () => {
+    const provider = new IntegraNotasProvider(
+      async () => '<!DOCTYPE html><html></html>',
+      undefined,
+      skipSleep
+    );
     await expect(provider.fetch(DocumentType.NFe)).rejects.toThrow();
-  });
-
-  it('lança quando há labels/backgroundColor mas falta o array data', async () => {
-    // Sem essa guarda, todas as UFs virariam Error silenciosamente (tMed=-1) e o
-    // consenso não saberia que a fonte falhou.
-    const payload = JSON.stringify({
-      dados: { labels: ['SP', 'RJ'], backgroundColor: ['', ''] },
-    });
-    const provider = new IntegraNotasProvider(async () => payload, undefined, skipSleep);
-    await expect(provider.fetch(DocumentType.NFe)).rejects.toThrow(/incompleto/);
-  });
-
-  it('lança quando data tem comprimento diferente de labels', async () => {
-    const payload = JSON.stringify({
-      dados: { labels: ['SP', 'RJ'], backgroundColor: ['', ''], data: [1] },
-    });
-    const provider = new IntegraNotasProvider(async () => payload, undefined, skipSleep);
-    await expect(provider.fetch(DocumentType.NFe)).rejects.toThrow(/incompleto|desalinhad/);
-  });
-
-  it('lança quando backgroundColor desalinha de labels', async () => {
-    const payload = JSON.stringify({
-      dados: { labels: ['SP', 'RJ'], backgroundColor: [''], data: [1, 1] },
-    });
-    const provider = new IntegraNotasProvider(async () => payload, undefined, skipSleep);
-    await expect(provider.fetch(DocumentType.NFe)).rejects.toThrow(/desalinhad|incompleto/);
-  });
-
-  it('lança quando normal/svc (opcionais) desalinham de labels', async () => {
-    const payload = JSON.stringify({
-      dados: { labels: ['SP', 'RJ'], backgroundColor: ['', ''], data: [1, 1], normal: [1] },
-    });
-    const provider = new IntegraNotasProvider(async () => payload, undefined, skipSleep);
-    await expect(provider.fetch(DocumentType.NFe)).rejects.toThrow(/desalinhad|incompleto/);
   });
 
   it('cobre os 6 documentos suportados', () => {

@@ -6,19 +6,26 @@ import { backoffMs, defaultSleeper, type Sleeper } from '../domain/retry.js';
 export interface IntegraNotasRow {
   readonly uf: UF;
   readonly state: ServiceState;
-  /** "Tempo médio" reportado (segundos); -1 = sem dados. */
+  /** "Tempo médio" reportado (segundos); `null` = sem dados. */
   readonly tMedSeconds: number | null;
 }
 
-/** Formato cru do JSON do IntegraNotas (`/doc/sefaz/monitor/<doc>`). */
+/** Uma UF no JSON do IntegraNotas (`/api/sefaz/<doc>`). */
+interface IntegraNotasState {
+  uf?: unknown;
+  /** `normal` | `instavel` | `lenta` | `parada` | `contingencia`. */
+  situacao?: unknown;
+  /** Tempo médio da SEFAZ em segundos; `null` = sem dados. */
+  tempo_medio?: unknown;
+  /** Se há SVC disponível para a UF (não que ela esteja ativa). */
+  svc_disponivel?: unknown;
+}
+
+/** Formato cru do JSON do IntegraNotas (`/api/sefaz/<doc>`). */
 interface IntegraNotasPayload {
-  dados?: {
-    labels?: string[];
-    data?: number[];
-    backgroundColor?: string[];
-    normal?: number[];
-    svc?: (number | null)[];
-  };
+  tipo?: unknown;
+  consultado_em?: unknown;
+  estados?: unknown;
 }
 
 /** Transporte HTTP injetável (axios no Node, fetch no Worker). */
@@ -39,7 +46,7 @@ export interface IntegraNotasFetchResult {
   readonly fetchLatencyMs: number;
 }
 
-const BASE = 'https://integranotas.com.br/doc/sefaz/monitor';
+const BASE = 'https://integranotas.com.br/api/sefaz';
 
 /** Documentos cobertos pelo IntegraNotas que o monitor expõe. */
 export const INTEGRANOTAS_DOCUMENTS: Partial<Record<DocumentType, string>> = {
@@ -82,39 +89,36 @@ const VALID_UFS = new Set<string>([
 ]);
 
 /**
- * Mapeia uma linha do IntegraNotas para um `ServiceState`, seguindo a lógica do
- * monitor público (cor + flags normal/svc):
- * - normal == 1 → Operacional
- * - normal == 0 && svc == 1 → Contingência (operando via SVC)
- * - senão, pela cor: laranja=lentidão e amarela=instável → SlowDown; vermelha → Down
- * - preto / sem dados (tMed -1) → Error
+ * Mapeia a `situacao` do IntegraNotas para um `ServiceState`, pela legenda do
+ * próprio monitor: normal (até 2 s), instável (2 a 5 s), lenta (acima de 5 s),
+ * parada (sem resposta) e contingência (SVC ativa). Valor desconhecido → Error,
+ * para a UF não aparecer como operacional por um rótulo que não entendemos.
  */
-function mapState(normal: number, svc: number | null, color: string, tMed: number): ServiceState {
-  if (color.includes('0, 0, 0') || tMed === -1) {
-    return ServiceState.Error;
+function mapState(situacao: string): ServiceState {
+  switch (situacao.toLowerCase()) {
+    case 'normal':
+      return ServiceState.Operational;
+    case 'contingencia':
+      return ServiceState.Contingency;
+    case 'instavel':
+    case 'lenta':
+      return ServiceState.SlowDown;
+    case 'parada':
+      return ServiceState.Down;
+    default:
+      return ServiceState.Error;
   }
-  if (Number(normal) === 1) {
-    return ServiceState.Operational;
-  }
-  if (Number(normal) === 0 && Number(svc) === 1) {
-    return ServiceState.Contingency;
-  }
-  if (color.includes('228, 63, 82')) return ServiceState.Down; // vermelho — parada
-  if (color.includes('241, 116, 37') || color.includes('255, 193, 7')) {
-    return ServiceState.SlowDown; // laranja (lentidão) / amarelo (instável)
-  }
-  if (color.includes('47, 85, 212')) return ServiceState.Contingency; // azul
-  if (color.includes('46, 202, 139')) return ServiceState.Operational; // verde
-  return ServiceState.Error;
 }
 
 /**
- * Cliente da API JSON pública de disponibilidade do IntegraNotas.
+ * Cliente da API JSON pública de disponibilidade do IntegraNotas
+ * (`GET /api/sefaz/<doc>`, sem token, documentada na página do monitor).
  *
  * Diferente das páginas oficiais da SEFAZ (que retornam HTML e exigem scraping),
- * o IntegraNotas devolve JSON limpo quando a requisição envia o header
- * `X-Requested-With: XMLHttpRequest`. Cobre os 5 documentos POR UF (medição real
- * por estado, não derivada de autorizador). A latência de rede não é fornecida —
+ * o IntegraNotas devolve JSON limpo. Cobre os documentos POR UF (medição real
+ * por estado, não derivada de autorizador). Até nov/2026 a fonte era a rota
+ * `/doc/sefaz/monitor/<doc>` com o header `X-Requested-With`; ela passou a
+ * devolver o HTML do site e foi trocada por esta. A latência de rede não é fornecida —
  * `tMedSeconds` é o "tempo médio" da SEFAZ em segundos (ou null).
  */
 export class IntegraNotasProvider {
@@ -171,45 +175,30 @@ export class IntegraNotasProvider {
     const body = await this.fetcher(url);
     const fetchLatencyMs = this.now() - start;
     const parsed = JSON.parse(body) as IntegraNotasPayload;
-    const d = parsed.dados;
-    // Os arrays do payload são lidos por índice PARALELO (labels[i], data[i],
-    // backgroundColor[i], normal[i], svc[i]). Se qualquer um desalinhar, lemos o
-    // estado/flags de OUTRA UF ou caímos em Error silencioso. Por isso exigimos
-    // que todos os presentes tenham o mesmo comprimento de labels; senão lança e
-    // o IntegraNotasCollector pula o documento (o consenso segue com as demais fontes).
-    const n = d?.labels?.length;
-    const lenMismatch = (a?: unknown[]): boolean => Array.isArray(a) && a.length !== n;
-    if (
-      !d?.labels ||
-      !Array.isArray(d.backgroundColor) ||
-      d.backgroundColor.length !== n ||
-      !Array.isArray(d.data) ||
-      d.data.length !== n ||
-      lenMismatch(d.normal) ||
-      lenMismatch(d.svc)
-    ) {
-      throw new Error('IntegraNotas: payload incompleto ou com arrays desalinhados');
+    // Parse estrito: sem a lista de estados, ou com uma entrada sem UF/situação,
+    // a fonte LANÇA e o IntegraNotasCollector pula o documento. Devolver vazio
+    // esconderia do consenso que a fonte parou de responder no formato esperado.
+    const estados = parsed?.estados;
+    if (!Array.isArray(estados) || estados.length === 0) {
+      throw new Error('IntegraNotas: payload sem a lista de estados');
     }
 
     const rows: IntegraNotasRow[] = [];
-    d.labels.forEach((uf, i) => {
-      const code = uf.toUpperCase();
-      if (!VALID_UFS.has(code)) {
-        return;
+    for (const raw of estados as IntegraNotasState[]) {
+      if (typeof raw?.uf !== 'string' || typeof raw.situacao !== 'string') {
+        throw new Error('IntegraNotas: estado sem uf ou situacao');
       }
-      const tMed = d.data?.[i] ?? -1;
-      const state = mapState(
-        d.normal?.[i] ?? 0,
-        d.svc?.[i] ?? null,
-        d.backgroundColor![i] ?? '',
-        tMed
-      );
+      const code = raw.uf.toUpperCase();
+      if (!VALID_UFS.has(code)) {
+        continue;
+      }
+      const tMed = typeof raw.tempo_medio === 'number' ? raw.tempo_medio : null;
       rows.push({
         uf: code as UF,
-        state,
-        tMedSeconds: tMed >= 0 ? tMed : null,
+        state: mapState(raw.situacao),
+        tMedSeconds: tMed !== null && tMed >= 0 ? tMed : null,
       });
-    });
+    }
     return { rows, fetchLatencyMs };
   }
 }

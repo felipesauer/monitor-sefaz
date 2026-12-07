@@ -1,1 +1,168 @@
-{"dados":{"labels":["AC","AL","AM","AP","BA","CE","DF","ES","GO","MA","MG","MS","MT","PA","PB","PE","PI","PR","RJ","RN","RO","RR","RS","SC","SE","SP","TO"],"data":[1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"backgroundColor":["rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)","rgb(46, 202, 139)"],"normal":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"svc":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}}
+{
+  "tipo": "nfe",
+  "consultado_em": "2026-12-07T14:33:19+00:00",
+  "estados": [
+    {
+      "uf": "AC",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "AL",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "AM",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "AP",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "BA",
+      "situacao": "normal",
+      "tempo_medio": 0,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "CE",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "DF",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "ES",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "GO",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": true
+    },
+    {
+      "uf": "MA",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "MG",
+      "situacao": "normal",
+      "tempo_medio": 0,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "MS",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "MT",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "PA",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "PB",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "PE",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "PI",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "PR",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": true
+    },
+    {
+      "uf": "RJ",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "RN",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "RO",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "RR",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "RS",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "SC",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "SE",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "SP",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    },
+    {
+      "uf": "TO",
+      "situacao": "normal",
+      "tempo_medio": 1,
+      "svc_disponivel": false
+    }
+  ]
+}

@@ -19,7 +19,7 @@ function stateToCStat(state: ServiceState): number | null {
 }
 
 /**
- * Coleta o status dos 5 documentos POR UF a partir da API JSON do IntegraNotas.
+ * Coleta o status dos documentos POR UF a partir da API JSON do IntegraNotas.
  *
  * Vantagem sobre o scraping da página oficial: medição real por estado (não
  * derivada de autorizador) e cobertura nativa de MDF-e/DC-e. O autorizador de
