@@ -1,6 +1,7 @@
 import axios, { type AxiosInstance } from 'axios';
 import { HttpCookieAgent, HttpsCookieAgent } from 'http-cookie-agent/http';
 import { CookieJar } from 'tough-cookie';
+import { trustedRootCertificates } from './trustedRoots.js';
 
 const BROWSER_UA =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36';
@@ -15,12 +16,20 @@ const BROWSER_UA =
  * nenhuma conexão era reaproveitada, e cada busca pagava DNS, TCP e TLS de novo.
  * Aqui o agente é um só por cliente, com `keepAlive`, então a segunda
  * requisição ao mesmo host já chega pela conexão aberta (ADR-23).
+ *
+ * O agente HTTPS confia nas CAs do Node mais nas raízes públicas que ele ainda
+ * não traz (`trustedRootCertificates`): o portal da NF-e passou a usar a ISRG
+ * Root YR.
  */
 export function createPortalClient(timeoutMs: number): AxiosInstance {
   const jar = new CookieJar();
   return axios.create({
     httpAgent: new HttpCookieAgent({ cookies: { jar }, keepAlive: true }),
-    httpsAgent: new HttpsCookieAgent({ cookies: { jar }, keepAlive: true }),
+    httpsAgent: new HttpsCookieAgent({
+      cookies: { jar },
+      keepAlive: true,
+      ca: trustedRootCertificates(),
+    }),
     timeout: timeoutMs,
     maxRedirects: 15,
     responseType: 'arraybuffer', // as páginas são latin-1; quem lê decodifica
