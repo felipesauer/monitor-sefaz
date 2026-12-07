@@ -149,7 +149,10 @@ async function collectTechnicalNotes(outDir: string, now: string): Promise<Techn
   const path = join(outDir, 'technical-notes.json');
   try {
     const provider = new TechnicalNotesProvider(createHttpTechnicalNotesFetcher());
-    const scraped = await provider.fetch();
+    const { notes: scraped, failures } = await provider.fetchWithDiagnostics();
+    for (const f of failures) {
+      console.warn(`Notas Técnicas: lista ${f.source} falhou (${f.error})`);
+    }
     const { file, fresh } = reconcileTechnicalNotes(loadTechnicalNotes(path), scraped, now);
     writeFileSync(path, JSON.stringify(file, null, 2));
     return fresh;

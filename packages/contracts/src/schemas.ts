@@ -189,6 +189,13 @@ export const technicalNoteSchema = z.object({
   link: z.string().nullable(),
   /** ISO 8601 — quando o monitor viu esta NT pela primeira vez. */
   firstSeenAt: z.string(),
+  /**
+   * Documento a que a NT se refere. Opcional porque os arquivos de antes de
+   * dez/2026 só tinham a lista da NF-e e não guardavam o documento: ausente, é NF-e.
+   */
+  document: documentTypeSchema.optional(),
+  /** Data de publicação (`AAAA-MM-DD`) que o portal informa; `null` quando não informa. */
+  publishedAt: z.string().nullable().optional(),
 });
 export type TechnicalNoteDTO = z.infer<typeof technicalNoteSchema>;
 

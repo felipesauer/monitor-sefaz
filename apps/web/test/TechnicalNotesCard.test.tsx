@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import type { TechnicalNoteDTO } from '@monitor-sefaz/contracts';
 import { TechnicalNotesCard } from '../src/components/TechnicalNotesCard.js';
 
@@ -59,5 +59,71 @@ describe('TechnicalNotesCard', () => {
     ];
     render(<TechnicalNotesCard notes={dup} />);
     expect(screen.getAllByText('NT igual')).toHaveLength(2);
+  });
+
+  it('mostra da mais recente para a mais antiga, pela data de publicação', () => {
+    const notes: TechnicalNoteDTO[] = [
+      { ...note('Antiga'), publishedAt: '2020-01-01' },
+      { ...note('Nova'), publishedAt: '2026-12-07' },
+      { ...note('Sem data'), firstSeenAt: '2024-05-10T00:00:00.000Z' },
+    ];
+    render(<TechnicalNotesCard notes={notes} />);
+    const titles = screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(titles[0]).toContain('Nova');
+    expect(titles[1]).toContain('Sem data');
+    expect(titles[2]).toContain('Antiga');
+  });
+
+  it('a NT nova aparece no preview mesmo depois de muitas antigas', () => {
+    const old = Array.from({ length: 10 }, (_, i) => ({
+      ...note(`Antiga ${i}`),
+      publishedAt: `2020-01-${String(i + 1).padStart(2, '0')}`,
+    }));
+    render(
+      <TechnicalNotesCard
+        notes={[...old, { ...note('Recém-publicada'), publishedAt: '2026-12-07' }]}
+      />
+    );
+    expect(screen.getByText('Recém-publicada')).toBeInTheDocument();
+  });
+
+  it('filtra por documento e marca a sigla na visão "Todos"', () => {
+    const notes: TechnicalNoteDTO[] = [
+      { ...note('NT NF-e'), document: 'NFe' },
+      { ...note('NT CT-e'), document: 'CTe' },
+      { ...note('NT antiga sem documento') },
+    ];
+    render(<TechnicalNotesCard notes={notes} />);
+    expect(screen.getByRole('button', { name: /Todos/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /NF-e \/ NFC-e/ })).toHaveTextContent('2');
+    // sigla ao lado da NT, dentro da lista
+    const ctItem = screen.getByText('NT CT-e').closest('li')!;
+    expect(within(ctItem).getByText('CT-e')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /CT-e/ }));
+    expect(screen.getByText('NT CT-e')).toBeInTheDocument();
+    expect(screen.queryByText('NT NF-e')).not.toBeInTheDocument();
+    expect(screen.queryByText('NT antiga sem documento')).not.toBeInTheDocument();
+  });
+
+  it('sem filtros quando só há um documento', () => {
+    render(<TechnicalNotesCard notes={[note('NT-a'), note('NT-b')]} />);
+    expect(screen.queryByRole('group', { name: 'Filtrar por documento' })).toBeNull();
+  });
+
+  it('mostra a data quando o título não a traz', () => {
+    render(
+      <TechnicalNotesCard
+        notes={[
+          { ...note('Nota Técnica 2025.001 v1.03'), document: 'MDFe', publishedAt: '2025-08-21' },
+          {
+            ...note('Nota Técnica 2026.010 - Publicada em 07/12/2026'),
+            publishedAt: '2026-12-07',
+          },
+        ]}
+      />
+    );
+    expect(screen.getAllByText(/Publicada em/)).toHaveLength(2);
+    expect(screen.getByText('Publicada em 21/08/2025')).toBeInTheDocument();
   });
 });

@@ -1,13 +1,23 @@
 import {
+  compareTechnicalNotes,
   type NotificationEventDTO,
   type TechnicalNoteDTO,
   type TechnicalNotesFileDTO,
 } from '@monitor-sefaz/contracts';
+import { DocumentType } from '@monitor-sefaz/catalog';
 import type { TechnicalNote } from '@monitor-sefaz/core';
 
-/** Chave de identidade de uma NT (título + link) para dedup entre coletas. */
-function noteKey(n: { title: string; link: string | null }): string {
-  return `${n.title}|${n.link ?? ''}`;
+/**
+ * Documento de uma NT salva. Os arquivos de antes de dez/2026 só tinham a lista
+ * da NF-e e não guardavam o documento: ausente, é NF-e.
+ */
+function documentOf(n: { document?: string }): string {
+  return n.document ?? DocumentType.NFe;
+}
+
+/** Chave de identidade de uma NT (documento + título + link) para dedup entre coletas. */
+function noteKey(n: { title: string; link: string | null; document?: string }): string {
+  return `${documentOf(n)}|${n.title}|${n.link ?? ''}`;
 }
 
 /**
@@ -33,8 +43,13 @@ export interface TechnicalNotesDiff {
 
 /**
  * Reconcilia as notas raspadas com as já conhecidas: retorna o arquivo atualizado
- * (conhecidas + novas, preservando o `firstSeenAt` das antigas) e a lista das NTs
- * que são NOVAS nesta coleta — a base do evento TECHNICAL_NOTE. Função pura.
+ * (conhecidas + novas, preservando o `firstSeenAt` das antigas, da mais recente
+ * para a mais antiga) e a lista das NTs que são NOVAS nesta coleta — a base do
+ * evento TECHNICAL_NOTE. Função pura.
+ *
+ * A primeira leitura de um documento (nenhuma NT dele no arquivo) só semeia: as
+ * notas entram no arquivo mas não contam como novas, senão a lista inteira do
+ * portal viraria uma rajada de notificações. Daí em diante, o que aparecer é novo.
  */
 export function reconcileTechnicalNotes(
   known: TechnicalNotesFileDTO,
@@ -43,22 +58,40 @@ export function reconcileTechnicalNotes(
 ): TechnicalNotesDiff {
   // Os títulos salvos antes da correção do charset são consertados antes de
   // comparar; sem isso toda NT antiga voltaria como "nova" (e notificaria).
-  const repaired = known.notes.map((n) => ({ ...n, title: repairMojibake(n.title) }));
+  const repaired: TechnicalNoteDTO[] = known.notes.map((n) => ({
+    ...n,
+    title: repairMojibake(n.title),
+    document: documentOf(n) as TechnicalNoteDTO['document'],
+  }));
   const knownByKey = new Map(repaired.map((n) => [noteKey(n), n]));
+  const knownDocuments = new Set(repaired.map((n) => documentOf(n)));
   const fresh: TechnicalNoteDTO[] = [];
 
   for (const s of scraped) {
-    if (!knownByKey.has(noteKey(s))) {
-      const dto: TechnicalNoteDTO = { title: s.title, link: s.link, firstSeenAt: now };
-      knownByKey.set(noteKey(s), dto);
+    const key = noteKey(s);
+    const existing = knownByKey.get(key);
+    if (existing) {
+      // A data de publicação só passou a ser guardada em dez/2026: preenche.
+      if (existing.publishedAt == null && s.publishedAt) {
+        knownByKey.set(key, { ...existing, publishedAt: s.publishedAt });
+      }
+      continue;
+    }
+    const dto: TechnicalNoteDTO = {
+      title: s.title,
+      link: s.link,
+      firstSeenAt: now,
+      document: s.document,
+      publishedAt: s.publishedAt,
+    };
+    knownByKey.set(key, dto);
+    if (knownDocuments.has(s.document)) {
       fresh.push(dto);
     }
   }
 
-  return {
-    file: { updatedAt: now, notes: [...knownByKey.values()] },
-    fresh,
-  };
+  const notes = [...knownByKey.values()].sort(compareTechnicalNotes);
+  return { file: { updatedAt: now, notes }, fresh };
 }
 
 /** Traduz as NTs novas em eventos de notificação TECHNICAL_NOTE. */
@@ -69,6 +102,6 @@ export function technicalNoteEvents(
   return fresh.map((n) => ({
     type: 'TECHNICAL_NOTE' as const,
     occurredAt,
-    payload: { title: n.title, link: n.link },
+    payload: { title: n.title, link: n.link, document: n.document ?? DocumentType.NFe },
   }));
 }

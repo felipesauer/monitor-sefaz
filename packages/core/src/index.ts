@@ -106,12 +106,22 @@ export {
   type ConsensusResult,
 } from './consensus/ConsensusCollector.js';
 
-// Notas Técnicas (lista de conteúdo do portal)
-export { parseTechnicalNotes, type TechnicalNote } from './technical-notes/TechnicalNotesParser.js';
+// Notas Técnicas (listas de conteúdo dos portais, por documento)
+export {
+  parseTechnicalNotes,
+  parseSvrsTechnicalNotes,
+  publishedAtFromTitle,
+  type TechnicalNote,
+  type ParsedTechnicalNote,
+} from './technical-notes/TechnicalNotesParser.js';
 export {
   TechnicalNotesProvider,
   TECHNICAL_NOTES_URL,
+  TECHNICAL_NOTES_SOURCES,
+  ctePortalDocumentOf,
   type TechnicalNotesFetcher,
+  type TechnicalNotesSource,
+  type TechnicalNotesResult,
 } from './technical-notes/TechnicalNotesProvider.js';
 export { createHttpTechnicalNotesFetcher } from './technical-notes/httpFetcher.js';
 

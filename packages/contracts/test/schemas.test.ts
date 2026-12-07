@@ -3,6 +3,7 @@ import {
   historyPeriodSchema,
   resilientStatusSnapshotSchema,
   statusSnapshotSchema,
+  technicalNoteSchema,
 } from '../src/schemas.js';
 import { PERIOD_MS } from '../src/compact-history.js';
 
@@ -64,5 +65,34 @@ describe('historyPeriodSchema', () => {
 
   it('recusa um período fora da lista', () => {
     expect(historyPeriodSchema.safeParse('1h').success).toBe(false);
+  });
+});
+
+describe('technicalNoteSchema', () => {
+  it('aceita a nota antiga, sem documento nem data de publicação', () => {
+    const old = { title: 'NT 2024.001', link: null, firstSeenAt: '2026-07-10T00:00:00.000Z' };
+    expect(technicalNoteSchema.parse(old)).toEqual(old);
+  });
+
+  it('aceita documento e data de publicação', () => {
+    const note = {
+      title: 'Nota Técnica BP-e 2026.006',
+      link: 'https://x/nt',
+      firstSeenAt: '2026-12-07T00:00:00.000Z',
+      document: 'BPe',
+      publishedAt: '2026-12-07',
+    };
+    expect(technicalNoteSchema.parse(note)).toEqual(note);
+  });
+
+  it('recusa documento fora do catálogo', () => {
+    expect(() =>
+      technicalNoteSchema.parse({
+        title: 'NT',
+        link: null,
+        firstSeenAt: '2026-12-07T00:00:00.000Z',
+        document: 'NFAg',
+      })
+    ).toThrow();
   });
 });
