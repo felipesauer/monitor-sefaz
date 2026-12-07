@@ -12,27 +12,27 @@
     "start": "tsx src/server.ts"
   },
   "dependencies": {
-    "@fastify/cors": "^11.4.1",
-    "@fastify/rate-limit": "^11.2.2",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^10.1.10",
     "@monitor-sefaz/catalog": "workspace:*",
     "@monitor-sefaz/contracts": "workspace:*",
     "@monitor-sefaz/core": "workspace:*",
     "@monitor-sefaz/notifier": "workspace:*",
-    "axios": "^1.21.0",
+    "axios": "^1.22.0",
     "axios-cookiejar-support": "^7.0.0",
     "cheerio": "^1.2.0",
-    "fast-xml-parser": "^5.12.0",
+    "fast-xml-parser": "^5.12.1",
     "fastify": "^5.12.8",
-    "ioredis": "^5.11.1",
+    "ioredis": "^6.0.0",
     "node-cron": "^4.6.0",
     "tough-cookie": "^5.1.2",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/node-cron": "^3.0.11",
-    "ioredis-mock": "^8.13.1"
+    "ioredis-mock": "^9.0.0"
   }
 }

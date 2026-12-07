@@ -63,13 +63,13 @@
   },
   "dependencies": {
     "@monitor-sefaz/catalog": "workspace:*",
-    "axios": "^1.21.0",
+    "axios": "^1.22.0",
     "cheerio": "^1.2.0",
-    "fast-xml-parser": "^5.12.0",
+    "fast-xml-parser": "^5.12.1",
     "http-cookie-agent": "^8.0.0",
     "tough-cookie": "^5.1.2"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6"
+    "@types/node": "^26.6.11"
   }
 }
