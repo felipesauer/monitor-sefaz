@@ -1,5 +1,21 @@
 # @monitor-sefaz/core
 
+## 0.7.0
+
+### Minor Changes
+
+- 84167a2: As Notas Técnicas passam a vir de todos os documentos do monitor, cada uma com o documento a que se refere: NF-e/NFC-e, NF3e e NFCom do portal da NF-e; CT-e e BP-e do portal do CT-e; MDF-e e DC-e do portal DF-e do SVRS.
+
+  - `core`: `TechnicalNote` ganha `document` e `publishedAt`. O `TechnicalNotesProvider` lê as listas de `TECHNICAL_NOTES_SOURCES` em paralelo (uma que falha não derruba as outras) e ganha `fetchWithDiagnostics`. Novos: `parseSvrsTechnicalNotes`, `publishedAtFromTitle`, `ctePortalDocumentOf`. `parseTechnicalNotes` aceita a base dos links e devolve `publishedAt`.
+  - `contracts`: `technicalNoteSchema` ganha `document` e `publishedAt`, opcionais (os arquivos antigos seguem válidos). Novos: `technicalNoteSortKey` e `compareTechnicalNotes`, para ordenar da mais recente para a mais antiga.
+  - `notifier`: a mensagem de `TECHNICAL_NOTE` traz a sigla do documento quando o payload a informa.
+
+### Patch Changes
+
+- 30bf090: O cliente dos portais (`createPortalClient`) passa a confiar também na ISRG Root YR, raiz nova da Let's Encrypt que o portal da NF-e (`www.nfe` e `hom.nfe.fazenda.gov.br`) usa desde dez/2026 e que ainda não está nas CAs do Node. Sem ela, a página de disponibilidade da NF-e/NFC-e e a lista de Notas Técnicas falhavam com "unable to get local issuer certificate". A verificação TLS continua ligada: a raiz é somada às CAs do Node.
+
+  As Notas Técnicas passam a ser decodificadas pelo charset do header HTTP (a página vem em UTF-8, apesar do `<meta>` em ISO-8859-1), e os títulos deixam de sair com mojibake ("TÃ©cnica").
+
 ## 0.6.0
 
 ### Minor Changes
