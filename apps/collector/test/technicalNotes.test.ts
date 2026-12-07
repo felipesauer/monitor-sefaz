@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import type { TechnicalNotesFileDTO } from '@monitor-sefaz/contracts';
 import type { TechnicalNote } from '@monitor-sefaz/core';
-import { reconcileTechnicalNotes, technicalNoteEvents } from '../src/technicalNotes.js';
+import {
+  reconcileTechnicalNotes,
+  repairMojibake,
+  technicalNoteEvents,
+} from '../src/technicalNotes.js';
 
 const AT = '2026-07-10T00:00:00.000Z';
 const LATER = '2026-07-11T00:00:00.000Z';
@@ -59,5 +63,44 @@ describe('technicalNoteEvents', () => {
       occurredAt: AT,
       payload: { title: 'NT-9', link: 'http://x' },
     });
+  });
+});
+
+describe('repairMojibake', () => {
+  it('conserta o título decodificado como latin-1', () => {
+    expect(repairMojibake('Nota TÃ©cnica 2026.001 - InformaÃ§Ã£o')).toBe(
+      'Nota Técnica 2026.001 - Informação'
+    );
+  });
+
+  it('tira o "Â" que sobrou de um espaço não separável', () => {
+    expect(repairMojibake('Nota TÃ©cnicaÂ 2024.003Â v.1.07')).toBe('Nota Técnica 2024.003 v.1.07');
+    expect(repairMojibake('NotaÂ TÃ©cnica 2025.001')).toBe('Nota Técnica 2025.001');
+  });
+
+  it('deixa como está um título já correto ou sem acento', () => {
+    expect(repairMojibake('Nota Técnica 2026.001')).toBe('Nota Técnica 2026.001');
+    expect(repairMojibake('NT 2026.001')).toBe('NT 2026.001');
+  });
+
+  it('deixa como está quando a volta não é UTF-8 válido', () => {
+    expect(repairMojibake('PreÃ§o Ã')).toBe('PreÃ§o Ã');
+  });
+});
+
+describe('reconcileTechnicalNotes com títulos salvos com mojibake', () => {
+  it('conserta os títulos salvos e não trata as antigas como novas', () => {
+    const known: TechnicalNotesFileDTO = {
+      updatedAt: AT,
+      notes: [{ title: 'Nota TÃ©cnica 2026.001', link: 'a', firstSeenAt: AT }],
+    };
+    const { file, fresh } = reconcileTechnicalNotes(
+      known,
+      [note('Nota Técnica 2026.001', 'a'), note('Nota Técnica 2026.002', 'b')],
+      LATER
+    );
+    expect(fresh.map((n) => n.title)).toEqual(['Nota Técnica 2026.002']);
+    expect(file.notes).toHaveLength(2);
+    expect(file.notes[0]).toEqual({ title: 'Nota Técnica 2026.001', link: 'a', firstSeenAt: AT });
   });
 });

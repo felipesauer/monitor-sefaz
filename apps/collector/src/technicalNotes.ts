@@ -10,6 +10,21 @@ function noteKey(n: { title: string; link: string | null }): string {
   return `${n.title}|${n.link ?? ''}`;
 }
 
+/**
+ * Conserta um título salvo com mojibake: até dez/2026 a lista de NTs (que vem em
+ * UTF-8) era decodificada como latin-1, e "Técnica" ficava "TÃ©cnica". Um espaço
+ * não separável (C2 A0) virava "Â" + NBSP, e o parser trocava o NBSP por espaço
+ * comum, deixando um "Â" solto antes do espaço; esse "Â" sai primeiro. Só troca
+ * quando o texto tem a marca do erro e a volta é UTF-8 válido; fora isso devolve
+ * o título como está.
+ */
+export function repairMojibake(title: string): string {
+  if (!/[ÃÂ][\u0080-\u00bf]|Â\s/.test(title)) return title;
+  const bytes = Buffer.from(title.replace(/Â(?=\s)/g, ''), 'latin1');
+  const repaired = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+  return repaired.includes('\ufffd') ? title : repaired;
+}
+
 /** Resultado do reconcile: arquivo atualizado + as NTs realmente novas. */
 export interface TechnicalNotesDiff {
   readonly file: TechnicalNotesFileDTO;
@@ -26,7 +41,10 @@ export function reconcileTechnicalNotes(
   scraped: readonly TechnicalNote[],
   now: string
 ): TechnicalNotesDiff {
-  const knownByKey = new Map(known.notes.map((n) => [noteKey(n), n]));
+  // Os títulos salvos antes da correção do charset são consertados antes de
+  // comparar; sem isso toda NT antiga voltaria como "nova" (e notificaria).
+  const repaired = known.notes.map((n) => ({ ...n, title: repairMojibake(n.title) }));
+  const knownByKey = new Map(repaired.map((n) => [noteKey(n), n]));
   const fresh: TechnicalNoteDTO[] = [];
 
   for (const s of scraped) {
