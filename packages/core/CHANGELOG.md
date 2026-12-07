@@ -1,5 +1,17 @@
 # @monitor-sefaz/core
 
+## 0.6.0
+
+### Minor Changes
+
+- 0799af2: O `IntegraNotasProvider` passa a ler a rota pública nova do IntegraNotas, `GET https://integranotas.com.br/api/sefaz/<doc>`. A rota antiga (`/doc/sefaz/monitor/<doc>` com o header `X-Requested-With`) passou a devolver o HTML do site, e a fonte zerava em toda coleta.
+
+  Quebra: `mapIntegraNotasState` agora recebe só a `situacao` da API (`normal`, `instavel`, `lenta`, `parada`, `contingencia`) em vez de `(normal, svc, cor, tMed)`. `IntegraNotasRow.tMedSeconds` vale `null` quando a API não tem o tempo médio.
+
+### Patch Changes
+
+- 1e3769e: Atualiza as dependências `axios` (^1.22.0) e `fast-xml-parser` (^5.12.1).
+
 ## 0.5.0
 
 ### Minor Changes
