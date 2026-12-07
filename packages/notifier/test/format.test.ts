@@ -3,6 +3,7 @@ import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
 import { toDiscordPayload } from '../src/format/discord.js';
 import { toSlackPayload } from '../src/format/slack.js';
 import { toTelegramPayload } from '../src/format/telegram.js';
+import { describeEvent } from '../src/format/labels.js';
 
 const AT = '2026-07-10T00:00:00.000Z';
 
@@ -89,5 +90,26 @@ describe('formatters', () => {
     const p = toSlackPayload(bad);
     expect(p.attachments[0]!.ts).toBe(0);
     expect(Number.isNaN(p.attachments[0]!.ts)).toBe(false);
+  });
+});
+
+describe('describeEvent com Nota Técnica', () => {
+  const nt = (payload: Record<string, unknown>): NotificationEventDTO => ({
+    type: 'TECHNICAL_NOTE',
+    occurredAt: AT,
+    payload,
+  });
+
+  it('prefixa a sigla do documento', () => {
+    expect(describeEvent(nt({ title: 'Nota Técnica 2026.004', document: 'NF3e' }))).toBe(
+      '[NF3e] Nota Técnica 2026.004'
+    );
+    expect(describeEvent(nt({ title: 'Nota Técnica BP-e 2026.006', document: 'BPe' }))).toBe(
+      '[BP-e] Nota Técnica BP-e 2026.006'
+    );
+  });
+
+  it('sem documento no payload mantém só o título', () => {
+    expect(describeEvent(nt({ title: 'Nota Técnica 2026.001' }))).toBe('Nota Técnica 2026.001');
   });
 });

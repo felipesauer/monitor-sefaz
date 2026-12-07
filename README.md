@@ -61,8 +61,9 @@ estado vem do indicador da página (a cor do ícone de cada webservice no SVRS, 
 cada serviço na Receita); o `cStat` que a API devolve depende da fonte (veja
 [Limitações](#limitações)).
 
-Também acompanha as **Notas Técnicas** publicadas no portal da NF-e, exibidas no
-dashboard.
+Também acompanha as **Notas Técnicas** de cada documento, exibidas no dashboard com filtro por
+documento: as da NF-e/NFC-e, do NF3e e da NFCom saem do portal da NF-e; as do CT-e e do BP-e, do
+portal do CT-e; as do MDF-e e da DC-e, do portal DF-e do SVRS.
 
 ## Status por estado
 
@@ -182,7 +183,7 @@ Eventos:
 | -------------------------------------------- | --------------------------------------------------------- |
 | `SERVICE_DOWN` / `SERVICE_RECOVERED`         | Um serviço saiu / voltou ao ar.                           |
 | `CONTINGENCY_ENTERED` / `CONTINGENCY_EXITED` | Entrou / saiu de contingência (SVC).                      |
-| `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada no portal.                    |
+| `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada, com o documento.             |
 | `SOURCE_DEGRADED`                            | Uma fonte oficial ficou degradada (drift).                |
 | `DAILY_DIGEST`                               | Resumo diário de saúde (opcional, por hora configurável). |
 

@@ -1,0 +1,624 @@
+
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <title>Portal da Declara&#231;&#227;o de Conte&#250;do Eletr&#244;nica</title>
+
+    <link rel="icon" href="/Content/img/favicon.ico" type="image/x-icon" />
+
+    <link rel="stylesheet" href="/Content/font-awesome/css/font-awesome.min.css" media="all" />
+    <link rel="stylesheet" href="/Content/css/bootstrap-matriz.min.css" media="all" />
+    <link rel="stylesheet" href="/Content/css/bootstrap-override.css" media="all" />
+    <link rel="stylesheet" href="/Content/css/DCE.css" media="all" />
+    <link rel="stylesheet" href="/Content/css/print.css" media="print" />
+    <link rel="stylesheet" href="/Scripts/summernote/summernote-lite.css" />
+    <link rel="stylesheet" href="/Scripts/datepicker/datepicker.min.css" />
+
+    <link rel="stylesheet" href="/Content/css/owl.carousel.css" media="all" />
+    <link rel="alternate stylesheet" href="/Content/css/contraste.css" title="contraste" media="all" />
+    <script type="text/javascript" src="/Scripts/jquery-3.2.1.min.js"></script>
+    <script type="text/javascript" src="/Scripts/bootstrap.min.js"></script>
+    <script type="text/javascript" src="/Scripts/summernote/summernote-lite.js"></script>
+    <script type="text/javascript" src="/Scripts/datepicker/datepicker.min.js"></script>
+    <script type="text/javascript" src="/Scripts/datepicker/datepicker.pt-BR.js"></script>
+    <script type="text/javascript" src="/Scripts/jquery.browser.min.js"></script>
+    <script type="text/javascript" src="/Scripts/snap.svg-min.js"></script>
+    <script>
+        function download_arquivo_estatico(sistema, tipo, nome) {
+            var iframe = document.createElement('iframe');//se o iframe não existe, cria
+            iframe.id = 'iframe-resource';
+            iframe.style.display = 'none';
+            jQuery('body').append(iframe);
+            jQuery('#iframe-resource').attr({
+                src: '/' + sistema + '/DownloadArquivoEstatico/?sistema=' + sistema + '&tipoArquivo=' + tipo + '&nomeArquivo=' + nome
+            });
+        }
+    </script>
+
+</head>
+<body id="bodyPricipal" class="sistema-DCE">
+
+    <header id="cabecalho" class="cabecalho">
+        <div class="container">
+            <a class="cabecalho__logo logo" href="/DCE" title="Ir para a página inicial"><h1 class="text-hide">DCe</h1></a>
+            <span class="cabecalho__titulo ">Portal da Declara&#231;&#227;o de Conte&#250;do Eletr&#244;nica</span>
+            <div id="menu-parent" class="cabecalho__menu-parent">
+                    <div style="margin-bottom: 2%">
+                        <i class="fa fa-lock fa-redondo"></i>
+                        <a style="color:white; cursor:pointer" href="/Soe/Login?provider=SoeOidc">Acesso Restrito SEFAZ</a>
+                    </div>
+                <button type="button" class="navbar-toggle" data-toggle="collapse" data-target="#menuPrincipal"> <span class="sr-only">Alterna a navegação</span> <span class="icon-bar"></span> <span class="icon-bar"></span> <span class="icon-bar"></span></button>
+                <button type="button" class="navbar-toggle busca-toggle visible-xs visible-sm" data-toggle="collapse" data-target="#frmBuscaGeral"><span class="sr-only">Abrir a busca</span><span class="glyphicon glyphicon-search"></span></button>
+
+                <form id="frmBuscaGeral" method="get" action="/DCE/Busca" class="collapse" role="search">
+                    <div class="input-group">
+                        <label for="buscageralTextBox" class="sr-only">Buscar</label>
+                        <input type="text" class="form-control" placeholder="Buscar" id="buscageralTextBox" name="palavraschave" required />
+                        <span class="input-group-btn">
+                            <button type="submit" class="btn btn-default"><span class="glyphicon glyphicon-search"></span><span class="sr-only">Buscar</span> </button>
+                        </span>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <nav id="menuPrincipal" class="navbar navbar-cor navbar-default collapse" style="height: 1px;">
+        <div class="container">
+            <div class="navbar-collapse" id="menuPrincipalCollapse">
+                <a class="sr-only" id="menuInicio">Início do menu</a>
+                <div class="redes-sociais-xs visible-xs">
+
+                </div>
+                <ul class="nav navbar-nav">
+                    <li class="active"><a title="Inicial - Página inicial do site" href="index.html">Inicial</a></li>
+                    <li><a href="/DCE" title="Home">Home</a></li>
+                    <li><a href="/DCE/Sobre" title="Sobre">Sobre</a></li>
+                    <li><a href="/DCE/Avisos" title="Avisos">Avisos</a></li>
+                    <li><a href="/DCE/Noticias" title="Notícias">Notícias</a></li>
+                        <li><a href="/DCE/Servicos" title="Serviços">Serviços</a></li>
+                    <li><a href="/DCE/Documentos" title="Documentos">Documentos</a></li>
+                        <li><a href="/DCE/Legislacao" title="Legislação">Legislação</a></li>
+                                                                <li><a href="http://moc.sped.fazenda.pr.gov.br/DCe/index.html" target="_blank" rel="noopener noreferrer" title="MOC Online">MOC Online</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    
+    <div class="wrapper__corpo">
+        <div class="corpo">
+            <div class="row">
+                <div class="col-sm-offset-1 col-md-8 col-md-offset-0 coluna-principal">
+                    
+
+
+<div class="row">
+
+    <div class="col-sm-offset-1 col-md-11 col-md-offset-0 coluna-principal">
+
+        <div class="row">
+
+            <article class="col-xs-12 artigo artigo__pagina__simples--padrao">
+
+                <ol class="breadcrumb">
+                    <li><a href="/Dce">Home</a></li>
+                    <li><a href="/Dce/Documentos">Documentos</a></li>
+                </ol>
+
+                <div class="artigo__ferramentas clearfix">
+                    <div class="btn-group btn-group-sm artigo__ferramentas__botoes pull-left">
+                        <a title="Clique para imprimir esta página" class="btn btn-default" href="javascript: this.print();"><i class="fa fa-print"></i> Imprimir</a>
+                    </div>
+                </div>
+
+
+                    <header class="artigo__cabecalho">
+                        <h1 class="artigo__titulo">Manuais</h1>
+                    </header>
+                    <div class="artigo__texto">
+
+                        <section id="pagedlistItens" class="conteudo-lista matriz-ui-pagedlist-container defaultpagedlist">
+
+                            <input type="hidden" class="matriz-ui-pagedlist-pagesize" value="10" style="display: inline-block;">
+
+                            <div class="matriz-ui-pagedlist-body conteudo-lista__body" style="display: block;">
+
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 19/04/2024">
+                                                19/04/2024
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DCE', 1, 'Manual DC-e – Vis&#227;o Geral.pdf');">Manual da Declara&#231;&#227;o de Conte&#250;do Eletr&#244;nica - Vers&#227;o 1.00</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>Este documento tem por objetivo a definição das especificações e critérios técnicos necessários para 
+a integração entre os Portais das Secretarias de Fazendas dos Estados e os sistemas de informações 
+das unidades federadas na emissão do DCe – Declaração de Conteúdo eletrônica.<br></p></p>
+
+
+                                    </article>
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 19/04/2024">
+                                                19/04/2024
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DCE', 1, 'Manual DC-e – Anexo I – Leiaute DC-e e Regras de Valida&#231;&#227;o .pdf');">Manual da DCe - Anexo I - Leiaute DC-e e Regras de Valida&#231;&#227;o</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>Anexo I do Manual da Declaração de Conteúdo Eletrônica</p></p>
+
+
+                                    </article>
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 19/04/2024">
+                                                19/04/2024
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DCE', 1, 'Manual DCe – Anexo II –  Especifica&#231;&#245;es T&#233;cnicas da DACE e QR-Code.pdf');">Manual DCe – Anexo II –  Especifica&#231;&#245;es T&#233;cnicas da DACE e QR-Code</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>Anexo II do Manual da Declaração de Conteúdo Eletrônica</p></p>
+
+
+                                    </article>
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 19/04/2024">
+                                                19/04/2024
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DCE', 1, 'Manual DCe – Anexo III – Manual de Credenciamento v1.10.pdf');">Manual DCe – Anexo III – Manual de Credenciamento v1.10</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>Anexo III do Manual da Declaração de Conteúdo Eletrônica</p></p>
+
+
+                                    </article>
+
+                            </div>
+
+                        </section>
+
+                    </div>
+                    <header class="artigo__cabecalho">
+                        <h1 class="artigo__titulo">Schemas</h1>
+                    </header>
+                    <div class="artigo__texto">
+
+                        <section id="pagedlistItens" class="conteudo-lista matriz-ui-pagedlist-container defaultpagedlist">
+
+                            <input type="hidden" class="matriz-ui-pagedlist-pagesize" value="10" style="display: inline-block;">
+
+                            <div class="matriz-ui-pagedlist-body conteudo-lista__body" style="display: block;">
+
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 13/04/2026">
+                                                13/04/2026
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DCE', 2, 'PL_DCe_100_BT2024.001_SVD_v1.00.zip');">Schemas BT 2024.001 - SVD</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>Pacote de schemas que acompanha o BT 2024.001 da DCe</p></p>
+
+
+                                    </article>
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 08/10/2024">
+                                                08/10/2024
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DCE', 2, 'PL_DCe_v1.00a_NT2024.001v1.00.zip');">Schemas NT 2024.001</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>Pacote de schemas que acompanha a NT2024.001</p></p>
+
+
+                                    </article>
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 19/04/2024">
+                                                19/04/2024
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DCE', 2, 'PL_DCe_v1.00a.zip');">Pacote de Schemas da DCe - Vers&#227;o 1.00</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>Pacote de schema XSD da Declaração de Conteúdo Eletrônica, versão 1.00</p></p>
+
+
+                                    </article>
+
+                            </div>
+
+                        </section>
+
+                    </div>
+                    <header class="artigo__cabecalho">
+                        <h1 class="artigo__titulo">Notas T&#233;cnicas</h1>
+                    </header>
+                    <div class="artigo__texto">
+
+                        <section id="pagedlistItens" class="conteudo-lista matriz-ui-pagedlist-container defaultpagedlist">
+
+                            <input type="hidden" class="matriz-ui-pagedlist-pagesize" value="10" style="display: inline-block;">
+
+                            <div class="matriz-ui-pagedlist-body conteudo-lista__body" style="display: block;">
+
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 02/12/2026">
+                                                02/12/2026
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DCE', 3, 'NT2024.001_v1.40 - Altera&#231;&#227;o de Leiaute e Corre&#231;&#245;es.pdf');">NT 2024.001 v1.40</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>Publicação da NT para alteração de leiaute e correções relacionadas ao MODC.</p><p><br></p></p>
+
+
+                                    </article>
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 07/05/2025">
+                                                07/05/2025
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DFE', 3, 'DFe NTCJ 2025.001_CNPJ Alfa_v1.00.pdf');">Nota T&#233;cnica DFe Conjunta - CNPJ Alfanum&#233;rico v1.00</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>Publica-se a nota técnica conjunta que apresenta as orientações e alterações nos sistemas de autorização dos documentos fiscais eletrônicos: NFe, NFCe, CTe, BPe, MDFe, NF3e e NFCom.</p></p>
+
+
+                                    </article>
+
+                            </div>
+
+                        </section>
+
+                    </div>
+                    <header class="artigo__cabecalho">
+                        <h1 class="artigo__titulo">Tabelas</h1>
+                    </header>
+                    <div class="artigo__texto">
+
+                        <section id="pagedlistItens" class="conteudo-lista matriz-ui-pagedlist-container defaultpagedlist">
+
+                            <input type="hidden" class="matriz-ui-pagedlist-pagesize" value="10" style="display: inline-block;">
+
+                            <div class="matriz-ui-pagedlist-body conteudo-lista__body" style="display: block;">
+
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 30/10/2026">
+                                                30/10/2026
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DFE', 12, 'Tabela IT 2025.002 v.1.71 - cClassTrib.xlsx');">Tabela de C&#243;digo de Classifica&#231;&#227;o Tribut&#225;ria da RT</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>Tabela atualizada de CST e cClassTrib da Reforma Tributária.</p><p>Pode ser visualizada também de forma online na área da Conformidade Fácil: <a href="https://dfe-portal.svrs.rs.gov.br/CFF/ClassificacaoTributaria">https://dfe-portal.svrs.rs.gov.br/CFF/ClassificacaoTributaria</a></p></p>
+
+
+                                    </article>
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 01/10/2026">
+                                                01/10/2026
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DFE', 12, 'IT 2025.002 v.1.70 - cCredPres.xlsx');">Tabela de C&#243;digos de Cr&#233;dito Presumido </a>
+                                            </h2>
+                                        </header>
+                                        <p><p>Tabela atualizada que divulga a codificação do crédito presumido e seus indicadores.</p><p>Também pode ser visualizada online na área da Conformidade Fácil em: https://dfe-portal.svrs.rs.gov.br/CFF/TabelaCreditoPresumido</p><p><br></p><p><br></p></p>
+
+
+                                    </article>
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 04/03/2026">
+                                                04/03/2026
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DFE', 12, 'Tabela_de_meios_de_pagamento - 04032026.xlsx');">Tabela de Meios de Pagamento –  Publicada em 04/03/2026</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>Publica tabela de meios de pagamento</p></p>
+
+
+                                    </article>
+
+                            </div>
+
+                        </section>
+
+                    </div>
+                    <header class="artigo__cabecalho">
+                        <h1 class="artigo__titulo">Informes T&#233;cnicos</h1>
+                    </header>
+                    <div class="artigo__texto">
+
+                        <section id="pagedlistItens" class="conteudo-lista matriz-ui-pagedlist-container defaultpagedlist">
+
+                            <input type="hidden" class="matriz-ui-pagedlist-pagesize" value="10" style="display: inline-block;">
+
+                            <div class="matriz-ui-pagedlist-body conteudo-lista__body" style="display: block;">
+
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 30/10/2026">
+                                                30/10/2026
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DFE', 16, 'IT 2025.002 v.1.71 - Tabelas de Classifica&#231;&#227;o do IBS e da CBS.pdf');">IT 2025.002 RT Tabela de Classifica&#231;&#227;o Tribut&#225;ria v1.71</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>De forma geral, o Informe Técnico tem a finalidade de:
+</p><p>• Divulgar orientações e aperfeiçoamentos para os Serviços de Autorização de Uso dos 
+DF-e, que são usados pelas Empresas;
+</p><p>• Divulgar e manter registro da atualização de tabelas de domínio usadas pelo Serviço
+de Autorização, não significando obrigatoriamente a necessidade de alteração no 
+Sistema de Computação das Empresas;
+</p><p>• Divulgar e manter registro de orientações sobre a prestação de informações no leiaute 
+do DF-e, informando sobre o preenchimento de campo e outros;
+</p><p>• Divulgar e manter registro de comunicados e outras necessidades de comunicação 
+com as empresas</p></p>
+
+
+                                    </article>
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 25/08/2026">
+                                                25/08/2026
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DFE', 16, 'IT 2026.001 v.1.01 - Tabelas de Meios de Pagamento para Vincula&#231;&#227;o com o Split.pdf');">Informe T&#233;cnico 2026.001 v1.01 - Tabela de Meios de Pagamento para Vincula&#231;&#227;o com o Split</a>
+                                            </h2>
+                                        </header>
+                                        <p><p>As Notas Técnicas 2026.001 dos documentos fiscais eletrônicos (CTe, CTe OS, BPe, BPeTM, 
+BPeTA, NF3e, NFCom, NFAg e NFGas) introduziram o grupo de informações da vinculação 
+da transação do pagamento nos DFe. </p><p>
+A estrutura de campos, voltada para as informações que serão utilizadas no sistema do Split 
+Payment, possui uma tag para informar o código do Meio de Pagamento utilizado na 
+transação. </p><p>
+Existe uma tabela nacional que estabelece os códigos para os meios de pagamento nos 
+documentos fiscais eletrônicos, utilizada pelo sistema da Nota Fiscal Eletrônica (NFe) e 
+publicada no portal nacional da NFe (https://www.nfe.fazenda.gov.br) e no portal dos DFe da 
+SEFAZ Virtual RS (https://dfe-portal.svrs.rs.gov.br).</p><p>Os campos relacionados ao tipo do meio de pagamento, constantes das NTs2026.001 passam a utilizar um subset da mesma codificação nacional da NFe.</p><p><span style="background-color: rgb(255, 255, 0);">[v1.01 - Publicado conforme Ato Técnico Conjunto 2/2026]</span></p></p>
+
+
+                                    </article>
+                                    <article class="conteudo-lista__item clearfix">
+                                        <header>
+                                            <time class="conteudo-lista__item__datahora" datetime=" 04/03/2026">
+                                                04/03/2026
+                                            </time>
+                                            <h2 class="conteudo-lista__item__titulo">
+
+                                                    <a href="#" onclick="download_arquivo_estatico('DFE', 16, 'IT2024.002v1.11 - Atualiza Tabela Meios de Pagamento - 04032026.pdf');">Informe T&#233;cnico 2024.002 - Atualiza Tabela de Meios de Pagamento - v1.11</a>
+                                            </h2>
+                                        </header>
+                                        <p><p><span style="color: rgb(109, 110, 113); font-family: Arial, sans-serif; font-size: 14px;">Divulga atualização da tabela de Meios de Pagamento</span><br></p></p>
+
+
+                                    </article>
+
+                            </div>
+
+                        </section>
+
+                    </div>
+
+            </article>
+
+        </div>
+
+    </div>
+
+
+</div>
+                </div>
+                    <div id="divColunaLateral" class="col-sm-offset-1 col-md-4 col-md-offset-0 coluna-lateral">
+                        
+
+
+<div class="coluna-lateral__corpo">
+    <div class="row">
+
+            <div class="col-xs-12">
+                <section class="panel panel-default panel--matriz secretarias" style="margin-bottom: 4%">
+                    <div class="panel-heading">
+                        <i class="fa fa-building fa-redondo" style="margin-right:8px"></i>
+                        <h2 class="panel-title">Secretarias de Fazenda</h2>
+                    </div>
+                    <div class="panel-body">
+                        <form class="form">
+                            <div class="form-group">
+                                <select id="fExemplo" class="form-control" name="fExemplo" required="" aria-required="true" onchange="javascript: window.open(this.value)">
+                                    <option value="http://www.sefaz.ac.gov.br/">Acre</option>
+                                    <option value="http://www.sefaz.al.gov.br/">Alagoas</option>
+                                    <option value="http://www.sefaz.ap.gov.br/">Amapá</option>
+                                    <option value="http://www.sefaz.am.gov.br/">Amazonas</option>
+                                    <option value="http://www.sefaz.ba.gov.br/">Bahia</option>
+                                    <option value="http://www.sefaz.ce.gov.br/">Ceará</option>
+                                    <option value="https://receita.fazenda.df.gov.br/">Distrito Federal</option>
+                                    <option value="http://www.sefaz.es.gov.br/">Espirito Santo</option>
+                                    <option value="http://www.sefaz.go.gov.br/">Goiás</option>
+                                    <option value="http://www.sefaz.ma.gov.br/">Maranhão</option>
+                                    <option value="http://www.sefaz.mt.gov.br/">Mato Grosso</option>
+                                    <option value="http://www.sefaz.ms.gov.br/">Mato Grosso do Sul</option>
+                                    <option value="http://www.fazenda.mg.gov.br/">Minas Gerais</option>
+                                    <option value="http://www.sefa.pa.gov.br/">Pará</option>
+                                    <option value="http://www.receita.pb.gov.br/">Paraíba</option>
+                                    <option value="http://www.fazenda.pr.gov.br/">Paraná</option>
+                                    <option value="http://www.sefaz.pe.gov.br/">Pernambuco</option>
+                                    <option value="http://www.sefaz.pi.gov.br/">Piauí</option>
+                                    <option value="https://atendimentodfe.fazenda.rj.gov.br/ForAtendimentoDFE/contribuinte/formulario">Rio de Janeiro</option>
+                                    <option value="http://www.set.rn.gov.br/">Rio Grande do Norte</option>
+                                    <option value="http://www.sefaz.rs.gov.br/">Rio Grande do Sul</option>
+                                    <option value="http://www.sefin.ro.gov.br/">Rondônia</option>
+                                    <option value="http://www.sefaz.rr.gov.br/">Roraima</option>
+                                    <option value="http://www.sef.sc.gov.br/">Santa Catarina</option>
+                                    <option value="http://www.fazenda.sp.gov.br/">São Paulo</option>
+                                    <option value="http://www.sefaz.se.gov.br/">Sergipe</option>
+                                    <option value="http://www.sefaz.to.gov.br/">Tocantins</option>
+                                </select>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+            </div>
+            <div class="col-xs-12">
+                <section class="panel panel-default panel--matriz lista-links" style="margin-bottom: 4%">
+                    <div class="panel-heading">
+                        <i class="fa fa-link fa-redondo" style="margin-right:8px"></i>
+                        <h2 class="panel-title">Navegação</h2>
+                    </div>
+                    <div class="panel-body">
+                        <ul style="font-size: 110%">
+                                <li><a href="/Bpe" title="BPe - Portal do Bilhete de Passagem Eletrônico">Portal do BPe</a></li>
+                                                            <li><a href="/Cte" title="CTe - Portal do Conhecimento de Transporte Eletrônico">Portal do CTe</a></li>
+                                                            <li><a href="/Mdfe" title="MDFe - Portal do Manifesto Eletrônico de Documentos Fiscais">Portal do MDFe</a></li>
+                                                            <li><a href="/Nfce" title="NFCe - Portal da Nota Fiscal do Consumidor Eletrônica">Portal da NFCe</a></li>
+                                                            <li><a href="/Nf3e" title="NF3e - Portal da Nota Fiscal da Energia Elétrica Eletrônica">Portal da NF3E</a></li>
+                                                            <li><a href="/Nfcom" title="NFCom - Portal da Nota Fiscal Fatura de Serviço de Comunicação Eletrônica">Portal da NFCom</a></li>
+                                                            <li><a href="/Nfe" title="NFe - Portal da Nota Fiscal Eletrônica">Portal da NFe</a></li>
+                                                            <li><a href="/Nff" title="NFF - Portal da Nota Fiscal Fácil">Portal da NFF</a></li>
+                                                            <li><a href="/One" title="ONE - Portal do Operador Nacional dos Estados">Portal do ONE</a></li>
+                                                                                        <li><a href="/Difal" title="DIFAL - Portal da DIFAL">Portal da DIFAL</a></li>
+                                                            <li><a href="/Pes" title="PES - Portal da Plataforma de Emissão Simplificada">Portal da PES</a></li>
+                                                            <li><a href="/Cff" title="CFF - Portal da Conformidade Fácil">Portal da CFF</a></li>
+                                                            <li><a href="/Nfag" title="NFAG - Portal da Nota Fiscal da Água e Saneamento Eletrônica">Portal da NFAG</a></li>
+                                                            <li><a href="/Nfabi" title="NFABI - Portal da Nota Fiscal Eletrônica de Alienação de Bens Imóveis">Portal da NFABI</a></li>
+                                                            <li><a href="/Nfgas" title="NFGAS - Portal da Nota Fiscal Eletrônica do Gás">Portal da NFGAS</a></li>
+                        </ul>
+                    </div>
+                </section>
+            </div>
+                <div class="col-xs-12">
+                    <section class="panel panel-default panel--matriz lista-links" style="margin-bottom: 4%">
+                        <div class="panel-heading">
+                            <i class="fa fa-mobile fa-redondo" style="margin-right:8px"></i>
+                            <h2 class="panel-title">Downloads</h2>
+                        </div>
+                        <div class="panel-body">
+                            <ul style="list-style-type:none">
+                                <li>
+                                    <a href="https://apps.apple.com/br/app/dce/id6753601602" target="_blank" title="Download App Apple">
+                                        <img alt="Download App Apple" src="/Content/img/icones/download-AppStore.png" width="30%;" style="padding-bottom: 1.5%" />
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="https://play.google.com/store/apps/details?id=br.gov.pr.celepar.sefa.dce&hl=pt_BR&pli=1" target="_blank" title="Download App Google">
+                                        <img alt="Download App Google" src="/Content/img/icones/download-GooglePlay.png" width="30%" />
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </section>
+                </div>
+            <div class="col-xs-12">
+                <section class="panel panel-default panel--matriz lista-links" style="margin-bottom: 4%">
+                    <div class="panel-heading">
+                        <i class="fa fa-cloud fa-redondo" style="margin-right:8px"></i>
+                        <h2 class="panel-title">Links externos</h2>
+                    </div>
+                    <div class="panel-body">
+                        <ul style="font-size: 110%">
+                            <li><a href="http://www.cte.fazenda.gov.br" target="_blank" title="CTe - Conhecimento de Transporte Eletrônico">CTe</a></li>
+                            <li><a href="http://www.nfe.fazenda.gov.br" target="_blank" title="NFe - Nota Fiscal Eletrônica">NFe</a></li>
+                            <li><a href="http://nfce.encat.org" target="_blank" title="NFCe - Notal Fiscal de Consumidor Eletrônica">NFCe</a></li>
+                            <li><a href="https://www.confaz.fazenda.gov.br/" target="_blank" title="CONFAZ - Conselho Nacional de Política Fazendaria">CONFAZ</a></li>
+                        </ul>
+                    </div>
+                </section>
+            </div>
+                <div class="col-xs-12">
+                    <section class="panel panel-default panel--matriz lista-links" style="margin-bottom: 4%">
+                        <div class="panel-heading">
+                            <i class="fa fa-question fa-redondo" style="margin-right:8px"></i>
+                            <h2 class="panel-title">Dúvidas frequentes</h2>
+                        </div>
+                        <div class="panel-body">
+                            <ul>
+                                <li>
+                                    <a href="/Dce/Faq" title="Perguntas Mais Frequentes">FAQ</a>
+                                </li>
+                            </ul>
+                        </div>
+                    </section>
+                </div>
+    </div>
+</div>
+
+                    </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="rodape">
+    <div class="wrapper-rodape__expediente">
+        <div class="container" style="width: 60%">
+            <div class="row">
+                <div class="col-md-12">
+                    <a class="cabecalho__logo" title="Visite o site da RECEITA ESTADUAL RS" style="background-size:cover; background-position: 50% 50%; background-image:url(../../Content/img/logos/logo_Receita_branco.png)" target="_blank" href="https://receita.fazenda.rs.gov.br/"></a>
+                    <a class="cabecalho__logo" title="Visite o site da PROCERGS" style="min-width:55%; float:right; background-size:auto; background-position: 50% 50%; background-image:url(../../Content/img/logos/logo_Procergs.png)" target="_blank" href="https://www.procergs.rs.gov.br/"></a>
+                </div>
+            </div>
+        </div>
+    </div>
+</footer>
+
+    
+    <script type="text/javascript" src="/Scripts/bootstrap.320.min.js"></script>
+    
+    <script type="text/javascript" src="/Scripts/owl.carousel.js"></script>
+    <script type="text/javascript" src="/Scripts/banner-rotativo.js"></script>
+    <script type="text/javascript" src="/Scripts/master.js"></script>
+
+    <div id="modalLogin" class="modal fade">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">Sair</span>
+                    </button>
+                    <br />
+                </div>
+                <div class="modal-body">
+                    <div id="modalBodyResult"></div>
+                </div>
+                <div class="modal-footer"></div>
+            </div>
+        </div>
+    </div>
+
+
+</body>
+</html>
+<!-- SRVPRO964 -->

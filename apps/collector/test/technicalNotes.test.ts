@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { DocumentType } from '@monitor-sefaz/catalog';
 import type { TechnicalNotesFileDTO } from '@monitor-sefaz/contracts';
 import type { TechnicalNote } from '@monitor-sefaz/core';
 import {
@@ -10,15 +11,78 @@ import {
 const AT = '2026-07-10T00:00:00.000Z';
 const LATER = '2026-07-11T00:00:00.000Z';
 
-const note = (title: string, link: string | null = null): TechnicalNote => ({ title, link });
+const note = (
+  title: string,
+  link: string | null = null,
+  document: DocumentType = DocumentType.NFe,
+  publishedAt: string | null = null
+): TechnicalNote => ({ title, link, document, publishedAt });
 
 describe('reconcileTechnicalNotes', () => {
-  it('primeira coleta: todas as notas são novas', () => {
+  it('primeira coleta: semeia o arquivo sem tratar a lista inteira como nova', () => {
     const empty: TechnicalNotesFileDTO = { updatedAt: AT, notes: [] };
     const { file, fresh } = reconcileTechnicalNotes(empty, [note('NT-1'), note('NT-2')], AT);
-    expect(fresh).toHaveLength(2);
+    expect(fresh).toEqual([]);
     expect(file.notes).toHaveLength(2);
     expect(file.notes[0]!.firstSeenAt).toBe(AT);
+  });
+
+  it('documento novo semeia sem notificar; o já conhecido notifica o que aparecer', () => {
+    const known: TechnicalNotesFileDTO = {
+      updatedAt: AT,
+      notes: [{ title: 'NT-1', link: 'a', firstSeenAt: AT }],
+    };
+    const { file, fresh } = reconcileTechnicalNotes(
+      known,
+      [
+        note('NT-1', 'a'),
+        note('NT-2', 'b'),
+        note('NT CT-e 1', 'c', DocumentType.CTe),
+        note('NT CT-e 2', 'd', DocumentType.CTe),
+      ],
+      LATER
+    );
+    expect(fresh.map((n) => n.title)).toEqual(['NT-2']);
+    expect(file.notes).toHaveLength(4);
+    expect(file.notes.filter((n) => n.document === DocumentType.CTe)).toHaveLength(2);
+  });
+
+  it('a mesma NT em dois documentos conta duas vezes', () => {
+    const known: TechnicalNotesFileDTO = {
+      updatedAt: AT,
+      notes: [
+        { title: 'NT conjunta', link: 'x', firstSeenAt: AT },
+        { title: 'NT NF3e', link: 'y', firstSeenAt: AT, document: DocumentType.NF3e },
+      ],
+    };
+    const { file } = reconcileTechnicalNotes(
+      known,
+      [note('NT conjunta', 'x'), note('NT conjunta', 'x', DocumentType.NF3e)],
+      LATER
+    );
+    expect(file.notes).toHaveLength(3);
+  });
+
+  it('preenche a data de publicação das conhecidas e ordena da mais recente', () => {
+    const known: TechnicalNotesFileDTO = {
+      updatedAt: AT,
+      notes: [
+        { title: 'Antiga', link: 'a', firstSeenAt: AT },
+        { title: 'Média', link: 'b', firstSeenAt: AT },
+      ],
+    };
+    const { file, fresh } = reconcileTechnicalNotes(
+      known,
+      [
+        note('Antiga', 'a', DocumentType.NFe, '2020-01-01'),
+        note('Média', 'b', DocumentType.NFe, '2024-05-10'),
+        note('Nova', 'c', DocumentType.NFe, '2026-07-11'),
+      ],
+      LATER
+    );
+    expect(fresh.map((n) => n.title)).toEqual(['Nova']);
+    expect(file.notes.map((n) => n.title)).toEqual(['Nova', 'Média', 'Antiga']);
+    expect(file.notes[2]).toMatchObject({ firstSeenAt: AT, publishedAt: '2020-01-01' });
   });
 
   it('coleta seguinte: só a NT inédita é nova, e preserva firstSeenAt das antigas', () => {
@@ -61,7 +125,7 @@ describe('technicalNoteEvents', () => {
     expect(events[0]).toMatchObject({
       type: 'TECHNICAL_NOTE',
       occurredAt: AT,
-      payload: { title: 'NT-9', link: 'http://x' },
+      payload: { title: 'NT-9', link: 'http://x', document: DocumentType.NFe },
     });
   });
 });
@@ -101,6 +165,11 @@ describe('reconcileTechnicalNotes com títulos salvos com mojibake', () => {
     );
     expect(fresh.map((n) => n.title)).toEqual(['Nota Técnica 2026.002']);
     expect(file.notes).toHaveLength(2);
-    expect(file.notes[0]).toEqual({ title: 'Nota Técnica 2026.001', link: 'a', firstSeenAt: AT });
+    expect(file.notes.find((n) => n.link === 'a')).toEqual({
+      title: 'Nota Técnica 2026.001',
+      link: 'a',
+      firstSeenAt: AT,
+      document: DocumentType.NFe,
+    });
   });
 });

@@ -18,6 +18,18 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   DAILY_DIGEST: { title: '📊 Resumo diário', color: 0x00_99_ff },
 };
 
+/** Sigla de exibição de cada documento, com hífen como o público espera. */
+const DOC_LABEL: Record<string, string> = {
+  NFe: 'NF-e',
+  NFCe: 'NFC-e',
+  CTe: 'CT-e',
+  MDFe: 'MDF-e',
+  DCe: 'DC-e',
+  BPe: 'BP-e',
+  NFCom: 'NFCom',
+  NF3e: 'NF3e',
+};
+
 export function labelFor(type: NotificationEventType): EventLabel {
   return LABELS[type];
 }
@@ -35,7 +47,9 @@ export function describeEvent(event: NotificationEventDTO): string {
   }
   if (event.type === 'TECHNICAL_NOTE') {
     const title = typeof event.payload?.title === 'string' ? event.payload.title : 'Nota Técnica';
-    return title;
+    const document = event.payload?.document;
+    // O título nem sempre diz o documento ("Nota Técnica 2026.004" do NF3e).
+    return typeof document === 'string' ? `[${DOC_LABEL[document] ?? document}] ${title}` : title;
   }
   if (event.type === 'DAILY_DIGEST') {
     const p = event.payload ?? {};
