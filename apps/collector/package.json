@@ -11,7 +11,8 @@
     "drift-check": "tsx src/drift-check.ts",
     "endpoint-check": "tsx src/endpoint-check.ts",
     "sample-availability": "tsx src/sample-availability.ts",
-    "kv-history": "tsx src/kv-history.ts"
+    "kv-history": "tsx src/kv-history.ts",
+    "news": "tsx src/collect-news.ts"
   },
   "dependencies": {
     "@monitor-sefaz/catalog": "workspace:*",

@@ -1,0 +1,71 @@
+import { describe, it, expect } from 'vitest';
+import { fetchNewsSources, sourceCandidates, type NewsSource } from '../src/newsSources.js';
+import { parseFeed } from '../src/newsFeed.js';
+import { isAboutDfe } from '../src/news.js';
+import { parseTechnicalNotes } from '@monitor-sefaz/core';
+
+const PORTAL_LIST = `<div id="conteudoDinamico">
+  <p><a href="exibirArquivo.aspx?conteudo=a1="><span class="tituloConteudo">Informe Técnico 2026.003 - Publicado em 05/12/2026</span></a></p>
+  <p><a href="exibirArquivo.aspx?conteudo=a2="><span class="tituloConteudo">Informe Técnico 2026.002</span></a></p>
+  <p><a href="exibirArquivo.aspx?conteudo=a3="><span class="tituloConteudo">Informe Técnico 2026.001</span></a></p>
+</div>`;
+
+const RSS = `<rss><channel>
+  <item><title>Receita libera APIs da CBS</title><link>https://exemplo.gov.br/cbs</link></item>
+  <item><title>Operação apreende carga</title><link>https://exemplo.gov.br/apreensao</link></item>
+</channel></rss>`;
+
+const portal: NewsSource = {
+  name: 'informes',
+  label: 'Portal da NF-e',
+  category: 'technical-report',
+  url: 'https://portal/informes',
+  parse: (html) => parseTechnicalNotes(html),
+  take: 2,
+};
+
+const receita: NewsSource = {
+  name: 'receita',
+  label: 'Receita Federal',
+  category: 'news',
+  url: 'https://receita/rss',
+  parse: parseFeed,
+  take: 30,
+  relevant: (entry) => isAboutDfe(entry.title),
+};
+
+describe('sourceCandidates', () => {
+  it('aproveita só o topo da lista, com link absoluto e data do título', () => {
+    const items = sourceCandidates(portal, PORTAL_LIST);
+    expect(items).toHaveLength(2);
+    expect(items[0]).toEqual({
+      title: 'Informe Técnico 2026.003 - Publicado em 05/12/2026',
+      link: 'https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=a1=',
+      source: 'Portal da NF-e',
+      category: 'technical-report',
+      publishedAt: '2026-12-05',
+    });
+  });
+
+  it('filtra o que não é do assunto, nas fontes generalistas', () => {
+    expect(sourceCandidates(receita, RSS).map((i) => i.title)).toEqual([
+      'Receita libera APIs da CBS',
+    ]);
+  });
+
+  it('página sem nenhuma publicação reconhecida é erro, não lista vazia', () => {
+    expect(() => sourceCandidates(portal, '<html>manutenção</html>')).toThrow();
+  });
+});
+
+describe('fetchNewsSources', () => {
+  it('uma fonte que falha não derruba as outras', async () => {
+    const fetcher = async (url: string): Promise<string> => {
+      if (url === receita.url) throw new Error('timeout');
+      return PORTAL_LIST;
+    };
+    const { candidates, failures } = await fetchNewsSources(fetcher, [portal, receita]);
+    expect(candidates).toHaveLength(2);
+    expect(failures).toEqual([{ source: 'receita', error: 'timeout' }]);
+  });
+});

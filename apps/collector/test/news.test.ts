@@ -1,0 +1,176 @@
+import { describe, it, expect } from 'vitest';
+import { DocumentType } from '@monitor-sefaz/catalog';
+import type { NewsFileDTO } from '@monitor-sefaz/contracts';
+import {
+  detectDocuments,
+  isAboutDfe,
+  newsId,
+  normalizeLink,
+  reconcileNews,
+  shouldRefreshNews,
+  technicalNotesToNews,
+  type NewsCandidate,
+} from '../src/news.js';
+
+const AT = '2026-12-12T12:00:00.000Z';
+const LATER = '2026-12-12T13:00:00.000Z';
+const EMPTY: NewsFileDTO = { updatedAt: new Date(0).toISOString(), items: [] };
+
+const candidate = (over: Partial<NewsCandidate> & { title: string }): NewsCandidate => ({
+  link: null,
+  source: 'Portal da NF-e',
+  category: 'technical-report',
+  publishedAt: null,
+  ...over,
+});
+
+describe('detectDocuments', () => {
+  it('acha as siglas no título sem confundir NF-e com NFC-e ou NF3e', () => {
+    expect(detectDocuments('NT conjunta NF-e/NFC-e')).toEqual([
+      DocumentType.NFe,
+      DocumentType.NFCe,
+    ]);
+    expect(detectDocuments('Leiaute da NFC-e')).toEqual([DocumentType.NFCe]);
+    expect(detectDocuments('NF3e e NFCom: novos campos')).toEqual([
+      DocumentType.NFCom,
+      DocumentType.NF3e,
+    ]);
+    expect(detectDocuments('CT-e, MDF-e, BP-e e DC-e')).toEqual([
+      DocumentType.CTe,
+      DocumentType.MDFe,
+      DocumentType.DCe,
+      DocumentType.BPe,
+    ]);
+    expect(detectDocuments('Ajuste SINIEF 10/26')).toEqual([]);
+  });
+});
+
+describe('isAboutDfe', () => {
+  it('aceita documento fiscal e reforma tributária, recusa o resto', () => {
+    expect(isAboutDfe('Liberadas novas APIs para Apuração de CBS')).toBe(true);
+    expect(isAboutDfe('Mudança na emissão de notas fiscais')).toBe(true);
+    expect(isAboutDfe('Receita apreende carga em ônibus de turismo')).toBe(false);
+  });
+});
+
+describe('normalizeLink e newsId', () => {
+  it('tira o AspxAutoDetectCookieSupport e a barra final', () => {
+    expect(
+      normalizeLink(
+        'https://WWW.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=abc%3D&AspxAutoDetectCookieSupport=1'
+      )
+    ).toBe('https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=abc%3D');
+    expect(normalizeLink('https://exemplo.org/a/')).toBe('https://exemplo.org/a');
+  });
+
+  it('sem link, a chave é a fonte com o título normalizado', () => {
+    expect(newsId({ link: null, source: 'Portal da NF-e', title: 'Informe  Técnico' })).toBe(
+      'Portal da NF-e|informe tecnico'
+    );
+  });
+});
+
+describe('technicalNotesToNews', () => {
+  it('leva o documento e a fonte da NT pelo portal onde ela está', () => {
+    const items = technicalNotesToNews([
+      {
+        title: 'Nota Técnica CT-e 2026.004',
+        link: 'https://www.cte.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=x',
+        firstSeenAt: AT,
+        document: DocumentType.CTe,
+        publishedAt: '2026-12-03',
+      },
+      { title: 'NT antiga', link: null, firstSeenAt: AT },
+      { title: 'Nota Técnica 2023.002 - Publicada em 27/10/2026', link: null, firstSeenAt: AT },
+    ]);
+    expect(items[0]).toMatchObject({
+      source: 'Portal do CT-e',
+      category: 'technical-note',
+      documents: [DocumentType.CTe],
+      publishedAt: '2026-12-03',
+    });
+    expect(items[1]).toMatchObject({
+      source: 'Portal da NF-e',
+      documents: [DocumentType.NFe],
+      publishedAt: null,
+    });
+    expect(items[2]?.publishedAt).toBe('2026-10-27');
+  });
+});
+
+describe('reconcileNews', () => {
+  it('cria o feed com id, documentos detectados e o momento em que viu', () => {
+    const file = reconcileNews(
+      EMPTY,
+      [candidate({ title: 'Informe Técnico 2026.001 NFC-e', link: 'https://exemplo.org/i1' })],
+      AT
+    );
+    expect(file.updatedAt).toBe(AT);
+    expect(file.items).toEqual([
+      {
+        id: 'https://exemplo.org/i1',
+        title: 'Informe Técnico 2026.001 NFC-e',
+        link: 'https://exemplo.org/i1',
+        source: 'Portal da NF-e',
+        category: 'technical-report',
+        documents: [DocumentType.NFCe],
+        publishedAt: null,
+        firstSeenAt: AT,
+      },
+    ]);
+  });
+
+  it('não repete a publicação: mesmo link, ou mesmo título em outra fonte', () => {
+    const file = reconcileNews(
+      EMPTY,
+      [
+        candidate({ title: 'A', link: 'https://exemplo.org/a' }),
+        candidate({ title: 'A (cópia)', link: 'https://exemplo.org/a/' }),
+        candidate({ title: 'Ajuste SINIEF 10/26', source: 'Portal da NF-e' }),
+        candidate({ title: 'Ajuste  SINIEF 10/26', source: 'Receita Federal', category: 'news' }),
+      ],
+      AT
+    );
+    expect(file.items.map((i) => i.title).sort()).toEqual(['A', 'Ajuste SINIEF 10/26']);
+  });
+
+  it('mantém o firstSeenAt de quem já estava e preenche a data quando a fonte passa a dar', () => {
+    const first = reconcileNews(EMPTY, [candidate({ title: 'X', link: 'https://e.org/x' })], AT);
+    const second = reconcileNews(
+      first,
+      [
+        candidate({ title: 'X', link: 'https://e.org/x', publishedAt: '2026-12-10' }),
+        candidate({ title: 'Y', link: 'https://e.org/y', publishedAt: '2026-12-11' }),
+      ],
+      LATER
+    );
+    const x = second.items.find((i) => i.title === 'X')!;
+    expect(x.firstSeenAt).toBe(AT);
+    expect(x.publishedAt).toBe('2026-12-10');
+    expect(second.items.find((i) => i.title === 'Y')!.firstSeenAt).toBe(LATER);
+  });
+
+  it('ordena da mais recente para a mais antiga e corta no limite', () => {
+    const file = reconcileNews(
+      EMPTY,
+      [
+        candidate({ title: 'Nota Técnica 2018.001', category: 'technical-note' }),
+        candidate({ title: 'Velha', publishedAt: '2026-01-01' }),
+        candidate({ title: 'Nova', publishedAt: '2026-12-01' }),
+      ],
+      AT,
+      2
+    );
+    expect(file.items.map((i) => i.title)).toEqual(['Nova', 'Velha']);
+  });
+});
+
+describe('shouldRefreshNews', () => {
+  const now = Date.parse(LATER);
+  it('busca de novo depois do intervalo, ou com data ilegível ou no futuro', () => {
+    expect(shouldRefreshNews(AT, now, 60 * 60_000)).toBe(true);
+    expect(shouldRefreshNews(AT, now, 2 * 60 * 60_000)).toBe(false);
+    expect(shouldRefreshNews('???', now, 60_000)).toBe(true);
+    expect(shouldRefreshNews('2027-01-01T00:00:00Z', now, 60_000)).toBe(true);
+  });
+});

@@ -1,0 +1,131 @@
+import { parseTechnicalNotes } from '@monitor-sefaz/core';
+import type { NewsCategory } from '@monitor-sefaz/contracts';
+import { parseFeed } from './newsFeed.js';
+import { isAboutDfe, type NewsCandidate } from './news.js';
+
+/** Uma publicação como a fonte a entrega, antes de virar candidata do feed. */
+export interface SourceEntry {
+  readonly title: string;
+  readonly link: string | null;
+  readonly publishedAt: string | null;
+  /** Texto extra para o filtro de relevância (o resumo do RSS). */
+  readonly summary?: string;
+}
+
+/** Uma fonte do feed de notícias: onde buscar, como ler e o que aproveitar. */
+export interface NewsSource {
+  /** Rótulo para logs. */
+  readonly name: string;
+  /** Nome da fonte exibido no site. */
+  readonly label: string;
+  readonly category: NewsCategory;
+  readonly url: string;
+  readonly parse: (body: string) => SourceEntry[];
+  /**
+   * Quantas publicações do topo da lista aproveitar. As listas dos portais trazem
+   * todo o histórico (centenas de itens, da mais recente para a mais antiga);
+   * o feed só quer o que é recente.
+   */
+  readonly take: number;
+  /** Filtro de relevância, para fontes que falam de outros assuntos. */
+  readonly relevant?: (entry: SourceEntry) => boolean;
+}
+
+const NFE_PORTAL_LIST = 'https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=';
+
+/**
+ * As fontes buscadas a cada atualização do feed. As Notas Técnicas não estão
+ * aqui: entram pelo `technical-notes.json` que a coleta de status já mantém.
+ *
+ * - Informes Técnicos e Ajustes SINIEF: listas do Portal da NF-e, no mesmo
+ *   formato da lista de NTs (o parser é o mesmo do core). Os Ajustes SINIEF
+ *   são os atos do CONFAZ que mudam os documentos fiscais eletrônicos.
+ * - Receita Federal: o RSS das notícias (`/RSS` dos sites do gov.br), filtrado
+ *   para o que trata de documento fiscal eletrônico e da reforma tributária.
+ */
+export const NEWS_SOURCES: readonly NewsSource[] = [
+  {
+    name: 'nfe-informes-tecnicos',
+    label: 'Portal da NF-e',
+    category: 'technical-report',
+    url: `${NFE_PORTAL_LIST}hXzemuyNHW4=`,
+    parse: (html) => parseTechnicalNotes(html),
+    take: 10,
+  },
+  {
+    name: 'nfe-ajustes-sinief',
+    label: 'Portal da NF-e',
+    category: 'legislation',
+    url: `${NFE_PORTAL_LIST}3GhDwJ/ZeSI=`,
+    parse: (html) => parseTechnicalNotes(html),
+    take: 10,
+  },
+  {
+    name: 'receita-noticias',
+    label: 'Receita Federal',
+    category: 'news',
+    url: 'https://www.gov.br/receitafederal/pt-br/assuntos/noticias/RSS',
+    parse: parseFeed,
+    take: 30,
+    relevant: (entry) => isAboutDfe(`${entry.title} ${entry.summary ?? ''}`),
+  },
+];
+
+/** Transporte HTTP injetável: devolve o corpo da resposta como texto. */
+export type NewsFetcher = (url: string) => Promise<string>;
+
+/** Resultado da busca: as candidatas e as fontes que falharam (as demais seguem). */
+export interface NewsFetchResult {
+  readonly candidates: NewsCandidate[];
+  readonly failures: { readonly source: string; readonly error: string }[];
+}
+
+/**
+ * Publicações de uma fonte já como candidatas do feed. Uma página sem nenhuma
+ * publicação reconhecida é erro, e não "nada novo": quase sempre é a fonte que
+ * mudou de formato, e isso tem de aparecer no log.
+ */
+export function sourceCandidates(source: NewsSource, body: string): NewsCandidate[] {
+  const entries = source.parse(body);
+  if (entries.length === 0) {
+    throw new Error('nenhuma publicação reconhecida na resposta');
+  }
+  return entries
+    .slice(0, source.take)
+    .filter((entry) => (source.relevant ? source.relevant(entry) : true))
+    .map((entry) => ({
+      title: entry.title,
+      link: entry.link,
+      source: source.label,
+      category: source.category,
+      publishedAt: entry.publishedAt,
+    }));
+}
+
+/**
+ * Busca todas as fontes em paralelo. Uma fonte que falha (rede, página fora do
+ * ar, formato que mudou) só entra em `failures`: as outras seguem, e o feed
+ * mantém o que já tinha dela.
+ */
+export async function fetchNewsSources(
+  fetcher: NewsFetcher,
+  sources: readonly NewsSource[] = NEWS_SOURCES
+): Promise<NewsFetchResult> {
+  const settled = await Promise.allSettled(
+    sources.map(async (source) => sourceCandidates(source, await fetcher(source.url)))
+  );
+  const candidates: NewsCandidate[] = [];
+  const failures: { source: string; error: string }[] = [];
+  settled.forEach((result, i) => {
+    const source = sources[i]!;
+    if (result.status === 'fulfilled') {
+      candidates.push(...result.value);
+    } else {
+      failures.push({
+        source: source.name,
+        error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+      });
+    }
+  });
+  return { candidates, failures };
+}
