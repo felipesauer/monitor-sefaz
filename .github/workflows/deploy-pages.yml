@@ -35,7 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     # Na fila, sem cancelar: um deploy de código não pode derrubar o de uma coleta.
     concurrency:
-      group: pages
+      # -v2: o grupo antigo ficou preso por execuções fantasmas (ver collect.yml).
+      group: pages-v2
       cancel-in-progress: false
     environment:
       name: github-pages
