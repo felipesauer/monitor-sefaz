@@ -1,5 +1,12 @@
 # @monitor-sefaz/contracts
 
+## 0.5.0
+
+### Minor Changes
+
+- 0c174fb: Adiciona o contrato do feed de notícias (`newsItemSchema`, `newsFileSchema`, `NEWS_MAX_ITEMS`,
+  `newsSortKey` e `compareNewsItems`), lido pela nova aba de notícias do site.
+
 ## 0.4.0
 
 ### Minor Changes
