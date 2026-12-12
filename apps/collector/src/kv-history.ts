@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { CompactHistoryStore, statusSnapshotSchema } from '@monitor-sefaz/contracts';
-import { kvRestStore, toObservations } from './kvHistory.js';
+import { CompactHistoryStore, statusSnapshotSchema, summarySchema } from '@monitor-sefaz/contracts';
+import { kvRestStore, putLatestSnapshot, toObservations } from './kvHistory.js';
 
 /**
- * Acrescenta a rodada do `status.json` recém-coletado ao histórico compacto no
- * KV do Worker. Roda no `collect.yml` logo depois da coleta.
+ * Leva a rodada recém-coletada para o KV do Worker: grava o `summary.json` e o
+ * `status.json` prontos para servir e acrescenta o snapshot ao histórico
+ * compacto. Roda no `collect.yml` logo depois da coleta.
  *
  * Sem as três variáveis (num fork, por exemplo), não faz nada e sai com 0: o
  * histórico do KV é um extra, a coleta e o Pages não dependem dele.
@@ -25,7 +26,16 @@ async function main(): Promise<void> {
   const snapshot = statusSnapshotSchema.parse(
     JSON.parse(readFileSync(join(dataDir, 'status.json'), 'utf8'))
   );
-  const store = new CompactHistoryStore(kvRestStore({ accountId, namespaceId, token }), (reason) =>
+  const summary = summarySchema.parse(
+    JSON.parse(readFileSync(join(dataDir, 'summary.json'), 'utf8'))
+  );
+  const kv = kvRestStore({ accountId, namespaceId, token });
+
+  // Primeiro o que o painel lê a cada minuto; o histórico vem depois.
+  await putLatestSnapshot(kv, summary, snapshot);
+  console.log(`KV: última rodada (${snapshot.generatedAt}) gravada para /status e /summary.`);
+
+  const store = new CompactHistoryStore(kv, (reason) =>
     console.warn(`KV: histórico gravado inválido (${reason}); recomeçando a janela.`)
   );
   const history = await store.append(toObservations(snapshot), Date.parse(snapshot.generatedAt));

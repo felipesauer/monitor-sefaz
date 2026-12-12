@@ -184,15 +184,9 @@ importers:
 
   apps/worker:
     dependencies:
-      '@monitor-sefaz/catalog':
-        specifier: workspace:*
-        version: link:../../packages/catalog
       '@monitor-sefaz/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@monitor-sefaz/core':
-        specifier: workspace:*
-        version: link:../../packages/core
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^5.20261202.1

@@ -1,4 +1,11 @@
-import type { HistoryObservation, StatusSnapshotDTO, TextStore } from '@monitor-sefaz/contracts';
+import {
+  encodeLatestSnapshot,
+  LATEST_SNAPSHOT_KEY,
+  type HistoryObservation,
+  type StatusSnapshotDTO,
+  type SummaryDTO,
+  type TextStore,
+} from '@monitor-sefaz/contracts';
 
 /**
  * Gravação do histórico compacto no KV do Worker a partir do GitHub Actions.
@@ -46,4 +53,18 @@ export function toObservations(snapshot: StatusSnapshotDTO): HistoryObservation[
     cStat: s.cStat,
     latencyMs: s.latencyMs,
   }));
+}
+
+/**
+ * Grava a última rodada (resumo + snapshot) pronta para o Worker servir
+ * `/summary` e `/status` sem coletar nem fazer parse. Antes o Worker coletava a
+ * cada requisição, ~160 ms de CPU contra os 10 ms do plano Free, e quase toda
+ * chamada era cortada. Uma escrita por rodada, além da do histórico.
+ */
+export async function putLatestSnapshot(
+  store: TextStore,
+  summary: SummaryDTO,
+  status: StatusSnapshotDTO
+): Promise<void> {
+  await store.put(LATEST_SNAPSHOT_KEY, encodeLatestSnapshot(summary, status));
 }

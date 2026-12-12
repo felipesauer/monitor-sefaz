@@ -1,91 +1,21 @@
 import {
-  AvailabilityCollector,
-  ConsensusCollector,
-  IntegraNotasCollector,
-  SvrsCollector,
-  SvrsProvider,
-  type CollectedStatus,
-  type IntegraNotasFetcher,
-  type SvrsFetcher,
-} from '@monitor-sefaz/core';
-import {
-  averageLatency,
+  COMPACT_HISTORY_KEY,
+  COMPACT_HISTORY_STEP_MS,
+  decodeLatestSnapshot,
+  emptyCompactHistory,
   expandCompactHistory,
-  fromEnvironment,
   historyPeriodSchema,
-  isUp,
+  LATEST_SNAPSHOT_KEY,
   PERIOD_MS,
+  type CompactHistoryDTO,
   type HistoryResponseDTO,
-  type ServiceStatusDTO,
-  type StatusSnapshotDTO,
-  type SummaryDTO,
 } from '@monitor-sefaz/contracts';
-import { Catalog, Environment } from '@monitor-sefaz/catalog';
-import { WorkerAvailabilityProvider } from './WorkerAvailabilityProvider.js';
-import { historyStore } from './historyStore.js';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
 
 /** Bindings declarados no wrangler.toml, mais o secret do despachante. */
 export interface Env extends DispatchEnv {
-  /** KV do histórico. Ausente em dev sem `--kv` → o Worker segue stateless. */
+  /** KV com a última rodada e o histórico. Ausente em dev sem `--kv`. */
   HISTORY?: KVNamespace;
-}
-
-/** Fetcher do IntegraNotas no runtime do Worker (fetch nativo, rota JSON). */
-const integraNotasFetcher: IntegraNotasFetcher = async (url) => {
-  const res = await fetch(url, {
-    headers: {
-      Accept: 'application/json',
-      'User-Agent':
-        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`IntegraNotas HTTP ${res.status}`);
-  }
-  return res.text();
-};
-
-/** Fetcher do SVRS no runtime do Worker (fetch nativo, página latin-1). */
-const svrsFetcher: SvrsFetcher = async (url) => {
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent':
-        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
-      Accept: 'text/html,application/xhtml+xml',
-      'Accept-Language': 'pt-BR,pt;q=0.9',
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`SVRS HTTP ${res.status}`);
-  }
-  // A página é latin-1; o Worker não tem Buffer, decodificamos via TextDecoder.
-  return new TextDecoder('latin1').decode(await res.arrayBuffer());
-};
-
-/**
- * Consenso do Worker (precedência oficial): SVRS e página oficial decidem o
- * estado; o IntegraNotas (mais completo) preenche o resto. Se o SVRS falhar no
- * runtime do Worker, o consenso (`allSettled`) o ignora sem derrubar a coleta.
- */
-function buildCollector(): ConsensusCollector {
-  return new ConsensusCollector([
-    {
-      name: 'svrs',
-      official: true,
-      collector: new SvrsCollector(new SvrsProvider(svrsFetcher)),
-    },
-    {
-      name: 'availability',
-      official: true,
-      collector: new AvailabilityCollector(new WorkerAvailabilityProvider()),
-    },
-    {
-      name: 'integranotas',
-      official: false,
-      collector: IntegraNotasCollector.create(integraNotasFetcher),
-    },
-  ]);
 }
 
 const CORS = {
@@ -94,70 +24,20 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
-/** Cache curto na borda para não martelar a SEFAZ a cada request. */
+/**
+ * Cache no navegador. O KV só muda quando a coleta do Actions grava (5 em 5
+ * min), então 1 minuto nunca serve algo mais velho que a própria cadência.
+ * Não evita a execução do Worker: na Cloudflare o Worker roda antes do cache.
+ */
 const CACHE_TTL_SECONDS = 60;
 
 /**
- * Cache do histórico. Ele só muda quando o cron roda (5 em 5 min), então
- * segurá-lo por 1 minuto na borda evita leituras repetidas do KV sem nunca
- * servir algo mais velho que a própria cadência de coleta.
+ * Responde com um corpo JSON que JÁ é texto. As rotas frequentes não fazem
+ * `JSON.parse` do conteúdo: no plano Workers Free cada requisição tem 10 ms de
+ * CPU, e o parse com validação do histórico (~260 KB) sozinho já passava disso.
  */
-const HISTORY_CACHE_TTL_SECONDS = 60;
-
-function toDTO(s: CollectedStatus, checkedAt: string): ServiceStatusDTO {
-  return {
-    id: `${s.document}:${s.uf}`,
-    document: s.document,
-    uf: s.uf,
-    authorizer: s.authorizer,
-    environment: fromEnvironment(Environment.Production),
-    state: s.state,
-    cStat: s.cStat,
-    xMotivo: null,
-    latencyMs: s.latencyMs,
-    source: s.source,
-    sourceCheckedAt: s.sourceCheckedAt,
-    error: null,
-    checkedAt,
-  };
-}
-
-function buildSummary(services: ServiceStatusDTO[], generatedAt: string): SummaryDTO {
-  const total = services.length;
-  const operational = services.filter((s) => isUp(s.state)).length;
-  const group = (keyOf: (s: ServiceStatusDTO) => string): SummaryDTO['byDocument'] => {
-    const map = new Map<string, { total: number; operational: number }>();
-    for (const s of services) {
-      const b = map.get(keyOf(s)) ?? { total: 0, operational: 0 };
-      b.total += 1;
-      if (isUp(s.state)) b.operational += 1;
-      map.set(keyOf(s), b);
-    }
-    return [...map.entries()]
-      .map(([key, b]) => ({
-        key,
-        total: b.total,
-        operational: b.operational,
-        availability: b.total === 0 ? 0 : Number(((b.operational / b.total) * 100).toFixed(1)),
-      }))
-      .sort((a, b) => a.key.localeCompare(b.key));
-  };
-  const latencies = services.filter((s) => isUp(s.state)).map((s) => s.latencyMs);
-  return {
-    environment: 'production',
-    generatedAt,
-    total,
-    operational,
-    failing: total - operational,
-    availability: total === 0 ? 0 : Number(((operational / total) * 100).toFixed(1)),
-    avgLatencyMs: averageLatency(latencies),
-    byDocument: group((s) => s.document),
-    byAuthorizer: group((s) => s.authorizer),
-  };
-}
-
-function json(body: unknown, maxAge = CACHE_TTL_SECONDS): Response {
-  return new Response(JSON.stringify(body), {
+function jsonText(body: string, maxAge = CACHE_TTL_SECONDS): Response {
+  return new Response(body, {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': `public, max-age=${maxAge}`,
@@ -173,43 +53,61 @@ function error(message: string, status: number): Response {
   });
 }
 
-/** Coleta uma rodada completa, aplicando o piso de cobertura. */
-async function collectServices(): Promise<{ generatedAt: string; services: ServiceStatusDTO[] }> {
-  const generatedAt = new Date().toISOString();
-  const collected = await buildCollector().collect();
-
-  // Mesma guarda de piso do collector: coleta parcial não vira disponibilidade
-  // inflada servida como completa.
-  if (!new Catalog().meetsCoverageFloor(collected.length, Environment.Production)) {
-    throw new Error('coleta abaixo do piso de cobertura');
-  }
-  return { generatedAt, services: collected.map((s) => toDTO(s, generatedAt)) };
+function noKv(): Response {
+  return error('KV indisponível: binding HISTORY não configurado', 501);
 }
 
-/** Rotas de histórico, servidas do KV (nunca disparam coleta). */
-async function handleHistory(pathname: string, url: URL, env: Env): Promise<Response | null> {
-  if (!pathname.includes('/history')) return null;
-  if (!env.HISTORY) {
-    return error('histórico indisponível: binding HISTORY não configurado', 501);
-  }
-  const history = await historyStore(env.HISTORY).read(Date.now());
+/**
+ * `/status` e `/summary`: a última rodada que a coleta do Actions gravou.
+ *
+ * O Worker não coleta mais: uma rodada gasta ~160 ms de CPU, e o plano Free dá
+ * 10 ms por requisição, então quase toda chamada era cortada. Sem rodada
+ * gravada ainda, responde 503 e a SPA cai no JSON estático do Pages.
+ */
+async function handleLatest(part: 'status' | 'summary', env: Env): Promise<Response> {
+  if (!env.HISTORY) return noKv();
+  const raw = await env.HISTORY.get(LATEST_SNAPSHOT_KEY, 'text');
+  const latest = raw === null ? null : decodeLatestSnapshot(raw);
+  if (!latest) return error('ainda não há rodada gravada no KV', 503);
+  return jsonText(latest[part]);
+}
 
-  // /services/:id/history?period=24h — série de um serviço, resolução da coleta.
-  const single = /\/services\/([^/]+)\/history$/.exec(pathname);
-  if (single) {
-    const period = historyPeriodSchema.catch('24h').parse(url.searchParams.get('period'));
-    const id = decodeURIComponent(single[1]!);
+/** `/history`: o blob compacto como está no KV; a SPA valida e expande. */
+async function handleHistoryBlob(env: Env): Promise<Response> {
+  if (!env.HISTORY) return noKv();
+  const raw = await env.HISTORY.get(COMPACT_HISTORY_KEY, 'text');
+  if (raw !== null) return jsonText(raw);
+  const empty = emptyCompactHistory(new Date().toISOString(), COMPACT_HISTORY_STEP_MS);
+  return jsonText(JSON.stringify(empty));
+}
+
+/**
+ * `/services/:id/history`: a série de um serviço. É a única rota que ainda faz
+ * parse do blob, porque o painel de detalhe pede a série já expandida; ela só
+ * roda quando alguém abre um serviço. Sem a validação Zod (o blob vem da nossa
+ * própria coleta), o custo cai para o do `JSON.parse`. Se o blob estiver
+ * ilegível, responde 502 e a SPA usa só o histórico estático.
+ */
+async function handleServiceHistory(id: string, url: URL, env: Env): Promise<Response> {
+  if (!env.HISTORY) return noKv();
+  const period = historyPeriodSchema.catch('24h').parse(url.searchParams.get('period'));
+  const raw = await env.HISTORY.get(COMPACT_HISTORY_KEY, 'text');
+  if (raw === null) {
+    const body: HistoryResponseDTO = { id, period, points: [] };
+    return jsonText(JSON.stringify(body));
+  }
+  try {
+    const history = JSON.parse(raw) as CompactHistoryDTO;
     const toMs = Date.parse(history.updatedAt);
     const points = expandCompactHistory(history, id, {
       fromMs: toMs - PERIOD_MS[period],
       toMs,
     });
     const body: HistoryResponseDTO = { id, period, points };
-    return json(body, HISTORY_CACHE_TTL_SECONDS);
+    return jsonText(JSON.stringify(body));
+  } catch (err) {
+    return error(err instanceof Error ? err.message : 'histórico ilegível', 502);
   }
-
-  // /history — o blob compacto inteiro; a SPA expande o que precisar.
-  return json(history, HISTORY_CACHE_TTL_SECONDS);
 }
 
 export default {
@@ -221,34 +119,24 @@ export default {
     const url = new URL(request.url);
     const { pathname } = url;
 
-    // Antes de qualquer coleta: um health check que depende da SEFAZ responder
-    // não é health check. Estas rotas são baratas e sempre respondem.
     if (pathname.endsWith('/health')) {
-      return json({ status: 'ok' });
+      return jsonText(JSON.stringify({ status: 'ok' }));
     }
-
-    try {
-      // A gravação sob demanda saiu daqui junto com a coleta agendada: quem
-      // grava o histórico agora é o GitHub Actions, e dois escritores na mesma
-      // chave do KV perderiam rodadas um do outro.
-      if (pathname.endsWith('/collect')) {
-        return error('a coleta saiu do Worker: o GitHub Actions grava o histórico', 410);
-      }
-
-      const fromHistory = await handleHistory(pathname, url, env);
-      if (fromHistory) return fromHistory;
-
-      const { generatedAt, services } = await collectServices();
-
-      if (pathname.endsWith('/summary')) {
-        return json(buildSummary(services, generatedAt));
-      }
-      const snapshot: StatusSnapshotDTO = { environment: 'production', generatedAt, services };
-      return json(snapshot);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'erro';
-      return error(message, 502);
+    // A gravação sob demanda saiu daqui junto com a coleta: quem grava o KV é
+    // o GitHub Actions.
+    if (pathname.endsWith('/collect')) {
+      return error('a coleta saiu do Worker: o GitHub Actions grava o histórico', 410);
     }
+    if (pathname.endsWith('/status')) return handleLatest('status', env);
+    if (pathname.endsWith('/summary')) return handleLatest('summary', env);
+
+    const single = /\/services\/([^/]+)\/history$/.exec(pathname);
+    if (single) return handleServiceHistory(decodeURIComponent(single[1]!), url, env);
+    if (pathname.endsWith('/history')) return handleHistoryBlob(env);
+
+    // Antes, qualquer outro caminho (raiz, favicon, robôs) caía numa coleta
+    // completa. Agora responde 404 sem custo.
+    return error('rota não encontrada', 404);
   },
 
   /**
@@ -257,8 +145,8 @@ export default {
    * No plano Workers Free cada execução agendada tem 10 ms de CPU, e uma rodada
    * de coleta gasta ~160 ms: medido em 72 h, 55% das execuções eram cortadas
    * (`exceededResources`) e o histórico ficava com buracos de horas. A coleta
-   * foi para o Actions, que grava o histórico neste KV pela API REST; aqui fica
-   * só a chamada que a dispara, com CPU desprezível.
+   * foi para o Actions, que grava a última rodada e o histórico neste KV pela
+   * API REST; aqui fica só a chamada que a dispara, com CPU desprezível.
    *
    * A promise é aguardada AQUI, e não passada para `ctx.waitUntil`: no handler
    * `scheduled` o runtime só garante vida ao Worker enquanto a promise

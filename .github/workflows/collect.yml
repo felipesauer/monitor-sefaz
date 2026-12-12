@@ -69,9 +69,10 @@ jobs:
           NOTIFY_EVENTS: ${{ vars.NOTIFY_EVENTS }}
           NOTIFY_DIGEST_HOUR: ${{ vars.NOTIFY_DIGEST_HOUR }}
 
-      - name: Gravar o histórico no KV do Worker
-        # O Worker lê esta chave para servir /history. Se falhar, o Pages ainda
-        # publica a rodada; o passo fica marcado para investigar.
+      - name: Gravar a rodada e o histórico no KV do Worker
+        # O Worker lê estas chaves para servir /status, /summary e /history. Se
+        # falhar, o Pages ainda publica a rodada e a SPA cai no estático; o passo
+        # fica marcado para investigar.
         continue-on-error: true
         run: pnpm --filter @monitor-sefaz/collector kv-history "$GITHUB_WORKSPACE/$DATA_DIR"
         env:
