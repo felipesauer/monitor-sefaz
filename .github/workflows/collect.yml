@@ -22,7 +22,9 @@ permissions:
 # Uma coleta por vez, inclusive o deploy: a seguinte parte do estado que esta
 # deixou no cache.
 concurrency:
-  group: collect
+  # -v2: duas execuções fantasmas (queued, sem jobs, que o GitHub não deixa
+  # cancelar nem apagar) prenderam o grupo antigo em 12/2026.
+  group: collect-v2
   cancel-in-progress: false
 
 env:
