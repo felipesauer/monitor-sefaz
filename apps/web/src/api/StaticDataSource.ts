@@ -1,18 +1,21 @@
 import {
   detailSnapshotSchema,
   historyFileSchema,
+  newsFileSchema,
   PERIOD_MS,
   summarySchema,
   technicalNotesFileSchema,
   type DetailSnapshotDTO,
   type HistoryPeriod,
   type HistoryResponseDTO,
+  type NewsFileDTO,
   type StatusSnapshotDTO,
   type SummaryDTO,
   type TechnicalNotesFileDTO,
 } from '@monitor-sefaz/contracts';
 import {
   EMPTY_DETAILS,
+  EMPTY_NEWS,
   fetchJson,
   parseStatusSnapshot,
   type DataSource,
@@ -82,6 +85,16 @@ export class StaticDataSource implements DataSource {
       return detailSnapshotSchema.parse(await fetchJson(`${this.base}data/details.json`));
     } catch {
       return EMPTY_DETAILS;
+    }
+  }
+
+  public async getNews(): Promise<NewsFileDTO> {
+    // Tolerante: o news.json só existe depois da primeira rodada do feed. Sem
+    // ele, a aba de notícias avisa que ainda não há publicações.
+    try {
+      return newsFileSchema.parse(await fetchJson(`${this.base}data/news.json`));
+    } catch {
+      return EMPTY_NEWS;
     }
   }
 }

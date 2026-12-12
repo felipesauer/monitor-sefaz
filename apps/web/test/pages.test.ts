@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   ALL_PAGES,
+  CONTINGENCY,
   HOME,
+  NEWS,
   pageFromId,
   pageFromPath,
   pageHref,
@@ -10,9 +12,17 @@ import {
 } from '../src/lib/pages.js';
 
 describe('páginas', () => {
-  it('são a home mais uma por UF', () => {
-    expect(ALL_PAGES).toHaveLength(28);
-    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(28);
+  it('são a home, as abas de contingência e notícias e uma por UF', () => {
+    expect(ALL_PAGES).toHaveLength(30);
+    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(30);
+  });
+
+  it('dá às abas caminhos em português', () => {
+    expect(pagePath(CONTINGENCY)).toBe('contingencia/');
+    expect(pagePath(NEWS)).toBe('noticias/');
+    expect(pageHref(NEWS)).toBe('/noticias/');
+    expect(pageFromPath('/monitor-sefaz/contingencia/', '/monitor-sefaz/')).toEqual(CONTINGENCY);
+    expect(pageFromPath('/noticias/index.html', '/')).toEqual(NEWS);
   });
 
   it('usa URLs limpas no formato /sefaz-uf/', () => {

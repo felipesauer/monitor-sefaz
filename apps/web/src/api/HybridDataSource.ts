@@ -2,6 +2,7 @@ import type {
   DetailSnapshotDTO,
   HistoryPeriod,
   HistoryResponseDTO,
+  NewsFileDTO,
   StatusSnapshotDTO,
   SummaryDTO,
   TechnicalNotesFileDTO,
@@ -103,5 +104,10 @@ export class HybridDataSource implements DataSource {
   public getDetails(): Promise<DetailSnapshotDTO> {
     // O detalhe só sai da coleta do Actions, publicado no Pages: delega à estática.
     return this.history.getDetails();
+  }
+
+  public getNews(): Promise<NewsFileDTO> {
+    // O feed de notícias também só sai do Actions: delega à estática.
+    return this.history.getNews();
   }
 }

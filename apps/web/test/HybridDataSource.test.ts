@@ -16,6 +16,7 @@ function source(overrides: Partial<DataSource> = {}): DataSource {
     getHistorySeries: vi.fn(async () => ({})),
     getTechnicalNotes: vi.fn(),
     getDetails: vi.fn(),
+    getNews: vi.fn(),
     ...overrides,
   } as DataSource;
 }
@@ -104,5 +105,15 @@ describe('HybridDataSource.getDetails', () => {
     const hybrid = new HybridDataSource(live, source({ getDetails: vi.fn(async () => details) }));
     expect(await hybrid.getDetails()).toBe(details);
     expect(live.getDetails).not.toHaveBeenCalled();
+  });
+});
+
+describe('HybridDataSource.getNews', () => {
+  it('lê o feed de notícias da fonte estática, que é onde o Actions o publica', async () => {
+    const news = { updatedAt: '2026-12-12T10:00:00.000Z', items: [] };
+    const live = source({ getNews: vi.fn() });
+    const hybrid = new HybridDataSource(live, source({ getNews: vi.fn(async () => news) }));
+    expect(await hybrid.getNews()).toBe(news);
+    expect(live.getNews).not.toHaveBeenCalled();
   });
 });

@@ -65,6 +65,12 @@ Também acompanha as **Notas Técnicas** de cada documento, exibidas no dashboar
 documento: as da NF-e/NFC-e, do NF3e e da NFCom saem do portal da NF-e; as do CT-e e do BP-e, do
 portal do CT-e; as do MDF-e e da DC-e, do portal DF-e do SVRS.
 
+A aba **Notícias** (`/noticias/`) junta, de hora em hora, as Notas Técnicas acima, os Informes
+Técnicos e os Ajustes SINIEF do portal da NF-e e as notícias da Receita Federal que falam de
+documentos fiscais (filtradas por termos como NF-e, CT-e, SPED, CBS/IBS). O feed é gerado no
+GitHub Actions pelo `collect.yml` (`pnpm --filter @monitor-sefaz/collector news`), sem repetir
+publicação que aparece em mais de uma fonte, e guarda as 150 mais recentes em `news.json`.
+
 ## Status por estado
 
 Cada UF tem uma página com o status ao vivo dos oito documentos, quem autoriza
@@ -196,6 +202,12 @@ Actions) quanto no self-host (API).
 
 ## Dashboard
 
+- **Aba Contingência** (`/contingencia/`): quem está em contingência agora e desde quando,
+  o estado de cada documento em cada UF, para qual SVC vai a NF-e de cada estado (com o estado
+  do SVC-AN e do SVC-RS) e as modalidades de contingência de cada documento, com filtro por
+  documento e por estado.
+- **Aba Notícias** (`/noticias/`): Notas Técnicas, Informes Técnicos, Ajustes SINIEF e
+  notícias da Receita, com filtro por tipo e por documento.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e os estados que dividem o
   autorizador.

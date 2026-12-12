@@ -1,0 +1,154 @@
+import { describe, it, expect } from 'vitest';
+import { DocumentType } from '@monitor-sefaz/catalog';
+import type {
+  DetailSnapshotDTO,
+  HistoryPointDTO,
+  ServiceStateValue,
+  ServiceStatusDTO,
+} from '@monitor-sefaz/contracts';
+import {
+  CONTINGENCY_MODES,
+  cellKey,
+  contingencySince,
+  nfeSvcUfs,
+  serviceMatrix,
+  servicesInContingency,
+  svcState,
+} from '../src/lib/contingency.js';
+import { DOCUMENTS } from '../src/lib/ufFacts.js';
+
+const service = (
+  document: string,
+  uf: string,
+  state: ServiceStateValue,
+  authorizer = 'SVRS'
+): ServiceStatusDTO =>
+  ({
+    id: `${document}:${uf}`,
+    document,
+    uf,
+    authorizer,
+    environment: 'production',
+    state,
+    cStat: null,
+    xMotivo: null,
+    latencyMs: 0,
+    error: null,
+    checkedAt: '2026-12-12T12:00:00.000Z',
+  }) as ServiceStatusDTO;
+
+const point = (timestamp: string, state: ServiceStateValue): HistoryPointDTO => ({
+  timestamp,
+  state,
+  cStat: null,
+  latencyMs: 0,
+});
+
+describe('servicesInContingency', () => {
+  it('fica só com quem está em contingência, na ordem dos documentos e por UF', () => {
+    const result = servicesInContingency([
+      service('CTe', 'SP', 'CONTINGENCY'),
+      service('NFe', 'SP', 'CONTINGENCY'),
+      service('NFe', 'BA', 'CONTINGENCY'),
+      service('NFe', 'MG', 'DOWN'),
+    ]);
+    expect(result.map((s) => s.id)).toEqual(['NFe:BA', 'NFe:SP', 'CTe:SP']);
+  });
+});
+
+describe('serviceMatrix', () => {
+  it('indexa cada serviço por documento e UF', () => {
+    const matrix = serviceMatrix([service('NFe', 'SP', 'OPERATIONAL')]);
+    expect(matrix.get(cellKey('NFe', 'SP'))?.state).toBe('OPERATIONAL');
+    expect(matrix.get(cellKey('NFe', 'RJ'))).toBeUndefined();
+  });
+});
+
+describe('contingencySince', () => {
+  it('devolve o início da sequência de contingência que chega até agora', () => {
+    const points = [
+      point('2026-12-12T10:00:00Z', 'CONTINGENCY'),
+      point('2026-12-12T10:05:00Z', 'OPERATIONAL'),
+      point('2026-12-12T10:15:00Z', 'CONTINGENCY'),
+      point('2026-12-12T10:10:00Z', 'CONTINGENCY'),
+    ];
+    expect(contingencySince(points)).toBe('2026-12-12T10:10:00Z');
+  });
+
+  it('é null quando a série não termina em contingência ou não existe', () => {
+    expect(contingencySince(undefined)).toBeNull();
+    expect(contingencySince([])).toBeNull();
+    expect(
+      contingencySince([
+        point('2026-12-12T10:00:00Z', 'CONTINGENCY'),
+        point('2026-12-12T10:05:00Z', 'OPERATIONAL'),
+      ])
+    ).toBeNull();
+  });
+});
+
+describe('nfeSvcUfs', () => {
+  it('reparte as 27 UFs entre o SVC-AN e o SVC-RS, como o catalog', () => {
+    const groups = nfeSvcUfs();
+    expect(groups.map((g) => g.svc)).toEqual(['SVCAN', 'SVCRS']);
+    expect(groups.flatMap((g) => g.ufs)).toHaveLength(27);
+    expect(groups.find((g) => g.svc === 'SVCRS')?.ufs).toContain('BA');
+    expect(groups.find((g) => g.svc === 'SVCAN')?.ufs).toContain('SP');
+  });
+});
+
+describe('svcState', () => {
+  const details = (
+    authorizers: Partial<DetailSnapshotDTO['authorizers'][number]>[]
+  ): DetailSnapshotDTO => ({
+    generatedAt: '2026-12-12T12:00:00.000Z',
+    authorizers: authorizers.map((a) => ({
+      document: DocumentType.NFe,
+      authorizer: 'SVCAN',
+      environment: 'production',
+      source: 'availability',
+      ufs: [],
+      operations: [],
+      ...a,
+    })),
+  });
+
+  it('dá o pior estado das operações do SVC, na fonte de maior precedência', () => {
+    const snapshot = details([
+      {
+        source: 'availability',
+        operations: [{ operation: 'Autorização4', state: 'DOWN', cStat: null }],
+      },
+      {
+        source: 'svrs',
+        operations: [
+          { operation: 'WS Autorizacao', state: 'OPERATIONAL', cStat: 107 },
+          { operation: 'WS Consulta', state: 'SLOWDOWN', cStat: 107 },
+        ],
+      },
+    ]);
+    expect(svcState(snapshot, 'SVCAN')).toBe('SLOWDOWN');
+  });
+
+  it('é null sem leitura do SVC, ou só com homologação', () => {
+    expect(svcState(undefined, 'SVCAN')).toBeNull();
+    const homolog = details([
+      {
+        environment: 'homologation',
+        operations: [{ operation: 'Autorização4', state: 'OPERATIONAL', cStat: null }],
+      },
+    ]);
+    expect(svcState(homolog, 'SVCAN')).toBeNull();
+    expect(svcState(homolog, 'SVCRS')).toBeNull();
+  });
+});
+
+describe('CONTINGENCY_MODES', () => {
+  it('cobre os oito documentos, e quem não tem modalidade explica por quê', () => {
+    for (const document of DOCUMENTS) {
+      const entry = CONTINGENCY_MODES[document];
+      expect(entry.modes.length > 0 || Boolean(entry.note), document).toBe(true);
+    }
+    expect(CONTINGENCY_MODES[DocumentType.NFCe].modes[0]?.tpEmis).toBe('9');
+  });
+});

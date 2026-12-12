@@ -4,6 +4,7 @@ import {
   type HistoryPeriod,
   type HistoryPointDTO,
   type HistoryResponseDTO,
+  type NewsFileDTO,
   type StatusSnapshotDTO,
   type SummaryDTO,
   type TechnicalNotesFileDTO,
@@ -34,12 +35,20 @@ export interface DataSource {
   getTechnicalNotes(): Promise<TechnicalNotesFileDTO>;
   /** Estado de cada operação de cada autorizador (o details.json da coleta). */
   getDetails(): Promise<DetailSnapshotDTO>;
+  /** Feed da aba de notícias (o news.json que o Actions gera). */
+  getNews(): Promise<NewsFileDTO>;
 }
 
 /** Snapshot de detalhe vazio: a seção do painel simplesmente não aparece. */
 export const EMPTY_DETAILS: DetailSnapshotDTO = {
   generatedAt: new Date(0).toISOString(),
   authorizers: [],
+};
+
+/** Feed vazio: a aba de notícias mostra o aviso de que ainda não há publicações. */
+export const EMPTY_NEWS: NewsFileDTO = {
+  updatedAt: new Date(0).toISOString(),
+  items: [],
 };
 
 export async function fetchJson(url: string): Promise<unknown> {

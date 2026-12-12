@@ -56,9 +56,11 @@ describe('prerender', () => {
     expect(html).toMatch(/<svg viewBox="0 0 620 640"[^>]*><\/svg>/);
   });
 
-  it('gera uma página por UF', () => {
+  it('gera a home, as abas e uma página por UF', () => {
     const pages = files.filter((f) => f.path.endsWith('index.html')).map((f) => f.path);
-    expect(pages).toHaveLength(28);
+    expect(pages).toHaveLength(30);
+    expect(pages).toContain('contingencia/index.html');
+    expect(pages).toContain('noticias/index.html');
     expect(pages).toContain('sefaz-sp/index.html');
     expect(pages).toContain('sefaz-to/index.html');
   });
@@ -136,10 +138,44 @@ describe('prerender', () => {
 
   it('gera o sitemap com todas as páginas e lastmod', () => {
     const sitemap = file(files, 'sitemap.xml');
-    expect(sitemap.match(/<url>/g)).toHaveLength(28);
+    expect(sitemap.match(/<url>/g)).toHaveLength(30);
+    expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/contingencia/</loc>');
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/</loc>');
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/sefaz-sp/</loc>');
-    expect(sitemap.match(new RegExp(`<lastmod>${LASTMOD}</lastmod>`, 'g'))).toHaveLength(28);
+    expect(sitemap.match(new RegExp(`<lastmod>${LASTMOD}</lastmod>`, 'g'))).toHaveLength(30);
+  });
+
+  it('entrega a aba de contingência no HTML, com a referência que não depende de JS', () => {
+    const html = file(files, 'contingencia/index.html');
+    expect(html).toContain('data-page="contingencia"');
+    expect(html).toContain(
+      '<title>SEFAZ em contingência hoje? SVC-AN, SVC-RS e EPEC por estado</title>'
+    );
+    expect(html).toContain('Contingência da SEFAZ por documento e estado');
+    expect(html).toContain('Para qual SVC vai a NF-e de cada estado');
+    expect(html).toContain('Como emitir em contingência, por documento');
+    expect(html).toContain('(tpEmis 9)');
+    expect(html).toContain('Carregando o status ao vivo…');
+    // A matriz liga cada linha à página da UF.
+    expect(new Set(html.match(/href="\/sefaz-[a-z]{2}\/"/g)).size).toBe(27);
+  });
+
+  it('entrega a aba de notícias com metadados próprios', () => {
+    const html = file(files, 'noticias/index.html');
+    expect(html).toContain('data-page="noticias"');
+    expect(html).toContain(
+      '<link rel="canonical" href="https://exemplo.com.br/monitor/noticias/" />'
+    );
+    expect(html).toContain('Notícias da SEFAZ e dos DF-e');
+    expect(html).toContain('Carregando as publicações…');
+  });
+
+  it('marca a aba atual no menu do cabeçalho', () => {
+    expect(file(files, 'index.html')).toMatch(/href="\/" aria-current="page"[^>]*>Painel</);
+    expect(file(files, 'noticias/index.html')).toMatch(
+      /href="\/noticias\/" aria-current="page"[^>]*>Notícias</
+    );
+    expect(file(files, 'sefaz-sp/index.html')).toContain('href="/contingencia/"');
   });
 
   it('gera o robots.txt com o sitemap da URL pública', () => {
@@ -155,7 +191,7 @@ describe('prerender', () => {
       verification: { google: '<meta name="google-site-verification" content="g-123" />' },
     });
     const pages = verified.filter((f) => f.path.endsWith('index.html'));
-    expect(pages).toHaveLength(28);
+    expect(pages).toHaveLength(30);
     for (const page of pages) {
       expect(page.content).toContain('<meta name="google-site-verification" content="g-123" />');
     }

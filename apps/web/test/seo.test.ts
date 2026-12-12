@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { ALL_UFS } from '@monitor-sefaz/catalog';
 import {
   DEFAULT_SITE_URL,
+  contingencyMeta,
   homeMeta,
+  newsMeta,
   renderHead,
   resolveSiteUrl,
   ufMeta,
@@ -50,6 +52,24 @@ describe('ufMeta', () => {
         { position: 2, name: 'SEFAZ-RS', item: 'https://exemplo.com.br/sefaz-rs/' },
       ],
     });
+  });
+});
+
+describe('metadados das abas', () => {
+  const siteUrl = 'https://exemplo.com.br/';
+  const lastmod = '2026-12-12T10:00:00-03:00';
+
+  it('dá URL, título e descrição próprios a cada aba, no tamanho que o Google exibe', () => {
+    const tabs = [contingencyMeta(siteUrl, lastmod), newsMeta(siteUrl, lastmod)];
+    expect(tabs.map((m) => m.url)).toEqual([
+      'https://exemplo.com.br/contingencia/',
+      'https://exemplo.com.br/noticias/',
+    ]);
+    for (const meta of tabs) {
+      expect(meta.title.length, meta.title).toBeLessThanOrEqual(60);
+      expect(meta.description.length, meta.description).toBeLessThanOrEqual(160);
+      expect(JSON.stringify(meta.jsonLd)).toContain('"@type":"BreadcrumbList"');
+    }
   });
 });
 

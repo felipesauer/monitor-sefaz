@@ -71,6 +71,13 @@ describe('hidratação do HTML pré-renderizado', () => {
     expect(errors).toEqual([]);
   });
 
+  it('hidrata as abas de contingência e de notícias sem divergência de markup', async () => {
+    for (const page of [{ kind: 'contingency' }, { kind: 'news' }] as const) {
+      const { errors } = await hydrate(page);
+      expect(errors).toEqual([]);
+    }
+  });
+
   it('desenha o mapa assim que hidrata', async () => {
     const { container } = await hydrate();
     expect(container.querySelectorAll('svg[viewBox="0 0 620 640"] path').length).toBe(27);
