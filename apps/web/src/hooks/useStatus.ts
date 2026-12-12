@@ -52,6 +52,16 @@ export function useTechnicalNotes() {
   });
 }
 
+/** Feed da aba de notícias. Muda no máximo de hora em hora → polling lento. */
+export function useNews() {
+  return useQuery({
+    queryKey: ['news'],
+    queryFn: () => dataSource.getNews(),
+    refetchInterval: POLL_INTERVAL_MS * 5,
+    staleTime: POLL_INTERVAL_MS,
+  });
+}
+
 /** Estado por operação de cada autorizador. Muda a cada coleta (5 min). */
 export function useDetails() {
   return useQuery({

@@ -134,6 +134,7 @@ export function DashboardPage() {
   return (
     <div style={{ minHeight: '100vh' }}>
       <Header
+        currentTab="home"
         onToggleTheme={toggle}
         generatedAt={status.data?.generatedAt}
         refreshLabel={paused ? 'Atualização pausada' : 'Atualização automática'}

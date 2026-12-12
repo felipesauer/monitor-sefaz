@@ -114,8 +114,81 @@ export function ufMeta(uf: UF, siteUrl: string, lastmod: string): PageMeta {
   };
 }
 
+/** Página de uma aba fixa (contingência, notícias): WebPage com trilha. */
+function tabMeta(
+  page: Page,
+  siteUrl: string,
+  lastmod: string,
+  text: { title: string; description: string; ogTitle: string; crumb: string }
+): PageMeta {
+  const url = `${siteUrl}${pagePath(page)}`;
+  return {
+    title: text.title,
+    description: text.description,
+    url,
+    ogTitle: text.ogTitle,
+    ogDescription: text.description,
+    twitterDescription: text.description,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebPage',
+          '@id': `${url}#webpage`,
+          url,
+          name: text.title,
+          description: text.description,
+          inLanguage: 'pt-BR',
+          dateModified: lastmod,
+          isPartOf: { '@type': 'WebSite', name: 'Monitor SEFAZ', url: siteUrl },
+          breadcrumb: { '@id': `${url}#breadcrumb` },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          '@id': `${url}#breadcrumb`,
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Monitor SEFAZ', item: siteUrl },
+            { '@type': 'ListItem', position: 2, name: text.crumb, item: url },
+          ],
+        },
+      ],
+    },
+  };
+}
+
+/** Aba de contingência: mira "sefaz em contingência", "svc-an ativo", "epec". */
+export function contingencyMeta(siteUrl: string, lastmod: string): PageMeta {
+  return tabMeta({ kind: 'contingency' }, siteUrl, lastmod, {
+    title: 'SEFAZ em contingência hoje? SVC-AN, SVC-RS e EPEC por estado',
+    description:
+      'Quais serviços da SEFAZ estão em contingência agora, por documento e estado, para qual SVC vai a NF-e de cada UF e como emitir cada documento em contingência.',
+    ogTitle: 'Contingência da SEFAZ por documento e estado — Monitor SEFAZ',
+    crumb: 'Contingência',
+  });
+}
+
+/** Aba de notícias: o feed de NTs, informes e legislação. */
+export function newsMeta(siteUrl: string, lastmod: string): PageMeta {
+  return tabMeta({ kind: 'news' }, siteUrl, lastmod, {
+    title: 'Notícias da SEFAZ: Notas Técnicas, Informes e Ajustes SINIEF',
+    description:
+      'Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita sobre NF-e, NFC-e, CT-e, MDF-e e outros DF-e, atualizadas de hora em hora.',
+    ogTitle: 'Notícias da SEFAZ e dos DF-e — Monitor SEFAZ',
+    crumb: 'Notícias',
+  });
+}
+
 export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta {
-  return page.kind === 'home' ? homeMeta(siteUrl) : ufMeta(page.uf, siteUrl, lastmod);
+  switch (page.kind) {
+    case 'home':
+      return homeMeta(siteUrl);
+    case 'contingency':
+      return contingencyMeta(siteUrl, lastmod);
+    case 'news':
+      return newsMeta(siteUrl, lastmod);
+    default:
+      return ufMeta(page.uf, siteUrl, lastmod);
+  }
 }
 
 function escapeHtml(value: string): string {

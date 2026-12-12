@@ -1,12 +1,23 @@
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 
-/** As páginas do site: o painel com todas as UFs e uma página por UF. */
-export type Page = { kind: 'home' } | { kind: 'uf'; uf: UF };
+/**
+ * As páginas do site: o painel com todas as UFs, a aba de contingência, a aba
+ * de notícias e uma página por UF.
+ */
+export type Page =
+  { kind: 'home' } | { kind: 'contingency' } | { kind: 'news' } | { kind: 'uf'; uf: UF };
 
 export const HOME: Page = { kind: 'home' };
+export const CONTINGENCY: Page = { kind: 'contingency' };
+export const NEWS: Page = { kind: 'news' };
+
+/** Slug das abas fixas: é ao mesmo tempo o caminho e o `data-page`. */
+const TAB_SLUG = { contingency: 'contingencia', news: 'noticias' } as const;
 
 export const ALL_PAGES: readonly Page[] = [
   HOME,
+  CONTINGENCY,
+  NEWS,
   ...ALL_UFS.map((uf): Page => ({ kind: 'uf', uf })),
 ];
 
@@ -20,9 +31,16 @@ export function ufSlug(uf: UF): string {
   return `sefaz-${uf.toLowerCase()}`;
 }
 
-/** Caminho da página a partir da raiz do site: "" ou "sefaz-sp/". */
+/** Caminho da página a partir da raiz do site: "", "contingencia/" ou "sefaz-sp/". */
 export function pagePath(page: Page): string {
-  return page.kind === 'home' ? '' : `${ufSlug(page.uf)}/`;
+  switch (page.kind) {
+    case 'home':
+      return '';
+    case 'uf':
+      return `${ufSlug(page.uf)}/`;
+    default:
+      return `${TAB_SLUG[page.kind]}/`;
+  }
 }
 
 /** Link interno, já com o base path do build ("/monitor-sefaz/sefaz-sp/"). */
@@ -35,7 +53,20 @@ export function pageHref(page: Page): string {
  * cliente hidratar exatamente a página que o servidor renderizou.
  */
 export function pageId(page: Page): string {
-  return page.kind === 'home' ? 'home' : ufSlug(page.uf);
+  switch (page.kind) {
+    case 'home':
+      return 'home';
+    case 'uf':
+      return ufSlug(page.uf);
+    default:
+      return TAB_SLUG[page.kind];
+  }
+}
+
+function tabFromSlug(slug: string): Page | null {
+  if (slug === TAB_SLUG.contingency) return CONTINGENCY;
+  if (slug === TAB_SLUG.news) return NEWS;
+  return null;
 }
 
 function ufFromSlug(slug: string): UF | null {
@@ -45,6 +76,8 @@ function ufFromSlug(slug: string): UF | null {
 
 export function pageFromId(id: string): Page | null {
   if (id === 'home') return HOME;
+  const tab = tabFromSlug(id);
+  if (tab) return tab;
   const uf = ufFromSlug(id);
   return uf ? { kind: 'uf', uf } : null;
 }
@@ -52,6 +85,9 @@ export function pageFromId(id: string): Page | null {
 /** Página a partir do caminho da URL — para o `vite dev`, que não pré-renderiza. */
 export function pageFromPath(pathname: string, base: string): Page {
   const rest = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.slice(1);
-  const uf = ufFromSlug(rest.replace(/\/(index\.html)?$/, ''));
+  const slug = rest.replace(/\/(index\.html)?$/, '');
+  const tab = tabFromSlug(slug);
+  if (tab) return tab;
+  const uf = ufFromSlug(slug);
   return uf ? { kind: 'uf', uf } : HOME;
 }

@@ -1,5 +1,6 @@
 import { Activity, Moon, Pause, Play, RefreshCw, Sun } from 'lucide-react';
 import { GitHubStarButton } from './GitHubStarButton.js';
+import { SiteNav, type SiteTab } from './SiteNav.js';
 
 /** Modos de layout do painel (espelha o monitorsefaz). */
 interface HeaderProps {
@@ -15,6 +16,8 @@ interface HeaderProps {
    * o assunto da página.
    */
   homeHref?: string;
+  /** Aba do site em que a página está (nenhuma nas páginas por UF). */
+  currentTab?: SiteTab;
 }
 
 /** Cabeçalho: marca, modos de layout, atualização e controles. */
@@ -26,6 +29,7 @@ export function Header({
   onTogglePause,
   onRefresh,
   homeHref,
+  currentTab,
 }: HeaderProps) {
   const Title = homeHref ? 'p' : 'h1';
   const brand = (
@@ -113,6 +117,7 @@ export function Header({
           </button>
         </div>
       </div>
+      <SiteNav current={currentTab} />
     </header>
   );
 }

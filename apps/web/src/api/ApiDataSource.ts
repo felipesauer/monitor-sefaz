@@ -8,12 +8,14 @@ import {
   type DetailSnapshotDTO,
   type HistoryPeriod,
   type HistoryResponseDTO,
+  type NewsFileDTO,
   type StatusSnapshotDTO,
   type SummaryDTO,
   type TechnicalNotesFileDTO,
 } from '@monitor-sefaz/contracts';
 import {
   EMPTY_DETAILS,
+  EMPTY_NEWS,
   fetchJson,
   type DataSource,
   type HistorySeries,
@@ -81,5 +83,10 @@ export class ApiDataSource implements DataSource {
    */
   public async getDetails(): Promise<DetailSnapshotDTO> {
     return EMPTY_DETAILS;
+  }
+
+  /** O feed de notícias também só sai do Actions (news.json no Pages). */
+  public async getNews(): Promise<NewsFileDTO> {
+    return EMPTY_NEWS;
   }
 }

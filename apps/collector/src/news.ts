@@ -1,0 +1,176 @@
+import {
+  compareNewsItems,
+  NEWS_MAX_ITEMS,
+  type NewsCategory,
+  type NewsFileDTO,
+  type NewsItemDTO,
+  type TechnicalNoteDTO,
+} from '@monitor-sefaz/contracts';
+import { DocumentType } from '@monitor-sefaz/catalog';
+import { publishedAtFromTitle } from '@monitor-sefaz/core';
+
+/** Uma publicação lida de uma fonte, antes de entrar no feed. */
+export interface NewsCandidate {
+  readonly title: string;
+  readonly link: string | null;
+  readonly source: string;
+  readonly category: NewsCategory;
+  readonly publishedAt: string | null;
+  /** Documentos que a fonte já sabe (a NT da lista do CT-e é do CT-e). */
+  readonly documents?: readonly DocumentType[];
+}
+
+/** Siglas de cada documento como aparecem nos títulos. */
+const DOCUMENT_PATTERNS: readonly [DocumentType, RegExp][] = [
+  [DocumentType.NFe, /\bNF-?e\b/i],
+  [DocumentType.NFCe, /\bNFC-?e\b/i],
+  [DocumentType.CTe, /\bCT-?e\b/i],
+  [DocumentType.MDFe, /\bMDF-?e\b/i],
+  [DocumentType.DCe, /\bDC-?e\b/i],
+  [DocumentType.BPe, /\bBP-?e\b/i],
+  [DocumentType.NFCom, /\bNFCom\b/i],
+  [DocumentType.NF3e, /\bNF3-?e\b/i],
+];
+
+/** Documentos citados no texto, na ordem em que o site os apresenta. */
+export function detectDocuments(text: string): DocumentType[] {
+  return DOCUMENT_PATTERNS.filter(([, pattern]) => pattern.test(text)).map(([doc]) => doc);
+}
+
+/**
+ * Se um texto de uma fonte generalista (as notícias da Receita) trata de
+ * documento fiscal eletrônico. Termos do assunto, e não só as siglas: a reforma
+ * tributária muda os leiautes de todos os DF-e.
+ */
+const DFE_TERMS =
+  /\b(?:NF-?e|NFC-?e|CT-?e|MDF-?e|BP-?e|DC-?e|NF3-?e|NFCom|DF-?e|nota fiscal|notas fiscais|documentos? fisca(?:l|is)|SEFAZ|ENCAT|CONFAZ|SINIEF|SPED|EFD|CBS|IBS|reforma tributária|split payment|CNPJ alfanumérico)\b/i;
+
+export function isAboutDfe(text: string): boolean {
+  return DFE_TERMS.test(text);
+}
+
+/**
+ * Link sem o que muda de uma visita para outra: o `AspxAutoDetectCookieSupport`
+ * que os portais da Receita penduram na URL, e a barra final.
+ */
+export function normalizeLink(link: string): string {
+  try {
+    const url = new URL(link);
+    url.searchParams.delete('AspxAutoDetectCookieSupport');
+    url.hash = '';
+    url.hostname = url.hostname.toLowerCase();
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return link.trim();
+  }
+}
+
+/** Título para comparar: sem acento, caixa e espaços repetidos. */
+function normalizeTitle(title: string): string {
+  return title.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/** Chave estável de uma publicação: o link normalizado, ou a fonte com o título. */
+export function newsId(item: Pick<NewsCandidate, 'link' | 'source' | 'title'>): string {
+  return item.link ? normalizeLink(item.link) : `${item.source}|${normalizeTitle(item.title)}`;
+}
+
+/** Nome da fonte de uma NT, pelo portal onde ela está publicada. */
+function technicalNoteSource(link: string | null): string {
+  const host = link ? /^https?:\/\/([^/]+)/i.exec(link)?.[1]?.toLowerCase() : undefined;
+  if (host?.endsWith('cte.fazenda.gov.br')) return 'Portal do CT-e';
+  if (host?.endsWith('svrs.rs.gov.br')) return 'Portal DF-e do SVRS';
+  return 'Portal da NF-e';
+}
+
+/**
+ * As Notas Técnicas que a coleta de status já mantém (`technical-notes.json`)
+ * entram no feed sem nova busca: são a publicação mais importante do mundo
+ * SEFAZ e já vêm deduplicadas. As notas gravadas antes da data de publicação
+ * existir levam a data do próprio título ("Publicada em 27/10/2026").
+ */
+export function technicalNotesToNews(notes: readonly TechnicalNoteDTO[]): NewsCandidate[] {
+  return notes.map((note) => {
+    const document = note.document ?? DocumentType.NFe;
+    return {
+      title: note.title,
+      link: note.link,
+      source: technicalNoteSource(note.link),
+      category: 'technical-note' as const,
+      publishedAt: note.publishedAt ?? publishedAtFromTitle(note.title),
+      documents: [document],
+    };
+  });
+}
+
+/** Une as listas de documentos sem repetir, na ordem do site. */
+function mergeDocuments(...lists: readonly (readonly DocumentType[])[]): DocumentType[] {
+  const all = new Set(lists.flat());
+  return DOCUMENT_PATTERNS.map(([doc]) => doc).filter((doc) => all.has(doc));
+}
+
+/**
+ * Junta o feed conhecido com as publicações desta coleta e devolve o arquivo
+ * novo. Função pura.
+ *
+ * - Dedup pelo link normalizado e, entre fontes, pelo título: a mesma
+ *   publicação não aparece duas vezes.
+ * - Quem já estava no feed guarda o `firstSeenAt`; a data de publicação é
+ *   preenchida se a fonte passou a informá-la.
+ * - O feed sai ordenado da publicação mais recente para a mais antiga e
+ *   limitado a `maxItems`: as mais antigas saem primeiro.
+ */
+export function reconcileNews(
+  known: NewsFileDTO,
+  candidates: readonly NewsCandidate[],
+  now: string,
+  maxItems = NEWS_MAX_ITEMS
+): NewsFileDTO {
+  const byId = new Map<string, NewsItemDTO>(known.items.map((item) => [item.id, item]));
+  const titles = new Set(known.items.map((item) => normalizeTitle(item.title)));
+
+  for (const candidate of candidates) {
+    const id = newsId(candidate);
+    const documents = mergeDocuments(candidate.documents ?? [], detectDocuments(candidate.title));
+    const existing = byId.get(id);
+    if (existing) {
+      byId.set(id, {
+        ...existing,
+        publishedAt: existing.publishedAt ?? candidate.publishedAt,
+        documents: mergeDocuments(existing.documents, documents),
+      });
+      continue;
+    }
+    const title = normalizeTitle(candidate.title);
+    if (titles.has(title)) continue;
+    titles.add(title);
+    byId.set(id, {
+      id,
+      title: candidate.title,
+      link: candidate.link,
+      source: candidate.source,
+      category: candidate.category,
+      documents,
+      publishedAt: candidate.publishedAt,
+      firstSeenAt: now,
+    });
+  }
+
+  const items = [...byId.values()].sort(compareNewsItems).slice(0, maxItems);
+  return { updatedAt: now, items };
+}
+
+/** Intervalo padrão entre duas atualizações do feed. */
+export const DEFAULT_NEWS_REFRESH_MS = 60 * 60 * 1000;
+
+/**
+ * Se o feed está velho o bastante para buscar as fontes de novo. A coleta roda
+ * a cada 5 minutos, e as fontes publicam algumas vezes por semana: buscar a
+ * cada rodada só pesaria nos portais. Um `updatedAt` ilegível ou no futuro
+ * conta como velho, para o feed nunca ficar preso.
+ */
+export function shouldRefreshNews(updatedAt: string, now: number, refreshMs: number): boolean {
+  const last = Date.parse(updatedAt);
+  if (!Number.isFinite(last) || last > now) return true;
+  return now - last >= refreshMs;
+}
