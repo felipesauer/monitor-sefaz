@@ -6,7 +6,8 @@ compatibility_flags = ["nodejs_compat"]
 # Deploy: `pnpm --filter @monitor-sefaz/worker exec wrangler deploy`
 #   (use `exec wrangler deploy`, não `pnpm deploy` — o pnpm tem um comando
 #    nativo `deploy` que intercepta o script). Requer `wrangler login`.
-# A SPA aponta para a URL pública deste worker via VITE_API_BASE_URL.
+# A SPA aponta para a URL pública deste worker via VITE_API_BASE_URL. O worker
+# não coleta: serve o que o collect.yml grava no KV (10 ms de CPU no Free).
 
 # Despachante: a cada 5 min o cron só pede ao GitHub uma execução do
 # collect.yml (o agendador do Actions é best-effort e entregava uma coleta a
@@ -21,8 +22,9 @@ crons = ["*/5 * * * *"]
 [vars]
 GITHUB_REPOSITORY = "felipesauer/monitor-sefaz"
 
-# Histórico compacto, numa única chave (CompactHistoryStore, em contracts). O
-# Worker só o lê; quem grava é o collect.yml, pela API REST: 288 escritas/dia
+# Última rodada (`latest:v1`, resumo + snapshot) e histórico compacto
+# (`history:v1`, CompactHistoryStore), em contracts. O Worker só os lê; quem
+# grava é o collect.yml, pela API REST: duas escritas por coleta, ~580/dia
 # contra o limite de 1.000/dia do free tier.
 #
 # Este id aponta para o namespace da conta que hospeda o deploy oficial. Num

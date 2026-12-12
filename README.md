@@ -231,16 +231,15 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/incidents`            | Incidentes derivados da série                                                                   |
 | GET    | `/stream`               | **SSE** — deltas de mudança de estado em tempo real                                             |
 
-O Cloudflare Worker expõe um subconjunto ao vivo (`/summary`, `/health`, o
-snapshot completo e o histórico acumulado em `/history` e
-`/services/:id/history`). A antiga rota `/collect` responde 410: a gravação do
-histórico saiu do Worker.
+O Cloudflare Worker expõe um subconjunto (`/status`, `/summary`, `/health` e o
+histórico acumulado em `/history` e `/services/:id/history`). Ele não coleta:
+serve a última rodada e o histórico que a coleta do Actions grava no Workers KV.
+Outros caminhos respondem 404, e a antiga rota `/collect` responde 410.
 
 ## Cadência da coleta
 
-O status exibido é sempre **ao vivo** — cada carregamento consulta as fontes na
-hora. O que precisa ser acumulado é o **histórico**. Ele é coletado no GitHub
-Actions a cada 5 minutos e guardado em dois lugares:
+O status exibido é o da **última rodada**, coletada no GitHub Actions a cada 5
+minutos. A mesma rodada alimenta o **histórico**, guardado em dois lugares:
 
 | Onde                            | Retenção                  | Papel                              |
 | ------------------------------- | ------------------------- | ---------------------------------- |
@@ -249,9 +248,12 @@ Actions a cada 5 minutos e guardado em dois lugares:
 
 Quem marca o ritmo é o Cron Trigger do Worker: a cada 5 minutos ele só dispara o
 `collect.yml` pela API do GitHub. A coleta em si não roda no Worker, porque no
-plano Workers Free cada execução agendada tem 10 ms de CPU e uma rodada gasta
-~160 ms; medido em 72h, 55% das execuções eram cortadas e o histórico ficava com
-buracos de horas. O cron do próprio Actions (`collect-schedule.yml`, de hora em
+plano Workers Free cada execução, agendada ou não, tem 10 ms de CPU e uma rodada
+gasta ~160 ms; medido em 72h, 55% das execuções agendadas eram cortadas e o
+histórico ficava com buracos de horas. Pelo mesmo motivo o Worker também não
+coleta ao responder `/status` e `/summary`: a coleta grava a última rodada no KV
+(`latest:v1`, resumo e snapshot num valor só) e o Worker a devolve como texto,
+sem parse. O cron do próprio Actions (`collect-schedule.yml`, de hora em
 hora, que na prática entrega uma execução a cada ~5h) fica como rede de
 segurança.
 
@@ -260,9 +262,10 @@ estado para a seguinte pelo cache do Actions.
 
 O histórico do KV é guardado num **formato compacto** (`packages/contracts`):
 o estado vira _run-length_ (segmento novo só quando muda) e a latência é agregada
-por hora. Isso mantém 72h × 216 serviços em ~260 KB numa única chave de KV — 288
-escritas/dia, dentro do free tier — em vez dos megabytes que um ponto por
-checagem exigiria. A SPA expande de volta para pontos, na resolução que cada
+por hora. Isso mantém 72h × 216 serviços em ~260 KB numa única chave de KV, em
+vez dos megabytes que um ponto por checagem exigiria. Com a chave da última
+rodada, são duas escritas por coleta: ~580 por dia na cadência de 5 minutos,
+dentro do limite de 1.000/dia do free tier. A SPA expande de volta para pontos, na resolução que cada
 componente precisa.
 
 ## Uso
@@ -288,8 +291,9 @@ apenas os lê. Não requer infraestrutura. O build pré-renderiza a home e as 27
 páginas por UF: o conteúdo chega no HTML, pronto para buscadores, e o status ao
 vivo vem depois, por fetch.
 
-**Cloudflare Worker.** O Worker serve o status ao vivo com CORS e o histórico do
-Workers KV, e seu Cron Trigger dispara a coleta do Actions a cada 5 minutos. O
+**Cloudflare Worker.** O Worker serve com CORS a última rodada e o histórico que
+a coleta grava no Workers KV, e seu Cron Trigger dispara a coleta do Actions a
+cada 5 minutos. O
 despacho usa um token fine-grained do GitHub (só este repositório, Actions: read
 and write), guardado como secret:
 
@@ -307,8 +311,8 @@ aponta para a conta do deploy oficial. Num fork, crie o seu e substitua:
 
     pnpm --filter @monitor-sefaz/worker exec wrangler kv namespace create HISTORY
 
-Sem o binding `HISTORY` o Worker continua funcionando, apenas sem acumular
-histórico: `/history` responde 501 e a SPA cai no JSON estático.
+Sem o binding `HISTORY` o Worker não tem o que servir: `/status`, `/summary` e
+`/history` respondem 501 e a SPA cai no JSON estático.
 
 **Self-host.** API Fastify com Redis, scheduler e SSE, servindo o dashboard. É o
 único modo com histórico persistido, tempo real e suporte ao modo SOAP+A1.
@@ -354,12 +358,13 @@ Monorepo TypeScript (strict) gerenciado com pnpm e Turborepo.
     packages/contracts   schemas Zod e DTOs compartilhados
     packages/notifier    detecção de transições e canais de notificação
     apps/collector       CLI que gera os JSONs publicados no Pages (GitHub Actions)
-    apps/worker          Cloudflare Worker: status ao vivo, histórico do KV e despacho da coleta
+    apps/worker          Cloudflare Worker: última rodada e histórico do KV, e despacho da coleta
     apps/api             API Fastify self-host: scheduler, REST, SSE e Redis
     apps/web             dashboard React + Vite
 
-Os três caminhos (collector, worker e API) usam o **mesmo** motor de consenso e o
-**mesmo** piso de cobertura, para os números baterem entre as pontas.
+Os dois caminhos que coletam (collector e API) usam o **mesmo** motor de consenso e
+o **mesmo** piso de cobertura, para os números baterem entre as pontas; o Worker
+serve o que o collector gravou.
 
 ### Pacotes no npm
 

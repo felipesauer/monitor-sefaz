@@ -1,7 +1,7 @@
 name: Deploy Worker (Cloudflare)
 
-# Faz deploy do Cloudflare Worker (proxy de scraping ao vivo com CORS) quando o
-# código do worker ou de seus pacotes muda. Requer o secret CLOUDFLARE_API_TOKEN.
+# Faz deploy do Cloudflare Worker (serve com CORS a última rodada e o histórico
+# que a coleta grava no KV) quando o código do worker ou de seus pacotes muda. Requer o secret CLOUDFLARE_API_TOKEN.
 on:
   push:
     branches: [main]
