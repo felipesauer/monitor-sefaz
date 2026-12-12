@@ -1,5 +1,11 @@
 # @monitor-sefaz/contracts
 
+## 0.4.0
+
+### Minor Changes
+
+- 056de23: Adiciona `LATEST_SNAPSHOT_KEY`, `encodeLatestSnapshot` e `decodeLatestSnapshot`: guardam o resumo e o snapshot da última rodada num único valor de KV, que quem serve separa sem `JSON.parse`.
+
 ## 0.3.0
 
 ### Minor Changes
