@@ -1,10 +1,12 @@
 import {
   COMPACT_HISTORY_KEY,
   COMPACT_HISTORY_STEP_MS,
+  decodeKvRound,
   decodeLatestSnapshot,
   emptyCompactHistory,
   expandCompactHistory,
   historyPeriodSchema,
+  KV_ROUND_KEY,
   LATEST_SNAPSHOT_KEY,
   PERIOD_MS,
   type CompactHistoryDTO,
@@ -14,7 +16,7 @@ import { dispatchCollect, type DispatchEnv } from './dispatch.js';
 
 /** Bindings declarados no wrangler.toml, mais o secret do despachante. */
 export interface Env extends DispatchEnv {
-  /** KV com a última rodada e o histórico. Ausente em dev sem `--kv`. */
+  /** KV com a rodada e o histórico. Ausente em dev sem `--kv`. */
   HISTORY?: KVNamespace;
 }
 
@@ -58,24 +60,43 @@ function noKv(): Response {
 }
 
 /**
+ * Uma parte da rodada que a coleta do Actions gravou (`KV_ROUND_KEY`): uma
+ * leitura do KV, separada com `indexOf`, sem parse.
+ *
+ * Enquanto a coleta ainda não gravou a chave nova (logo depois do deploy), cai
+ * nas chaves antigas, `latest:v1` e `history:v1`.
+ */
+async function readPart(
+  kv: KVNamespace,
+  part: 'status' | 'summary' | 'history'
+): Promise<string | null> {
+  const raw = await kv.get(KV_ROUND_KEY, 'text');
+  const round = raw === null ? null : decodeKvRound(raw);
+  if (round) return round[part];
+  if (part === 'history') return kv.get(COMPACT_HISTORY_KEY, 'text');
+  const legacy = await kv.get(LATEST_SNAPSHOT_KEY, 'text');
+  const latest = legacy === null ? null : decodeLatestSnapshot(legacy);
+  return latest ? latest[part] : null;
+}
+
+/**
  * `/status` e `/summary`: a última rodada que a coleta do Actions gravou.
  *
- * O Worker não coleta mais: uma rodada gasta ~160 ms de CPU, e o plano Free dá
- * 10 ms por requisição, então quase toda chamada era cortada. Sem rodada
- * gravada ainda, responde 503 e a SPA cai no JSON estático do Pages.
+ * O Worker não coleta: uma rodada gasta ~160 ms de CPU, e o plano Free dá
+ * 10 ms por requisição. Sem rodada gravada ainda, responde 503 e a SPA cai no
+ * JSON estático do Pages.
  */
 async function handleLatest(part: 'status' | 'summary', env: Env): Promise<Response> {
   if (!env.HISTORY) return noKv();
-  const raw = await env.HISTORY.get(LATEST_SNAPSHOT_KEY, 'text');
-  const latest = raw === null ? null : decodeLatestSnapshot(raw);
-  if (!latest) return error('ainda não há rodada gravada no KV', 503);
-  return jsonText(latest[part]);
+  const body = await readPart(env.HISTORY, part);
+  if (body === null) return error('ainda não há rodada gravada no KV', 503);
+  return jsonText(body);
 }
 
 /** `/history`: o blob compacto como está no KV; a SPA valida e expande. */
 async function handleHistoryBlob(env: Env): Promise<Response> {
   if (!env.HISTORY) return noKv();
-  const raw = await env.HISTORY.get(COMPACT_HISTORY_KEY, 'text');
+  const raw = await readPart(env.HISTORY, 'history');
   if (raw !== null) return jsonText(raw);
   const empty = emptyCompactHistory(new Date().toISOString(), COMPACT_HISTORY_STEP_MS);
   return jsonText(JSON.stringify(empty));
@@ -91,7 +112,7 @@ async function handleHistoryBlob(env: Env): Promise<Response> {
 async function handleServiceHistory(id: string, url: URL, env: Env): Promise<Response> {
   if (!env.HISTORY) return noKv();
   const period = historyPeriodSchema.catch('24h').parse(url.searchParams.get('period'));
-  const raw = await env.HISTORY.get(COMPACT_HISTORY_KEY, 'text');
+  const raw = await readPart(env.HISTORY, 'history');
   if (raw === null) {
     const body: HistoryResponseDTO = { id, period, points: [] };
     return jsonText(JSON.stringify(body));

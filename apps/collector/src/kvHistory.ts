@@ -1,6 +1,10 @@
 import {
-  encodeLatestSnapshot,
-  LATEST_SNAPSHOT_KEY,
+  COMPACT_HISTORY_KEY,
+  CompactHistoryStore,
+  decodeKvRound,
+  encodeKvRound,
+  KV_ROUND_KEY,
+  type CompactHistoryDTO,
   type HistoryObservation,
   type StatusSnapshotDTO,
   type SummaryDTO,
@@ -56,15 +60,42 @@ export function toObservations(snapshot: StatusSnapshotDTO): HistoryObservation[
 }
 
 /**
- * Grava a última rodada (resumo + snapshot) pronta para o Worker servir
- * `/summary` e `/status` sem coletar nem fazer parse. Antes o Worker coletava a
- * cada requisição, ~160 ms de CPU contra os 10 ms do plano Free, e quase toda
- * chamada era cortada. Uma escrita por rodada, além da do histórico.
+ * Grava a rodada inteira (resumo, snapshot e histórico) numa única chave,
+ * `KV_ROUND_KEY`: uma leitura e uma escrita por coleta.
+ *
+ * Antes eram duas chaves e duas escritas por coleta, ~580 das 1.000 escritas/dia
+ * do free tier. O histórico anterior vem da própria rodada gravada; enquanto ela
+ * não existe (a primeira coleta depois da troca), vem da chave antiga
+ * `COMPACT_HISTORY_KEY`, para não perder a janela de 72 h.
  */
-export async function putLatestSnapshot(
-  store: TextStore,
+export async function putRound(
+  kv: TextStore,
   summary: SummaryDTO,
-  status: StatusSnapshotDTO
-): Promise<void> {
-  await store.put(LATEST_SNAPSHOT_KEY, encodeLatestSnapshot(summary, status));
+  status: StatusSnapshotDTO,
+  onInvalid?: (reason: string) => void
+): Promise<CompactHistoryDTO> {
+  let historyJson: string | null = null;
+  // O CompactHistoryStore lê e grava "a chave do histórico". Aqui a leitura sai
+  // da rodada gravada e a gravação fica em memória, para ir junto na rodada.
+  const view: TextStore = {
+    async get(key) {
+      if (key !== COMPACT_HISTORY_KEY) return kv.get(key);
+      const raw = await kv.get(KV_ROUND_KEY);
+      const round = raw === null ? null : decodeKvRound(raw);
+      return round ? round.history : kv.get(COMPACT_HISTORY_KEY);
+    },
+    async put(key, value) {
+      if (key !== COMPACT_HISTORY_KEY) return kv.put(key, value);
+      historyJson = value;
+    },
+  };
+  const history = await new CompactHistoryStore(view, onInvalid).append(
+    toObservations(status),
+    Date.parse(status.generatedAt)
+  );
+  await kv.put(
+    KV_ROUND_KEY,
+    encodeKvRound(summary, status, historyJson ?? JSON.stringify(history))
+  );
+  return history;
 }

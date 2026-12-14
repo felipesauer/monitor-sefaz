@@ -4,7 +4,9 @@ import {
   COMPACT_HISTORY_KEY,
   COMPACT_HISTORY_STEP_MS,
   emptyCompactHistory,
+  encodeKvRound,
   encodeLatestSnapshot,
+  KV_ROUND_KEY,
   LATEST_SNAPSHOT_KEY,
   statusSnapshotSchema,
   summarySchema,
@@ -53,7 +55,20 @@ const call = (path: string, env: Env) =>
   worker.fetch(new Request(`https://worker.example${path}`), env);
 
 describe('Worker fetch', () => {
-  it('serve /status e /summary da última rodada gravada no KV', async () => {
+  it('serve /status, /summary e /history da rodada gravada numa chave só', async () => {
+    const blob = '{"qualquer":"texto do KV"}';
+    const env = envWith({ [KV_ROUND_KEY]: encodeKvRound(summary, status, blob) });
+
+    const s = await call('/api/v1/status', env);
+    expect(statusSnapshotSchema.parse(await s.json())).toEqual(status);
+    const m = await call('/api/v1/summary', env);
+    expect(summarySchema.parse(await m.json())).toEqual(summary);
+    expect(await (await call('/api/v1/history', env)).text()).toBe(blob);
+    expect(env.get).toHaveBeenCalledTimes(3);
+    expect(env.get.mock.calls.every(([key]) => key === KV_ROUND_KEY)).toBe(true);
+  });
+
+  it('serve /status e /summary das chaves antigas enquanto a rodada nova não existe', async () => {
     const env = envWith({ [LATEST_SNAPSHOT_KEY]: encodeLatestSnapshot(summary, status) });
 
     const s = await call('/api/v1/status?env=production', env);

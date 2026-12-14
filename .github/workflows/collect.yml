@@ -81,7 +81,8 @@ jobs:
         run: pnpm --filter @monitor-sefaz/collector news "$GITHUB_WORKSPACE/$DATA_DIR"
 
       - name: Gravar a rodada e o histórico no KV do Worker
-        # O Worker lê estas chaves para servir /status, /summary e /history. Se
+        # Uma chave só (round:v2), uma escrita por coleta. O Worker a lê para
+        # servir /status, /summary e /history. Se
         # falhar, o Pages ainda publica a rodada e a SPA cai no estático; o passo
         # fica marcado para investigar.
         continue-on-error: true
