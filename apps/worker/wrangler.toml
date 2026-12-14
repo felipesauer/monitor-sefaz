@@ -22,10 +22,11 @@ crons = ["*/5 * * * *"]
 [vars]
 GITHUB_REPOSITORY = "felipesauer/monitor-sefaz"
 
-# Última rodada (`latest:v1`, resumo + snapshot) e histórico compacto
-# (`history:v1`, CompactHistoryStore), em contracts. O Worker só os lê; quem
-# grava é o collect.yml, pela API REST: duas escritas por coleta, ~580/dia
-# contra o limite de 1.000/dia do free tier.
+# A rodada inteira (`round:v2`: resumo, snapshot e histórico compacto, uma
+# linha cada), em contracts. O Worker só a lê; quem grava é o collect.yml, pela
+# API REST: uma escrita por coleta, ~290/dia contra o limite de 1.000/dia do
+# free tier. As chaves antigas (`latest:v1`, `history:v1`) só são lidas enquanto
+# a nova não existe.
 #
 # Este id aponta para o namespace da conta que hospeda o deploy oficial. Num
 # fork, crie o seu e substitua:

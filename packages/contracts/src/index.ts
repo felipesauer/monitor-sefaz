@@ -6,3 +6,4 @@ export * from './detail.js';
 export * from './technical-notes.js';
 export * from './news.js';
 export * from './latest-snapshot.js';
+export * from './kv-round.js';

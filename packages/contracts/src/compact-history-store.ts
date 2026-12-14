@@ -35,8 +35,8 @@ export interface TextStore {
  * Deliberadamente UMA chave só. O free tier do KV permite 1.000 escritas/dia:
  * com uma chave por serviço seriam ~160 escritas por rodada (dezenas de milhares
  * por dia), enquanto um único blob consolidado custa 288 escritas/dia na
- * cadência de 5 minutos. Somado à chave da última rodada (`LATEST_SNAPSHOT_KEY`,
- * mais uma escrita por coleta), fica em ~580/dia, dentro da cota. O formato
+ * cadência de 5 minutos. A coleta grava esse blob dentro da rodada
+ * (`KV_ROUND_KEY`), junto com resumo e snapshot, numa escrita só. O formato
  * compacto é o que torna esse blob único viável.
  */
 export class CompactHistoryStore {

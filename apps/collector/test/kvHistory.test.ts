@@ -2,12 +2,12 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   COMPACT_HISTORY_KEY,
   CompactHistoryStore,
-  decodeLatestSnapshot,
-  LATEST_SNAPSHOT_KEY,
+  decodeKvRound,
+  KV_ROUND_KEY,
   type StatusSnapshotDTO,
   type SummaryDTO,
 } from '@monitor-sefaz/contracts';
-import { kvRestStore, putLatestSnapshot, toObservations } from '../src/kvHistory.js';
+import { kvRestStore, putRound, toObservations } from '../src/kvHistory.js';
 
 const config = { accountId: 'acc', namespaceId: 'ns', token: 'tok' };
 const valueUrl =
@@ -85,7 +85,7 @@ describe('gravação de rodadas pelo Actions', () => {
   });
 });
 
-describe('putLatestSnapshot', () => {
+describe('putRound', () => {
   const summary: SummaryDTO = {
     environment: 'production',
     generatedAt: '2026-12-12T12:00:00Z',
@@ -98,21 +98,65 @@ describe('putLatestSnapshot', () => {
     byAuthorizer: [{ key: 'SP', total: 1, operational: 1, availability: 100 }],
   };
 
-  it('grava resumo e snapshot numa única chave, que o Worker separa sem parse', async () => {
-    const { fetchImpl, calls } = fakeApi();
-    const store = kvRestStore(config, fetchImpl);
+  /** KV falso com várias chaves, contando leituras e escritas. */
+  function memoryKv(initial: Record<string, string> = {}) {
+    const values = new Map(Object.entries(initial));
+    const reads: string[] = [];
+    const writes: string[] = [];
+    return {
+      values,
+      reads,
+      writes,
+      store: {
+        async get(key: string) {
+          reads.push(key);
+          return values.get(key) ?? null;
+        },
+        async put(key: string, value: string) {
+          writes.push(key);
+          values.set(key, value);
+        },
+      },
+    };
+  }
+
+  it('grava a rodada inteira com uma escrita só, numa chave que o Worker separa sem parse', async () => {
+    const kv = memoryKv();
     const status = snapshot('2026-12-12T12:00:00Z', 'OPERATIONAL');
 
-    await putLatestSnapshot(store, summary, status);
+    await putRound(kv.store, summary, status);
 
-    expect(calls).toHaveLength(1);
-    const [url, init] = calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe(
-      'https://api.cloudflare.com/client/v4/accounts/acc/storage/kv/namespaces/ns/values/' +
-        encodeURIComponent(LATEST_SNAPSHOT_KEY)
-    );
-    const decoded = decodeLatestSnapshot(init.body as string);
+    expect(kv.writes).toEqual([KV_ROUND_KEY]);
+    const decoded = decodeKvRound(kv.values.get(KV_ROUND_KEY)!);
     expect(JSON.parse(decoded!.summary)).toEqual(summary);
     expect(JSON.parse(decoded!.status)).toEqual(status);
+    expect(JSON.parse(decoded!.history).segments['NFe:SP']).toHaveLength(1);
+  });
+
+  it('acumula o histórico da rodada anterior com uma leitura por coleta', async () => {
+    const kv = memoryKv();
+    await putRound(kv.store, summary, snapshot('2026-12-12T12:00:00Z', 'OPERATIONAL'));
+    kv.reads.length = 0;
+    kv.writes.length = 0;
+
+    const after = await putRound(kv.store, summary, snapshot('2026-12-12T12:05:00Z', 'DOWN'));
+
+    expect(kv.reads).toEqual([KV_ROUND_KEY]);
+    expect(kv.writes).toEqual([KV_ROUND_KEY]);
+    expect(after.segments['NFe:SP']!.map((s) => s[1])).toEqual(['OPERATIONAL', 'DOWN']);
+  });
+
+  it('na primeira coleta depois da troca, continua o histórico da chave antiga', async () => {
+    const at = Date.parse('2026-12-12T12:00:00Z');
+    const legacy = memoryKv();
+    await new CompactHistoryStore(legacy.store).append(
+      toObservations(snapshot('2026-12-12T12:00:00Z', 'OPERATIONAL')),
+      at
+    );
+    expect(legacy.values.has(COMPACT_HISTORY_KEY)).toBe(true);
+
+    const after = await putRound(legacy.store, summary, snapshot('2026-12-12T12:05:00Z', 'DOWN'));
+
+    expect(after.segments['NFe:SP']!.map((s) => s[1])).toEqual(['OPERATIONAL', 'DOWN']);
   });
 });
