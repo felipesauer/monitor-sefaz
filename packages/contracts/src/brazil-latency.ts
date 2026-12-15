@@ -30,6 +30,12 @@ export const brazilLatencySchema = z.object({
    */
   collector: z.record(z.string(), z.number().int().nonnegative().nullable()).optional(),
   /**
+   * Serviços cujo servidor aceita a conexão TCP vinda de São Paulo mas não
+   * responde ao ClientHello: o número deles é estimado pelo tempo da conexão,
+   * na proporção que os outros servidores mostraram na mesma rodada.
+   */
+  estimated: z.array(z.string()).optional(),
+  /**
    * As últimas 24 h da medida de São Paulo, em intervalos de `stepMinutes`
    * (mediana de cada intervalo, `null` sem medida). Uma série por servidor em
    * `series`; `index` diz qual série é a de cada serviço (vários serviços

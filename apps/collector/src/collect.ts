@@ -45,6 +45,7 @@ import {
   BRAZIL_STALE_AFTER_MS,
   brazilLatencyFile,
   brazilProbeStaleEvent,
+  estimateFromConnect,
   describeComparison,
   fetchBrazilProbe,
   lastBrazilMeasuredAt,
@@ -367,7 +368,8 @@ async function main(): Promise<void> {
   let brazilWindow = parseBrazilWindow(readJsonOrNull(brazilWindowPath));
   let answeredFromBrazil = new Set<string>();
   if (probeUrl) {
-    const result = await fetchBrazilProbe(probeUrl);
+    const fetched = await fetchBrazilProbe(probeUrl);
+    const result = fetched.report ? { report: estimateFromConnect(fetched.report) } : fetched;
     if (result.report) {
       for (const line of describeComparison(result.report, measuredNow)) console.log(line);
       brazilWindow = recordBrazilProbe(brazilWindow, result.report);

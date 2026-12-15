@@ -174,6 +174,9 @@ opcional e desativada por padrão.
   de TLS, mediana da última hora, guardada em `brazil-latency-window.json`. A medida dos EUA
   fica para os servidores que recusam a Cloudflare e para a comparação na página da UF, que
   também desenha as últimas 24 h de São Paulo de cada documento (mediana de cada 15 minutos).
+  Servidores que aceitam a conexão mas não respondem ao ClientHello ganham um número
+  estimado pelo tempo da conexão, na proporção que os outros mostraram na mesma rodada, e
+  aparecem marcados como estimados (`estimated` no `brazil-latency.json`).
 - **Contingência do CT-e fora do catálogo.** O SVC do CT-e ainda não está mapeado; o
   painel não mostra contingência para o CT-e.
 - **Cadência.** O Worker pede uma coleta a cada 5 minutos, mas o Actions não garante

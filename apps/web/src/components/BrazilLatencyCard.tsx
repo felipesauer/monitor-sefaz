@@ -153,6 +153,15 @@ export function BrazilLatencyCard({
               </th>
               <td className="py-2 pr-4 text-right">
                 <Ms ms={row.fromBrazilMs} empty="sem resposta" />
+                {row.estimated && row.fromBrazilMs !== null && (
+                  <span
+                    className="ml-1 text-xs"
+                    style={{ color: 'var(--text-dim)' }}
+                    title="O servidor aceita a conexão de São Paulo mas não responde ao teste de TLS; o número vem do tempo da conexão."
+                  >
+                    (estimado)
+                  </span>
+                )}
               </td>
               <td className="py-2 text-right">
                 <Ms ms={row.fromCollectorMs} empty="—" />
@@ -165,8 +174,10 @@ export function BrazilLatencyCard({
         Medido às {formatTime(Date.parse(file.measuredAt))} (horário de Brasília)
         {file.colo ? `, pelo datacenter ${file.colo} da Cloudflare` : ''}. "Sem resposta" quer dizer
         que o servidor não respondeu à conexão de teste a tempo, em geral por bloquear os endereços
-        da Cloudflare; não indica que a SEFAZ esteja fora do ar. Nos documentos sem leitura de
-        status, a resposta mostra que o servidor está acessível, não que esteja autorizando notas.
+        da Cloudflare; não indica que a SEFAZ esteja fora do ar. "Estimado" quer dizer que o
+        servidor aceitou a conexão mas não respondeu ao teste, e o número vem do tempo da conexão,
+        na proporção dos outros servidores. Nos documentos sem leitura de status, a resposta mostra
+        que o servidor está acessível, não que esteja autorizando notas.
       </p>
       <BrazilHistory file={file} rows={rows} />
     </section>

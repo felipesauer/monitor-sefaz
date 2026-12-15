@@ -5,6 +5,8 @@ import {
   brazilLatencyFile,
   brazilProbeStaleEvent,
   describeComparison,
+  estimateFromConnect,
+  MIN_RATIO_HOSTS,
   fetchBrazilProbe,
   lastBrazilMeasuredAt,
   probeUrlFrom,
@@ -171,5 +173,48 @@ describe('lastBrazilMeasuredAt', () => {
     expect(lastBrazilMeasuredAt(null)).toBeNull();
     expect(lastBrazilMeasuredAt('{')).toBeNull();
     expect(lastBrazilMeasuredAt('{"measuredAt":"ontem"}')).toBeNull();
+  });
+});
+
+describe('estimateFromConnect', () => {
+  const ok = (firstByteMs: number, connectMs: number) => ({
+    firstByteMs,
+    connectMs,
+    outcome: 'ok',
+  });
+  const hosts = {
+    'a:443': ok(60, 30),
+    'b:443': ok(80, 40),
+    'c:443': ok(90, 30),
+    'd:443': ok(100, 50),
+    'e:443': ok(40, 20),
+    'ms:443': { firstByteMs: null, connectMs: 25, outcome: 'timeout' },
+    'fora:443': { firstByteMs: null, outcome: 'timeout', detail: 'sem conexão TCP' },
+  };
+  const base = { measuredAt: '2026-12-15T18:00:00Z', colo: 'GRU', country: 'BR', hosts };
+
+  it('estima pela conexão TCP na razão mediana da rodada e marca o estimado', () => {
+    const out = estimateFromConnect(base);
+    // Razões 2, 2, 3, 2, 2: mediana 2.
+    expect(out.hosts['ms:443']).toMatchObject({ firstByteMs: 50, outcome: 'ok', estimated: true });
+    expect(out.hosts['fora:443']).toEqual(hosts['fora:443']);
+    expect(out.hosts['a:443']).toEqual(hosts['a:443']);
+  });
+
+  it(`sem ${MIN_RATIO_HOSTS} hosts com as duas medidas, não estima`, () => {
+    const few = { ...base, hosts: { 'a:443': ok(60, 30), 'ms:443': hosts['ms:443'] } };
+    expect(estimateFromConnect(few)).toBe(few);
+  });
+
+  it('o arquivo publicado lista os serviços estimados e o log conta à parte', () => {
+    const out = estimateFromConnect(base);
+    const file = brazilLatencyFile(out, ['NFe:MS', 'NFe:SP'], (id) =>
+      id === 'NFe:MS' ? 'ms:443' : 'a:443'
+    );
+    expect(file.services).toEqual({ 'NFe:MS': 50, 'NFe:SP': 60 });
+    expect(file.estimated).toEqual(['NFe:MS']);
+    expect(describeComparison(out, new Map())[0]).toContain(
+      '5 de 7 hosts responderam e 1 só aceitou a conexão'
+    );
   });
 });

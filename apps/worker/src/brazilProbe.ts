@@ -37,6 +37,13 @@ export type ConnectFn = (
 export interface HostMeasure {
   /** Da conexão TCP até o primeiro byte da resposta ao ClientHello, em ms; `null` sem resposta. */
   readonly firstByteMs: number | null;
+  /**
+   * Só a conexão TCP (o `opened` do socket), em ms. Vem também quando o
+   * servidor aceita a conexão mas não responde ao ClientHello, que é o caso de
+   * alguns servidores vistos de São Paulo: a coleta usa este número para não
+   * deixá-los sem medida.
+   */
+  readonly connectMs?: number;
   readonly outcome: 'ok' | 'error' | 'timeout';
   /** O que o servidor devolveu: o começo do handshake TLS ou um alerta TLS. */
   readonly reply?: 'handshake' | 'alert' | 'other';
@@ -124,11 +131,20 @@ export async function measureHost(
   const [hostname, portText] = key.split(':');
   const port = Number(portText ?? '443');
   let socket: ProbeSocketLike | null = null;
+  let connectMs: number | undefined;
+  const withConnect = (m: HostMeasure): HostMeasure =>
+    connectMs === undefined ? m : { ...m, connectMs };
   try {
     const t0 = now();
     socket = connectFn(
       { hostname: hostname!, port },
       { secureTransport: 'off', allowHalfOpen: false }
+    );
+    socket.opened.then(
+      () => {
+        connectMs = now() - t0;
+      },
+      () => {}
     );
     const exchange = (async () => {
       const writer = socket!.writable.getWriter();
@@ -144,13 +160,20 @@ export async function measureHost(
       exchange.catch((err: unknown) => ({ err })),
       timeoutMs
     );
-    if (result === TIMEOUT) return { firstByteMs: null, outcome: 'timeout' };
-    if ('err' in result) {
-      return { firstByteMs: null, outcome: 'error', detail: shortError(result.err) };
+    if (result === TIMEOUT) {
+      return withConnect({
+        firstByteMs: null,
+        outcome: 'timeout',
+        detail:
+          connectMs === undefined ? 'sem conexão TCP' : 'conectou, sem resposta ao ClientHello',
+      });
     }
-    return { firstByteMs: result.ms, outcome: 'ok', reply: result.reply };
+    if ('err' in result) {
+      return withConnect({ firstByteMs: null, outcome: 'error', detail: shortError(result.err) });
+    }
+    return withConnect({ firstByteMs: result.ms, outcome: 'ok', reply: result.reply });
   } catch (err) {
-    return { firstByteMs: null, outcome: 'error', detail: shortError(err) };
+    return withConnect({ firstByteMs: null, outcome: 'error', detail: shortError(err) });
   } finally {
     void socket?.close().catch(() => {});
   }
