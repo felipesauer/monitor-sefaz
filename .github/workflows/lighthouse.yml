@@ -1,0 +1,104 @@
+name: Lighthouse
+
+# Mede o site buildado com o Lighthouse a cada PR que mexe no front, com os
+# dados que estão publicados (para as páginas aparecerem como no ar). Notas de
+# acessibilidade, boas práticas e SEO abaixo do mínimo falham o job; desempenho
+# só avisa, porque no runner varia demais. Os mínimos estão em
+# .github/scripts/lighthouse-check.mjs; a tabela com as notas vai para o resumo.
+# O estudo com o site publicado, em mobile e desktop, continua no
+# study-lighthouse.yml.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/lighthouse.yml'
+      - '.github/scripts/lighthouse-*.mjs'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - '.github/workflows/lighthouse.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: lighthouse-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Páginas medidas: a home, uma página de UF e uma aba.
+  PATHS: '/,/sefaz-mt/,/ocorrencias/'
+  RUNS: '2'
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Dados publicados
+        # Sem eles as páginas ficam em "carregando" e o console enche de 404.
+        continue-on-error: true
+        run: bash .github/scripts/restore-published-data.sh apps/web/public/data
+
+      - name: Build do site
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+        run: pnpm --filter "@monitor-sefaz/web..." build
+
+      - name: Servir o site
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          ln -s "$GITHUB_WORKSPACE/apps/web/dist" "$RUNNER_TEMP/site/${{ github.event.repository.name }}"
+          (cd "$RUNNER_TEMP/site" && python3 -m http.server 4173 >/dev/null 2>&1 &)
+          for _ in $(seq 1 20); do
+            curl -sf "http://localhost:4173/${{ github.event.repository.name }}/" >/dev/null && exit 0
+            sleep 1
+          done
+          echo "::error::o site não subiu" && exit 1
+
+      - name: Medir
+        env:
+          SITE: http://localhost:4173/${{ github.event.repository.name }}
+          OUT: ${{ runner.temp }}/lighthouse
+        run: |
+          mkdir -p "$OUT"
+          CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          export CHROME_PATH
+          IFS=',' read -ra list <<< "$PATHS"
+          for path in "${list[@]}"; do
+            name=$(echo "$path" | tr -d '/'); name=${name:-home}
+            for run in $(seq 1 "$RUNS"); do
+              npx -y lighthouse@13.6.0 "$SITE$path" \
+                --quiet --output=json --output-path="$OUT/$name-mobile-$run.json" \
+                --chrome-flags="--headless=new --no-sandbox" \
+                || echo "::warning::falhou $name rodada $run"
+            done
+          done
+
+      - name: Resumir
+        if: always()
+        run: node .github/scripts/lighthouse-summary.mjs "${{ runner.temp }}/lighthouse" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Conferir os mínimos
+        run: node .github/scripts/lighthouse-check.mjs "${{ runner.temp }}/lighthouse"
+
+      - name: Guardar relatórios
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-${{ github.run_id }}
+          path: ${{ runner.temp }}/lighthouse
+          retention-days: 14
