@@ -84,9 +84,12 @@ export function formatUptime(percent: number): string {
   return `${PERCENT_2.format(Math.floor(percent * 100) / 100)}%`;
 }
 
-/** Cor do número: verde a partir de 99,5%, amarelo a partir de 98%, vermelho abaixo. */
+/**
+ * Cor do número: verde a partir de 99,5%, amarelo a partir de 98%, vermelho
+ * abaixo. Misturada meio a meio com o --text, como o texto dos selos de estado:
+ * a cor pura do estado, como texto, fica abaixo de 4,5:1 (o Lighthouse apontou).
+ */
 export function uptimeColor(percent: number): string {
-  if (percent >= 99.5) return 'var(--ok)';
-  if (percent >= 98) return 'var(--slow)';
-  return 'var(--down)';
+  const state = percent >= 99.5 ? 'var(--ok)' : percent >= 98 ? 'var(--slow)' : 'var(--down)';
+  return `color-mix(in oklch, ${state} 50%, var(--text))`;
 }
