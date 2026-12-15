@@ -118,10 +118,10 @@ function buildSummary(
 
 /** Tempo máximo de uma medição de latência; o servidor que demora mais fica sem número. */
 const PROBE_TIMEOUT_MS = Number(process.env.LATENCY_PROBE_TIMEOUT_MS ?? 5_000);
-/** Quantos hosts medir ao mesmo tempo. */
-const PROBE_CONCURRENCY = Number(process.env.LATENCY_PROBE_CONCURRENCY ?? 8);
+/** Quantos hosts medir ao mesmo tempo (hoje são cerca de 40: todos de uma vez). */
+const PROBE_CONCURRENCY = Number(process.env.LATENCY_PROBE_CONCURRENCY ?? 64);
 /** Teto da rodada de medições; passado dele a coleta segue com quem já respondeu. */
-const PROBE_DEADLINE_MS = Number(process.env.LATENCY_PROBE_DEADLINE_MS ?? 10_000);
+const PROBE_DEADLINE_MS = Number(process.env.LATENCY_PROBE_DEADLINE_MS ?? 6_000);
 
 function loadLatencyWindow(path: string): LatencyWindowFile {
   if (!existsSync(path)) return parseLatencyWindow(null);
@@ -262,20 +262,18 @@ async function main(): Promise<void> {
   const catalog = new Catalog();
   const pages: PageLog = new Map();
   const collector = ConsensusCollector.createForNode(catalog, MIN_COVERAGE_RATIO, pages);
-  // A latência por servidor é medida em paralelo com a coleta das fontes.
   const productionHosts = catalog.listAll(Environment.Production).map((e) => hostKey(e.url));
+  const { services: collected, sources: sourceHealth } = await collector.collectWithDiagnostics();
+  // A latência por servidor é medida DEPOIS da coleta, com todos os hosts de uma
+  // vez: rodando junto, o trabalho da coleta atrasava o relógio da sonda e
+  // inflava os números. Com o teto da rodada, o atraso máximo é previsível.
   const probeStart = Date.now();
-  let probeSecs = 0;
-  const [{ services: collected, sources: sourceHealth }, measuredNow] = await Promise.all([
-    collector.collectWithDiagnostics(),
-    probeHosts(productionHosts, {
-      timeoutMs: PROBE_TIMEOUT_MS,
-      concurrency: PROBE_CONCURRENCY,
-      deadlineMs: PROBE_DEADLINE_MS,
-    }).finally(() => {
-      probeSecs = (Date.now() - probeStart) / 1000;
-    }),
-  ]);
+  const measuredNow = await probeHosts(productionHosts, {
+    timeoutMs: PROBE_TIMEOUT_MS,
+    concurrency: PROBE_CONCURRENCY,
+    deadlineMs: PROBE_DEADLINE_MS,
+  });
+  const probeSecs = (Date.now() - probeStart) / 1000;
 
   // Guarda de piso: se a coleta veio muito abaixo do catálogo, ambas as fontes
   // provavelmente falharam. Abortar com erro (sem escrever) faz o git não ver
@@ -319,8 +317,13 @@ async function main(): Promise<void> {
     measuredNow,
     medianLatencies(latencyWindow)
   );
+  const now = [...measuredNow.values()].sort((a, b) => a - b);
+  const spread = now.length
+    ? ` (mín ${now[0]} ms, mediana ${now[Math.floor(now.length / 2)]} ms, máx ${now[now.length - 1]} ms)`
+    : '';
   console.log(
-    `Latência por servidor: ${measuredNow.size} de ${new Set(productionHosts).size} hosts responderam em ${probeSecs.toFixed(1)} s`
+    `Latência por servidor: ${measuredNow.size} de ${new Set(productionHosts).size} hosts ` +
+      `responderam em ${probeSecs.toFixed(1)} s${spread}`
   );
 
   const snapshot: StatusSnapshotDTO = { environment: 'production', generatedAt, services };
