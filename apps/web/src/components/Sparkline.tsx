@@ -11,8 +11,35 @@ interface SparklineProps {
 const W = 100;
 const H = 32;
 
+/**
+ * Pontos que cabem na linha: o card tem ~60 px, e mais que isto só pesa no HTML
+ * e na renderização sem mudar o desenho.
+ */
+export const MAX_POINTS = 48;
+
+/**
+ * Reduz a série a até `max` pontos, em grupos consecutivos do mesmo tamanho,
+ * ficando com o maior valor de cada grupo: um pico de latência continua visível.
+ */
+export function reduceValues(values: readonly number[], max = MAX_POINTS): number[] {
+  if (values.length <= max) return [...values];
+  const out: number[] = [];
+  for (let i = 0; i < max; i++) {
+    const from = Math.floor((i * values.length) / max);
+    const to = Math.floor(((i + 1) * values.length) / max);
+    let peak = values[from]!;
+    for (let j = from + 1; j < to; j++) peak = Math.max(peak, values[j]!);
+    out.push(peak);
+  }
+  return out;
+}
+
+/** Uma casa decimal, sem o ".0" (o viewBox tem 100 × 32). */
+const fmt = (n: number): string => String(Math.round(n * 10) / 10);
+
 /** Caminho da linha e do preenchimento, normalizados no viewBox. */
-function buildPaths(values: number[]): { line: string; area: string } {
+function buildPaths(raw: number[]): { line: string; area: string } {
+  const values = reduceValues(raw);
   const min = Math.min(...values);
   const max = Math.max(...values);
   // Série constante (comum: latência estável) desenharia uma reta no topo ou
@@ -23,12 +50,16 @@ function buildPaths(values: number[]): { line: string; area: string } {
   const points = values.map((v, i) => {
     const x = (i / (values.length - 1)) * W;
     const y = flat ? H / 2 : H - ((v - min) / span) * H;
-    return [x, y] as const;
+    return [fmt(x), fmt(y)] as const;
   });
+  // No meio de um trecho reto (mesma altura antes e depois), o ponto não muda o
+  // desenho: fica de fora.
+  const kept = points.filter(
+    ([, y], i) =>
+      i === 0 || i === points.length - 1 || y !== points[i - 1]![1] || y !== points[i + 1]![1]
+  );
 
-  const line = points
-    .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)}`)
-    .join(' ');
+  const line = kept.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`).join(' ');
   const area = `${line} L${W} ${H} L0 ${H} Z`;
   return { line, area };
 }

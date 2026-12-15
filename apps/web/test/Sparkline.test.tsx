@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
-import { Sparkline } from '../src/components/Sparkline.js';
+import { MAX_POINTS, reduceValues, Sparkline } from '../src/components/Sparkline.js';
 
 function paths(container: HTMLElement): SVGPathElement[] {
   return [...container.querySelectorAll('path')];
@@ -21,13 +21,13 @@ describe('Sparkline', () => {
     // Latência estável é o caso comum; uma reta no topo ou no fundo pareceria bug.
     const { container } = render(<Sparkline values={[7, 7, 7]} color="#0f0" gradientId="g3" />);
     const line = paths(container)[1]!.getAttribute('d')!;
-    expect(line).toBe('M0.00 16.00 L50.00 16.00 L100.00 16.00');
+    expect(line).toBe('M0 16 L100 16');
   });
 
   it('mapeia o maior valor no topo e o menor na base', () => {
     const { container } = render(<Sparkline values={[0, 100]} color="#0f0" gradientId="g4" />);
     const line = paths(container)[1]!.getAttribute('d')!;
-    expect(line).toBe('M0.00 32.00 L100.00 0.00');
+    expect(line).toBe('M0 32 L100 0');
   });
 
   it('fecha o caminho da área na base', () => {
@@ -46,5 +46,24 @@ describe('Sparkline', () => {
   it('é decorativo para leitores de tela', () => {
     const { container } = render(<Sparkline values={[1, 2]} color="#0f0" gradientId="g6" />);
     expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('desenha no máximo MAX_POINTS pontos, com uma casa decimal', () => {
+    const values = Array.from({ length: 180 }, (_, i) => (i * 37) % 101);
+    const { container } = render(<Sparkline values={values} color="#0f0" gradientId="g7" />);
+    const line = paths(container)[1]!.getAttribute('d')!;
+    expect(line.split(' L').length).toBeLessThanOrEqual(MAX_POINTS);
+    expect(line).not.toMatch(/\.\d\d/);
+  });
+});
+
+describe('reduceValues', () => {
+  it('não mexe em série curta', () => {
+    expect(reduceValues([1, 2, 3], 5)).toEqual([1, 2, 3]);
+  });
+
+  it('agrupa e guarda o pico de cada grupo', () => {
+    expect(reduceValues([1, 9, 2, 2, 3, 1, 8, 4], 4)).toEqual([9, 2, 3, 8]);
+    expect(reduceValues([5, 1, 1, 1, 1, 1, 1], 3)).toEqual([5, 1, 1]);
   });
 });
