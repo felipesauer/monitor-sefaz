@@ -1,12 +1,8 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, Info, LifeBuoy, Users, X } from 'lucide-react';
 import type { UF } from '@monitor-sefaz/catalog';
-import {
-  DocumentType,
-  type HistoryPeriod,
-  type ServiceStateValue,
-  type ServiceStatusDTO,
-} from '@monitor-sefaz/contracts';
+import type { HistoryPeriod, ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import { DocumentType } from '@monitor-sefaz/contracts/lite';
 import { useDetails, useServiceHistory } from '../hooks/useStatus.js';
 import { useModalDialog } from '../hooks/useModalDialog.js';
 import { AuthorizerOperations } from './AuthorizerOperations.js';

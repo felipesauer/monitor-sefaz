@@ -1,12 +1,8 @@
 import { memo, useMemo, useState } from 'react';
 import { formatDay, formatTime } from '../lib/time.js';
 import type { DocumentType } from '@monitor-sefaz/catalog';
-import {
-  isUp,
-  PERIOD_MS,
-  type HistoryPeriod,
-  type HistoryPointDTO,
-} from '@monitor-sefaz/contracts';
+import type { HistoryPeriod, HistoryPointDTO } from '@monitor-sefaz/contracts';
+import { isUp, PERIOD_MS } from '@monitor-sefaz/contracts/lite';
 import type { HistorySeries } from '../api/DataSource.js';
 import { LatencyChart } from './LatencyChart.js';
 import { STATE_META } from './serviceState.js';

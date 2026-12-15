@@ -1,6 +1,7 @@
 import { CheckCircle2, MousePointerClick } from 'lucide-react';
 import type { DocumentType, UF } from '@monitor-sefaz/catalog';
-import { isUp, type ServiceStateValue, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import { isUp } from '@monitor-sefaz/contracts/lite';
 import { STATE_META, STATE_SEVERITY, stateTextColor } from './serviceState.js';
 import { ButtonLink } from './ButtonLink.js';
 import { UfChipLinks } from './UfChipLinks.js';

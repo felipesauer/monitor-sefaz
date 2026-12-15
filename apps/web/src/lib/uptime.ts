@@ -1,10 +1,5 @@
-import {
-  isUp,
-  PERIOD_MS,
-  type HistoryPeriod,
-  type HistoryPointDTO,
-  type ServiceStateValue,
-} from '@monitor-sefaz/contracts';
+import type { HistoryPeriod, HistoryPointDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
+import { isUp, PERIOD_MS } from '@monitor-sefaz/contracts/lite';
 import { STATE_SEVERITY } from '../components/serviceState.js';
 
 /**

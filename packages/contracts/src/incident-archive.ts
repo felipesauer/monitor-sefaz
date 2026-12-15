@@ -42,10 +42,7 @@ export const incidentArchiveSchema = z.object({
 });
 export type IncidentArchiveDTO = z.infer<typeof incidentArchiveSchema>;
 
-export function emptyIncidentArchive(): IncidentArchiveDTO {
-  const zero = new Date(0).toISOString();
-  return { v: 1, since: zero, updatedAt: zero, runs: [] };
-}
+export { emptyIncidentArchive } from './incident-archive-empty.js';
 
 /** Ordem de gravidade para guardar o pior estado do trecho. */
 const SEVERITY: Record<ServiceStateValue, number> = {

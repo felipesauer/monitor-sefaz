@@ -1,5 +1,6 @@
 import { CheckCircle2, AlertTriangle, XCircle, CircleDashed } from 'lucide-react';
-import { isUp, type ServiceStatusDTO, type SummaryDTO } from '@monitor-sefaz/contracts';
+import type { ServiceStatusDTO, SummaryDTO } from '@monitor-sefaz/contracts';
+import { isUp } from '@monitor-sefaz/contracts/lite';
 import { DOC_LABEL, formatLatency, formatPercent } from '../lib/labels.js';
 import { stateTextColor } from './serviceState.js';
 
