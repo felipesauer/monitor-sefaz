@@ -24,8 +24,6 @@ Receita Federal.
 Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felipesauer/monitor-sefaz):
 é o que faz o projeto aparecer para mais gente.
 
-![Painel do Monitor SEFAZ](docs/dashboard.png)
-
 ## Páginas do site
 
 | Página                                                                          | Para que serve                                                                                      |
