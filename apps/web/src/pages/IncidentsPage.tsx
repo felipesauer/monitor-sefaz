@@ -138,7 +138,10 @@ export function IncidentsPage() {
           </div>
         </section>
 
-        <section className="rounded-xl border p-4 sm:p-5" style={card}>
+        {/* Altura mínima: a lista chega depois do HTML pronto, e sem essa reserva o
+            rodapé (visível no celular enquanto carrega) pulava para baixo, com CLS
+            de 0,25 no Lighthouse. Com ela o rodapé já nasce fora da tela. */}
+        <section className="min-h-[70vh] rounded-xl border p-4 sm:p-5" style={card}>
           <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
             <History className="h-4 w-4" style={{ color: 'var(--link)' }} />
             {archive.data
