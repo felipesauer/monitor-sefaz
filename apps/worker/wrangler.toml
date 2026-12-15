@@ -51,3 +51,15 @@ id = "9707ccc4e6894e0a8a29f9bc56e4d081"
 name = "PUSH_LIMITER"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
+
+# Experimento: medir a latência dos servidores da SEFAZ a partir do Brasil.
+# GET /probe/latency pede a medição a um Durable Object criado com
+# locationHint "sam" (América do Sul); as conexões saem de lá, não dos EUA
+# como na sonda do Actions. Durable Object com SQLite está no plano Free.
+[[durable_objects.bindings]]
+name = "BRAZIL_PROBE"
+class_name = "BrazilProbe"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BrazilProbe"]

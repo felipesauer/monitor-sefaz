@@ -37,6 +37,7 @@ import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
 import { downsampleHistory } from './historyDownsample.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
 import { loadIncidentArchive, updateIncidentArchive } from './incidentArchive.js';
+import { describeComparison, fetchBrazilProbe } from './brazilLatency.js';
 import { hostKey, probeHosts } from './latencyProbe.js';
 import { applyServerLatency } from './serverLatency.js';
 import {
@@ -326,6 +327,14 @@ async function main(): Promise<void> {
     `Latência por servidor: ${measuredNow.size} de ${new Set(productionHosts).size} hosts ` +
       `responderam em ${probeSecs.toFixed(1)} s${spread}`
   );
+
+  // Experimento: a mesma medida a partir do Brasil, pelo Worker. Só vai para o log.
+  const workerUrl = process.env.WORKER_URL?.trim();
+  if (workerUrl) {
+    const report = await fetchBrazilProbe(workerUrl);
+    if (report) for (const line of describeComparison(report, measuredNow)) console.log(line);
+    else console.log('Latência no Brasil: o Worker não respondeu.');
+  }
 
   const snapshot: StatusSnapshotDTO = { environment: 'production', generatedAt, services };
   const summary = buildSummary(services, generatedAt, sourceHealth);
