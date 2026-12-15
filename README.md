@@ -128,7 +128,9 @@ Além do estado por UF, cada coleta publica o **detalhe por serviço** em
 status…) como o SVRS e a Receita as publicam, em produção e, para NF-e e CT-e, em
 homologação. No CT-e, a Receita mostra ali também a recepção do CT-e OS e da GTV-e,
 que não têm consulta de status própria. O detalhe é lido das mesmas páginas que a
-coleta já baixa; só as duas páginas de homologação são buscadas a mais.
+coleta já baixa; só as duas páginas de homologação são buscadas a mais. Quando o portal
+nacional está lento e a página de um autorizador não carrega, ele fica com a última
+leitura por até 30 minutos (`readAt` no `details.json`), e o painel diz o horário dela.
 No painel de cada serviço, a seção **Serviços do autorizador** mostra essas operações
 do autorizador da UF, da contingência SVC que também a atende e, recolhida, da
 homologação. Quando o SVRS e a Receita publicam o mesmo autorizador, vale o SVRS, como

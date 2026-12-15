@@ -35,6 +35,19 @@ describe('AuthorizerOperations', () => {
     expect(screen.getByText(/portal do SVRS · atende 3 UFs/)).toBeInTheDocument();
   });
 
+  it('avisa quando vale a leitura de uma coleta anterior', () => {
+    render(
+      <AuthorizerOperations
+        view={{
+          primary: { ...svrs, readAt: '2026-12-15T20:00:00.000Z' },
+          contingency: [],
+          homologation: null,
+        }}
+      />
+    );
+    expect(screen.getByText(/última leitura às/)).toBeInTheDocument();
+  });
+
   it('mostra a contingência e a homologação à parte', () => {
     render(
       <AuthorizerOperations

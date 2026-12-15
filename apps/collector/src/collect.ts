@@ -36,6 +36,7 @@ import type { SourceHealth } from '@monitor-sefaz/core';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 import { buildNotificationEvents } from './notifyEvents.js';
 import { kvConfigFromEnv, kvRestStore, putRound } from './kvHistory.js';
+import { carryDetails, parsePreviousDetails } from './detailCarry.js';
 import { reconcileTechnicalNotes, technicalNoteEvents } from './technicalNotes.js';
 import { buildDigestEvent, parseDigestHour, utcDate } from './digest.js';
 import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
@@ -262,12 +263,21 @@ async function writeDetails(
       pages,
       (url, document) => provider.fetchPage(url, document)
     );
-    const file = detailSnapshotSchema.parse({
-      generatedAt,
-      authorizers: details.map((d) => ({ ...d, environment: fromEnvironment(d.environment) })),
-    });
-    writeFileSync(join(outDir, 'details.json'), JSON.stringify(file));
-    console.log(`Detalhe: ${file.authorizers.length} autorizadores × ambiente → details.json`);
+    const path = join(outDir, 'details.json');
+    const { file, fresh, carried } = carryDetails(
+      detailSnapshotSchema.parse({
+        generatedAt,
+        authorizers: details.map((d) => ({ ...d, environment: fromEnvironment(d.environment) })),
+      }).authorizers,
+      parsePreviousDetails(readJsonOrNull(path)),
+      generatedAt
+    );
+    writeFileSync(path, JSON.stringify(detailSnapshotSchema.parse(file)));
+    console.log(
+      carried > 0
+        ? `Detalhe: ${fresh} autorizadores × ambiente lidos agora e ${carried} mantidos da leitura anterior (página não carregou) → details.json`
+        : `Detalhe: ${fresh} autorizadores × ambiente → details.json`
+    );
   } catch (err) {
     console.warn(`Detalhe: falhou (${err instanceof Error ? err.message : err})`);
   }

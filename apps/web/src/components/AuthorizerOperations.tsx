@@ -48,12 +48,22 @@ function OperationList({ detail }: { detail: AuthorizerDetailDTO }) {
   );
 }
 
+function formatClock(iso: string): string {
+  return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
 function SourceLine({ detail }: { detail: AuthorizerDetailDTO }) {
   const others = detail.ufs.length > 1 ? ` · atende ${detail.ufs.length} UFs` : '';
   return (
     <p className="mb-1.5 text-xs" style={{ color: 'var(--text-dim)' }}>
       {authorizerLabel(detail.authorizer)} · {DETAIL_SOURCE_LABEL[detail.source] ?? detail.source}
       {others}
+      {detail.readAt && (
+        <span title="A página oficial não carregou na última coleta; vale a leitura anterior">
+          {' '}
+          · última leitura às {formatClock(detail.readAt)}
+        </span>
+      )}
     </p>
   );
 }
@@ -66,9 +76,7 @@ function SourceLine({ detail }: { detail: AuthorizerDetailDTO }) {
  */
 export function AuthorizerOperations({ view, generatedAt, hideTitle }: AuthorizerOperationsProps) {
   if (isEmptyDetail(view)) return null;
-  const readAt = generatedAt
-    ? new Date(generatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-    : null;
+  const readAt = generatedAt ? formatClock(generatedAt) : null;
 
   return (
     <section aria-label="Serviços do autorizador" className="flex flex-col gap-3">
