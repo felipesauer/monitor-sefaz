@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { formatDay, formatTime } from '../lib/time.js';
 import type { DocumentType } from '@monitor-sefaz/catalog';
 import {
@@ -88,7 +88,7 @@ function useOverview(
  * as UFs, por faixa), a mediana do tempo de acesso e quantos serviços tiveram
  * problema. O bloco tem a mesma altura carregando ou não (sem salto de layout).
  */
-export function OverviewCharts({ series, documents, end = Date.now() }: OverviewChartsProps) {
+function OverviewChartsImpl({ series, documents, end = Date.now() }: OverviewChartsProps) {
   const [period, setPeriod] = useState<HistoryPeriod>('24h');
   const { byDocument, latencyPoints, problems, start } = useOverview(
     series,
@@ -313,3 +313,6 @@ export function OverviewCharts({ series, documents, end = Date.now() }: Overview
     </section>
   );
 }
+
+/** Memorizado: a home redesenha por filtro e por relógio, e este bloco só muda com os dados. */
+export const OverviewCharts = memo(OverviewChartsImpl);

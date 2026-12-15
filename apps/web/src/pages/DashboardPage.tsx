@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ServiceStatusDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
+import type { HistorySeries } from '../api/DataSource.js';
 import {
   useHistorySeries,
   useStatusSnapshot,
@@ -33,6 +34,10 @@ import { ufsWithoutStatus } from '../lib/coverage.js';
 import { DOC_LABEL } from '../lib/labels.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
 import { ALL_UFS, type DocumentType, type UF } from '@monitor-sefaz/catalog';
+
+const NO_SERVICES: ServiceStatusDTO[] = [];
+const NO_SERIES: HistorySeries = {};
+const noop = (): void => {};
 
 /** Estado agregado (pior) de uma UF entre os serviços visíveis — colore o chip. */
 function aggregateUfStates(
@@ -68,7 +73,15 @@ export function DashboardPage() {
   const series = useHistorySeries();
   const technicalNotes = useTechnicalNotes();
 
-  const all = status.data?.services ?? [];
+  // O status e o histórico chegam juntos e redesenham ~5.000 elementos (mapa,
+  // gráficos, 27 estados). Com o valor adiado, o React faz esse trabalho em
+  // segundo plano, em fatias, e a página segue respondendo enquanto isso; a
+  // versão anterior (ou os cards de espera) fica na tela até terminar.
+  const statusData = useDeferredValue(status.data);
+  const seriesData = useDeferredValue(series.data);
+  const statusLoading = !statusData && !status.isError;
+
+  const all = useMemo(() => statusData?.services ?? [], [statusData]);
 
   // Chips de UF respeitam o filtro de documento (cor agregada por UF).
   const docScoped = useMemo(
@@ -80,8 +93,8 @@ export function DashboardPage() {
   // UFs sem leitura do documento filtrado (ex.: BP-e em MG, MS, MT, PR e SP, que
   // não têm fonte pública e só aparecem no modo `soap`).
   const uncovered = useMemo(
-    () => (status.data && docFilter !== 'ALL' ? ufsWithoutStatus(all, docFilter) : []),
-    [status.data, all, docFilter]
+    () => (statusData && docFilter !== 'ALL' ? ufsWithoutStatus(all, docFilter) : []),
+    [statusData, all, docFilter]
   );
 
   // Aplica documento + UFs selecionadas, ordenando por severidade (pior primeiro).
@@ -101,31 +114,39 @@ export function DashboardPage() {
 
   // Ocorrências das últimas 72h, nos documentos e estados que os filtros deixam ver.
   const incidents = useMemo(() => {
-    if (!series.data || !status.data) return [];
-    const end = Date.parse(status.data.generatedAt);
+    if (!seriesData || !statusData) return [];
+    const end = Date.parse(statusData.generatedAt);
     const authorizer = new Map(all.map((s) => [s.id, s.authorizer]));
     const docs = new Set<string>(docFilter === 'ALL' ? DOCUMENTS : [docFilter]);
-    return deriveIncidents(series.data, (id) => authorizer.get(id), end - 72 * 3_600_000).filter(
+    return deriveIncidents(seriesData, (id) => authorizer.get(id), end - 72 * 3_600_000).filter(
       (i) =>
         docs.has(i.document) && (selectedUfs.size === 0 || i.ufs.some((uf) => selectedUfs.has(uf)))
     );
-  }, [series.data, status.data, all, docFilter, selectedUfs]);
+  }, [seriesData, statusData, all, docFilter, selectedUfs]);
 
   // Agrupamento por estado (ADR-18): os documentos e os estados que os filtros deixam ver.
-  const shownDocuments = docFilter === 'ALL' ? DOCUMENTS : [docFilter as DocumentType];
-  const shownUfs: readonly UF[] =
-    selectedUfs.size === 0 ? ALL_UFS : ALL_UFS.filter((uf) => selectedUfs.has(uf));
+  const shownDocuments = useMemo<readonly DocumentType[]>(
+    () => (docFilter === 'ALL' ? DOCUMENTS : [docFilter as DocumentType]),
+    [docFilter]
+  );
+  const shownUfs = useMemo<readonly UF[]>(
+    () => (selectedUfs.size === 0 ? ALL_UFS : ALL_UFS.filter((uf) => selectedUfs.has(uf))),
+    [selectedUfs]
+  );
 
-  const toggleUf = (uf: string): void =>
-    setSelectedUfs((prev) => {
-      const next = new Set(prev);
-      if (next.has(uf)) {
-        next.delete(uf);
-      } else {
-        next.add(uf);
-      }
-      return next;
-    });
+  const toggleUf = useCallback(
+    (uf: string): void =>
+      setSelectedUfs((prev) => {
+        const next = new Set(prev);
+        if (next.has(uf)) {
+          next.delete(uf);
+        } else {
+          next.add(uf);
+        }
+        return next;
+      }),
+    []
+  );
 
   const refetchAll = (): void => {
     void queryClient.invalidateQueries();
@@ -172,13 +193,13 @@ export function DashboardPage() {
           onToggleUf={toggleUf}
           services={docScoped}
           documents={shownDocuments}
-          loading={status.isLoading}
+          loading={statusLoading}
         />
 
         <OverviewCharts
-          series={series.data}
+          series={seriesData}
           documents={shownDocuments}
-          end={status.data ? Date.parse(status.data.generatedAt) : undefined}
+          end={statusData ? Date.parse(statusData.generatedAt) : undefined}
         />
 
         <section
@@ -195,11 +216,11 @@ export function DashboardPage() {
               autorizador que caíram juntos aparecem como uma ocorrência só.
             </p>
           </div>
-          {series.data && status.data ? (
+          {seriesData && statusData ? (
             <IncidentList
               incidents={incidents}
               showService
-              now={Date.parse(status.data.generatedAt)}
+              now={Date.parse(statusData.generatedAt)}
               emptyText="Nenhuma queda ou instabilidade nas últimas 72 horas."
             />
           ) : (
@@ -229,17 +250,18 @@ export function DashboardPage() {
 
         <StatusLegend />
 
-        {status.isLoading && (
+        {statusLoading && (
           // Os grupos por estado com cards de espera, do tamanho dos reais: é o
           // que vai no HTML pré-renderizado, e a página não pula quando o status
           // chega.
           <UfSections
             loading
-            services={[]}
+            deferOffscreen
+            services={NO_SERVICES}
             documents={shownDocuments}
             ufs={shownUfs}
-            series={{}}
-            onSelect={() => {}}
+            series={NO_SERIES}
+            onSelect={noop}
           />
         )}
         <NoScriptNotice />
@@ -248,7 +270,7 @@ export function DashboardPage() {
             Não foi possível carregar o status. Tente novamente.
           </p>
         )}
-        {status.data && (
+        {statusData && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Por estado</h2>
             <div className="flex flex-wrap items-center gap-2">
@@ -295,14 +317,14 @@ export function DashboardPage() {
             </div>
           </div>
         )}
-        {status.data && (
+        {statusData && (
           <UfSections
             deferOffscreen
             compact={tv || ufView === 'compact'}
             services={visible}
             documents={shownDocuments}
             ufs={shownUfs}
-            series={series.data ?? {}}
+            series={seriesData ?? NO_SERIES}
             onSelect={setSelected}
           />
         )}

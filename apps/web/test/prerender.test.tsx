@@ -99,10 +99,12 @@ describe('prerender', () => {
     expect(html).toContain('>BP-e<');
   });
 
-  it('pré-renderiza os grupos por estado com cards de espera na home', () => {
+  it('pré-renderiza os grupos por estado na home, com cards de espera só nos 3 primeiros', () => {
     const html = file(files, 'index.html');
-    // 27 estados × 6 documentos, e o banner.
-    expect(html.match(/aria-busy="true"/g)).toHaveLength(27 * DOCUMENTS.length + 1);
+    // Os 27 estados aparecem; os cards de espera, só nos 3 de cima (os demais
+    // ficam com a altura reservada), e o banner.
+    expect(html.match(/<section[^>]*id="uf-/g)).toHaveLength(27);
+    expect(html.match(/aria-busy="true"/g)).toHaveLength(3 * DOCUMENTS.length + 1);
     expect(html).toContain('alt="Bandeira de São Paulo"');
   });
 

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { ButtonLink } from './ButtonLink.js';
 import type { DocumentType, UF } from '@monitor-sefaz/catalog';
 import {
@@ -267,7 +267,7 @@ interface UfGroup {
  * o nome, um resumo e os cards dos documentos. Estados com problema primeiro;
  * os demais em ordem alfabética do nome.
  */
-export function UfSections({
+function UfSectionsImpl({
   services,
   documents,
   ufs,
@@ -487,7 +487,10 @@ export function UfSections({
                 style={{ '--cols': documents.length } as React.CSSProperties}
               >
                 {loading
-                  ? ufAuthorizations(g.uf)
+                  ? // Fora da tela, a seção carregando fica só com o cabeçalho e a
+                    // altura reservada: os cards de espera dos 24 estados de baixo
+                    // eram metade do HTML da home e só atrasavam a hidratação.
+                    (deferred ? [] : ufAuthorizations(g.uf))
                       .filter((a) => documents.includes(a.document))
                       .map((a) => (
                         <PlaceholderCompactCard
@@ -524,3 +527,6 @@ export function UfSections({
     </div>
   );
 }
+
+/** Memorizado: a home redesenha por filtro e por relógio, e este bloco só muda com os dados. */
+export const UfSections = memo(UfSectionsImpl);

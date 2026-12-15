@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { type CSSProperties, memo, useState } from 'react';
 import type { DocumentType, UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { MapDetail } from './MapDetail.js';
@@ -89,7 +89,7 @@ const LABEL_STYLE = {
  * leader lines para o rótulo ficar legível fora do polígono. Os paths vêm de
  * um GeoJSON de domínio público, simplificado para o tamanho do bundle.
  */
-export function BrazilMap({
+function BrazilMapImpl({
   ufStates,
   selectedUfs,
   onToggleUf,
@@ -258,3 +258,6 @@ export function BrazilMap({
     </section>
   );
 }
+
+/** Memorizado: a home redesenha por filtro e por relógio, e este bloco só muda com os dados. */
+export const BrazilMap = memo(BrazilMapImpl);
