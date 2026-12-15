@@ -62,8 +62,10 @@ de **tempo** no ar — o uptime sai correto por construção.
 
 Para acumular rodadas, `CompactHistoryStore` lê, acrescenta, poda a janela de 72h
 e grava o blob numa chave só (`COMPACT_HISTORY_KEY`), sobre qualquer armazenamento
-chave → texto. No monitor, quem grava é a coleta do GitHub Actions, pela API REST
-do Workers KV, e quem lê é o Cloudflare Worker, pelo binding.
+chave → texto. No monitor, o histórico vai junto com o resumo e o snapshot numa chave
+só do Workers KV (`KV_ROUND_KEY`, montada com `encodeKvRound` e lida com `decodeKvRound`):
+quem grava é a coleta do GitHub Actions, pela API REST, e quem lê é o Cloudflare Worker,
+pelo binding.
 
 ```ts
 import { CompactHistoryStore, type TextStore } from '@monitor-sefaz/contracts';
@@ -90,9 +92,9 @@ importar de `@monitor-sefaz/contracts/lite`, que não carrega o Zod:
 import { isUp, PERIOD_MS, expandAllSeries, uptimeDay } from '@monitor-sefaz/contracts/lite';
 ```
 
-Ela traz `isUp`, `averageLatency`, `compareTechnicalNotes`, `PERIOD_MS`,
-`LATENCY_BUCKET_MS`, `expandCompactHistory`, `expandAllSeries`, `uptimeDay`,
-`emptyUptimeDaily`, `monthlyUptime`, `emptyIncidentArchive` e os enums
+Ela traz `isUp`, `averageLatency`, `compareTechnicalNotes`, `technicalNoteSortKey`,
+`PERIOD_MS`, `LATENCY_BUCKET_MS`, `expandCompactHistory`, `expandAllSeries`, `uptimeDay`,
+`UPTIME_DAILY_TIME_ZONE`, `emptyUptimeDaily`, `monthlyUptime`, `emptyIncidentArchive` e os enums
 `DocumentType` e `Environment`. Os schemas e os tipos continuam na entrada
 principal.
 

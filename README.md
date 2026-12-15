@@ -385,7 +385,9 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/stream`               | **SSE** — deltas de mudança de estado em tempo real                                             |
 
 O Cloudflare Worker expõe um subconjunto (`/status`, `/summary`, `/health` e o
-histórico acumulado em `/history` e `/services/:id/history`). Ele não coleta:
+histórico acumulado em `/history` e `/services/:id/history`), mais as rotas dos avisos no
+navegador (`GET /push/key`, `POST /push/subscribe` e `POST /push/unsubscribe`, veja
+[Avisos no navegador](#avisos-no-navegador)). Ele não coleta:
 serve a última rodada e o histórico que a coleta do Actions grava no Workers KV,
 guardando a rodada lida por 60 s (na memória e no cache do KV), então uma resposta
 pode estar até 1 minuto atrás da última coleta. Outros caminhos respondem 404, e a
@@ -456,9 +458,9 @@ Para rodar localmente é necessário Node 22.12+ e pnpm.
 O mesmo motor de coleta alimenta três formas de rodar:
 
 **SPA estática (GitHub Pages).** Um GitHub Actions coleta e publica os JSONs no Pages, sem commit; a SPA
-apenas os lê. Não requer infraestrutura. O build pré-renderiza a home e as 27
-páginas por UF: o conteúdo chega no HTML, pronto para buscadores, e o status ao
-vivo vem depois, por fetch.
+apenas os lê. Não requer infraestrutura. O build pré-renderiza a home, as quatro abas
+(Contingência, Ocorrências, Disponibilidade e Notícias) e as 27 páginas por UF: o conteúdo
+chega no HTML, pronto para buscadores, e o status ao vivo vem depois, por fetch.
 
 **Cloudflare Worker.** O Worker serve com CORS a última rodada e o histórico que
 a coleta grava no Workers KV, e seu Cron Trigger dispara a coleta do Actions a
@@ -493,7 +495,7 @@ Sem o binding `HISTORY` o Worker não tem o que servir: `/status`, `/summary` e
 O front escolhe a fonte de dados por variável de ambiente: com `VITE_API_BASE_URL`
 definida consome a API/Worker ao vivo; vazia, lê os JSONs estáticos.
 
-O build do site pré-renderiza a home e as páginas por UF, e lê mais três
+O build do site pré-renderiza a home, as abas e as páginas por UF, e lê mais três
 variáveis:
 
 - `SITE_URL`: URL pública absoluta, usada no canonical, no Open Graph e no
@@ -515,8 +517,9 @@ A API self-host lê as variáveis de um `.env` na raiz (veja [`.env.example`](.e
 - `CRON_EXPRESSION`, `SEFAZ_TIMEOUT_MS`, `SEFAZ_CONCURRENCY`, `HISTORY_RETENTION_MS`, `RATE_LIMIT_MAX`
 - `NOTIFY_*` — canais de notificação (ver seção acima)
 
-Homologação não aparece: a página pública da SEFAZ cobre apenas produção, e o
-ambiente de homologação só é alcançável pelo modo `soap`.
+O status de cada serviço é sempre o de produção. A homologação aparece só no detalhe
+de operações da NF-e e do CT-e, lido das páginas `hom.*` da Receita (veja
+[Documentos × fontes](#documentos--fontes)); como status de serviço, só no modo `soap`.
 
 ## Arquitetura
 
@@ -570,11 +573,13 @@ computador e num de celular; o CI os roda no workflow `e2e.yml`:
     pnpm --filter @monitor-sefaz/web exec playwright install chromium
     pnpm --filter @monitor-sefaz/web e2e
 
-São **308 testes** (Vitest), com as respostas da SEFAZ mockadas por fixtures em
-`packages/core/test` — os testes nunca dependem da rede. O CI roda lint, typecheck
-e testes em cada pull request; um workflow separado e não-bloqueante faz uma coleta
-ao vivo periódica e alerta se uma fonte oficial degradar, capturando o drift do
-portal que as fixtures estáticas não pegam.
+São quase **800 testes** (Vitest), com as respostas da SEFAZ mockadas por fixtures em
+`packages/core/test` — os testes nunca dependem da rede. O CI (`ci.yml`) roda formatação,
+lint, typecheck e testes em cada pull request. Os PRs que mexem no site passam também pelos
+testes no navegador (`e2e.yml`) e pelo Lighthouse (`lighthouse.yml`), que falha se a nota de
+acessibilidade, boas práticas ou SEO cair abaixo do mínimo. Um workflow separado e
+não-bloqueante faz uma coleta ao vivo periódica e alerta se uma fonte oficial degradar,
+capturando o drift do portal que as fixtures estáticas não pegam.
 
 ## Referências
 
@@ -595,3 +600,8 @@ passo a passo para adicionar um documento ou autorizador estão em
 ## Licença
 
 [MIT](LICENSE) © Felipe Sauer
+
+O site usa a fonte [Space Grotesk](https://github.com/floriankarsten/space-grotesk), sob a
+SIL Open Font License ([`apps/web/public/fonts/SpaceGrotesk-OFL.txt`](apps/web/public/fonts/SpaceGrotesk-OFL.txt)),
+e as bandeiras das UFs do Wikimedia Commons, em domínio público
+([`apps/web/public/flags/README.md`](apps/web/public/flags/README.md)).

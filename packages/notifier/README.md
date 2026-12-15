@@ -21,6 +21,7 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 | `SOURCE_DEGRADED`                            | Uma fonte oficial ficou degradada (drift) |
 | `DAILY_DIGEST`                               | Resumo diário de saúde                    |
 | `COLLECTION_STALE`                           | A coleta parou há tempo demais            |
+| `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou   |
 
 Contingência é tratada à parte de queda de propósito: em SVC o serviço continua
 emitindo, então entrar em contingência **não** é um `SERVICE_DOWN`.

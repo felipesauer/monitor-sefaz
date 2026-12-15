@@ -32,10 +32,20 @@ Requer Node 22.12 ou superior e pnpm.
 3. Garanta que tudo passa:
 
    ```bash
-   pnpm test
-   pnpm typecheck
-   pnpm lint
    pnpm format        # aplica o Prettier
+   pnpm format:check
+   pnpm lint
+   pnpm typecheck
+   pnpm test
+   ```
+
+   Se mexeu no site, rode também os testes no navegador (Playwright), que o CI
+   roda no `e2e.yml`:
+
+   ```bash
+   pnpm --filter @monitor-sefaz/web build
+   pnpm --filter @monitor-sefaz/web exec playwright install chromium
+   pnpm --filter @monitor-sefaz/web e2e
    ```
 
 4. Faça commits no estilo
@@ -61,7 +71,7 @@ Requer Node 22.12 ou superior e pnpm.
   documentação em português.
 - Nunca bata na SEFAZ real nos testes — use as fixtures em
   `packages/core/test/fixtures/`.
-- O Prettier (4 espaços, aspas simples) e o ESLint definem o estilo; rode
+- O Prettier (2 espaços, aspas simples, 100 colunas) e o ESLint definem o estilo; rode
   `pnpm format` antes de commitar.
 
 ## Como estender
@@ -92,8 +102,8 @@ O BP-e (#32), a NFCom e o NF3e foram feitos assim; use-os como molde.
    (serviços do catálogo, documentos por fonte) sobem junto.
 5. **Web** (`apps/web/src/`): rótulo e descrição em `lib/labels.ts`, a lista
    `DOCUMENTS` em `lib/ufFacts.ts`, o filtro em `components/FilterBar.tsx` e os
-   textos que listam os documentos (`Header`, `HelpSection`, `UfPage`, `lib/seo.ts`,
-   `public/site.webmanifest`).
+   textos que listam os documentos (`HelpSection`, `UfPage`, `ContingencyPage`,
+   `RankingPage`, `lib/contingency.ts`, `lib/seo.ts`, `public/site.webmanifest`).
 6. **Documentação e versão**: as contagens e a lista de documentos do `README.md` e
    dos READMEs dos pacotes, `pnpm --filter @monitor-sefaz/web readme`, e um
    changeset `minor` para `catalog` e `core`.
@@ -142,7 +152,7 @@ distinção.
 
 ## Checklist do PR
 
-- [ ] `pnpm test`, `pnpm typecheck` e `pnpm lint` passam
+- [ ] `pnpm test`, `pnpm typecheck`, `pnpm lint` e `pnpm format:check` passam
 - [ ] Código formatado (`pnpm format`)
 - [ ] Testes cobrindo a mudança
 - [ ] Changeset (`pnpm changeset`), se mudou um pacote publicado
