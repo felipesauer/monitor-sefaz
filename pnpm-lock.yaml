@@ -187,6 +187,9 @@ importers:
       '@monitor-sefaz/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@monitor-sefaz/notifier':
+        specifier: workspace:*
+        version: link:../../packages/notifier
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^5.20261209.1

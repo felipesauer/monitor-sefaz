@@ -20,6 +20,7 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 | `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada               |
 | `SOURCE_DEGRADED`                            | Uma fonte oficial ficou degradada (drift) |
 | `DAILY_DIGEST`                               | Resumo diário de saúde                    |
+| `COLLECTION_STALE`                           | A coleta parou há tempo demais            |
 
 Contingência é tratada à parte de queda de propósito: em SVC o serviço continua
 emitindo, então entrar em contingência **não** é um `SERVICE_DOWN`.

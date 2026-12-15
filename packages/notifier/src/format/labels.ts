@@ -16,6 +16,7 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   TECHNICAL_NOTE: { title: '📄 Nova Nota Técnica', color: 0x00_99_ff },
   SOURCE_DEGRADED: { title: '⚠️ Fonte oficial degradada', color: 0xf1_74_25 },
   DAILY_DIGEST: { title: '📊 Resumo diário', color: 0x00_99_ff },
+  COLLECTION_STALE: { title: '⏸️ Coleta parada', color: 0xf1_74_25 },
 };
 
 /** Sigla de exibição de cada documento, com hífen como o público espera. */
@@ -59,6 +60,12 @@ export function describeEvent(event: NotificationEventDTO): string {
     const degraded = Array.isArray(p.degradedSources) ? p.degradedSources : [];
     const degradedTxt = degraded.length > 0 ? ` · fontes degradadas: ${degraded.join(', ')}` : '';
     return `Disponibilidade ${avail} · ${op}/${total} no ar${degradedTxt}`;
+  }
+  if (event.type === 'COLLECTION_STALE') {
+    const p = event.payload ?? {};
+    const minutes = typeof p.minutesSince === 'number' ? p.minutesSince : null;
+    const since = minutes === null ? 'há tempo demais' : `há ${minutes} min`;
+    return `Nenhuma coleta nova ${since}: o painel e a API mostram dados antigos`;
   }
   return labelFor(event.type).title;
 }

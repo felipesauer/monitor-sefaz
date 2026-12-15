@@ -11,7 +11,8 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "@monitor-sefaz/contracts": "workspace:*"
+    "@monitor-sefaz/contracts": "workspace:*",
+    "@monitor-sefaz/notifier": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261209.1",

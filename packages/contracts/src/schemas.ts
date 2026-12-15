@@ -148,6 +148,8 @@ export type SummaryDTO = z.infer<typeof summarySchema>;
  * - TECHNICAL_NOTE: nova Nota Técnica publicada (Fase 6).
  * - SOURCE_DEGRADED: uma fonte oficial ficou degradada (sinal de drift, Fase 8).
  * - DAILY_DIGEST: resumo periódico de saúde (Fase 7).
+ * - COLLECTION_STALE: a coleta parou (o Worker não vê rodada nova há tempo
+ *   demais). `payload.lastCollectionAt` e `payload.minutesSince` dizem desde quando.
  */
 export const notificationEventTypeSchema = z.enum([
   'SERVICE_DOWN',
@@ -157,6 +159,7 @@ export const notificationEventTypeSchema = z.enum([
   'TECHNICAL_NOTE',
   'SOURCE_DEGRADED',
   'DAILY_DIGEST',
+  'COLLECTION_STALE',
 ]);
 export type NotificationEventType = z.infer<typeof notificationEventTypeSchema>;
 
