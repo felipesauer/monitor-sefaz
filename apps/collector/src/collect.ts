@@ -381,6 +381,26 @@ async function main(): Promise<void> {
     console.log(`Notas Técnicas: ${freshNotes.length} nova(s)`);
   }
 
+  // Avisos no navegador: as transições desta coleta ficam num arquivo fora da
+  // pasta publicada, para o passo de push do collect.yml entregar depois da
+  // gravação no KV (`push.ts`). Sem PUSH_EVENTS_FILE, nada muda.
+  const pushEventsFile = process.env.PUSH_EVENTS_FILE;
+  if (pushEventsFile) {
+    try {
+      const transitions = buildNotificationEvents(
+        previousHistory,
+        services,
+        summary.sources,
+        generatedAt
+      ).filter((e) => e.serviceId);
+      writeFileSync(pushEventsFile, JSON.stringify(transitions));
+    } catch (err) {
+      console.warn(
+        `Eventos para push não gravados: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  }
+
   // Notificação (opcional): compara com o estado anterior do histórico e dispara
   // os eventos aos canais configurados. Sem nenhuma var NOTIFY_*, é no-op. Roda
   // DEPOIS de publicar os JSONs — uma falha de entrega não deve impedir a coleta.

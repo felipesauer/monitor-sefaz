@@ -1,0 +1,216 @@
+import {
+  PUSH_KEY_PREFIX,
+  pushRecordSchema,
+  type NotificationEventDTO,
+  type PushMessageDTO,
+  type PushRecordDTO,
+  type PushSubscriptionDTO,
+} from '@monitor-sefaz/contracts';
+import type { KvRestConfig } from './kvHistory.js';
+
+/**
+ * Entrega dos avisos no navegador (Web Push). O Worker guarda as assinaturas
+ * no KV (`push:sub:*`); aqui, depois da coleta, cada transição de estado vira um
+ * aviso para quem acompanha a UF. Só lê o KV quando há o que avisar.
+ */
+
+const DOC_LABEL: Record<string, string> = {
+  NFe: 'NF-e',
+  NFCe: 'NFC-e',
+  CTe: 'CT-e',
+  MDFe: 'MDF-e',
+  DCe: 'DC-e',
+  BPe: 'BP-e',
+  NFCom: 'NFCom',
+  NF3e: 'NF3e',
+};
+
+/** Estados que são queda de verdade. ERROR é falha da leitura, não da SEFAZ. */
+const REAL_PROBLEM = new Set(['DOWN', 'SLOWDOWN']);
+
+/** As transições de serviço que viram aviso no navegador. */
+export function pushableEvents(events: readonly NotificationEventDTO[]): NotificationEventDTO[] {
+  return events.filter((e) => {
+    if (!e.uf || !e.document) return false;
+    switch (e.type) {
+      case 'SERVICE_DOWN':
+        return REAL_PROBLEM.has(e.currentState ?? '');
+      case 'SERVICE_RECOVERED':
+        return REAL_PROBLEM.has(e.previousState ?? '');
+      case 'CONTINGENCY_ENTERED':
+        return true;
+      case 'CONTINGENCY_EXITED':
+        return e.currentState !== 'ERROR';
+      default:
+        return false;
+    }
+  });
+}
+
+function phrase(event: NotificationEventDTO): string {
+  const doc = DOC_LABEL[event.document ?? ''] ?? event.document ?? 'Serviço';
+  switch (event.type) {
+    case 'SERVICE_DOWN':
+      return event.currentState === 'SLOWDOWN' ? `${doc} instável` : `${doc} fora do ar`;
+    case 'SERVICE_RECOVERED':
+      return `${doc} voltou ao normal`;
+    case 'CONTINGENCY_ENTERED':
+      return `${doc} em contingência`;
+    default:
+      return `${doc} saiu da contingência`;
+  }
+}
+
+/** Hora de Brasília, "14:05". */
+function brasiliaTime(iso: string): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+  }).format(new Date(iso));
+}
+
+/** Um aviso por UF, com as mudanças daquela UF nesta coleta. */
+export function messagesByUf(events: readonly NotificationEventDTO[]): Map<string, PushMessageDTO> {
+  const byUf = new Map<string, NotificationEventDTO[]>();
+  for (const event of pushableEvents(events)) {
+    const list = byUf.get(event.uf!) ?? [];
+    list.push(event);
+    byUf.set(event.uf!, list);
+  }
+  const messages = new Map<string, PushMessageDTO>();
+  for (const [uf, list] of byUf) {
+    const phrases = [...new Set(list.map(phrase))];
+    const at = brasiliaTime(list[0]!.occurredAt);
+    const single = phrases.length === 1;
+    messages.set(uf, {
+      title: single ? `SEFAZ-${uf}: ${phrases[0]}` : `SEFAZ-${uf}: ${phrases.length} mudanças`,
+      body: single
+        ? `Visto às ${at} (horário de Brasília).`
+        : `${phrases.join('; ')}. Visto às ${at} (horário de Brasília).`,
+      path: `sefaz-${uf.toLowerCase()}/`,
+      tag: `sefaz-${uf.toLowerCase()}`,
+    });
+  }
+  return messages;
+}
+
+/** O que a entrega precisa do KV: listar, ler e apagar assinaturas. */
+export interface PushStore {
+  listKeys(prefix: string): Promise<string[]>;
+  get(key: string): Promise<string | null>;
+  delete(key: string): Promise<void>;
+}
+
+/** O KV pela API REST do Cloudflare (o mesmo token da gravação da rodada). */
+export function kvPushStore(config: KvRestConfig, fetchImpl: typeof fetch = fetch): PushStore {
+  const ns =
+    `https://api.cloudflare.com/client/v4/accounts/${config.accountId}` +
+    `/storage/kv/namespaces/${config.namespaceId}`;
+  const auth = { Authorization: `Bearer ${config.token}` };
+  return {
+    async listKeys(prefix) {
+      const keys: string[] = [];
+      let cursor = '';
+      // Uma página tem até 1.000 chaves; o teto evita laço sem fim.
+      for (let page = 0; page < 20; page++) {
+        const url = new URL(`${ns}/keys`);
+        url.searchParams.set('prefix', prefix);
+        url.searchParams.set('limit', '1000');
+        if (cursor) url.searchParams.set('cursor', cursor);
+        const res = await fetchImpl(url, { headers: auth });
+        if (!res.ok) throw new Error(`KV list: HTTP ${res.status}`);
+        const body = (await res.json()) as {
+          result?: { name: string }[];
+          result_info?: { cursor?: string };
+        };
+        for (const item of body.result ?? []) keys.push(item.name);
+        cursor = body.result_info?.cursor ?? '';
+        if (!cursor) break;
+      }
+      return keys;
+    },
+    async get(key) {
+      const res = await fetchImpl(`${ns}/values/${encodeURIComponent(key)}`, { headers: auth });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`KV GET: HTTP ${res.status}`);
+      return res.text();
+    },
+    async delete(key) {
+      const res = await fetchImpl(`${ns}/values/${encodeURIComponent(key)}`, {
+        method: 'DELETE',
+        headers: auth,
+      });
+      if (!res.ok && res.status !== 404) throw new Error(`KV DELETE: HTTP ${res.status}`);
+    },
+  };
+}
+
+/** Envia um aviso; devolve o status HTTP do serviço de push. */
+export type PushSender = (subscription: PushSubscriptionDTO, payload: string) => Promise<number>;
+
+export interface PushDeliveryResult {
+  readonly subscriptions: number;
+  readonly sent: number;
+  readonly failed: number;
+  readonly removed: number;
+}
+
+/** Teto de assinaturas lidas por coleta, para a etapa não crescer sem limite. */
+export const MAX_PUSH_SUBSCRIPTIONS = 5000;
+
+async function inBatches<T>(items: readonly T[], size: number, fn: (item: T) => Promise<void>) {
+  for (let i = 0; i < items.length; i += size) {
+    await Promise.all(items.slice(i, i + size).map(fn));
+  }
+}
+
+/**
+ * Entrega os avisos desta coleta. Sem transição que interesse, não toca o KV.
+ * Assinatura que o serviço de push dá como inexistente (404/410) é apagada.
+ */
+export async function deliverPush(
+  events: readonly NotificationEventDTO[],
+  store: PushStore,
+  send: PushSender,
+  log: (line: string) => void = () => {}
+): Promise<PushDeliveryResult> {
+  const messages = messagesByUf(events);
+  const empty = { subscriptions: 0, sent: 0, failed: 0, removed: 0 };
+  if (messages.size === 0) return empty;
+
+  const keys = (await store.listKeys(PUSH_KEY_PREFIX)).slice(0, MAX_PUSH_SUBSCRIPTIONS);
+  let sent = 0;
+  let failed = 0;
+  let removed = 0;
+
+  await inBatches(keys, 20, async (key) => {
+    const raw = await store.get(key).catch(() => null);
+    if (raw === null) return;
+    let record: PushRecordDTO;
+    try {
+      record = pushRecordSchema.parse(JSON.parse(raw));
+    } catch {
+      return;
+    }
+    for (const uf of record.ufs) {
+      const message = messages.get(uf);
+      if (!message) continue;
+      try {
+        const status = await send(record.subscription, JSON.stringify(message));
+        if (status === 404 || status === 410) {
+          await store.delete(key);
+          removed++;
+          return;
+        }
+        if (status >= 200 && status < 300) sent++;
+        else failed++;
+      } catch (err) {
+        failed++;
+        log(`push: falha ao enviar (${err instanceof Error ? err.message : String(err)})`);
+      }
+    }
+  });
+
+  return { subscriptions: keys.length, sent, failed, removed };
+}

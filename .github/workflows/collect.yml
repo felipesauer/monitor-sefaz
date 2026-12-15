@@ -70,6 +70,8 @@ jobs:
           NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
           NOTIFY_EVENTS: ${{ vars.NOTIFY_EVENTS }}
           NOTIFY_DIGEST_HOUR: ${{ vars.NOTIFY_DIGEST_HOUR }}
+          # Transições desta coleta, fora da pasta publicada, para o passo de push.
+          PUSH_EVENTS_FILE: ${{ runner.temp }}/push-events.json
 
       - name: Atualizar o feed de notícias
         # A aba de notícias do site lê o news.json desta pasta: Notas Técnicas
@@ -91,6 +93,19 @@ jobs:
           CLOUDFLARE_KV_TOKEN: ${{ secrets.CLOUDFLARE_KV_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           # O mesmo namespace do binding HISTORY em apps/worker/wrangler.toml.
+          KV_NAMESPACE_ID: 9707ccc4e6894e0a8a29f9bc56e4d081
+
+      - name: Avisos no navegador
+        # Quem assinou os avisos de uma UF no site recebe as mudanças dela
+        # (Web Push). O Worker guarda as assinaturas no KV; aqui elas são lidas
+        # só quando há transição. Sem as chaves VAPID, não faz nada.
+        continue-on-error: true
+        run: pnpm --filter @monitor-sefaz/collector push "$RUNNER_TEMP/push-events.json"
+        env:
+          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          CLOUDFLARE_KV_TOKEN: ${{ secrets.CLOUDFLARE_KV_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           KV_NAMESPACE_ID: 9707ccc4e6894e0a8a29f9bc56e4d081
 
       - name: Guardar o estado para a próxima coleta

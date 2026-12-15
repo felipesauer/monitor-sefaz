@@ -11,17 +11,18 @@ import {
   type KvRoundText,
 } from '@monitor-sefaz/contracts';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
+import { subscribe, unsubscribe, type PushEnv, type PushResult } from './push.js';
 import { checkFreshness, type WatchdogEnv } from './watchdog.js';
 
 /** Bindings declarados no wrangler.toml, mais o secret do despachante. */
-export interface Env extends DispatchEnv, WatchdogEnv {
+export interface Env extends DispatchEnv, WatchdogEnv, PushEnv {
   /** KV com a rodada e o histórico. Ausente em dev sem `--kv`. */
   HISTORY?: KVNamespace;
 }
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
@@ -51,6 +52,15 @@ function error(message: string, status: number): Response {
   return new Response(JSON.stringify({ error: message }), {
     status,
     headers: { 'Content-Type': 'application/json', ...CORS },
+  });
+}
+
+/** Resposta das rotas de push: nunca vai para cache. */
+function pushResponse(result: PushResult): Response {
+  const body = result.ok ? result.body : { error: result.error };
+  return new Response(JSON.stringify(body), {
+    status: result.status,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS },
   });
 }
 
@@ -170,6 +180,16 @@ export default {
     if (pathname.endsWith('/collect')) {
       return error('a coleta saiu do Worker: o GitHub Actions grava o histórico', 410);
     }
+    // Avisos no navegador: só guarda a assinatura; a coleta entrega (push.ts).
+    if (pathname.endsWith('/push/subscribe') || pathname.endsWith('/push/unsubscribe')) {
+      if (request.method !== 'POST') return error('use POST', 405);
+      return pushResponse(
+        pathname.endsWith('/subscribe')
+          ? await subscribe(request, env)
+          : await unsubscribe(request, env)
+      );
+    }
+
     if (pathname.endsWith('/status')) return handleLatest('status', env);
     if (pathname.endsWith('/summary')) return handleLatest('summary', env);
 

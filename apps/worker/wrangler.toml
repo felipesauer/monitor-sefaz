@@ -42,3 +42,12 @@ GITHUB_REPOSITORY = "felipesauer/monitor-sefaz"
 [[kv_namespaces]]
 binding = "HISTORY"
 id = "9707ccc4e6894e0a8a29f9bc56e4d081"
+
+# Avisos no navegador (Web Push): POST /push/subscribe e /push/unsubscribe
+# guardam a assinatura no mesmo KV (`push:sub:<sha-256 do endpoint>`). Cada
+# gravação gasta uma das 1.000 escritas/dia do Free, então o cadastro tem um
+# limite por IP. O namespace_id é um número qualquer, único na conta.
+[[ratelimits]]
+name = "PUSH_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
