@@ -18,6 +18,8 @@ import {
   type StatusSnapshotDTO,
   type SummaryDTO,
   type TechnicalNotesFileDTO,
+  brazilLatencySchema,
+  type BrazilLatencyDTO,
 } from '@monitor-sefaz/contracts';
 import {
   EMPTY_DETAILS,
@@ -120,6 +122,15 @@ export class StaticDataSource implements DataSource {
       return incidentArchiveSchema.parse(await fetchJson(`${this.base}data/incidents.json`));
     } catch {
       return emptyIncidentArchive();
+    }
+  }
+
+  public async getBrazilLatency(): Promise<BrazilLatencyDTO | null> {
+    // Tolerante: o arquivo só existe quando o Worker de São Paulo respondeu.
+    try {
+      return brazilLatencySchema.parse(await fetchJson(`${this.base}data/brazil-latency.json`));
+    } catch {
+      return null;
     }
   }
 }

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { describeComparison, fetchBrazilProbe, probeUrlFrom } from '../src/brazilLatency.js';
+import {
+  brazilLatencyFile,
+  describeComparison,
+  fetchBrazilProbe,
+  probeUrlFrom,
+} from '../src/brazilLatency.js';
 
 const report = {
   measuredAt: '2026-12-15T17:00:00.000Z',
@@ -69,5 +74,34 @@ describe('brazilLatency', () => {
     expect(calls).toBe(2);
     expect(result).toMatchObject({ report: null });
     expect(result.report === null && result.reason).toContain('[2 tentativas]');
+  });
+});
+
+describe('brazilLatencyFile', () => {
+  it('publica por serviço o 1º byte do servidor dele, null sem resposta', () => {
+    const file = brazilLatencyFile(
+      {
+        measuredAt: '2026-12-15T18:00:00Z',
+        colo: 'GRU',
+        country: 'BR',
+        hosts: {
+          'nfe.fazenda.sp.gov.br:443': { firstByteMs: 53.4, outcome: 'ok' },
+          'nfe.fazenda.mg.gov.br:443': { firstByteMs: null, outcome: 'error', detail: 'x' },
+        },
+      },
+      ['NFe:SP', 'NFe:MG', 'NFe:XX', 'NFe:ZZ'],
+      (id) =>
+        ({
+          'NFe:SP': 'nfe.fazenda.sp.gov.br:443',
+          'NFe:MG': 'nfe.fazenda.mg.gov.br:443',
+          'NFe:XX': 'outro.gov.br:443',
+        })[id] ?? null
+    );
+    expect(file).toEqual({
+      v: 1,
+      measuredAt: '2026-12-15T18:00:00Z',
+      colo: 'GRU',
+      services: { 'NFe:SP': 53, 'NFe:MG': null },
+    });
   });
 });

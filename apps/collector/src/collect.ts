@@ -37,7 +37,12 @@ import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
 import { downsampleHistory } from './historyDownsample.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
 import { loadIncidentArchive, updateIncidentArchive } from './incidentArchive.js';
-import { describeComparison, fetchBrazilProbe, probeUrlFrom } from './brazilLatency.js';
+import {
+  brazilLatencyFile,
+  describeComparison,
+  fetchBrazilProbe,
+  probeUrlFrom,
+} from './brazilLatency.js';
 import { hostKey, probeHosts } from './latencyProbe.js';
 import { applyServerLatency } from './serverLatency.js';
 import {
@@ -328,12 +333,21 @@ async function main(): Promise<void> {
       `responderam em ${probeSecs.toFixed(1)} s${spread}`
   );
 
-  // Experimento: a mesma medida a partir do Brasil, pelo Worker. Só vai para o log.
+  // A mesma medida a partir de São Paulo, pelo Worker: vai para o site
+  // (brazil-latency.json) e, comparada com a daqui, para o log. Sem resposta,
+  // o arquivo anterior fica, e o site mostra de quando ele é.
   const probeUrl = probeUrlFrom(process.env.WORKER_URL, process.env.PROBE_URL);
   if (probeUrl) {
     const result = await fetchBrazilProbe(probeUrl);
     if (result.report) {
       for (const line of describeComparison(result.report, measuredNow)) console.log(line);
+      const byId = new Map(sourceServices.map((s) => [s.id, s]));
+      const file = brazilLatencyFile(result.report, [...byId.keys()], (id) => {
+        const s = byId.get(id)!;
+        const entry = catalog.resolve(s.document, s.uf as UF, Environment.Production);
+        return entry ? hostKey(entry.url) : null;
+      });
+      writeFileSync(join(outDir, 'brazil-latency.json'), JSON.stringify(file));
     } else {
       console.log(`Latência no Brasil: sem resposta (${result.reason}).`);
     }
