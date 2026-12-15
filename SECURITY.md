@@ -41,6 +41,11 @@ Pontos relevantes ao avaliar a segurança deste projeto:
 - Segredos: mantenha tokens e credenciais fora do repositório; use variáveis de
   ambiente ou secrets do GitHub Actions. O arquivo `.env` é ignorado pelo git.
 - Sem coleta de dados de usuários: a SPA é estática e não rastreia visitantes.
+  A exceção são os avisos no navegador, que a pessoa liga por UF: o navegador manda
+  ao Worker a assinatura de push dele (o endereço do serviço de push e as chaves da
+  assinatura) e as UFs escolhidas, que ficam no Workers KV até a pessoa desligar os
+  avisos ou o serviço de push dar a assinatura como vencida. O IP só é usado no
+  limite de pedidos da Cloudflare e não é guardado.
 
 ## Reconhecimento
 

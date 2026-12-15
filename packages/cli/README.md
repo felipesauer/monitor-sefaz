@@ -8,8 +8,13 @@ O status dos webservices da SEFAZ no terminal, lido do
     SEFAZ-MT · atualizado às 13:00 (Brasília)
       ● NF-e   Operacional
       ● NFC-e  Operacional
-      ● CT-e   Indisponível  cStat 108
+      ● CT-e   Indisponível  cStat 109
       ● MDF-e  Operacional
+      ● DC-e   Operacional
+      ● NFCom  Operacional
+
+Aparecem os documentos que o monitor lê naquela UF; o BP-e e o NF3e do MT, que não têm
+fonte pública, ficam de fora.
 
 Sem a UF, lista só os estados com algum serviço fora do normal:
 
@@ -50,4 +55,4 @@ console.log(servicesOf(snapshot, 'MT'));
 
 ## Licença
 
-MIT
+[MIT](LICENSE) © Felipe Sauer

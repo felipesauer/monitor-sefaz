@@ -1,7 +1,7 @@
 # Regras para agentes neste repositório
 
 Monitor SEFAZ: monorepo pnpm + turbo (Node >=22.12, pnpm 10, TypeScript estrito, Vitest). Pacotes publicáveis em `packages/`
-(`catalog`, `contracts`, `core`, `notifier`); aplicações em `apps/` (`api`, `collector`, `web`, `worker`). Cada regra abaixo diz
+(`catalog`, `cli`, `contracts`, `core`, `notifier`); aplicações em `apps/` (`api`, `collector`, `web`, `worker`). Cada regra abaixo diz
 onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além da revisão.
 
 ## Comandos (da raiz)
@@ -9,8 +9,11 @@ onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além
 - Instalar: `pnpm install --frozen-lockfile` (o CI usa exatamente isso).
 - Antes de commitar, nesta ordem: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`. O CI (`.github/workflows/ci.yml`,
   job `verify`) roda esses quatro, em Node 22, em todo PR e push para `main`.
-- Aplicar a formatação: `pnpm format` (Prettier, `.prettierrc.json`: aspas simples, `;`, 100 colunas, 2 espaços, `trailingComma: es5`; vale o Prettier, não o "4 espaços" do `CONTRIBUTING.md`).
+- Aplicar a formatação: `pnpm format` (Prettier, `.prettierrc.json`: aspas simples, `;`, 100 colunas, 2 espaços, `trailingComma: es5`).
 - Um pacote só: `pnpm --filter @monitor-sefaz/<nome> test` (ou `typecheck`, `lint`). Vale durante o trabalho; o portão final é o da raiz.
+- Testes no navegador (Playwright, `apps/web/e2e/`), sobre o site buildado: `pnpm --filter @monitor-sefaz/web build`, depois
+  `pnpm --filter @monitor-sefaz/web exec playwright install chromium` e `pnpm --filter @monitor-sefaz/web e2e`. O CI roda no `e2e.yml`
+  e o Lighthouse no `lighthouse.yml`, nos PRs que mexem em `apps/web/` ou `packages/`.
 - O `build`, o `typecheck` e o `test` dependem do build das libs (`turbo.json`, `dependsOn: ["^build"]`): o turbo cuida da ordem, não rode
   `tsc` ou `vitest` solto esperando o mesmo resultado.
 
@@ -58,9 +61,10 @@ onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além
 ## Onde as coisas vivem
 
 - `packages/contracts`: tipos compartilhados. `packages/catalog`: endpoints e autorizadores (só dados). `packages/core`: motor de
-  coleta (consenso, parsers, envelopes SOAP, checkers). `packages/notifier`: notificações.
+  coleta (consenso, parsers, envelopes SOAP, checkers). `packages/notifier`: notificações. `packages/cli`: o status no terminal
+  (`npx @monitor-sefaz/cli status MT`).
 - `apps/collector`: coleta e `endpoint-check`; `apps/web`: dashboard (Vite, pré-render); `apps/api`; `apps/worker`: Cloudflare Worker.
-- `.github/workflows/`: `ci.yml` (o portão), `collect.yml` (disparado por `collect-schedule.yml`), `deploy-pages.yml`, `deploy-worker.yml`, `drift-check.yml`, `endpoint-check.yml`, `release.yml`, `study-sampling.yml` e `study-lighthouse.yml` (estudos, manuais).
+- `.github/workflows/`: `ci.yml` (o portão), `collect.yml` (disparado a cada 5 minutos pelo Cron Trigger do Worker; o `collect-schedule.yml`, de hora em hora, é a rede de segurança), `deploy-pages.yml`, `deploy-worker.yml`, `drift-check.yml`, `e2e.yml` (testes no navegador), `endpoint-check.yml`, `lighthouse.yml`, `release.yml`, `study-sampling.yml` e `study-lighthouse.yml` (estudos, manuais).
 - Guia humano: `CONTRIBUTING.md`.
 
 <!-- mnema:begin v6 (written by mnema; `mnema instructions --remove` takes it out) -->

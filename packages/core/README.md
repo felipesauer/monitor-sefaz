@@ -5,7 +5,7 @@ multi-fonte com precedência oficial, parsers dos portais públicos, envelopes
 SOAP por documento e leitura das Notas Técnicas.
 
 É o núcleo do [Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz) — o
-mesmo motor usado pelo coletor, pelo Cloudflare Worker e pela API self-host.
+mesmo motor usado pelo coletor (GitHub Actions) e pela API self-host.
 
 ## Duas formas de descobrir o status
 
@@ -62,7 +62,7 @@ const status = await collector.collect();
 
 Os _fetchers_ são injetados: em Node use os `createHttp*` prontos, e em runtimes
 sem `Buffer` (Cloudflare Workers) passe o seu, feito com `fetch` nativo. É o que
-mantém o mesmo motor rodando nas três pontas do projeto.
+deixa o mesmo motor rodar em qualquer runtime.
 
 ### Cobertura e drift
 
