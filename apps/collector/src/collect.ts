@@ -117,9 +117,11 @@ function buildSummary(
 }
 
 /** Tempo máximo de uma medição de latência; o servidor que demora mais fica sem número. */
-const PROBE_TIMEOUT_MS = Number(process.env.LATENCY_PROBE_TIMEOUT_MS ?? 8_000);
+const PROBE_TIMEOUT_MS = Number(process.env.LATENCY_PROBE_TIMEOUT_MS ?? 5_000);
 /** Quantos hosts medir ao mesmo tempo. */
 const PROBE_CONCURRENCY = Number(process.env.LATENCY_PROBE_CONCURRENCY ?? 8);
+/** Teto da rodada de medições; passado dele a coleta segue com quem já respondeu. */
+const PROBE_DEADLINE_MS = Number(process.env.LATENCY_PROBE_DEADLINE_MS ?? 10_000);
 
 function loadLatencyWindow(path: string): LatencyWindowFile {
   if (!existsSync(path)) return parseLatencyWindow(null);
@@ -262,9 +264,17 @@ async function main(): Promise<void> {
   const collector = ConsensusCollector.createForNode(catalog, MIN_COVERAGE_RATIO, pages);
   // A latência por servidor é medida em paralelo com a coleta das fontes.
   const productionHosts = catalog.listAll(Environment.Production).map((e) => hostKey(e.url));
+  const probeStart = Date.now();
+  let probeSecs = 0;
   const [{ services: collected, sources: sourceHealth }, measuredNow] = await Promise.all([
     collector.collectWithDiagnostics(),
-    probeHosts(productionHosts, { timeoutMs: PROBE_TIMEOUT_MS, concurrency: PROBE_CONCURRENCY }),
+    probeHosts(productionHosts, {
+      timeoutMs: PROBE_TIMEOUT_MS,
+      concurrency: PROBE_CONCURRENCY,
+      deadlineMs: PROBE_DEADLINE_MS,
+    }).finally(() => {
+      probeSecs = (Date.now() - probeStart) / 1000;
+    }),
   ]);
 
   // Guarda de piso: se a coleta veio muito abaixo do catálogo, ambas as fontes
@@ -310,7 +320,7 @@ async function main(): Promise<void> {
     medianLatencies(latencyWindow)
   );
   console.log(
-    `Latência por servidor: ${measuredNow.size} de ${new Set(productionHosts).size} hosts responderam`
+    `Latência por servidor: ${measuredNow.size} de ${new Set(productionHosts).size} hosts responderam em ${probeSecs.toFixed(1)} s`
   );
 
   const snapshot: StatusSnapshotDTO = { environment: 'production', generatedAt, services };

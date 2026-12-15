@@ -6,12 +6,8 @@ import { hostKey, probeHandshake, probeHosts, type ProbeDeps } from '../src/late
 class FakeSocket extends EventEmitter {
   public destroyed = false;
   public timeoutMs = 0;
+  public timerCancelled = false;
   public onTimeout: () => void = () => {};
-  public setTimeout(ms: number, listener: () => void): this {
-    this.timeoutMs = ms;
-    this.onTimeout = listener;
-    return this;
-  }
   public destroy(): this {
     this.destroyed = true;
     return this;
@@ -28,6 +24,13 @@ function fake() {
       return socket;
     },
     now: () => clock,
+    timer: (ms, fn) => {
+      socket.timeoutMs = ms;
+      socket.onTimeout = fn;
+      return () => {
+        socket.timerCancelled = true;
+      };
+    },
   };
   return { socket, deps, calls, tick: (ms: number) => (clock += ms) };
 }
@@ -55,6 +58,7 @@ describe('probeHandshake', () => {
     expect(f.calls).toEqual(['nfe.sefaz.mt.gov.br:443']);
     expect(f.socket.destroyed).toBe(true);
     expect(f.socket.timeoutMs).toBe(5000);
+    expect(f.socket.timerCancelled).toBe(true);
   });
 
   it('conta o alerta TLS depois da conexão como resposta do servidor', async () => {
@@ -81,6 +85,14 @@ describe('probeHandshake', () => {
     await expect(r2).resolves.toBeNull();
     expect(slow.socket.destroyed).toBe(true);
   });
+
+  it('o tempo esgotado vale mesmo antes da conexão (DNS ou SYN sem resposta)', async () => {
+    const f = fake();
+    const result = probeHandshake('mudo:443', 5000, f.deps);
+    f.socket.onTimeout(); // nem lookup nem connect aconteceram
+    await expect(result).resolves.toBeNull();
+    expect(f.socket.destroyed).toBe(true);
+  });
 });
 
 describe('probeHosts', () => {
@@ -98,5 +110,54 @@ describe('probeHosts', () => {
     );
     expect(seen.sort()).toEqual(['a:443', 'b:443', 'c:443']);
     expect([...result]).toEqual([['a:443', 120]]);
+  });
+});
+
+describe('probeHosts com teto da rodada', () => {
+  it('devolve quem já respondeu quando o teto estoura', async () => {
+    let fireDeadline: () => void = () => {};
+    let cancelled = false;
+    const started: string[] = [];
+    const pending: Array<(v: number | null) => void> = [];
+    const result = probeHosts(
+      ['rapido:443', 'mudo:443', 'depois:443'],
+      { timeoutMs: 5000, concurrency: 2, deadlineMs: 10_000 },
+      (key) => {
+        started.push(key);
+        if (key === 'rapido:443') return Promise.resolve(90);
+        return new Promise((resolve) => pending.push(resolve));
+      },
+      (ms, fn) => {
+        expect(ms).toBe(10_000);
+        fireDeadline = fn;
+        return () => {
+          cancelled = true;
+        };
+      }
+    );
+    await new Promise((r) => setImmediate(r));
+    fireDeadline();
+    const measured = await result;
+    expect([...measured]).toEqual([['rapido:443', 90]]);
+    // Resposta que chega depois do teto não entra na rodada.
+    pending.forEach((resolve) => resolve(50));
+    await new Promise((r) => setImmediate(r));
+    expect([...measured]).toEqual([['rapido:443', 90]]);
+    expect(started).toEqual(['rapido:443', 'mudo:443', 'depois:443']);
+    expect(cancelled).toBe(true);
+  });
+
+  it('sem estourar o teto, cancela o relógio e devolve tudo', async () => {
+    let cancelled = false;
+    const measured = await probeHosts(
+      ['a:443', 'b:443'],
+      { timeoutMs: 5000, concurrency: 2, deadlineMs: 10_000 },
+      async () => 100,
+      () => () => {
+        cancelled = true;
+      }
+    );
+    expect(measured.size).toBe(2);
+    expect(cancelled).toBe(true);
   });
 });
