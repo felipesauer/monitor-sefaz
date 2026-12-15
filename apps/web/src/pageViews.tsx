@@ -1,0 +1,40 @@
+import type { ComponentType } from 'react';
+import type { Page } from './lib/pages.js';
+
+/** O corpo de uma página: recebe a página e desenha o conteúdo dela. */
+export type PageView = ComponentType<{ page: Page }>;
+
+/**
+ * Carrega só o código da página aberta. Cada página do site é um HTML próprio
+ * (a navegação entre elas recarrega), então o navegador nunca precisa do código
+ * das outras: antes ia tudo num arquivo só, e a home pagava para baixar e
+ * compilar as abas de notícias, ranking e ocorrências.
+ */
+export async function loadPageView(page: Page): Promise<PageView> {
+  switch (page.kind) {
+    case 'uf': {
+      const { UfPage } = await import('./pages/UfPage.js');
+      return ({ page: p }) => (p.kind === 'uf' ? <UfPage uf={p.uf} /> : null);
+    }
+    case 'contingency': {
+      const { ContingencyPage } = await import('./pages/ContingencyPage.js');
+      return () => <ContingencyPage />;
+    }
+    case 'news': {
+      const { NewsPage } = await import('./pages/NewsPage.js');
+      return () => <NewsPage />;
+    }
+    case 'ranking': {
+      const { RankingPage } = await import('./pages/RankingPage.js');
+      return () => <RankingPage />;
+    }
+    case 'incidents': {
+      const { IncidentsPage } = await import('./pages/IncidentsPage.js');
+      return () => <IncidentsPage />;
+    }
+    default: {
+      const { DashboardPage } = await import('./pages/DashboardPage.js');
+      return () => <DashboardPage />;
+    }
+  }
+}

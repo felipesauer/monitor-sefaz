@@ -1,5 +1,5 @@
+import { asCompactHistory } from '../lib/compactHistoryShape.js';
 import {
-  compactHistorySchema,
   detailSnapshotSchema,
   expandAllSeries,
   LATENCY_BUCKET_MS,
@@ -76,9 +76,7 @@ export class StaticDataSource implements DataSource {
     // resolução que o Worker entrega no modo ao vivo. Sem ela (coleta antiga),
     // cai no arquivo completo.
     try {
-      const compact = compactHistorySchema.parse(
-        await fetchJson(`${this.base}data/history-compact.json`)
-      );
+      const compact = asCompactHistory(await fetchJson(`${this.base}data/history-compact.json`));
       return expandAllSeries(compact, { stepMs: LATENCY_BUCKET_MS });
     } catch {
       const file = historyFileSchema.parse(await fetchJson(`${this.base}data/history.json`));

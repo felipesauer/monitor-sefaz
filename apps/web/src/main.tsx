@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './App.js';
+import { loadPageView } from './pageViews.js';
 import { pageFromId, pageFromPath } from './lib/pages.js';
 import './styles.css';
 
@@ -20,16 +21,20 @@ const page =
   pageFromId(prerendered?.getAttribute('data-page') ?? '') ??
   pageFromPath(window.location.pathname, import.meta.env.BASE_URL);
 
-const app = (
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App page={page} />
-    </QueryClientProvider>
-  </StrictMode>
-);
+// Só o código da página aberta é baixado; o HTML pré-renderizado já pede esse
+// arquivo com <link rel="modulepreload">, então ele chega junto com o principal.
+void loadPageView(page).then((View) => {
+  const app = (
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <App page={page} View={View} />
+      </QueryClientProvider>
+    </StrictMode>
+  );
 
-if (prerendered) {
-  hydrateRoot(rootElement, app);
-} else {
-  createRoot(rootElement).render(app);
-}
+  if (prerendered) {
+    hydrateRoot(rootElement, app);
+  } else {
+    createRoot(rootElement).render(app);
+  }
+});

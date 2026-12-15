@@ -2,6 +2,8 @@ import { StrictMode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './App.js';
+import { StaticPageView } from './staticPageView.js';
+import { PAGE_MODULES } from './pageModules.js';
 import { ALL_PAGES, pagePath, type Page } from './lib/pages.js';
 import {
   googleVerificationFile,
@@ -44,6 +46,36 @@ export interface PrerenderOptions {
    * JSONs dos selos; sem eles (build sem dados), só as páginas.
    */
   data?: { status: StatusSnapshotDTO; history: HistoryFileDTO };
+  /**
+   * O manifesto do `vite build` (`.vite/manifest.json`). Com ele, cada página
+   * pede com `<link rel="modulepreload">` o código dela, que o navegador baixa
+   * junto com o arquivo principal em vez de esperar ele rodar.
+   */
+  manifest?: ViteManifest;
+}
+
+/** O que o pré-render usa do manifesto do Vite. */
+export type ViteManifest = Record<string, { file: string; imports?: string[] }>;
+
+/** Os arquivos que o módulo de uma página precisa, na ordem de carga. */
+export function pagePreloads(manifest: ViteManifest | undefined, page: Page): string[] {
+  if (!manifest) return [];
+  const files: string[] = [];
+  const seen = new Set<string>();
+  const visit = (key: string) => {
+    if (seen.has(key)) return;
+    seen.add(key);
+    const entry = manifest[key];
+    if (!entry) return;
+    for (const dep of entry.imports ?? []) visit(dep);
+    files.push(entry.file);
+  };
+  visit(PAGE_MODULES[page.kind]);
+  return files;
+}
+
+function preloadTags(files: string[], base: string): string {
+  return files.map((f) => `<link rel="modulepreload" crossorigin href="${base}${f}" />`).join('');
 }
 
 export interface PrerenderedFile {
@@ -62,10 +94,21 @@ function renderApp(page: Page): string {
   return renderToString(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
-        <App page={page} />
+        <App page={page} View={StaticPageView} />
       </QueryClientProvider>
     </StrictMode>
   );
+}
+
+/** O caminho-base dos assets, lido do script principal do index.html. */
+function assetBase(template: string): string {
+  const m = /<script[^>]*type="module"[^>]*src="([^"]*?)assets\//.exec(template);
+  return m?.[1] ?? '/';
+}
+
+/** Os assets que o index.html já carrega (script principal e modulepreloads). */
+function entryAssets(template: string): string[] {
+  return [...template.matchAll(/(?:src|href)="[^"]*?(assets\/[^"]+\.js)"/g)].map((m) => m[1]!);
 }
 
 function fillTemplate(template: string, head: string, body: string): string {
@@ -88,13 +131,21 @@ export function prerender({
   verification,
   apiBaseUrl,
   data,
+  manifest,
 }: PrerenderOptions): PrerenderedFile[] {
   const siteUrl = resolveSiteUrl(rawSiteUrl);
+  const base = assetBase(template);
+  // O arquivo principal já vem no index.html; os da página entram depois dele.
+  const entryFiles = new Set(entryAssets(template));
   const pages = ALL_PAGES.map((page) => ({
     path: `${pagePath(page)}index.html`,
     content: fillTemplate(
       template,
-      renderHead(pageMeta(page, siteUrl, lastmod), siteUrl, verification),
+      renderHead(pageMeta(page, siteUrl, lastmod), siteUrl, verification) +
+        preloadTags(
+          pagePreloads(manifest, page).filter((f) => !entryFiles.has(f)),
+          base
+        ),
       renderApp(page)
     ),
   }));
