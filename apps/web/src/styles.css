@@ -41,6 +41,9 @@
   /* 0,8: 8:1 sobre a faixa escura. */
   --hero-dim: oklch(0.8 0.02 265);
   --brand-pulse: oklch(0.8 0.18 150);
+  /* Âmbar e vermelho claros: legíveis sobre a faixa escura (acima de 7:1). */
+  --hero-warn: oklch(0.86 0.14 85);
+  --hero-bad: oklch(0.8 0.13 25);
   /* Aba ativa: fundo índigo bem claro com o texto índigo escuro (8:1). */
   --tab-active-bg: oklch(0.95 0.03 277);
   --tab-active-text: oklch(0.4 0.17 277);
