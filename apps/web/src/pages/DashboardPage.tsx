@@ -202,7 +202,7 @@ export function DashboardPage() {
           loading={statusLoading}
         />
 
-        <div ref={chartsRef}>
+        <div ref={chartsRef} className="overview-deferred [content-visibility:auto]">
           <OverviewCharts
             series={chartsNear ? seriesData : undefined}
             documents={shownDocuments}
