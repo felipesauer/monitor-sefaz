@@ -254,6 +254,13 @@ Cada coleta publica, junto com o site:
       ![SEFAZ-SP](https://img.shields.io/endpoint?url=https://felipesauer.github.io/monitor-sefaz/badges/sp.json)
       ![NF-e SP](https://img.shields.io/endpoint?url=https://felipesauer.github.io/monitor-sefaz/badges/nfe-sp.json)
 
+- **Quadro para sistemas** (`embed.html`): um quadro pequeno com o estado de cada documento
+  de uma UF, para pôr num ERP ou emissor de notas. Se atualiza sozinho a cada 5 minutos;
+  `tema=escuro` troca as cores:
+
+      <iframe src="https://felipesauer.github.io/monitor-sefaz/embed.html?uf=MT"
+              width="320" height="300" style="border:0" title="Status da SEFAZ-MT"></iframe>
+
 ## Dashboard
 
 - **Aba Contingência** (`/contingencia/`): quem está em contingência agora e desde quando,
