@@ -81,7 +81,10 @@ jobs:
           for path in "${list[@]}"; do
             name=$(echo "$path" | tr -d '/'); name=${name:-home}
             for run in $(seq 1 "$RUNS"); do
-              npx -y lighthouse@13.6.0 "$SITE$path" \
+              # Na 1ª rodada guarda o trace, para o resumo mostrar cada salto
+              # de layout com a posição de antes e de depois.
+              assets=""; [ "$run" = 1 ] && assets="--save-assets"
+              npx -y lighthouse@13.6.0 "$SITE$path" $assets \
                 --quiet --output=json --output-path="$OUT/$name-mobile-$run.json" \
                 --chrome-flags="--headless=new --no-sandbox" \
                 || echo "::warning::falhou $name rodada $run"
@@ -93,6 +96,8 @@ jobs:
         run: node .github/scripts/lighthouse-summary.mjs "${{ runner.temp }}/lighthouse" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Conferir os mínimos
+        env:
+          LH_FRAMES: '1'
         run: node .github/scripts/lighthouse-check.mjs "${{ runner.temp }}/lighthouse"
 
       - name: Guardar relatórios
@@ -100,5 +105,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: lighthouse-${{ github.run_id }}
-          path: ${{ runner.temp }}/lighthouse
+          # O trace só serve ao resumo; fica fora do artefato, que seria dezenas de MB.
+          path: |
+            ${{ runner.temp }}/lighthouse
+            !${{ runner.temp }}/lighthouse/*.trace.json
+            !${{ runner.temp }}/lighthouse/*.devtoolslog.json
           retention-days: 14
