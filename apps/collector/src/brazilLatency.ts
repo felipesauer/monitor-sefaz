@@ -1,4 +1,4 @@
-import type { BrazilLatencyDTO } from '@monitor-sefaz/contracts';
+import type { BrazilLatencyDTO, NotificationEventDTO } from '@monitor-sefaz/contracts';
 
 /**
  * A latência medida pelo Worker posicionado perto de São Paulo
@@ -125,4 +125,50 @@ export function describeComparison(
     );
   }
   return lines;
+}
+
+/** Sem medida nova de São Paulo há este tempo, a sonda é dada como parada. */
+export const BRAZIL_STALE_AFTER_MS = 30 * 60_000;
+/** Enquanto seguir parada, o aviso se repete neste intervalo. */
+export const BRAZIL_REMIND_EVERY_MS = 6 * 60 * 60_000;
+
+/**
+ * O aviso de sonda parada, quando cabe mandar: a última medida publicada passou
+ * de `BRAZIL_STALE_AFTER_MS` e ainda não se avisou desta parada (ou o último
+ * aviso já tem `BRAZIL_REMIND_EVERY_MS`). Sem medida anterior não avisa: a sonda
+ * nunca funcionou ali, não parou.
+ */
+export function brazilProbeStaleEvent(
+  lastMeasuredAt: string | null,
+  now: string,
+  lastAlertAt: string | null | undefined,
+  reason: string
+): NotificationEventDTO | null {
+  const measured = lastMeasuredAt ? Date.parse(lastMeasuredAt) : NaN;
+  const at = Date.parse(now);
+  if (!Number.isFinite(measured) || at - measured < BRAZIL_STALE_AFTER_MS) return null;
+  const alerted = lastAlertAt ? Date.parse(lastAlertAt) : NaN;
+  if (Number.isFinite(alerted) && alerted >= measured && at - alerted < BRAZIL_REMIND_EVERY_MS) {
+    return null;
+  }
+  return {
+    type: 'BRAZIL_PROBE_STALE',
+    occurredAt: now,
+    payload: {
+      lastMeasuredAt,
+      minutesSince: Math.floor((at - measured) / 60_000),
+      reason: reason.slice(0, 200),
+    },
+  };
+}
+
+/** `measuredAt` do `brazil-latency.json` publicado; `null` se não houver ou não der para ler. */
+export function lastBrazilMeasuredAt(text: string | null): string | null {
+  if (!text) return null;
+  try {
+    const at = (JSON.parse(text) as { measuredAt?: unknown }).measuredAt;
+    return typeof at === 'string' && Number.isFinite(Date.parse(at)) ? at : null;
+  } catch {
+    return null;
+  }
 }

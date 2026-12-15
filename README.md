@@ -189,14 +189,15 @@ notificação fica desligada** e o pipeline segue idêntico.
 
 Eventos:
 
-| Evento                                       | Quando dispara                                            |
-| -------------------------------------------- | --------------------------------------------------------- |
-| `SERVICE_DOWN` / `SERVICE_RECOVERED`         | Um serviço saiu / voltou ao ar.                           |
-| `CONTINGENCY_ENTERED` / `CONTINGENCY_EXITED` | Entrou / saiu de contingência (SVC).                      |
-| `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada, com o documento.             |
-| `SOURCE_DEGRADED`                            | Uma fonte oficial ficou degradada (drift).                |
-| `DAILY_DIGEST`                               | Resumo diário de saúde (opcional, por hora configurável). |
-| `COLLECTION_STALE`                           | A coleta parou: nenhuma rodada nova há 30 min ou mais.    |
+| Evento                                       | Quando dispara                                             |
+| -------------------------------------------- | ---------------------------------------------------------- |
+| `SERVICE_DOWN` / `SERVICE_RECOVERED`         | Um serviço saiu / voltou ao ar.                            |
+| `CONTINGENCY_ENTERED` / `CONTINGENCY_EXITED` | Entrou / saiu de contingência (SVC).                       |
+| `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada, com o documento.              |
+| `SOURCE_DEGRADED`                            | Uma fonte oficial ficou degradada (drift).                 |
+| `DAILY_DIGEST`                               | Resumo diário de saúde (opcional, por hora configurável).  |
+| `COLLECTION_STALE`                           | A coleta parou: nenhuma rodada nova há 30 min ou mais.     |
+| `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou há 30 min ou mais. |
 
 Canais: **Discord**, **Slack**, **Telegram** e **webhook genérico** (recebe o
 evento como JSON cru). As variáveis (`NOTIFY_DISCORD_WEBHOOK_URL`,
@@ -209,8 +210,10 @@ O aviso de coleta parada sai do Worker, que roda a cada 5 minutos com
 regularidade (o cron do Actions não garante isso). Quando a última rodada no KV
 passa de 30 minutos, ele manda `COLLECTION_STALE` uma vez e repete a cada 6 horas
 enquanto a coleta seguir parada; o painel também passa a mostrar que os status
-podem estar desatualizados. Para o Worker usar os mesmos canais, grave as
-variáveis dele como secrets:
+podem estar desatualizados. O aviso de medida de São Paulo parada
+(`BRAZIL_PROBE_STALE`) sai da coleta, pelos mesmos canais, com a mesma cadência;
+a página da UF passa a dizer desde quando a medida não chega. Para o Worker usar
+os mesmos canais, grave as variáveis dele como secrets:
 
     pnpm --filter @monitor-sefaz/worker exec wrangler secret put NOTIFY_DISCORD_WEBHOOK_URL
 

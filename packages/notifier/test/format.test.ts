@@ -101,6 +101,18 @@ describe('formatters', () => {
     expect(toDiscordPayload(stale).embeds[0]!.description).toContain('há tempo demais');
   });
 
+  it('BRAZIL_PROBE_STALE diz desde quando e o último erro', () => {
+    const stale: NotificationEventDTO = {
+      type: 'BRAZIL_PROBE_STALE',
+      occurredAt: AT,
+      payload: { lastMeasuredAt: AT, minutesSince: 45, reason: 'HTTP 500' },
+    };
+    const embed = toDiscordPayload(stale).embeds[0]!;
+    expect(embed.title).toContain('São Paulo');
+    expect(embed.description).toContain('há 45 min');
+    expect(embed.description).toContain('HTTP 500');
+  });
+
   it('Slack tolera occurredAt inválido (ts vira 0, não NaN)', () => {
     const bad: NotificationEventDTO = { ...down, occurredAt: 'não-é-data' };
     const p = toSlackPayload(bad);

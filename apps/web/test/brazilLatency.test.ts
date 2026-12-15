@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { BRAZIL_LATENCY_MAX_AGE_MS, brazilLatencyRows } from '../src/lib/brazilLatency.js';
+import {
+  BRAZIL_LATENCY_MAX_AGE_MS,
+  brazilLatencyRows,
+  coversAny,
+  isBrazilLatencyStale,
+} from '../src/lib/brazilLatency.js';
 
 const service = (id: string, latencyMs: number) =>
   ({ id, document: id.split(':')[0], uf: 'SP', latencyMs }) as unknown as ServiceStatusDTO;
@@ -31,5 +36,15 @@ describe('brazilLatencyRows', () => {
     expect(
       brazilLatencyRows(file, [service('NFe:SP', 1)], at + BRAZIL_LATENCY_MAX_AGE_MS + 1)
     ).toEqual([]);
+  });
+});
+
+describe('isBrazilLatencyStale e coversAny', () => {
+  it('marca a medida velha e diz se a UF entra na sonda', () => {
+    expect(isBrazilLatencyStale(file, at + 60_000)).toBe(false);
+    expect(isBrazilLatencyStale(file, at + BRAZIL_LATENCY_MAX_AGE_MS + 1)).toBe(true);
+    expect(isBrazilLatencyStale(null)).toBe(false);
+    expect(coversAny(file, [service('NFe:SP', 1)])).toBe(true);
+    expect(coversAny(file, [service('NFe:RJ', 1)])).toBe(false);
   });
 });

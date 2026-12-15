@@ -160,6 +160,9 @@ export type SummaryDTO = z.infer<typeof summarySchema>;
  * - DAILY_DIGEST: resumo periódico de saúde (Fase 7).
  * - COLLECTION_STALE: a coleta parou (o Worker não vê rodada nova há tempo
  *   demais). `payload.lastCollectionAt` e `payload.minutesSince` dizem desde quando.
+ * - BRAZIL_PROBE_STALE: a medida de latência feita de São Paulo parou de chegar.
+ *   `payload.lastMeasuredAt`, `payload.minutesSince` e `payload.reason` dizem
+ *   desde quando e o último erro.
  */
 export const notificationEventTypeSchema = z.enum([
   'SERVICE_DOWN',
@@ -170,6 +173,7 @@ export const notificationEventTypeSchema = z.enum([
   'SOURCE_DEGRADED',
   'DAILY_DIGEST',
   'COLLECTION_STALE',
+  'BRAZIL_PROBE_STALE',
 ]);
 export type NotificationEventType = z.infer<typeof notificationEventTypeSchema>;
 
@@ -226,6 +230,8 @@ export type TechnicalNotesFileDTO = z.infer<typeof technicalNotesFileSchema>;
  */
 export const notifierStateSchema = z.object({
   lastDigestDate: z.string().nullable(),
+  /** Último aviso de BRAZIL_PROBE_STALE entregue (ISO), para não repetir a cada coleta. */
+  brazilProbeAlertedAt: z.string().nullable().optional(),
 });
 export type NotifierStateDTO = z.infer<typeof notifierStateSchema>;
 

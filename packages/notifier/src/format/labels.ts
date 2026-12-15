@@ -17,6 +17,7 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   SOURCE_DEGRADED: { title: '⚠️ Fonte oficial degradada', color: 0xf1_74_25 },
   DAILY_DIGEST: { title: '📊 Resumo diário', color: 0x00_99_ff },
   COLLECTION_STALE: { title: '⏸️ Coleta parada', color: 0xf1_74_25 },
+  BRAZIL_PROBE_STALE: { title: '📡 Medida de São Paulo parada', color: 0xf1_74_25 },
 };
 
 /** Sigla de exibição de cada documento, com hífen como o público espera. */
@@ -66,6 +67,13 @@ export function describeEvent(event: NotificationEventDTO): string {
     const minutes = typeof p.minutesSince === 'number' ? p.minutesSince : null;
     const since = minutes === null ? 'há tempo demais' : `há ${minutes} min`;
     return `Nenhuma coleta nova ${since}: o painel e a API mostram dados antigos`;
+  }
+  if (event.type === 'BRAZIL_PROBE_STALE') {
+    const p = event.payload ?? {};
+    const minutes = typeof p.minutesSince === 'number' ? p.minutesSince : null;
+    const since = minutes === null ? 'há tempo demais' : `há ${minutes} min`;
+    const reason = typeof p.reason === 'string' && p.reason ? ` (último erro: ${p.reason})` : '';
+    return `O Worker de São Paulo não entrega medida de latência ${since}${reason}`;
   }
   return labelFor(event.type).title;
 }

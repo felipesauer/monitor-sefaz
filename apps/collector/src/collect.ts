@@ -38,9 +38,12 @@ import { downsampleHistory } from './historyDownsample.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
 import { loadIncidentArchive, updateIncidentArchive } from './incidentArchive.js';
 import {
+  BRAZIL_STALE_AFTER_MS,
   brazilLatencyFile,
+  brazilProbeStaleEvent,
   describeComparison,
   fetchBrazilProbe,
+  lastBrazilMeasuredAt,
   probeUrlFrom,
 } from './brazilLatency.js';
 import { hostKey, probeHosts } from './latencyProbe.js';
@@ -335,8 +338,10 @@ async function main(): Promise<void> {
 
   // A mesma medida a partir de São Paulo, pelo Worker: vai para o site
   // (brazil-latency.json) e, comparada com a daqui, para o log. Sem resposta,
-  // o arquivo anterior fica, e o site mostra de quando ele é.
+  // o arquivo anterior fica, e o site mostra de quando ele é; passada meia hora
+  // sem medida nova, vira aviso (BRAZIL_PROBE_STALE) lá embaixo, com os outros.
   const probeUrl = probeUrlFrom(process.env.WORKER_URL, process.env.PROBE_URL);
+  let brazilFailure: { lastMeasuredAt: string | null; reason: string } | null = null;
   if (probeUrl) {
     const result = await fetchBrazilProbe(probeUrl);
     if (result.report) {
@@ -350,6 +355,18 @@ async function main(): Promise<void> {
       writeFileSync(join(outDir, 'brazil-latency.json'), JSON.stringify(file));
     } else {
       console.log(`Latência no Brasil: sem resposta (${result.reason}).`);
+      const previousPath = join(outDir, 'brazil-latency.json');
+      const lastMeasuredAt = lastBrazilMeasuredAt(
+        existsSync(previousPath) ? readFileSync(previousPath, 'utf8') : null
+      );
+      brazilFailure = { lastMeasuredAt, reason: result.reason };
+      const ageMs = lastMeasuredAt ? Date.parse(generatedAt) - Date.parse(lastMeasuredAt) : 0;
+      if (ageMs >= BRAZIL_STALE_AFTER_MS) {
+        console.warn(
+          `Latência no Brasil parada: a última medida é de ${lastMeasuredAt} ` +
+            `(há ${Math.floor(ageMs / 60_000)} min).`
+        );
+      }
     }
   }
 
@@ -438,6 +455,7 @@ async function main(): Promise<void> {
     try {
       const statePath = join(outDir, 'notifier-state.json');
       const state = loadNotifierState(statePath);
+      let nextState: NotifierStateDTO = state;
       const now = new Date(generatedAt);
       const events = [
         ...buildNotificationEvents(previousHistory, services, summary.sources, generatedAt),
@@ -460,16 +478,30 @@ async function main(): Promise<void> {
       if (digest) {
         const { sent: digestSent } = await notifier.notify([digest]);
         if (digestSent > 0) {
-          writeFileSync(
-            statePath,
-            JSON.stringify({ ...state, lastDigestDate: utcDate(now) }, null, 2)
-          );
+          nextState = { ...nextState, lastDigestDate: utcDate(now) };
         } else {
           console.warn(
             'Digest não entregue a nenhum canal; não marcado como enviado (tentará de novo).'
           );
         }
       }
+
+      // Sonda de São Paulo parada: avisa uma vez por parada (e lembra a cada 6 h).
+      // Só marca como avisado quando algum canal entregou.
+      const brazilStale = brazilFailure
+        ? brazilProbeStaleEvent(
+            brazilFailure.lastMeasuredAt,
+            generatedAt,
+            state.brazilProbeAlertedAt,
+            brazilFailure.reason
+          )
+        : null;
+      if (brazilStale) {
+        const { sent: staleSent } = await notifier.notify([brazilStale]);
+        if (staleSent > 0) nextState = { ...nextState, brazilProbeAlertedAt: generatedAt };
+      }
+
+      if (nextState !== state) writeFileSync(statePath, JSON.stringify(nextState, null, 2));
     } catch (err) {
       console.warn(
         `Notificação falhou (coleta preservada): ${err instanceof Error ? err.message : err}`
