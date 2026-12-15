@@ -49,9 +49,17 @@ export async function fetchBrazilProbe(
   } catch (err) {
     return {
       report: null,
-      reason: `${url}: ${err instanceof Error ? err.message : String(err)}`,
+      reason: `${url}: ${describeError(err)}`,
     };
   }
+}
+
+/** A mensagem e a causa (o `fetch` do Node diz só "fetch failed" e põe o resto em `cause`). */
+function describeError(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const cause = err.cause as { code?: string; message?: string } | undefined;
+  const detail = cause ? [cause.code, cause.message].filter(Boolean).join(' ') : '';
+  return detail ? `${err.message} (${detail})` : err.message;
 }
 
 function median(values: number[]): number | null {
