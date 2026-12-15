@@ -204,7 +204,7 @@ export function DashboardPage() {
 
         <div ref={chartsRef}>
           <OverviewCharts
-            series={chartsNear ? seriesData : undefined}
+            series={chartsNear && statusData ? seriesData : undefined}
             documents={shownDocuments}
             end={statusData ? Date.parse(statusData.generatedAt) : undefined}
           />
