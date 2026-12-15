@@ -6,6 +6,7 @@ import {
   homeMeta,
   newsMeta,
   rankingMeta,
+  incidentsMeta,
   renderHead,
   resolveSiteUrl,
   ufMeta,
@@ -65,11 +66,13 @@ describe('metadados das abas', () => {
       contingencyMeta(siteUrl, lastmod),
       newsMeta(siteUrl, lastmod),
       rankingMeta(siteUrl, lastmod),
+      incidentsMeta(siteUrl, lastmod),
     ];
     expect(tabs.map((m) => m.url)).toEqual([
       'https://exemplo.com.br/contingencia/',
       'https://exemplo.com.br/noticias/',
       'https://exemplo.com.br/disponibilidade/',
+      'https://exemplo.com.br/ocorrencias/',
     ]);
     for (const meta of tabs) {
       expect(meta.title.length, meta.title).toBeLessThanOrEqual(60);

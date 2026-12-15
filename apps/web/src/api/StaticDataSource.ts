@@ -6,6 +6,9 @@ import {
   summarySchema,
   technicalNotesFileSchema,
   emptyUptimeDaily,
+  emptyIncidentArchive,
+  incidentArchiveSchema,
+  type IncidentArchiveDTO,
   uptimeDailySchema,
   type UptimeDailyDTO,
   type DetailSnapshotDTO,
@@ -108,6 +111,15 @@ export class StaticDataSource implements DataSource {
       return uptimeDailySchema.parse(await fetchJson(`${this.base}data/uptime-daily.json`));
     } catch {
       return emptyUptimeDaily();
+    }
+  }
+
+  public async getIncidentArchive(): Promise<IncidentArchiveDTO> {
+    // Tolerante como o uptime-daily.json: sem o arquivo, a aba mostra que ainda não há registro.
+    try {
+      return incidentArchiveSchema.parse(await fetchJson(`${this.base}data/incidents.json`));
+    } catch {
+      return emptyIncidentArchive();
     }
   }
 }

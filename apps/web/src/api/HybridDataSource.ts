@@ -7,6 +7,7 @@ import type {
   SummaryDTO,
   TechnicalNotesFileDTO,
   UptimeDailyDTO,
+  IncidentArchiveDTO,
 } from '@monitor-sefaz/contracts';
 import type { HistoryPointDTO } from '@monitor-sefaz/contracts';
 import type { DataSource, HistorySeries, StatusFilters } from './DataSource.js';
@@ -115,5 +116,10 @@ export class HybridDataSource implements DataSource {
   public getUptimeDaily(): Promise<UptimeDailyDTO> {
     // Só o Actions grava a disponibilidade por dia: delega à estática.
     return this.history.getUptimeDaily();
+  }
+
+  public getIncidentArchive(): Promise<IncidentArchiveDTO> {
+    // O arquivo de ocorrências também só sai do Actions.
+    return this.history.getIncidentArchive();
   }
 }

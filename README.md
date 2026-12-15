@@ -276,9 +276,14 @@ Cada coleta publica, junto com o site:
   o estado de cada documento em cada UF, para qual SVC vai a NF-e de cada estado (com o estado
   do SVC-AN e do SVC-RS) e as modalidades de contingência de cada documento, com filtro por
   documento e por estado.
+- **Aba Ocorrências** (`/ocorrencias/`): cada queda ou instabilidade dos últimos 90 dias, com
+  início, fim e duração, filtrável por estado, documento e período (7, 30 ou 90 dias), com a
+  média de tempo até voltar. Sai do `incidents.json`, que a coleta mantém a cada rodada; a
+  página de cada estado mostra as 10 últimas.
 - **Aba Disponibilidade** (`/disponibilidade/`): o ranking das 27 UFs no mês, da mais
-  disponível para a menos, no geral e na NF-e, NFC-e, CT-e e MDF-e, com os últimos 6 meses
-  para escolher. Sai do mesmo `uptime-daily.json` do relatório de cada estado.
+  disponível para a menos, no geral e na NF-e, NFC-e, CT-e e MDF-e, com quantas quedas cada
+  UF teve e o tempo médio até voltar, e os últimos 6 meses para escolher. Sai do mesmo
+  `uptime-daily.json` do relatório de cada estado e do `incidents.json`.
 - **Aba Notícias** (`/noticias/`): Notas Técnicas, Informes Técnicos, Ajustes SINIEF e
   notícias da Receita, com filtro por tipo e por documento.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,

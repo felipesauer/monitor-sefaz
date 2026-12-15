@@ -193,6 +193,17 @@ export function rankingMeta(siteUrl: string, lastmod: string): PageMeta {
   });
 }
 
+/** Aba de ocorrências: mira "sefaz caiu ontem", "histórico de quedas da sefaz". */
+export function incidentsMeta(siteUrl: string, lastmod: string): PageMeta {
+  return tabMeta({ kind: 'incidents' }, siteUrl, lastmod, {
+    title: 'Histórico de quedas da SEFAZ nos últimos 90 dias',
+    description:
+      'Cada queda ou instabilidade dos webservices da SEFAZ nos últimos 90 dias, por estado e documento, com início, fim e duração, medida de 5 em 5 minutos.',
+    ogTitle: 'Ocorrências da SEFAZ — Monitor SEFAZ',
+    crumb: 'Ocorrências',
+  });
+}
+
 export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta {
   switch (page.kind) {
     case 'home':
@@ -203,6 +214,8 @@ export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta
       return newsMeta(siteUrl, lastmod);
     case 'ranking':
       return rankingMeta(siteUrl, lastmod);
+    case 'incidents':
+      return incidentsMeta(siteUrl, lastmod);
     default:
       return ufMeta(page.uf, siteUrl, lastmod);
   }

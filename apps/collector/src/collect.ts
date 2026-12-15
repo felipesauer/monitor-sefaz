@@ -36,6 +36,7 @@ import { buildDigestEvent, parseDigestHour, utcDate } from './digest.js';
 import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
 import { downsampleHistory } from './historyDownsample.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
+import { loadIncidentArchive, updateIncidentArchive } from './incidentArchive.js';
 import { hostKey, probeHosts } from './latencyProbe.js';
 import { applyServerLatency } from './serverLatency.js';
 import {
@@ -355,6 +356,17 @@ async function main(): Promise<void> {
     generatedAt
   );
   writeFileSync(uptimeDailyPath, JSON.stringify(uptimeDaily));
+
+  // Arquivo de ocorrências de 90 dias: cada trecho fora do ar de cada serviço,
+  // com início e fim, para a aba Ocorrências e o ranking mensal.
+  const incidentsPath = join(outDir, 'incidents.json');
+  const incidents = updateIncidentArchive(
+    loadIncidentArchive(incidentsPath),
+    previousHistory,
+    services,
+    generatedAt
+  );
+  writeFileSync(incidentsPath, JSON.stringify(incidents));
 
   console.log(
     `Coletado: ${services.length} serviços (${summary.operational} operacionais) → ${outDir}`

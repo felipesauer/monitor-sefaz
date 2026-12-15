@@ -58,10 +58,11 @@ describe('prerender', () => {
 
   it('gera a home, as abas e uma página por UF', () => {
     const pages = files.filter((f) => f.path.endsWith('index.html')).map((f) => f.path);
-    expect(pages).toHaveLength(31);
+    expect(pages).toHaveLength(32);
     expect(pages).toContain('contingencia/index.html');
     expect(pages).toContain('noticias/index.html');
     expect(pages).toContain('disponibilidade/index.html');
+    expect(pages).toContain('ocorrencias/index.html');
     expect(pages).toContain('sefaz-sp/index.html');
     expect(pages).toContain('sefaz-to/index.html');
   });
@@ -139,11 +140,11 @@ describe('prerender', () => {
 
   it('gera o sitemap com todas as páginas e lastmod', () => {
     const sitemap = file(files, 'sitemap.xml');
-    expect(sitemap.match(/<url>/g)).toHaveLength(31);
+    expect(sitemap.match(/<url>/g)).toHaveLength(32);
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/contingencia/</loc>');
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/</loc>');
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/sefaz-sp/</loc>');
-    expect(sitemap.match(new RegExp(`<lastmod>${LASTMOD}</lastmod>`, 'g'))).toHaveLength(31);
+    expect(sitemap.match(new RegExp(`<lastmod>${LASTMOD}</lastmod>`, 'g'))).toHaveLength(32);
   });
 
   it('entrega a aba de contingência no HTML, com a referência que não depende de JS', () => {
@@ -192,7 +193,7 @@ describe('prerender', () => {
       verification: { google: '<meta name="google-site-verification" content="g-123" />' },
     });
     const pages = verified.filter((f) => f.path.endsWith('index.html'));
-    expect(pages).toHaveLength(31);
+    expect(pages).toHaveLength(32);
     for (const page of pages) {
       expect(page.content).toContain('<meta name="google-site-verification" content="g-123" />');
     }
