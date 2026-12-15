@@ -21,13 +21,24 @@ import { performance } from 'node:perf_hooks';
 export interface ProbeSocket {
   on(event: 'lookup' | 'connect' | 'secureConnect', listener: () => void): unknown;
   on(event: 'error', listener: (err: Error) => void): unknown;
-  setTimeout(ms: number, listener: () => void): unknown;
   destroy(): unknown;
 }
 
 export interface ProbeDeps {
   connect: (host: string, port: number) => ProbeSocket;
   now: () => number;
+  /** Agenda `fn` para daqui a `ms` e devolve a função que cancela. */
+  timer: (ms: number, fn: () => void) => () => void;
+}
+
+/**
+ * Relógio de parede, não o timeout de inatividade do socket: aquele não cobre
+ * o DNS e, na prática, deixava servidores mudos segurarem a coleta por ~30 s.
+ */
+function wallTimer(ms: number, fn: () => void): () => void {
+  const t = setTimeout(fn, ms);
+  t.unref();
+  return () => clearTimeout(t);
 }
 
 const nodeDeps: ProbeDeps = {
@@ -42,6 +53,7 @@ const nodeDeps: ProbeDeps = {
       ALPNProtocols: ['http/1.1'],
     }),
   now: () => performance.now(),
+  timer: wallTimer,
 };
 
 /** `host:porta` do endereço, a chave da medição (um host serve vários documentos). */
@@ -69,9 +81,11 @@ export function probeHandshake(
     let start = deps.now();
     let connected = false;
     const socket = deps.connect(host, port);
+    const cancelTimer = deps.timer(timeoutMs, () => finish(null));
     const finish = (value: number | null): void => {
       if (settled) return;
       settled = true;
+      cancelTimer();
       socket.destroy();
       resolve(value === null ? null : Math.max(0, Math.round(value)));
     };
@@ -87,24 +101,42 @@ export function probeHandshake(
     // Alerta TLS ou reset DEPOIS da conexão: o servidor respondeu (recusou o
     // cliente sem certificado). Antes da conexão: não houve resposta.
     socket.on('error', () => finish(connected ? deps.now() - start : null));
-    socket.setTimeout(timeoutMs, () => finish(null));
   });
 }
 
-/** Mede vários hosts, poucos de cada vez, para não abrir dezenas de conexões juntas. */
+/**
+ * Mede vários hosts, poucos de cada vez, para não abrir dezenas de conexões
+ * juntas. `deadlineMs` é o teto da rodada inteira: ao estourar, devolve o que
+ * já respondeu, para a medição nunca atrasar a coleta.
+ */
 export async function probeHosts(
   keys: Iterable<string>,
-  opts: { timeoutMs: number; concurrency: number },
-  probe: (key: string, timeoutMs: number) => Promise<number | null> = probeHandshake
+  opts: { timeoutMs: number; concurrency: number; deadlineMs?: number },
+  probe: (key: string, timeoutMs: number) => Promise<number | null> = probeHandshake,
+  timer: ProbeDeps['timer'] = wallTimer
 ): Promise<Map<string, number>> {
   const queue = [...new Set(keys)];
   const out = new Map<string, number>();
+  let expired = false;
   const worker = async (): Promise<void> => {
-    for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
+    for (let key = queue.shift(); key !== undefined && !expired; key = queue.shift()) {
       const ms = await probe(key, opts.timeoutMs).catch(() => null);
-      if (ms !== null) out.set(key, ms);
+      if (ms !== null && !expired) out.set(key, ms);
     }
   };
-  await Promise.all(Array.from({ length: Math.max(1, opts.concurrency) }, worker));
-  return out;
+  const all = Promise.all(Array.from({ length: Math.max(1, opts.concurrency) }, worker));
+  if (opts.deadlineMs === undefined) {
+    await all;
+    return out;
+  }
+  let cancel = (): void => {};
+  const deadline = new Promise<void>((resolve) => {
+    cancel = timer(opts.deadlineMs as number, () => {
+      expired = true;
+      resolve();
+    });
+  });
+  await Promise.race([all, deadline]);
+  cancel();
+  return new Map(out);
 }
