@@ -192,6 +192,7 @@ Eventos:
 | `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada, com o documento.             |
 | `SOURCE_DEGRADED`                            | Uma fonte oficial ficou degradada (drift).                |
 | `DAILY_DIGEST`                               | Resumo diário de saúde (opcional, por hora configurável). |
+| `COLLECTION_STALE`                           | A coleta parou: nenhuma rodada nova há 30 min ou mais.    |
 
 Canais: **Discord**, **Slack**, **Telegram** e **webhook genérico** (recebe o
 evento como JSON cru). As variáveis (`NOTIFY_DISCORD_WEBHOOK_URL`,
@@ -199,6 +200,17 @@ evento como JSON cru). As variáveis (`NOTIFY_DISCORD_WEBHOOK_URL`,
 `NOTIFY_WEBHOOK_URL`, `NOTIFY_EVENTS`, `NOTIFY_DIGEST_HOUR`) estão documentadas em
 [`.env.example`](.env.example). Funciona tanto no caminho estático (via GitHub
 Actions) quanto no self-host (API).
+
+O aviso de coleta parada sai do Worker, que roda a cada 5 minutos com
+regularidade (o cron do Actions não garante isso). Quando a última rodada no KV
+passa de 30 minutos, ele manda `COLLECTION_STALE` uma vez e repete a cada 6 horas
+enquanto a coleta seguir parada; o painel também passa a mostrar que os status
+podem estar desatualizados. Para o Worker usar os mesmos canais, grave as
+variáveis dele como secrets:
+
+    pnpm --filter @monitor-sefaz/worker exec wrangler secret put NOTIFY_DISCORD_WEBHOOK_URL
+
+Sem nenhum `NOTIFY_*` no Worker, o aviso fica só no log dele.
 
 ## Dashboard
 

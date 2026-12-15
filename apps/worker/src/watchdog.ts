@@ -1,0 +1,117 @@
+import { KV_ROUND_KEY, type NotificationEventDTO } from '@monitor-sefaz/contracts';
+import { Notifier, parseNotifierConfig, type FetchLike } from '@monitor-sefaz/notifier';
+
+/**
+ * Vigia da coleta. O cron deste Worker roda a cada 5 min e é confiável; o
+ * agendador do Actions não é. Então é daqui que se percebe quando a coleta
+ * parou (token de despacho vencido, `collect.yml` quebrado, gravação no KV
+ * falhando): a rodada no KV envelhece e ninguém mais avisaria.
+ */
+
+/** Cadência do cron (wrangler.toml). A janela de aviso tem essa largura. */
+export const CRON_INTERVAL_MS = 5 * 60_000;
+/** Sem rodada nova há este tempo, a coleta é dada como parada. */
+export const STALE_AFTER_MS = 30 * 60_000;
+/** Enquanto seguir parada, o aviso se repete neste intervalo. */
+export const REMIND_EVERY_MS = 6 * 60 * 60_000;
+
+/** Vars do notifier que o Worker aceita como secrets (`wrangler secret put`). */
+export interface WatchdogEnv {
+  HISTORY?: KVNamespace;
+  NOTIFY_DISCORD_WEBHOOK_URL?: string;
+  NOTIFY_SLACK_WEBHOOK_URL?: string;
+  NOTIFY_TELEGRAM_BOT_TOKEN?: string;
+  NOTIFY_TELEGRAM_CHAT_ID?: string;
+  NOTIFY_WEBHOOK_URL?: string;
+}
+
+/**
+ * `generatedAt` da rodada gravada, lido só da primeira linha (o resumo): o
+ * histórico, que é o grosso do valor, nem passa pelo JSON.parse. Formato
+ * inesperado → `null`.
+ */
+export function lastCollectionAt(roundText: string): string | null {
+  const end = roundText.indexOf('\n');
+  if (end <= 0) return null;
+  try {
+    const summary = JSON.parse(roundText.slice(0, end)) as { generatedAt?: unknown };
+    const at = summary.generatedAt;
+    return typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Avisa uma vez quando a idade da rodada cruza `STALE_AFTER_MS` e depois a cada
+ * `REMIND_EVERY_MS`. Sem estado guardado: como o cron passa a cada 5 min, cada
+ * marco cai em exatamente uma execução (a janela tem a largura do intervalo).
+ */
+export function shouldAlert(ageMs: number): boolean {
+  if (ageMs < STALE_AFTER_MS) return false;
+  return (ageMs - STALE_AFTER_MS) % REMIND_EVERY_MS < CRON_INTERVAL_MS;
+}
+
+export interface FreshnessResult {
+  /** ISO da última coleta; `null` quando não há rodada legível no KV. */
+  readonly lastCollectionAt: string | null;
+  readonly ageMs: number | null;
+  readonly stale: boolean;
+  /** Se um aviso foi mandado nesta execução. */
+  readonly alerted: boolean;
+}
+
+/**
+ * Lê a rodada, mede a idade e, no marco certo, manda `COLLECTION_STALE` pelos
+ * canais configurados. Sem nenhum NOTIFY_* o aviso fica só no log do Worker.
+ * Nunca lança: o vigia não pode derrubar o despacho da coleta.
+ */
+export async function checkFreshness(
+  env: WatchdogEnv,
+  now: number = Date.now(),
+  fetchImpl?: FetchLike
+): Promise<FreshnessResult> {
+  const none: FreshnessResult = {
+    lastCollectionAt: null,
+    ageMs: null,
+    stale: false,
+    alerted: false,
+  };
+  if (!env.HISTORY) return none;
+  try {
+    const text = await env.HISTORY.get(KV_ROUND_KEY, { type: 'text' });
+    const at = text === null ? null : lastCollectionAt(text);
+    if (at === null) return none;
+
+    const ageMs = now - Date.parse(at);
+    const stale = ageMs >= STALE_AFTER_MS;
+    if (!stale) return { lastCollectionAt: at, ageMs, stale, alerted: false };
+
+    const minutesSince = Math.floor(ageMs / 60_000);
+    console.warn(`Coleta parada: a última rodada no KV é de ${at} (há ${minutesSince} min).`);
+    if (!shouldAlert(ageMs)) return { lastCollectionAt: at, ageMs, stale, alerted: false };
+
+    const event: NotificationEventDTO = {
+      type: 'COLLECTION_STALE',
+      occurredAt: new Date(now).toISOString(),
+      payload: { lastCollectionAt: at, minutesSince },
+    };
+    const notifier = new Notifier(
+      parseNotifierConfig(
+        {
+          NOTIFY_DISCORD_WEBHOOK_URL: env.NOTIFY_DISCORD_WEBHOOK_URL,
+          NOTIFY_SLACK_WEBHOOK_URL: env.NOTIFY_SLACK_WEBHOOK_URL,
+          NOTIFY_TELEGRAM_BOT_TOKEN: env.NOTIFY_TELEGRAM_BOT_TOKEN,
+          NOTIFY_TELEGRAM_CHAT_ID: env.NOTIFY_TELEGRAM_CHAT_ID,
+          NOTIFY_WEBHOOK_URL: env.NOTIFY_WEBHOOK_URL,
+        },
+        fetchImpl ? { fetchImpl } : {}
+      )
+    );
+    await notifier.notify([event]);
+    return { lastCollectionAt: at, ageMs, stale, alerted: true };
+  } catch (err) {
+    console.error(`Vigia da coleta falhou: ${err instanceof Error ? err.message : String(err)}`);
+    return none;
+  }
+}

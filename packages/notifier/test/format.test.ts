@@ -85,6 +85,22 @@ describe('formatters', () => {
     expect(desc).toContain('availability'); // fonte degradada listada
   });
 
+  it('COLLECTION_STALE diz há quantos minutos não chega coleta nova', () => {
+    const stale: NotificationEventDTO = {
+      type: 'COLLECTION_STALE',
+      occurredAt: AT,
+      payload: { lastCollectionAt: '2026-07-09T23:28:00.000Z', minutesSince: 32 },
+    };
+    const embed = toDiscordPayload(stale).embeds[0]!;
+    expect(embed.title).toContain('Coleta parada');
+    expect(embed.description).toContain('há 32 min');
+  });
+
+  it('COLLECTION_STALE sem os minutos ainda descreve o problema', () => {
+    const stale: NotificationEventDTO = { type: 'COLLECTION_STALE', occurredAt: AT };
+    expect(toDiscordPayload(stale).embeds[0]!.description).toContain('há tempo demais');
+  });
+
   it('Slack tolera occurredAt inválido (ts vira 0, não NaN)', () => {
     const bad: NotificationEventDTO = { ...down, occurredAt: 'não-é-data' };
     const p = toSlackPayload(bad);

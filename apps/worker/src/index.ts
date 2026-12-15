@@ -11,9 +11,10 @@ import {
   type KvRoundText,
 } from '@monitor-sefaz/contracts';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
+import { checkFreshness, type WatchdogEnv } from './watchdog.js';
 
 /** Bindings declarados no wrangler.toml, mais o secret do despachante. */
-export interface Env extends DispatchEnv {
+export interface Env extends DispatchEnv, WatchdogEnv {
   /** KV com a rodada e o histórico. Ausente em dev sem `--kv`. */
   HISTORY?: KVNamespace;
 }
@@ -182,7 +183,8 @@ export default {
   },
 
   /**
-   * Cron Trigger: só despacha a coleta para o GitHub Actions.
+   * Cron Trigger: despacha a coleta para o GitHub Actions e confere se a
+   * última rodada no KV não está velha demais (`watchdog.ts`).
    *
    * No plano Workers Free cada execução agendada tem 10 ms de CPU, e uma rodada
    * de coleta gasta ~160 ms: medido em 72 h, 55% das execuções eram cortadas
@@ -201,5 +203,6 @@ export default {
     } else {
       console.error(`Despacho da coleta falhou (${result.status ?? 'sem HTTP'}): ${result.detail}`);
     }
+    await checkFreshness(env);
   },
 };

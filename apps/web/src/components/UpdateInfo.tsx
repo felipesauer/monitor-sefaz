@@ -7,6 +7,12 @@ interface UpdateInfoProps {
   refreshIntervalMs: number;
 }
 
+/**
+ * Sem coleta nova há este tempo, o aviso troca de tom: a coleta parou e o que
+ * aparece na tela pode estar velho. Mesmo limite do vigia do Worker.
+ */
+export const STALE_AFTER_MS = 30 * 60_000;
+
 function formatRelative(ms: number): string {
   const sec = Math.max(0, Math.round(ms / 1000));
   if (sec < 60) return `${sec}s`;
@@ -18,7 +24,8 @@ function formatRelative(ms: number): string {
 
 /**
  * Mostra "Atualizado há X · próxima em ~Y", com tempo relativo que avança
- * sozinho (tick a cada 15s). Deixa clara a frescura do dado.
+ * sozinho (tick a cada 15s). Deixa clara a frescura do dado; passados
+ * `STALE_AFTER_MS` sem coleta nova, avisa que os status podem estar velhos.
  */
 export function UpdateInfo({ generatedAt, refreshIntervalMs }: UpdateInfoProps) {
   const [now, setNow] = useState(() => Date.now());
@@ -45,6 +52,23 @@ export function UpdateInfo({ generatedAt, refreshIntervalMs }: UpdateInfoProps) 
 
   const elapsed = now - generated;
   const remaining = refreshIntervalMs - (elapsed % refreshIntervalMs);
+
+  if (elapsed >= STALE_AFTER_MS) {
+    return (
+      <p
+        role="status"
+        className="-mt-1 flex items-center gap-2 text-xs"
+        style={{ color: 'var(--slow)' }}
+      >
+        <span
+          aria-hidden
+          className="inline-block h-2 w-2 rounded-full"
+          style={{ background: 'var(--slow)' }}
+        />
+        Sem coleta nova há {formatRelative(elapsed)}: os status podem estar desatualizados.
+      </p>
+    );
+  }
 
   return (
     <p className="-mt-1 flex items-center gap-2 text-xs" style={{ color: 'var(--text-dim)' }}>
