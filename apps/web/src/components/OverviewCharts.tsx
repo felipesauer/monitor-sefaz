@@ -97,7 +97,7 @@ function OverviewChartsImpl({ series, documents, end = Date.now() }: OverviewCha
 
   return (
     <section
-      className="flex flex-col gap-5 rounded-xl border p-4 sm:p-5"
+      className="flex flex-col gap-5 rounded-2xl border p-5 sm:p-6"
       style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
       aria-labelledby="panorama-title"
     >
@@ -107,7 +107,7 @@ function OverviewChartsImpl({ series, documents, end = Date.now() }: OverviewCha
             dos botões de período, e o texto do período (duas linhas) empurrava
             os botões e o resto do panorama para baixo quando os dados chegavam. */}
         <div className="w-full sm:w-auto">
-          <h2 id="panorama-title" className="text-sm font-semibold">
+          <h2 id="panorama-title" className="text-lg font-semibold">
             Panorama
           </h2>
           <p className="min-h-8 text-xs sm:min-h-0" style={{ color: 'var(--text-dim)' }}>

@@ -42,7 +42,7 @@ export function FilterBar({
 
   return (
     <section
-      className="rounded-xl border p-4 sm:p-5"
+      className="rounded-2xl border p-5 sm:p-6"
       style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
     >
       <div className="flex items-center justify-between gap-2">

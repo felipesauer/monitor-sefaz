@@ -173,3 +173,11 @@ h2 {
     contain-intrinsic-size: auto calc(48px + var(--rows-lg, 1) * 132px);
   }
 }
+
+/* Link no meio de um parágrafo vai sublinhado: o índigo sozinho fica perto
+   demais do texto escuro (2,4:1), e a cor não pode ser a única pista (WCAG 1.4.1). */
+p a[href] {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}

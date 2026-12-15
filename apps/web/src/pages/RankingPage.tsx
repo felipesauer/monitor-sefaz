@@ -94,9 +94,9 @@ export function RankingPage() {
           </p>
         </div>
 
-        <section className="rounded-xl border p-4 sm:p-5" style={card}>
+        <section className="rounded-2xl border p-5 sm:p-6" style={card}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-base font-semibold">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
               <Trophy className="h-4 w-4" style={{ color: 'var(--link)' }} />
               {ranking?.month ? `Ranking de ${formatMonth(ranking.month)}` : 'Ranking do mês'}
             </h2>

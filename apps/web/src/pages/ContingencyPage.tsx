@@ -127,7 +127,10 @@ export function ContingencyPage() {
           </p>
         </div>
 
-        <section className="flex flex-wrap items-end gap-3 rounded-xl border p-4" style={card}>
+        <section
+          className="flex flex-wrap items-end gap-3 rounded-2xl border p-4 sm:p-5"
+          style={card}
+        >
           <label className="flex flex-col gap-1 text-xs font-semibold" style={dim}>
             Documento
             <select
@@ -162,8 +165,8 @@ export function ContingencyPage() {
           </label>
         </section>
 
-        <section className="rounded-xl border p-4 sm:p-5" style={card}>
-          <h2 className="flex items-center gap-2 text-base font-semibold">
+        <section className="rounded-2xl border p-5 sm:p-6" style={card}>
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
             <Shuffle className="h-4 w-4" style={{ color: 'var(--contingency)' }} />
             Em contingência agora
           </h2>
@@ -206,8 +209,8 @@ export function ContingencyPage() {
         </section>
 
         {showSvc && (
-          <section className="rounded-xl border p-4 sm:p-5" style={card}>
-            <h2 className="text-base font-semibold">Para qual SVC vai a NF-e de cada estado</h2>
+          <section className="rounded-2xl border p-5 sm:p-6" style={card}>
+            <h2 className="text-lg font-semibold">Para qual SVC vai a NF-e de cada estado</h2>
             <p className="mt-1 text-sm leading-relaxed" style={dim}>
               Quando a SEFAZ ativa a contingência da NF-e, a emissão passa para o ambiente virtual
               de contingência do estado. O estado de cada SVC vem do details.json da coleta.
@@ -247,8 +250,8 @@ export function ContingencyPage() {
           </section>
         )}
 
-        <section className="rounded-xl border p-4 sm:p-5" style={card}>
-          <h2 className="text-base font-semibold">Estado de cada documento por UF</h2>
+        <section className="rounded-2xl border p-5 sm:p-6" style={card}>
+          <h2 className="text-lg font-semibold">Estado de cada documento por UF</h2>
           <p className="mt-1 text-xs" style={dim}>
             O estado do serviço de status de cada documento em cada UF, na última leitura.
           </p>
@@ -303,8 +306,8 @@ export function ContingencyPage() {
           </div>
         </section>
 
-        <section className="rounded-xl border p-4 sm:p-5" style={card}>
-          <h2 className="text-base font-semibold">Como emitir em contingência, por documento</h2>
+        <section className="rounded-2xl border p-5 sm:p-6" style={card}>
+          <h2 className="text-lg font-semibold">Como emitir em contingência, por documento</h2>
           <p className="mt-1 text-sm leading-relaxed" style={dim}>
             Resumo das modalidades previstas nos manuais de cada documento. A ativação e os prazos
             seguem a legislação de cada estado.
