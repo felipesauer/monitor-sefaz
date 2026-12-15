@@ -63,7 +63,7 @@ for (const [key, reports] of [...groups.entries()].sort()) {
             const node = item.node ?? {};
             const where = node.selector ?? '';
             const snippet = (node.snippet ?? '').replace(/\s+/g, ' ').slice(0, 160);
-            const why = (node.explanation ?? '').split('\n')[0].slice(0, 160);
+            const why = (node.explanation ?? '').replace(/\s+/g, ' ').replace('Fix any of the following: ', '').slice(0, 200);
             if (where || snippet) console.log(`      ${where} ${snippet} ${why}`.trimEnd());
           }
         }

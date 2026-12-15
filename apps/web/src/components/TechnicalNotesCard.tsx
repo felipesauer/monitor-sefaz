@@ -90,7 +90,7 @@ export function TechnicalNotesCard({ notes, previewCount = 5 }: Props) {
           : { background: 'var(--surface-2)', color: 'var(--text-dim)' }
       }
     >
-      {label} <span className="font-normal opacity-80">{count}</span>
+      {label} <span className="font-normal">{count}</span>
     </button>
   );
 
