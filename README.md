@@ -1,10 +1,8 @@
 <p align="center">
   <a href="https://felipesauer.github.io/monitor-sefaz/">
-    <img src="docs/social-preview.png" width="820" alt="Monitor SEFAZ: status ao vivo dos webservices da SEFAZ para NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e nas 27 UFs">
+    <img src="docs/social-preview.png" width="100%" alt="Monitor SEFAZ: status ao vivo dos webservices da SEFAZ para NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e nas 27 UFs">
   </a>
 </p>
-
-# Monitor SEFAZ
 
 [![Star no GitHub](https://img.shields.io/badge/%E2%AD%90_Star_no_GitHub-felipesauer%2Fmonitor--sefaz-f5c518?style=for-the-badge&logo=github)](https://github.com/felipesauer/monitor-sefaz)
 
@@ -23,8 +21,6 @@ Receita Federal.
 
 Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felipesauer/monitor-sefaz):
 é o que faz o projeto aparecer para mais gente.
-
-![Painel do Monitor SEFAZ](docs/dashboard.png)
 
 ## Páginas do site
 
