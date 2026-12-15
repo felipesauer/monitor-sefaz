@@ -216,4 +216,21 @@ describe('prerender', () => {
       /marcadores do prerender/
     );
   });
+  it('com os dados da coleta, publica o feed RSS e os selos', () => {
+    const generatedAt = '2026-12-15T12:00:00.000Z';
+    const withData = prerender({
+      template: TEMPLATE,
+      siteUrl: 'https://exemplo.com.br/monitor',
+      lastmod: LASTMOD,
+      data: {
+        status: { environment: 'production', generatedAt, services: [] },
+        history: { updatedAt: generatedAt, series: {} },
+      },
+    });
+    expect(file(withData, 'feed.xml')).toContain('<rss version="2.0"');
+    expect(file(withData, 'index.html')).toContain(
+      'type="application/rss+xml" title="Monitor SEFAZ: ocorrências" href="https://exemplo.com.br/monitor/feed.xml"'
+    );
+    expect(files.some((f) => f.path === 'feed.xml')).toBe(false);
+  });
 });

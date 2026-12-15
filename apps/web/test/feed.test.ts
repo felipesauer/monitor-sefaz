@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import type { HistoryFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import { renderIncidentFeed } from '../src/lib/feed.js';
+import { renderBadges } from '../src/lib/badges.js';
+
+const NOW = '2026-12-15T12:00:00.000Z';
+const SITE = 'https://exemplo.com.br/monitor/';
+const H = 3_600_000;
+const at = (hoursAgo: number) => new Date(Date.parse(NOW) - hoursAgo * H).toISOString();
+const point = (hoursAgo: number, state: 'OPERATIONAL' | 'DOWN' | 'SLOWDOWN') => ({
+  timestamp: at(hoursAgo),
+  state,
+  cStat: null,
+  latencyMs: 100,
+});
+
+function service(id: string, state: StatusSnapshotDTO['services'][number]['state']) {
+  const [document, uf] = id.split(':') as [string, string];
+  return {
+    id,
+    document: document as StatusSnapshotDTO['services'][number]['document'],
+    uf,
+    authorizer: uf === 'SP' ? 'SP' : 'SVRS',
+    environment: 'production' as const,
+    state,
+    cStat: null,
+    xMotivo: null,
+    latencyMs: 100,
+    error: null,
+    checkedAt: NOW,
+  };
+}
+
+const status: StatusSnapshotDTO = {
+  environment: 'production',
+  generatedAt: NOW,
+  services: [
+    service('NFe:SP', 'OPERATIONAL'),
+    service('CTe:SP', 'DOWN'),
+    service('NFe:AC', 'SLOWDOWN'),
+    service('NFe:AL', 'ERROR'),
+  ],
+};
+
+const history: HistoryFileDTO = {
+  updatedAt: NOW,
+  series: {
+    // Ocorrência já normalizada no SP.
+    'NFe:SP': [point(5, 'OPERATIONAL'), point(4, 'DOWN'), point(3, 'OPERATIONAL')],
+    // Ocorrência em aberto.
+    'CTe:SP': [point(2, 'OPERATIONAL'), point(1, 'DOWN')],
+    // Antiga demais para o feed (mais de 7 dias).
+    'NFe:AC': [point(200, 'DOWN'), point(199, 'OPERATIONAL')],
+  },
+};
+
+describe('renderIncidentFeed', () => {
+  const xml = renderIncidentFeed(history, status, SITE);
+
+  it('é um RSS 2.0 com link para si mesmo', () => {
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(xml).toContain('<rss version="2.0"');
+    expect(xml).toContain(`<atom:link href="${SITE}feed.xml" rel="self"`);
+  });
+
+  it('lista as ocorrências dos últimos 7 dias, a aberta primeiro', () => {
+    const titles = [...xml.matchAll(/<item>\s*<title>([^<]+)<\/title>/g)].map((m) => m[1]);
+    expect(titles).toEqual([
+      '[CT-e] SEFAZ-SP: indisponível',
+      '[NF-e] SEFAZ-SP: indisponível, já normalizado',
+    ]);
+  });
+
+  it('aponta cada item para a página da UF e fixa o guid pelo início', () => {
+    expect(xml).toContain(`<link>${SITE}sefaz-sp/</link>`);
+    expect(xml).toContain(`<guid isPermaLink="false">CTe:SP:${at(1)}</guid>`);
+    expect(xml).toContain('ainda sem normalizar.');
+  });
+});
+
+describe('renderBadges', () => {
+  const files = renderBadges(status);
+  const json = (path: string) => {
+    const found = files.find((f) => f.path === path);
+    if (!found) throw new Error(`sem ${path}`);
+    return JSON.parse(found.content) as Record<string, unknown>;
+  };
+
+  it('um selo por UF com o pior estado entre os documentos', () => {
+    expect(json('badges/sp.json')).toEqual({
+      schemaVersion: 1,
+      label: 'SEFAZ-SP',
+      message: 'fora do ar',
+      color: 'red',
+      cacheSeconds: 300,
+    });
+    expect(json('badges/ac.json')).toMatchObject({ message: 'instável', color: 'yellow' });
+  });
+
+  it('"sem dados" só quando a UF não tem outra leitura', () => {
+    expect(json('badges/al.json')).toMatchObject({ message: 'sem dados', color: 'lightgrey' });
+  });
+
+  it('um selo por serviço, com o documento no rótulo', () => {
+    expect(json('badges/nfe-sp.json')).toMatchObject({ label: 'NF-e SP', message: 'no ar' });
+    expect(json('badges/cte-sp.json')).toMatchObject({ label: 'CT-e SP', message: 'fora do ar' });
+  });
+
+  it('UF sem nenhum serviço na coleta fica sem selo', () => {
+    expect(files.some((f) => f.path === 'badges/rr.json')).toBe(false);
+  });
+});

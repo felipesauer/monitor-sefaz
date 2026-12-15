@@ -51,7 +51,27 @@ function contentLastModified() {
   return new Date().toISOString();
 }
 
+/**
+ * status.json e history.json desta coleta, já copiados de public/data para
+ * dist/data pelo vite build. Ausentes ou ilegíveis, o feed e os selos ficam
+ * de fora e as páginas saem normalmente.
+ */
+function collectedData() {
+  try {
+    return {
+      status: JSON.parse(readFileSync(join(distDir, 'data', 'status.json'), 'utf8')),
+      history: JSON.parse(readFileSync(join(distDir, 'data', 'history.json'), 'utf8')),
+    };
+  } catch {
+    console.warn(
+      'prerender: sem status.json/history.json em dist/data; feed e selos ficam de fora'
+    );
+    return undefined;
+  }
+}
+
 const lastmod = contentLastModified();
+const data = collectedData();
 let files;
 try {
   const { prerender } = await import(pathToFileURL(join(ssrDir, 'entry-server.js')).href);
@@ -63,6 +83,7 @@ try {
       google: process.env.GOOGLE_SITE_VERIFICATION,
       bing: process.env.BING_SITE_VERIFICATION,
     },
+    data,
   });
 } finally {
   // O bundle SSR só existe para este passo; não fica para trás nem se ele falhar.

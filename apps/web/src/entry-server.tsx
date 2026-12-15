@@ -11,6 +11,9 @@ import {
   type SiteVerification,
 } from './lib/seo.js';
 import { renderRobots, renderSitemap } from './lib/sitemap.js';
+import { renderBadges } from './lib/badges.js';
+import { renderIncidentFeed } from './lib/feed.js';
+import type { HistoryFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
 
 /**
  * Entrada do pré-render, compilada pelo build SSR (`vite build --ssr`).
@@ -31,6 +34,11 @@ export interface PrerenderOptions {
   lastmod: string;
   /** Códigos do Search Console e do Bing Webmaster, se configurados. */
   verification?: SiteVerification;
+  /**
+   * Dados da coleta deste build. Com eles saem o feed RSS das ocorrências e os
+   * JSONs dos selos; sem eles (build sem dados), só as páginas.
+   */
+  data?: { status: StatusSnapshotDTO; history: HistoryFileDTO };
 }
 
 export interface PrerenderedFile {
@@ -73,6 +81,7 @@ export function prerender({
   siteUrl: rawSiteUrl,
   lastmod,
   verification,
+  data,
 }: PrerenderOptions): PrerenderedFile[] {
   const siteUrl = resolveSiteUrl(rawSiteUrl);
   const pages = ALL_PAGES.map((page) => ({
@@ -93,6 +102,12 @@ export function prerender({
     { path: 'robots.txt', content: renderRobots(siteUrl) },
     ...(googleFile
       ? [{ path: googleFile, content: `google-site-verification: ${googleFile}` }]
+      : []),
+    ...(data
+      ? [
+          { path: 'feed.xml', content: renderIncidentFeed(data.history, data.status, siteUrl) },
+          ...renderBadges(data.status),
+        ]
       : []),
   ];
 }

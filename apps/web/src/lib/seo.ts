@@ -259,6 +259,8 @@ export function renderHead(
     // site mora num subcaminho do github.io. Não é padrão oficial, mas é o
     // aviso que dá para deixar em cada página.
     `<link rel="sitemap" type="application/xml" title="Sitemap" href="${escapeHtml(`${siteUrl}sitemap.xml`)}" />`,
+    // Leitores de RSS acham o feed de ocorrências por esta tag.
+    `<link rel="alternate" type="application/rss+xml" title="Monitor SEFAZ: ocorrências" href="${escapeHtml(`${siteUrl}feed.xml`)}" />`,
     ...(google ? [`<meta name="google-site-verification" content="${escapeHtml(google)}" />`] : []),
     ...(bing ? [`<meta name="msvalidate.01" content="${escapeHtml(bing)}" />`] : []),
     // Open Graph / Twitter: sem isto, o link compartilhado no WhatsApp ou no
