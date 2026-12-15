@@ -233,4 +233,9 @@ describe('prerender', () => {
     );
     expect(files.some((f) => f.path === 'feed.xml')).toBe(false);
   });
+
+  it('publica o openapi.json da API do Worker', () => {
+    const doc = JSON.parse(file(files, 'openapi.json')) as { info: { description: string } };
+    expect(doc.info.description).toContain('https://exemplo.com.br/monitor/');
+  });
 });

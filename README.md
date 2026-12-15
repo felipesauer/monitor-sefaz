@@ -281,6 +281,16 @@ guardando a rodada lida por 60 s (na memória e no cache do KV), então uma resp
 pode estar até 1 minuto atrás da última coleta. Outros caminhos respondem 404, e a
 antiga rota `/collect` responde 410.
 
+A API do Worker é pública: sem chave, com CORS aberto, pronta para um ERP, um
+script ou um painel interno consultar antes de emitir. A descrição completa, com
+os schemas de cada resposta, sai a cada deploy em
+[`openapi.json`](https://felipesauer.github.io/monitor-sefaz/openapi.json) (OpenAPI 3.1, gerado dos
+mesmos contratos de `packages/contracts`), e abre em qualquer visualizador de
+OpenAPI, como o Swagger Editor. Exemplo, com a URL do Worker em `$API`:
+
+    curl "$API/api/v1/summary"                          # disponibilidade agregada
+    curl "$API/api/v1/services/NFe:SP/history?period=6h" # série de um serviço
+
 ## Cadência da coleta
 
 O status exibido é o da **última rodada**, coletada no GitHub Actions a cada 5
