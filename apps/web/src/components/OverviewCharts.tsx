@@ -106,11 +106,15 @@ function OverviewChartsImpl({ series, documents, end = Date.now() }: OverviewCha
       aria-labelledby="panorama-title"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        {/* No celular o título ocupa a linha toda e a legenda guarda duas linhas
+            desde o carregamento: antes, "Carregando o histórico…" cabia ao lado
+            dos botões de período, e o texto do período (duas linhas) empurrava
+            os botões e o resto do panorama para baixo quando os dados chegavam. */}
+        <div className="w-full sm:w-auto">
           <h2 id="panorama-title" className="text-sm font-semibold">
             Panorama
           </h2>
-          <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
+          <p className="min-h-8 text-xs sm:min-h-0" style={{ color: 'var(--text-dim)' }}>
             {loading
               ? 'Carregando o histórico…'
               : `De ${formatDay(start)}, ${formatTime(start)}, a ${formatDay(end)}, ${formatTime(end)} (horário de Brasília) · faixas de ${Math.round(PERIOD_MS[period] / BUCKETS / 60_000)} min`}
