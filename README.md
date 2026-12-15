@@ -261,6 +261,12 @@ Cada coleta publica, junto com o site:
       <iframe src="https://felipesauer.github.io/monitor-sefaz/embed.html?uf=MT"
               width="320" height="300" style="border:0" title="Status da SEFAZ-MT"></iframe>
 
+- **No terminal** ([`@monitor-sefaz/cli`](packages/cli)): o estado de uma UF, ou a lista
+  das UFs com algum serviço fora do normal. O código de saída (0 ok, 2 com problema)
+  serve para scripts e rotinas de emissão:
+
+      npx @monitor-sefaz/cli status MT
+
 ## Dashboard
 
 - **Aba Contingência** (`/contingencia/`): quem está em contingência agora e desde quando,
@@ -461,7 +467,7 @@ serve o que o collector gravou.
 
 ### Pacotes no npm
 
-Os quatro pacotes de `packages/` são publicados sob o escopo
+Os cinco pacotes de `packages/` são publicados sob o escopo
 [`@monitor-sefaz`](https://www.npmjs.com/org/monitor-sefaz) e podem ser usados
 fora do projeto:
 
@@ -471,6 +477,7 @@ fora do projeto:
 | [`@monitor-sefaz/core`](packages/core)           | Motor de coleta: consenso multi-fonte, parsers dos portais e consulta SOAP.           |
 | [`@monitor-sefaz/contracts`](packages/contracts) | Schemas Zod e DTOs — úteis para validar as respostas da API pública.                  |
 | [`@monitor-sefaz/notifier`](packages/notifier)   | Detecção de transições e canais de notificação.                                       |
+| [`@monitor-sefaz/cli`](packages/cli)             | Consulta o status no terminal: `npx @monitor-sefaz/cli status MT`.                    |
 
     npm i @monitor-sefaz/catalog
 
