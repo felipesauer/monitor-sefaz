@@ -1,8 +1,10 @@
+import type { BrazilLatencyDTO } from '@monitor-sefaz/contracts';
+
 /**
- * Experimento: compara a latência medida aqui (GitHub Actions, nos EUA) com a
- * medida pelo Worker de teste posicionado perto de São Paulo
- * (`monitor-sefaz-probe`, `GET /probe/latency`). Por enquanto só registra no
- * log; nada muda no que o site mostra.
+ * A latência medida pelo Worker posicionado perto de São Paulo
+ * (`monitor-sefaz-probe`, `GET /probe/latency`). A coleta publica a medida por
+ * serviço em `brazil-latency.json`, que a página de cada UF mostra ao lado da
+ * medida feita aqui (GitHub Actions, nos EUA), e registra a comparação no log.
  */
 
 /**
@@ -76,6 +78,29 @@ function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)]!;
+}
+
+/**
+ * O arquivo publicado: para cada serviço, o tempo até o 1º byte do servidor
+ * dele, medido de São Paulo (`null` quando o servidor não respondeu ao Worker).
+ * Serviços cujo servidor o Worker não mediu ficam de fora.
+ */
+export function brazilLatencyFile(
+  report: BrazilProbeReport,
+  serviceIds: readonly string[],
+  hostOf: (serviceId: string) => string | null
+): BrazilLatencyDTO {
+  const services: Record<string, number | null> = {};
+  for (const id of serviceIds) {
+    const host = hostOf(id);
+    const measure = host ? report.hosts[host] : undefined;
+    if (!measure) continue;
+    services[id] =
+      measure.outcome === 'ok' && measure.firstByteMs !== null
+        ? Math.max(0, Math.round(measure.firstByteMs))
+        : null;
+  }
+  return { v: 1, measuredAt: report.measuredAt, colo: report.colo, services };
 }
 
 /** Linhas de log: o resumo e, por host, Brasil × Actions. */

@@ -17,6 +17,7 @@ import {
   type TechnicalNotesFileDTO,
   emptyUptimeDaily,
   emptyIncidentArchive,
+  type BrazilLatencyDTO,
   type IncidentArchiveDTO,
   type UptimeDailyDTO,
 } from '@monitor-sefaz/contracts';
@@ -167,5 +168,10 @@ export class ApiDataSource implements DataSource {
   /** O arquivo de ocorrências idem (incidents.json no Pages). */
   public async getIncidentArchive(): Promise<IncidentArchiveDTO> {
     return emptyIncidentArchive();
+  }
+
+  /** A latência de São Paulo idem (brazil-latency.json no Pages). */
+  public async getBrazilLatency(): Promise<BrazilLatencyDTO | null> {
+    return null;
   }
 }

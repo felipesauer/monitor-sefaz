@@ -8,6 +8,7 @@ import type {
   TechnicalNotesFileDTO,
   UptimeDailyDTO,
   IncidentArchiveDTO,
+  BrazilLatencyDTO,
 } from '@monitor-sefaz/contracts';
 import type { HistoryPointDTO } from '@monitor-sefaz/contracts';
 import type { DataSource, HistorySeries, StatusFilters } from './DataSource.js';
@@ -121,5 +122,10 @@ export class HybridDataSource implements DataSource {
   public getIncidentArchive(): Promise<IncidentArchiveDTO> {
     // O arquivo de ocorrências também só sai do Actions.
     return this.history.getIncidentArchive();
+  }
+
+  public getBrazilLatency(): Promise<BrazilLatencyDTO | null> {
+    // A medida de São Paulo também só sai do Actions.
+    return this.history.getBrazilLatency();
   }
 }

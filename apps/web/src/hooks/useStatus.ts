@@ -82,6 +82,15 @@ export function useIncidentArchive() {
   });
 }
 
+export function useBrazilLatency() {
+  return useQuery({
+    queryKey: ['brazil-latency'],
+    queryFn: () => dataSource.getBrazilLatency(),
+    refetchInterval: POLL_INTERVAL_MS * 5,
+    staleTime: POLL_INTERVAL_MS,
+  });
+}
+
 export function useUptimeDaily() {
   return useQuery({
     queryKey: ['uptime-daily'],

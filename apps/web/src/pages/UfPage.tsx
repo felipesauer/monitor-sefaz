@@ -6,6 +6,7 @@ import { isUp, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import {
   POLL_INTERVAL_MS,
   useHistorySeries,
+  useBrazilLatency,
   useIncidentArchive,
   useStatusSnapshot,
   useUptimeDaily,
@@ -24,6 +25,7 @@ import { Footer } from '../components/Footer.js';
 import { MonthlyUptimeTable } from '../components/MonthlyUptimeTable.js';
 import { IncidentList } from '../components/IncidentList.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
+import { BrazilLatencyCard } from '../components/BrazilLatencyCard.js';
 import { filterIncidents } from '../lib/incidentArchive.js';
 import { feedPath } from '../lib/feed.js';
 import { ButtonLink } from '../components/ButtonLink.js';
@@ -152,6 +154,7 @@ export function UfPage({ uf }: { uf: UF }) {
   const series = useHistorySeries();
   const uptimeDaily = useUptimeDaily();
   const archive = useIncidentArchive();
+  const brazilLatency = useBrazilLatency();
   const archiveNow = archive.data ? Date.parse(archive.data.updatedAt) : 0;
   const ufIncidents = useMemo(
     () =>
@@ -267,6 +270,8 @@ export function UfPage({ uf }: { uf: UF }) {
               A última leitura não trouxe serviços {ofUf(uf)}.
             </p>
           ))}
+
+        {status.data && <BrazilLatencyCard uf={uf} services={services} file={brazilLatency.data} />}
 
         {uptimeDaily.data && (
           <MonthlyUptimeTable uf={uf} daily={uptimeDaily.data} documents={DOCUMENTS} />

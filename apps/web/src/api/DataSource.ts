@@ -4,6 +4,7 @@ import {
   type HistoryPeriod,
   type HistoryPointDTO,
   type HistoryResponseDTO,
+  type BrazilLatencyDTO,
   type IncidentArchiveDTO,
   type NewsFileDTO,
   type StatusSnapshotDTO,
@@ -43,6 +44,8 @@ export interface DataSource {
   getUptimeDaily(): Promise<UptimeDailyDTO>;
   /** Arquivo de ocorrências de 90 dias (o incidents.json da coleta). */
   getIncidentArchive(): Promise<IncidentArchiveDTO>;
+  /** Latência medida de São Paulo (o brazil-latency.json da coleta); null sem medida. */
+  getBrazilLatency(): Promise<BrazilLatencyDTO | null>;
 }
 
 /** Snapshot de detalhe vazio: a seção do painel simplesmente não aparece. */
