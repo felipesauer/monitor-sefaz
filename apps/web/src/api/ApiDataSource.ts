@@ -1,10 +1,13 @@
 import {
   compactHistorySchema,
   expandAllSeries,
+  expandCompactHistory,
   historyResponseSchema,
   LATENCY_BUCKET_MS,
+  PERIOD_MS,
   statusSnapshotSchema,
   summarySchema,
+  type CompactHistoryDTO,
   type DetailSnapshotDTO,
   type HistoryPeriod,
   type HistoryResponseDTO,
@@ -17,6 +20,7 @@ import {
   EMPTY_DETAILS,
   EMPTY_NEWS,
   fetchJson,
+  HttpError,
   type DataSource,
   type HistorySeries,
   type StatusFilters,
@@ -26,8 +30,24 @@ import {
  * Fonte ao vivo: consome a API REST (servidor Fastify self-host ou Cloudflare
  * Worker). Valida toda resposta contra os schemas Zod de contracts.
  */
+/**
+ * Quanto tempo o blob `/history` já lido vale na memória. O Worker o serve com
+ * `Cache-Control: max-age=60` e o KV só muda a cada coleta (5 min): reler antes
+ * disso só repetiria o parse.
+ */
+export const HISTORY_BLOB_TTL_MS = 60_000;
+
 export class ApiDataSource implements DataSource {
-  constructor(private readonly baseUrl: string) {}
+  /** O último blob `/history` pedido (a promise, para pedidos simultâneos dividirem a mesma). */
+  private historyBlob: { readonly at: number; readonly value: Promise<CompactHistoryDTO> } | null =
+    null;
+  /** Vira `false` quando a API responde 404 em `/history`: a API self-host não tem a rota. */
+  private historyBlobAvailable = true;
+
+  constructor(
+    private readonly baseUrl: string,
+    private readonly now: () => number = Date.now
+  ) {}
 
   public async getStatus(filters: StatusFilters = {}): Promise<StatusSnapshotDTO> {
     const params = new URLSearchParams({ env: 'production' });
@@ -47,7 +67,31 @@ export class ApiDataSource implements DataSource {
     return summarySchema.parse(await fetchJson(`${this.baseUrl}/api/v1/summary?env=production`));
   }
 
+  /**
+   * A série de um serviço, para o painel de detalhe.
+   *
+   * Sai do mesmo blob compacto dos sparklines, expandido aqui no navegador na
+   * cadência da coleta. Antes vinha da rota `/services/:id/history` do Worker,
+   * que fazia `JSON.parse` do histórico inteiro (~260 KB) a cada painel aberto:
+   * no plano Workers Free, com 10 ms de CPU por requisição, era a rota que ainda
+   * podia estourar o limite. Só a API self-host, que não tem `/history`, ainda é
+   * consultada pela rota por serviço.
+   */
   public async getHistory(id: string, period: HistoryPeriod): Promise<HistoryResponseDTO> {
+    if (this.historyBlobAvailable) {
+      try {
+        const history = await this.compactHistory();
+        const toMs = Date.parse(history.updatedAt);
+        const points = expandCompactHistory(history, id, {
+          fromMs: toMs - PERIOD_MS[period],
+          toMs,
+        });
+        return { id, period, points };
+      } catch (err) {
+        if (!(err instanceof HttpError && err.status === 404)) throw err;
+        this.historyBlobAvailable = false;
+      }
+    }
     return historyResponseSchema.parse(
       await fetchJson(
         `${this.baseUrl}/api/v1/services/${encodeURIComponent(id)}/history?period=${period}`
@@ -64,8 +108,29 @@ export class ApiDataSource implements DataSource {
    * sparklines de poucos pixels. O painel de detalhe pede a série fina à parte.
    */
   public async getHistorySeries(): Promise<HistorySeries> {
-    const history = compactHistorySchema.parse(await fetchJson(`${this.baseUrl}/api/v1/history`));
+    const history = await this.compactHistory();
     return expandAllSeries(history, { stepMs: LATENCY_BUCKET_MS });
+  }
+
+  /**
+   * O blob compacto de `/history`, validado. Dentro de `HISTORY_BLOB_TTL_MS`
+   * devolve o mesmo, para os sparklines e os painéis não baixarem e validarem
+   * os ~260 KB de novo; uma falha não fica guardada.
+   */
+  private compactHistory(): Promise<CompactHistoryDTO> {
+    const now = this.now();
+    if (this.historyBlob && now - this.historyBlob.at < HISTORY_BLOB_TTL_MS) {
+      return this.historyBlob.value;
+    }
+    const value = fetchJson(`${this.baseUrl}/api/v1/history`).then((raw) =>
+      compactHistorySchema.parse(raw)
+    );
+    const entry = { at: now, value };
+    this.historyBlob = entry;
+    value.catch(() => {
+      if (this.historyBlob === entry) this.historyBlob = null;
+    });
+    return value;
   }
 
   /**
