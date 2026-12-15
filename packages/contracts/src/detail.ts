@@ -39,6 +39,12 @@ export const authorizerDetailSchema = z.object({
   /** UFs que esse autorizador atende neste documento, segundo o catálogo. */
   ufs: z.array(z.string()),
   operations: z.array(operationStatusSchema),
+  /**
+   * Quando a coleta leu esse autorizador, se foi numa rodada anterior: a página
+   * não carregou nesta, e o detalhe que vale é o último lido. Ausente quando
+   * a leitura é desta coleta (o `generatedAt` do arquivo).
+   */
+  readAt: z.string().optional(),
 });
 export type AuthorizerDetailDTO = z.infer<typeof authorizerDetailSchema>;
 
