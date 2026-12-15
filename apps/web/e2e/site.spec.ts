@@ -1,0 +1,60 @@
+import { expect, test } from './fixtures.js';
+
+test.describe('Painel', () => {
+  test('abre com o título e as abas do site', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.getByRole('heading', { level: 1, name: 'Monitor SEFAZ' })).toBeVisible();
+    const nav = page.getByRole('navigation', { name: 'Seções do site' });
+    await expect(nav.getByRole('link', { name: 'Painel' })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Disponibilidade' })).toBeVisible();
+  });
+
+  test('a aba Disponibilidade leva ao ranking mensal', async ({ page }) => {
+    await page.goto('./');
+    await page
+      .getByRole('navigation', { name: 'Seções do site' })
+      .getByRole('link', { name: 'Disponibilidade' })
+      .click();
+    await expect(page).toHaveURL(/\/disponibilidade\/$/);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Disponibilidade da SEFAZ por estado' })
+    ).toBeVisible();
+  });
+});
+
+test.describe('Página da UF', () => {
+  test('mostra o serviço com problema no estado', async ({ page }) => {
+    await page.goto('sefaz-mt/');
+    await expect(
+      page.getByRole('heading', { level: 1, name: /Status da SEFAZ-MT agora/ })
+    ).toBeVisible();
+    await expect(page.getByText(/Há serviços com problema/)).toBeVisible();
+    await expect(page.getByText('CT-e (Indisponível)')).toBeVisible();
+    await expect(page.getByText('3 de 4 serviços no ar')).toBeVisible();
+  });
+});
+
+test.describe('Quadro embutível', () => {
+  test('lista o estado de cada documento da UF pedida', async ({ page }) => {
+    await page.goto('embed.html?uf=mt');
+    await expect(page.getByRole('heading', { level: 1, name: 'Status da SEFAZ-MT' })).toBeVisible();
+    const items = page.getByRole('listitem');
+    await expect(items).toHaveCount(4);
+    await expect(items.filter({ hasText: 'CT-e' })).toContainText('Indisponível');
+    await expect(items.filter({ hasText: 'NF-e' }).first()).toContainText('Operacional');
+    await expect(page.getByText(/Atualizado às \d{2}:\d{2} \(Brasília\)/)).toBeVisible();
+  });
+
+  test('pede a UF quando ela falta no endereço', async ({ page }) => {
+    await page.goto('embed.html');
+    await expect(page.getByText('Informe a UF no endereço, por exemplo ?uf=MT.')).toBeVisible();
+  });
+});
+
+test.describe('Feeds', () => {
+  test('o feed RSS da UF é publicado', async ({ request }) => {
+    const res = await request.get('sefaz-mt/feed.xml');
+    expect(res.ok()).toBe(true);
+    expect(await res.text()).toContain('<rss');
+  });
+});
