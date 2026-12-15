@@ -52,14 +52,24 @@ name = "PUSH_LIMITER"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
 
-# Experimento: medir a latência dos servidores da SEFAZ a partir do Brasil.
-# GET /probe/latency pede a medição a um Durable Object criado com
-# locationHint "sam" (América do Sul); as conexões saem de lá, não dos EUA
-# como na sonda do Actions. Durable Object com SQLite está no plano Free.
-[[durable_objects.bindings]]
-name = "BRAZIL_PROBE"
-class_name = "BrazilProbe"
-
+# O Durable Object do primeiro teste de latência a partir do Brasil saiu: ele
+# ficou em Atlanta, não na América do Sul. A migração abaixo apaga a classe.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["BrazilProbe"]
+
+[[migrations]]
+tag = "v2"
+deleted_classes = ["BrazilProbe"]
+
+# Experimento: um Worker à parte (monitor-sefaz-probe) mede a latência dos
+# servidores da SEFAZ com posicionamento fixo perto de São Paulo. Deploy:
+#   pnpm --filter @monitor-sefaz/worker exec wrangler deploy --env probe
+# Sem cron, KV nem segredos: só GET /probe/latency.
+[env.probe]
+main = "src/probeWorker.ts"
+placement = { mode = "targeted", region = "gcp:southamerica-east1" }
+migrations = []
+
+[env.probe.triggers]
+crons = []

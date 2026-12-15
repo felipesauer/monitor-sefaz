@@ -30,6 +30,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Deploy
-        run: pnpm --filter @monitor-sefaz/worker exec wrangler deploy
+        run: pnpm --filter @monitor-sefaz/worker exec wrangler deploy --env=""
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Deploy do Worker de teste (latência a partir do Brasil)
+        # Experimento: monitor-sefaz-probe, com posicionamento perto de São
+        # Paulo. Se o plano não aceitar, o Worker principal já está no ar.
+        continue-on-error: true
+        run: pnpm --filter @monitor-sefaz/worker exec wrangler deploy --env probe
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

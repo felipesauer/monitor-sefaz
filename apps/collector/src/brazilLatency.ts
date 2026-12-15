@@ -1,13 +1,24 @@
 /**
  * Experimento: compara a latência medida aqui (GitHub Actions, nos EUA) com a
- * medida pelo Worker a partir de um datacenter da Cloudflare na América do Sul
- * (`GET /probe/latency`). Por enquanto só registra no log; nada muda no que o
- * site mostra.
+ * medida pelo Worker de teste posicionado perto de São Paulo
+ * (`monitor-sefaz-probe`, `GET /probe/latency`). Por enquanto só registra no
+ * log; nada muda no que o site mostra.
  */
 
+/**
+ * URL do Worker de teste: `PROBE_URL`, ou a do Worker principal com `-probe` no
+ * nome (`monitor-sefaz.x.workers.dev` → `monitor-sefaz-probe.x.workers.dev`).
+ */
+export function probeUrlFrom(workerUrl: string | undefined, probeUrl?: string): string | null {
+  if (probeUrl?.trim()) return probeUrl.trim();
+  if (!workerUrl?.trim()) return null;
+  const derived = workerUrl.trim().replace(/^(https:\/\/[^./]+)\./, '$1-probe.');
+  return derived === workerUrl.trim() ? null : derived;
+}
+
 interface HostMeasure {
-  readonly tcpMs: number | null;
-  readonly tlsMs: number | null;
+  /** TCP, TLS e um `HEAD /` até o primeiro byte da resposta. */
+  readonly firstByteMs: number | null;
   readonly outcome: string;
   readonly detail?: string;
 }
@@ -20,12 +31,12 @@ export interface BrazilProbeReport {
 }
 
 export async function fetchBrazilProbe(
-  workerUrl: string,
+  probeUrl: string,
   timeoutMs = 30_000,
   fetchImpl: typeof fetch = fetch
 ): Promise<BrazilProbeReport | null> {
   try {
-    const res = await fetchImpl(`${workerUrl.replace(/\/$/, '')}/probe/latency`, {
+    const res = await fetchImpl(`${probeUrl.replace(/\/$/, '')}/probe/latency`, {
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
@@ -47,21 +58,19 @@ export function describeComparison(
   actions: ReadonlyMap<string, number>
 ): string[] {
   const entries = Object.entries(report.hosts);
-  const ok = entries.filter(([, m]) => m.outcome === 'ok');
-  const tlsError = entries.filter(([, m]) => m.outcome === 'tls-error');
-  const tls = ok.map(([, m]) => m.tlsMs!).filter((v) => v !== null);
-  const tcp = entries.map(([, m]) => m.tcpMs).filter((v): v is number => v !== null);
+  const ok = entries.filter(([, m]) => m.outcome === 'ok' && m.firstByteMs !== null);
+  const both = ok.filter(([host]) => actions.has(host));
   const lines = [
     `Latência no Brasil (datacenter ${report.colo ?? '?'}, ${report.country ?? '?'}): ` +
-      `${ok.length} de ${entries.length} hosts com TLS completo, ${tlsError.length} com erro de TLS; ` +
-      `mediana TCP ${median(tcp) ?? '—'} ms, mediana TLS ${median(tls) ?? '—'} ms ` +
-      `(Actions: mediana ${median([...actions.values()]) ?? '—'} ms)`,
+      `${ok.length} de ${entries.length} hosts responderam; mediana até o 1º byte ` +
+      `${median(ok.map(([, m]) => m.firstByteMs!)) ?? '—'} ms. Nos ${both.length} hosts ` +
+      `medidos pelos dois: Brasil ${median(both.map(([, m]) => m.firstByteMs!)) ?? '—'} ms ` +
+      `até o 1º byte × Actions ${median(both.map(([h]) => actions.get(h)!)) ?? '—'} ms só de TLS`,
   ];
   for (const [host, m] of entries.sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(
-      `  ${host}: BR tcp ${m.tcpMs ?? '—'} tls ${m.tlsMs ?? '—'} (${m.outcome}${
-        m.detail ? `: ${m.detail}` : ''
-      }) · Actions ${actions.get(host) ?? '—'}`
+      `  ${host}: BR ${m.firstByteMs ?? '—'} (${m.outcome}${m.detail ? `: ${m.detail}` : ''})` +
+        ` · Actions ${actions.get(host) ?? '—'}`
     );
   }
   return lines;
