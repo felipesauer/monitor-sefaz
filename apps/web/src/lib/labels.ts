@@ -97,6 +97,36 @@ export const DOC_DESCRIPTION: Record<string, string> = {
   NF3e: 'Nota Fiscal de Energia Elétrica Eletrônica — emitida pelas distribuidoras de energia elétrica (modelo 66).',
 };
 
+/** Rótulos do tempo de acesso, conforme o que `latencyMs` mede (`latencyKind`). */
+export interface LatencyText {
+  /** Rótulo curto, no card. */
+  label: string;
+  /** Explicação no tooltip. */
+  title: string;
+  /** Linha abaixo do número no painel de detalhe. */
+  hint: string;
+  /** Título do gráfico no painel de detalhe. */
+  chart: string;
+}
+
+export function latencyText(kind: string | undefined): LatencyText {
+  return kind === 'server'
+    ? {
+        label: 'Tempo do servidor',
+        title:
+          'Tempo para conectar ao webservice do autorizador na SEFAZ (conexão e TLS), mediana da última hora, medido a partir dos servidores da coleta. Não é o tempo de processar uma nota — a SEFAZ não publica essa métrica.',
+        hint: 'mediana da última hora',
+        chart: 'Tempo de conexão ao servidor da SEFAZ',
+      }
+    : {
+        label: 'Tempo de acesso',
+        title:
+          'Tempo para acessar a página de disponibilidade do autorizador na SEFAZ. Não é o tempo de processar uma nota — a SEFAZ não publica essa métrica.',
+        hint: 'última leitura',
+        chart: 'Tempo de acesso à página da fonte',
+      };
+}
+
 /**
  * Formata latência em ms para exibição (ex: 1500 → "1.5 s", 240 → "240 ms").
  *

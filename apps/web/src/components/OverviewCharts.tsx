@@ -232,7 +232,7 @@ export function OverviewCharts({ series, documents, end = Date.now() }: Overview
         <div className="flex min-w-0 flex-col gap-5">
           <div>
             <h3 className="mb-2 text-xs font-semibold" style={{ color: 'var(--text-dim)' }}>
-              Tempo de acesso às fontes (mediana de todos os serviços)
+              Tempo de acesso (mediana de todos os serviços)
             </h3>
             {loading ? (
               <div

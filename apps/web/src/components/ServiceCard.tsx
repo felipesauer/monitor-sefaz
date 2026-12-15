@@ -2,7 +2,7 @@ import { CircleDashed } from 'lucide-react';
 import type { HistoryPointDTO, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { Sparkline } from './Sparkline.js';
 import { STATE_META, stateTextColor } from './serviceState.js';
-import { DOC_LABEL, UF_NAME, formatLatency } from '../lib/labels.js';
+import { DOC_LABEL, UF_NAME, formatLatency, latencyText } from '../lib/labels.js';
 
 interface ServiceCardProps {
   service: ServiceStatusDTO;
@@ -100,9 +100,9 @@ export function ServiceCard({ service, spark = [], onSelect }: ServiceCardProps)
           <p
             className="cursor-help text-[10px] uppercase tracking-wide"
             style={{ color: 'var(--text-dim)' }}
-            title="Tempo para acessar a página de disponibilidade do autorizador na SEFAZ. Não é o tempo de processar uma nota — a SEFAZ não publica essa métrica."
+            title={latencyText(service.latencyKind).title}
           >
-            Tempo de acesso
+            {latencyText(service.latencyKind).label}
           </p>
           <div className="font-mono text-3xl font-bold tracking-tighter">
             {latency.value}

@@ -156,12 +156,15 @@ opcional e desativada por padrão.
 - **Autorizadores próprios sem fonte pública.** O BP-e de MG, MS, MT, PR e SP e o NF3e de
   MG, MS, MT e PR não têm página oficial nem IntegraNotas: ficam fora da coleta padrão (o mapa
   os mostra como **Sem leitura**) e só são lidos no modo `soap`, que exige certificado A1.
-- **Tempo de acesso não é o tempo da SEFAZ.** O número de latência é o tempo de baixar a
-  página da fonte, com a conexão já aberta, a partir dos servidores do GitHub Actions (fora
-  do Brasil): ~0,4–0,5 s com a fonte saudável. Não é o tempo de autorizar uma nota. Onde
-  a única fonte é o SVRS (BP-e, NF3e), não há medida: o valor fica em 0 e a tela mostra
-  "<1 s". Até 11/11/2026 a medida incluía abrir a conexão do zero (~2,5 s); o histórico
-  anterior é mais alto por isso.
+- **Tempo do servidor não é o tempo de autorizar uma nota.** Desde 15/12/2026, a cada
+  coleta o collector abre uma conexão com o webservice de cada autorizador (o endereço do
+  catálogo) e mede a conexão TCP e o handshake TLS, até o servidor responder; nenhum dado é
+  enviado e o DNS fica de fora. O site mostra a **mediana da última hora** desse host
+  (`latencyKind: "server"`), então UFs no mesmo autorizador (SVRS, SVAN) mostram o mesmo
+  número. A medição sai dos servidores do GitHub Actions, fora do Brasil, e não inclui o
+  processamento do serviço, que exigiria certificado A1. Quando o servidor não responde na
+  coleta, fica o tempo de baixar a página da fonte (`latencyKind: "source"`), igual para as
+  UFs de um documento; antes de 15/12/2026 o histórico só tem essa medida.
 - **Contingência do CT-e fora do catálogo.** O SVC do CT-e ainda não está mapeado; o
   painel não mostra contingência para o CT-e.
 - **Cadência.** O Worker pede uma coleta a cada 5 minutos, mas o Actions não garante

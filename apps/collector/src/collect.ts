@@ -9,7 +9,7 @@ import {
   type AuthorizerDetail,
   type PageLog,
 } from '@monitor-sefaz/core';
-import { Catalog, DEFAULT_MIN_COVERAGE_RATIO, Environment } from '@monitor-sefaz/catalog';
+import { Catalog, DEFAULT_MIN_COVERAGE_RATIO, Environment, type UF } from '@monitor-sefaz/catalog';
 import {
   averageLatency,
   detailSnapshotSchema,
@@ -36,6 +36,14 @@ import { buildDigestEvent, parseDigestHour, utcDate } from './digest.js';
 import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
 import { downsampleHistory } from './historyDownsample.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
+import { hostKey, probeHosts } from './latencyProbe.js';
+import { applyServerLatency } from './serverLatency.js';
+import {
+  medianLatencies,
+  parseLatencyWindow,
+  recordLatencies,
+  type LatencyWindowFile,
+} from './latencyWindow.js';
 
 /** Retenção do histórico estático (ms). Padrão 7 dias. */
 const RETENTION_MS = Number(process.env.HISTORY_RETENTION_MS ?? 7 * 24 * 60 * 60 * 1000);
@@ -106,6 +114,20 @@ function buildSummary(
     byAuthorizer: group((s) => s.authorizer),
     ...(sources ? { sources: toSourceHealthDTOs(sources) } : {}),
   };
+}
+
+/** Tempo máximo de uma medição de latência; o servidor que demora mais fica sem número. */
+const PROBE_TIMEOUT_MS = Number(process.env.LATENCY_PROBE_TIMEOUT_MS ?? 8_000);
+/** Quantos hosts medir ao mesmo tempo. */
+const PROBE_CONCURRENCY = Number(process.env.LATENCY_PROBE_CONCURRENCY ?? 8);
+
+function loadLatencyWindow(path: string): LatencyWindowFile {
+  if (!existsSync(path)) return parseLatencyWindow(null);
+  try {
+    return parseLatencyWindow(JSON.parse(readFileSync(path, 'utf8')));
+  } catch {
+    return parseLatencyWindow(null);
+  }
 }
 
 function loadHistory(path: string): HistoryFileDTO {
@@ -238,7 +260,12 @@ async function main(): Promise<void> {
   const catalog = new Catalog();
   const pages: PageLog = new Map();
   const collector = ConsensusCollector.createForNode(catalog, MIN_COVERAGE_RATIO, pages);
-  const { services: collected, sources: sourceHealth } = await collector.collectWithDiagnostics();
+  // A latência por servidor é medida em paralelo com a coleta das fontes.
+  const productionHosts = catalog.listAll(Environment.Production).map((e) => hostKey(e.url));
+  const [{ services: collected, sources: sourceHealth }, measuredNow] = await Promise.all([
+    collector.collectWithDiagnostics(),
+    probeHosts(productionHosts, { timeoutMs: PROBE_TIMEOUT_MS, concurrency: PROBE_CONCURRENCY }),
+  ]);
 
   // Guarda de piso: se a coleta veio muito abaixo do catálogo, ambas as fontes
   // provavelmente falharam. Abortar com erro (sem escrever) faz o git não ver
@@ -254,7 +281,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const services: ServiceStatusDTO[] = collected.map((s) => ({
+  const sourceServices: ServiceStatusDTO[] = collected.map((s) => ({
     id: `${s.document}:${s.uf}`,
     document: s.document,
     uf: s.uf,
@@ -269,6 +296,22 @@ async function main(): Promise<void> {
     error: null,
     checkedAt: generatedAt,
   }));
+
+  const latencyPath = join(outDir, 'latency-window.json');
+  const latencyWindow = recordLatencies(loadLatencyWindow(latencyPath), measuredNow, generatedAt);
+  writeFileSync(latencyPath, JSON.stringify(latencyWindow));
+  const services = applyServerLatency(
+    sourceServices,
+    (s) => {
+      const entry = catalog.resolve(s.document, s.uf as UF, Environment.Production);
+      return entry ? hostKey(entry.url) : null;
+    },
+    measuredNow,
+    medianLatencies(latencyWindow)
+  );
+  console.log(
+    `Latência por servidor: ${measuredNow.size} de ${new Set(productionHosts).size} hosts responderam`
+  );
 
   const snapshot: StatusSnapshotDTO = { environment: 'production', generatedAt, services };
   const summary = buildSummary(services, generatedAt, sourceHealth);

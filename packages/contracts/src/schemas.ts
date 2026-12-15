@@ -30,6 +30,10 @@ export type ServiceStateValue = z.infer<typeof serviceStateSchema>;
 export const statusSourceSchema = z.enum(['integranotas', 'availability', 'svrs']);
 export type StatusSourceValue = z.infer<typeof statusSourceSchema>;
 
+/** O que a latência de um serviço mede (ver `serviceStatusSchema.latencyKind`). */
+export const latencyKindSchema = z.enum(['server', 'source']);
+export type LatencyKindValue = z.infer<typeof latencyKindSchema>;
+
 /** Ambiente em formato textual usado na API (contrato em inglês). */
 export const environmentSchema = z.enum(['production', 'homologation']);
 export type EnvironmentValue = z.infer<typeof environmentSchema>;
@@ -56,6 +60,12 @@ export const serviceStatusSchema = z.object({
   cStat: z.number().nullable(),
   xMotivo: z.string().nullable(),
   latencyMs: z.number(),
+  /**
+   * O que `latencyMs` mede. `server`: conexão + handshake TLS com o webservice
+   * do autorizador, mediana da última hora. `source` (ou ausente): tempo de
+   * baixar a página da fonte de status, igual para as UFs de um documento.
+   */
+  latencyKind: latencyKindSchema.optional(),
   source: statusSourceSchema.optional(),
   error: z.string().nullable(),
   checkedAt: z.string(), // ISO 8601 — quando o MONITOR coletou
