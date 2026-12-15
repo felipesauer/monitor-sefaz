@@ -73,6 +73,15 @@ export function useDetails() {
 }
 
 /** Disponibilidade por dia, para o relatório mensal. Muda a cada coleta, mas devagar. */
+export function useIncidentArchive() {
+  return useQuery({
+    queryKey: ['incident-archive'],
+    queryFn: () => dataSource.getIncidentArchive(),
+    refetchInterval: POLL_INTERVAL_MS * 3,
+    staleTime: POLL_INTERVAL_MS,
+  });
+}
+
 export function useUptimeDaily() {
   return useQuery({
     queryKey: ['uptime-daily'],

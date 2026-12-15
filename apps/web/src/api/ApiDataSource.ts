@@ -16,6 +16,8 @@ import {
   type SummaryDTO,
   type TechnicalNotesFileDTO,
   emptyUptimeDaily,
+  emptyIncidentArchive,
+  type IncidentArchiveDTO,
   type UptimeDailyDTO,
 } from '@monitor-sefaz/contracts';
 import {
@@ -160,5 +162,10 @@ export class ApiDataSource implements DataSource {
   /** A disponibilidade por dia também só sai do Actions (uptime-daily.json no Pages). */
   public async getUptimeDaily(): Promise<UptimeDailyDTO> {
     return emptyUptimeDaily();
+  }
+
+  /** O arquivo de ocorrências idem (incidents.json no Pages). */
+  public async getIncidentArchive(): Promise<IncidentArchiveDTO> {
+    return emptyIncidentArchive();
   }
 }

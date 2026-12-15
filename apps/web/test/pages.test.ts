@@ -5,6 +5,7 @@ import {
   HOME,
   NEWS,
   RANKING,
+  INCIDENTS,
   pageFromId,
   pageFromPath,
   pageHref,
@@ -14,8 +15,8 @@ import {
 
 describe('páginas', () => {
   it('são a home, as abas de contingência, notícias e disponibilidade e uma por UF', () => {
-    expect(ALL_PAGES).toHaveLength(31);
-    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(31);
+    expect(ALL_PAGES).toHaveLength(32);
+    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(32);
   });
 
   it('dá às abas caminhos em português', () => {
@@ -23,6 +24,8 @@ describe('páginas', () => {
     expect(pagePath(NEWS)).toBe('noticias/');
     expect(pagePath(RANKING)).toBe('disponibilidade/');
     expect(pageFromPath('/disponibilidade/', '/')).toEqual(RANKING);
+    expect(pagePath(INCIDENTS)).toBe('ocorrencias/');
+    expect(pageFromPath('/ocorrencias/', '/')).toEqual(INCIDENTS);
     expect(pageHref(NEWS)).toBe('/noticias/');
     expect(pageFromPath('/monitor-sefaz/contingencia/', '/monitor-sefaz/')).toEqual(CONTINGENCY);
     expect(pageFromPath('/noticias/index.html', '/')).toEqual(NEWS);

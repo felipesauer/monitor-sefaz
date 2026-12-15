@@ -6,6 +6,7 @@ import { isUp, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import {
   POLL_INTERVAL_MS,
   useHistorySeries,
+  useIncidentArchive,
   useStatusSnapshot,
   useUptimeDaily,
 } from '../hooks/useStatus.js';
@@ -20,6 +21,9 @@ import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { UfDirectory } from '../components/UfDirectory.js';
 import { Footer } from '../components/Footer.js';
 import { MonthlyUptimeTable } from '../components/MonthlyUptimeTable.js';
+import { IncidentList } from '../components/IncidentList.js';
+import { incidentsFromArchive } from '../lib/incidents.js';
+import { filterIncidents } from '../lib/incidentArchive.js';
 import { feedPath } from '../lib/feed.js';
 import { ButtonLink } from '../components/ButtonLink.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
@@ -33,7 +37,7 @@ import {
   ofUf,
 } from '../lib/labels.js';
 import { documentsWithoutStatus } from '../lib/coverage.js';
-import { HOME, pageHref } from '../lib/pages.js';
+import { HOME, INCIDENTS, pageHref } from '../lib/pages.js';
 import {
   DOCUMENTS,
   nfeContingency,
@@ -146,6 +150,18 @@ export function UfPage({ uf }: { uf: UF }) {
   const status = useStatusSnapshot(refresh);
   const series = useHistorySeries();
   const uptimeDaily = useUptimeDaily();
+  const archive = useIncidentArchive();
+  const archiveNow = archive.data ? Date.parse(archive.data.updatedAt) : 0;
+  const ufIncidents = useMemo(
+    () =>
+      archive.data && archiveNow > 0
+        ? filterIncidents(incidentsFromArchive(archive.data), {
+            uf,
+            since: archiveNow - 90 * 86_400_000,
+          })
+        : [],
+    [archive.data, archiveNow, uf]
+  );
 
   const services = useMemo(
     () =>
@@ -251,6 +267,31 @@ export function UfPage({ uf }: { uf: UF }) {
 
         {uptimeDaily.data && (
           <MonthlyUptimeTable uf={uf} daily={uptimeDaily.data} documents={DOCUMENTS} />
+        )}
+
+        {archive.data && archiveNow > 0 && (
+          <section
+            className="rounded-xl border p-4 sm:p-5"
+            style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
+          >
+            <h2 className="mb-3 text-base font-semibold">Últimas ocorrências {ofUf(uf)}</h2>
+            <IncidentList
+              incidents={ufIncidents}
+              showService
+              now={archiveNow}
+              limit={10}
+              emptyText={`Nenhuma queda registrada ${inUf(uf)} nos últimos 90 dias.`}
+            />
+            <p className="mt-3 text-sm">
+              <a
+                href={pageHref(INCIDENTS)}
+                className="hover:underline"
+                style={{ color: 'var(--link)' }}
+              >
+                Ver todas as ocorrências dos últimos 90 dias
+              </a>
+            </p>
+          </section>
         )}
 
         <section

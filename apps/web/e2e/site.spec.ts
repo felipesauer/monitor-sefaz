@@ -22,6 +22,23 @@ test.describe('Painel', () => {
   });
 });
 
+test.describe('Ocorrências', () => {
+  test('lista as quedas do arquivo e filtra por estado', async ({ page }) => {
+    await page.goto('ocorrencias/');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Ocorrências da SEFAZ' })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 2, name: '2 ocorrências no período' })
+    ).toBeVisible();
+    await page.getByLabel('Estado').selectOption('MT');
+    await expect(
+      page.getByRole('heading', { level: 2, name: '1 ocorrência no período' })
+    ).toBeVisible();
+    await expect(page.getByText('Em média, voltaram em 40 min.')).toBeVisible();
+  });
+});
+
 test.describe('Página da UF', () => {
   test('mostra o serviço com problema no estado', async ({ page }) => {
     await page.goto('sefaz-mt/');

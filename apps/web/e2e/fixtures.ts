@@ -33,6 +33,23 @@ export function statusFixture(now = new Date()) {
 }
 
 /**
+ * Arquivo de ocorrências fixo: o CT-e de MT caiu há 2 horas e voltou depois de
+ * 40 minutos, e a NF-e de SP segue instável há 10 minutos.
+ */
+export function incidentsFixture(now = new Date()) {
+  const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
+  return {
+    v: 1,
+    since: ago(60 * 24 * 10),
+    updatedAt: now.toISOString(),
+    runs: [
+      { id: 'CTe:MT', authorizer: 'MT', state: 'DOWN', start: ago(120), end: ago(80) },
+      { id: 'NFe:SP', authorizer: 'SP', state: 'SLOWDOWN', start: ago(10), end: null },
+    ],
+  };
+}
+
+/**
  * `page` com o status fixo e com a lista de erros de JavaScript não tratados da
  * página, que todo teste confere no fim: nenhuma tela pode quebrar.
  */
@@ -42,6 +59,9 @@ export const test = base.extend<{ pageErrors: Error[] }>({
       const errors: Error[] = [];
       page.on('pageerror', (err) => errors.push(err));
       await page.route('**/data/status.json', (route) => route.fulfill({ json: statusFixture() }));
+      await page.route('**/data/incidents.json', (route) =>
+        route.fulfill({ json: incidentsFixture() })
+      );
       await use(errors);
       expect(errors.map((e) => e.message)).toEqual([]);
     },

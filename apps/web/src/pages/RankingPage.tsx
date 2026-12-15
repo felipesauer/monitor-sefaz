@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Trophy } from 'lucide-react';
 import { DocumentType } from '@monitor-sefaz/catalog';
-import { useUptimeDaily } from '../hooks/useStatus.js';
+import { useIncidentArchive, useUptimeDaily } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { Footer } from '../components/Footer.js';
@@ -11,6 +11,10 @@ import { HOME, pageHref } from '../lib/pages.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
 import { formatMonth, formatUptime, uptimeColor } from '../lib/monthlyReport.js';
 import { buildRanking, type UptimeCell } from '../lib/ranking.js';
+import { incidentsFromArchive, incidentStatsByUf, type UfIncidentStats } from '../lib/incidents.js';
+import { INCIDENTS } from '../lib/pages.js';
+import { formatDuration } from '../lib/time.js';
+import { uptimeDay } from '@monitor-sefaz/contracts';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const dim = { color: 'var(--text-dim)' };
@@ -35,6 +39,16 @@ function Uptime({ value }: { value: UptimeCell | null }) {
   );
 }
 
+function Outages({ stats, covered }: { stats: UfIncidentStats | undefined; covered: boolean }) {
+  if (!covered) return <span style={dim}>—</span>;
+  return <>{stats?.count ?? 0}</>;
+}
+
+function Recovery({ stats, covered }: { stats: UfIncidentStats | undefined; covered: boolean }) {
+  if (!covered || !stats || stats.meanRecoveryMs === null) return <span style={dim}>—</span>;
+  return <>{formatDuration(stats.meanRecoveryMs)}</>;
+}
+
 /**
  * Aba de disponibilidade: o ranking das UFs no mês, da mais disponível para a
  * menos, no geral e nos documentos principais. Sai do mesmo arquivo do
@@ -47,6 +61,17 @@ export function RankingPage() {
   const [month, setMonth] = useState<string | undefined>(undefined);
   const daily = useUptimeDaily();
   const ranking = daily.data ? buildRanking(daily.data, DOCUMENTS, month) : null;
+  const archive = useIncidentArchive();
+  const incidents = useMemo(
+    () => (archive.data ? incidentsFromArchive(archive.data) : []),
+    [archive.data]
+  );
+  // O arquivo de ocorrências começou depois do relatório: só conta os meses que ele cobre.
+  const archiveSince = archive.data ? Date.parse(archive.data.since) : 0;
+  const archiveMonth = archiveSince > 0 ? uptimeDay(archiveSince).slice(0, 7) : null;
+  const covered = !!(ranking?.month && archiveMonth && ranking.month >= archiveMonth);
+  const outages =
+    covered && ranking?.month ? incidentStatsByUf(incidents, ranking.month, DOCUMENTS) : new Map();
 
   return (
     <div style={{ minHeight: '100vh' }}>
@@ -125,6 +150,16 @@ export function RankingPage() {
                         {DOC_LABEL[document] ?? document}
                       </th>
                     ))}
+                    <th scope="col" className="pb-2 pr-4 text-right font-semibold">
+                      Quedas
+                    </th>
+                    <th
+                      scope="col"
+                      className="pb-2 pr-4 text-right font-semibold"
+                      title="Tempo médio até o serviço voltar, nas quedas que já terminaram"
+                    >
+                      Volta em
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -151,6 +186,12 @@ export function RankingPage() {
                           <Uptime value={row.documents[document] ?? null} />
                         </td>
                       ))}
+                      <td className="py-2 pr-4 text-right">
+                        <Outages stats={outages.get(row.uf)} covered={covered} />
+                      </td>
+                      <td className="whitespace-nowrap py-2 pr-4 text-right">
+                        <Recovery stats={outages.get(row.uf)} covered={covered} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -162,6 +203,14 @@ export function RankingPage() {
             horário de Brasília. A nota geral soma todos os documentos medidos na UF, inclusive
             DC-e, BP-e, NFCom e NF3e. Leituras sem dados da fonte não entram na conta. Numa queda de
             autorizador compartilhado, como o SVRS, todas as UFs que ele atende perdem juntas.
+          </p>
+          <p className="mt-2 text-xs leading-relaxed" style={dim}>
+            Quedas: quantas vezes algum webservice da UF ficou fora do ar ou instável no mês. Volta
+            em: o tempo médio até voltar. As duas colunas saem do{' '}
+            <a href={pageHref(INCIDENTS)} className="underline" style={{ color: 'var(--link)' }}>
+              arquivo de ocorrências
+            </a>
+            , que começou a ser gravado em dezembro de 2026; antes dele aparecem como —.
           </p>
         </section>
       </main>

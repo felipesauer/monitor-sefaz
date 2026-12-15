@@ -4,6 +4,7 @@ import {
   type HistoryPeriod,
   type HistoryPointDTO,
   type HistoryResponseDTO,
+  type IncidentArchiveDTO,
   type NewsFileDTO,
   type StatusSnapshotDTO,
   type SummaryDTO,
@@ -40,6 +41,8 @@ export interface DataSource {
   getNews(): Promise<NewsFileDTO>;
   /** Disponibilidade por dia (o uptime-daily.json da coleta), para o relatório mensal. */
   getUptimeDaily(): Promise<UptimeDailyDTO>;
+  /** Arquivo de ocorrências de 90 dias (o incidents.json da coleta). */
+  getIncidentArchive(): Promise<IncidentArchiveDTO>;
 }
 
 /** Snapshot de detalhe vazio: a seção do painel simplesmente não aparece. */
