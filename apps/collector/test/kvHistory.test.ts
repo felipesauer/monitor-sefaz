@@ -146,7 +146,7 @@ describe('putRound', () => {
     expect(after.segments['NFe:SP']!.map((s) => s[1])).toEqual(['OPERATIONAL', 'DOWN']);
   });
 
-  it('na primeira coleta depois da troca, continua o histórico da chave antiga', async () => {
+  it('não lê mais a chave antiga: sem rodada gravada, o histórico começa vazio', async () => {
     const at = Date.parse('2026-12-12T12:00:00Z');
     const legacy = memoryKv();
     await new CompactHistoryStore(legacy.store).append(
@@ -154,9 +154,11 @@ describe('putRound', () => {
       at
     );
     expect(legacy.values.has(COMPACT_HISTORY_KEY)).toBe(true);
+    legacy.reads.length = 0;
 
     const after = await putRound(legacy.store, summary, snapshot('2026-12-12T12:05:00Z', 'DOWN'));
 
-    expect(after.segments['NFe:SP']!.map((s) => s[1])).toEqual(['OPERATIONAL', 'DOWN']);
+    expect(legacy.reads).toEqual([KV_ROUND_KEY]);
+    expect(after.segments['NFe:SP']!.map((s) => s[1])).toEqual(['DOWN']);
   });
 });
