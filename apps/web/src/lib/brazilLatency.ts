@@ -3,6 +3,24 @@ import type { BrazilLatencyDTO, ServiceStatusDTO } from '@monitor-sefaz/contract
 /** Medida mais velha que isto não aparece: o Worker parou de responder. */
 export const BRAZIL_LATENCY_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 
+/** Se a medida publicada passou de `BRAZIL_LATENCY_MAX_AGE_MS` (a sonda parou). */
+export function isBrazilLatencyStale(
+  file: BrazilLatencyDTO | null | undefined,
+  now: number = Date.now()
+): boolean {
+  if (!file) return false;
+  const measuredAt = Date.parse(file.measuredAt);
+  return !Number.isFinite(measuredAt) || now - measuredAt > BRAZIL_LATENCY_MAX_AGE_MS;
+}
+
+/** Se o arquivo tem medida de algum serviço da lista (a UF entra na sonda). */
+export function coversAny(
+  file: BrazilLatencyDTO | null | undefined,
+  services: readonly ServiceStatusDTO[]
+): boolean {
+  return !!file && services.some((s) => s.id in file.services);
+}
+
 export interface BrazilLatencyRow {
   readonly serviceId: string;
   readonly document: string;
@@ -21,9 +39,7 @@ export function brazilLatencyRows(
   services: readonly ServiceStatusDTO[],
   now: number = Date.now()
 ): BrazilLatencyRow[] {
-  if (!file) return [];
-  const measuredAt = Date.parse(file.measuredAt);
-  if (!Number.isFinite(measuredAt) || now - measuredAt > BRAZIL_LATENCY_MAX_AGE_MS) return [];
+  if (!file || isBrazilLatencyStale(file, now)) return [];
   const rows: BrazilLatencyRow[] = [];
   for (const s of services) {
     if (!(s.id in file.services)) continue;

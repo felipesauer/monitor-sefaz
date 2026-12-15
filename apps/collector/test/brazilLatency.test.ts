@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BRAZIL_REMIND_EVERY_MS,
+  BRAZIL_STALE_AFTER_MS,
   brazilLatencyFile,
+  brazilProbeStaleEvent,
   describeComparison,
   fetchBrazilProbe,
+  lastBrazilMeasuredAt,
   probeUrlFrom,
 } from '../src/brazilLatency.js';
 
@@ -103,5 +107,53 @@ describe('brazilLatencyFile', () => {
       colo: 'GRU',
       services: { 'NFe:SP': 53, 'NFe:MG': null },
     });
+  });
+});
+
+describe('brazilProbeStaleEvent', () => {
+  const measured = '2026-12-15T17:00:00.000Z';
+  const after = (ms: number) => new Date(Date.parse(measured) + ms).toISOString();
+
+  it('não avisa antes de meia hora nem sem medida anterior', () => {
+    expect(brazilProbeStaleEvent(measured, after(BRAZIL_STALE_AFTER_MS - 1), null, 'x')).toBeNull();
+    expect(brazilProbeStaleEvent(null, after(BRAZIL_STALE_AFTER_MS * 10), null, 'x')).toBeNull();
+  });
+
+  it('avisa uma vez por parada e lembra a cada 6 horas', () => {
+    const first = brazilProbeStaleEvent(measured, after(BRAZIL_STALE_AFTER_MS), null, 'HTTP 500');
+    expect(first).toMatchObject({
+      type: 'BRAZIL_PROBE_STALE',
+      payload: { lastMeasuredAt: measured, minutesSince: 30, reason: 'HTTP 500' },
+    });
+    const alertedAt = after(BRAZIL_STALE_AFTER_MS);
+    expect(
+      brazilProbeStaleEvent(measured, after(BRAZIL_STALE_AFTER_MS * 2), alertedAt, 'x')
+    ).toBeNull();
+    expect(
+      brazilProbeStaleEvent(
+        measured,
+        after(BRAZIL_STALE_AFTER_MS + BRAZIL_REMIND_EVERY_MS),
+        alertedAt,
+        'x'
+      )
+    ).not.toBeNull();
+  });
+
+  it('um aviso de uma parada antiga não cala a parada nova', () => {
+    const oldAlert = '2026-12-15T10:00:00.000Z';
+    expect(
+      brazilProbeStaleEvent(measured, after(BRAZIL_STALE_AFTER_MS), oldAlert, 'x')
+    ).not.toBeNull();
+  });
+});
+
+describe('lastBrazilMeasuredAt', () => {
+  it('lê o measuredAt do arquivo e tolera arquivo ausente ou quebrado', () => {
+    expect(lastBrazilMeasuredAt(JSON.stringify({ measuredAt: '2026-12-15T17:00:00Z' }))).toBe(
+      '2026-12-15T17:00:00Z'
+    );
+    expect(lastBrazilMeasuredAt(null)).toBeNull();
+    expect(lastBrazilMeasuredAt('{')).toBeNull();
+    expect(lastBrazilMeasuredAt('{"measuredAt":"ontem"}')).toBeNull();
   });
 });

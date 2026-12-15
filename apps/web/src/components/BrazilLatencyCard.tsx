@@ -1,8 +1,8 @@
 import type { UF } from '@monitor-sefaz/catalog';
 import type { BrazilLatencyDTO, ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { brazilLatencyRows } from '../lib/brazilLatency.js';
+import { brazilLatencyRows, coversAny, isBrazilLatencyStale } from '../lib/brazilLatency.js';
 import { DOC_LABEL, formatLatency, ofUf } from '../lib/labels.js';
-import { formatTime } from '../lib/time.js';
+import { formatDay, formatTime } from '../lib/time.js';
 
 function Ms({ ms, empty }: { ms: number | null; empty: string }) {
   if (ms === null) return <span style={{ color: 'var(--text-dim)' }}>{empty}</span>;
@@ -19,8 +19,8 @@ function Ms({ ms, empty }: { ms: number | null; empty: string }) {
 
 /**
  * Latência de cada servidor da UF medida de São Paulo, ao lado da medida da
- * coleta (nos EUA). Some quando o Worker não mediu nenhum servidor da UF ou a
- * medida ficou velha.
+ * coleta (nos EUA). Some quando o Worker não mede nenhum servidor da UF; com a
+ * medida velha (a sonda parou), diz desde quando em vez de mostrar números antigos.
  */
 export function BrazilLatencyCard({
   uf,
@@ -33,8 +33,26 @@ export function BrazilLatencyCard({
   file: BrazilLatencyDTO | null | undefined;
   now?: number;
 }) {
+  if (!file || !coversAny(file, services)) return null;
+  if (isBrazilLatencyStale(file, now)) {
+    const at = Date.parse(file.measuredAt);
+    return (
+      <section
+        className="rounded-xl border p-4 sm:p-5"
+        style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
+      >
+        <h2 className="text-base font-semibold">Latência medida do Brasil {ofUf(uf)}</h2>
+        <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--text-dim)' }}>
+          A medida feita de São Paulo parou de chegar
+          {Number.isFinite(at) ? `: a última é de ${formatDay(at)}, ${formatTime(at)}` : ''}{' '}
+          (horário de Brasília). Os números voltam quando o servidor de teste responder de novo; o
+          status dos serviços continua sendo coletado normalmente.
+        </p>
+      </section>
+    );
+  }
   const rows = brazilLatencyRows(file, services, now);
-  if (!file || rows.length === 0) return null;
+  if (rows.length === 0) return null;
   return (
     <section
       className="rounded-xl border p-4 sm:p-5"
