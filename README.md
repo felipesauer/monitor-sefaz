@@ -212,6 +212,21 @@ variáveis dele como secrets:
 
 Sem nenhum `NOTIFY_*` no Worker, o aviso fica só no log dele.
 
+## Feed RSS e selos
+
+Cada coleta publica, junto com o site:
+
+- **`feed.xml`**: RSS das ocorrências dos últimos 7 dias (quedas, instabilidades e
+  normalizações), uma entrada por autorizador e documento. Serve para acompanhar num leitor
+  de RSS ou ligar a um canal do Slack ou do Teams. Endereço:
+  [felipesauer.github.io/monitor-sefaz/feed.xml](https://felipesauer.github.io/monitor-sefaz/feed.xml).
+- **Selos de status** no formato _endpoint_ do [shields.io](https://shields.io/badges/endpoint-badge):
+  `badges/<uf>.json` com o pior estado da UF e `badges/<documento>-<uf>.json` por serviço.
+  Para pôr no README do seu projeto:
+
+      ![SEFAZ-SP](https://img.shields.io/endpoint?url=https://felipesauer.github.io/monitor-sefaz/badges/sp.json)
+      ![NF-e SP](https://img.shields.io/endpoint?url=https://felipesauer.github.io/monitor-sefaz/badges/nfe-sp.json)
+
 ## Dashboard
 
 - **Aba Contingência** (`/contingencia/`): quem está em contingência agora e desde quando,

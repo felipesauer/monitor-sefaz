@@ -1,0 +1,64 @@
+import type { ServiceStateValue, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import { ALL_UFS } from '@monitor-sefaz/catalog';
+import { STATE_SEVERITY } from '../components/serviceState.js';
+import { DOC_LABEL } from './labels.js';
+
+/**
+ * Selo de status no formato "endpoint" do shields.io: o site publica um JSON
+ * por UF e por serviço, e o selo é montado assim:
+ *   https://img.shields.io/endpoint?url=<site>/badges/sp.json
+ * https://shields.io/badges/endpoint-badge
+ */
+export interface ShieldsEndpoint {
+  schemaVersion: 1;
+  label: string;
+  message: string;
+  color: string;
+  /** Quanto o shields.io guarda o selo; o mínimo aceito é 300 s. */
+  cacheSeconds: number;
+}
+
+const BADGE_MESSAGE: Record<ServiceStateValue, { message: string; color: string }> = {
+  OPERATIONAL: { message: 'no ar', color: 'brightgreen' },
+  CONTINGENCY: { message: 'em contingência', color: 'orange' },
+  SLOWDOWN: { message: 'instável', color: 'yellow' },
+  DOWN: { message: 'fora do ar', color: 'red' },
+  ERROR: { message: 'sem dados', color: 'lightgrey' },
+};
+
+function badge(label: string, state: ServiceStateValue): ShieldsEndpoint {
+  return { schemaVersion: 1, label, ...BADGE_MESSAGE[state], cacheSeconds: 300 };
+}
+
+/** Pior estado entre os informados; "sem dados" só quando não há outro. */
+function worstState(states: readonly ServiceStateValue[]): ServiceStateValue {
+  const known = states.filter((s) => s !== 'ERROR');
+  if (known.length === 0) return 'ERROR';
+  return known.reduce((worst, s) => (STATE_SEVERITY[s] > STATE_SEVERITY[worst] ? s : worst));
+}
+
+/**
+ * Os JSONs dos selos, com o caminho relativo à raiz do site:
+ * `badges/sp.json` (pior estado entre os documentos da UF) e
+ * `badges/nfe-sp.json` (um serviço). Nomes em minúsculas, como as páginas.
+ */
+export function renderBadges(status: StatusSnapshotDTO): { path: string; content: string }[] {
+  const files: { path: string; content: string }[] = [];
+  for (const uf of ALL_UFS) {
+    const services = status.services.filter((s) => s.uf === uf);
+    if (services.length === 0) continue;
+    const state = worstState(services.map((s) => s.state));
+    files.push({
+      path: `badges/${uf.toLowerCase()}.json`,
+      content: JSON.stringify(badge(`SEFAZ-${uf}`, state)),
+    });
+  }
+  for (const s of status.services) {
+    const doc = DOC_LABEL[s.document] ?? s.document;
+    files.push({
+      path: `badges/${s.document.toLowerCase()}-${s.uf.toLowerCase()}.json`,
+      content: JSON.stringify(badge(`${doc} ${s.uf}`, s.state)),
+    });
+  }
+  return files;
+}

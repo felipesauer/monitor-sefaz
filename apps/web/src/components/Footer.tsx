@@ -38,6 +38,14 @@ export function Footer() {
           >
             Fonte oficial SEFAZ
           </a>
+          <a
+            className="hover:underline"
+            href={`${import.meta.env.BASE_URL}feed.xml`}
+            type="application/rss+xml"
+            style={{ color: 'var(--link)' }}
+          >
+            RSS das ocorrências
+          </a>
         </div>
         <p className="max-w-xl leading-relaxed">
           Projeto open-source e independente. Os dados vêm da página pública de disponibilidade da
