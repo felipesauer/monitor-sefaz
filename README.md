@@ -400,8 +400,11 @@ plano Workers Free cada execução, agendada ou não, tem 10 ms de CPU e uma rod
 gasta ~160 ms; medido em 72h, 55% das execuções agendadas eram cortadas e o
 histórico ficava com buracos de horas. Pelo mesmo motivo o Worker também não
 coleta ao responder `/status` e `/summary`: a coleta grava a rodada no KV
-(`round:v2`: resumo, snapshot e histórico num valor só) e o Worker devolve a
-parte pedida como texto, sem parse. O cron do próprio Actions (`collect-schedule.yml`, de hora em
+(`round:v2`: resumo, snapshot e histórico num valor só) assim que o status fica
+pronto, junto com o detalhe e as Notas Técnicas e não depois deles (com o portal
+nacional lento, esses dois chegavam a atrasar a rodada em 3 minutos), e o Worker
+devolve a parte pedida como texto, sem parse. O passo `kv-history` do
+`collect.yml` só grava de novo se essa gravação falhar. O cron do próprio Actions (`collect-schedule.yml`, de hora em
 hora, que na prática entrega uma execução a cada ~5h) fica como rede de
 segurança.
 

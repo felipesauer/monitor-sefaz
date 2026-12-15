@@ -74,6 +74,12 @@ jobs:
           PUSH_EVENTS_FILE: ${{ runner.temp }}/push-events.json
           # Experimento: compara no log a latência medida do Brasil pelo Worker.
           WORKER_URL: ${{ vars.WORKER_URL }}
+          # A coleta grava a rodada no KV assim que o status fica pronto, antes do
+          # detalhe e das Notas Técnicas; o passo "Gravar a rodada" vira reserva.
+          CLOUDFLARE_KV_TOKEN: ${{ secrets.CLOUDFLARE_KV_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          KV_NAMESPACE_ID: 9707ccc4e6894e0a8a29f9bc56e4d081
+          KV_WRITTEN_FILE: ${{ runner.temp }}/kv-written.txt
 
       - name: Atualizar o feed de notícias
         # A aba de notícias do site lê o news.json desta pasta: Notas Técnicas
@@ -86,9 +92,11 @@ jobs:
 
       - name: Gravar a rodada e o histórico no KV do Worker
         # Uma chave só (round:v2), uma escrita por coleta. O Worker a lê para
-        # servir /status, /summary e /history. Se
-        # falhar, o Pages ainda publica a rodada e a SPA cai no estático; o passo
-        # fica marcado para investigar.
+        # servir /status, /summary e /history. Normalmente a coleta já gravou
+        # (marca em KV_WRITTEN_FILE) e este passo não escreve nada; ele grava só
+        # se a gravação da coleta falhou. Se falhar aqui também, o Pages ainda
+        # publica a rodada e a SPA cai no estático; o passo fica marcado para
+        # investigar.
         continue-on-error: true
         run: pnpm --filter @monitor-sefaz/collector kv-history "$GITHUB_WORKSPACE/$DATA_DIR"
         env:
@@ -96,6 +104,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           # O mesmo namespace do binding HISTORY em apps/worker/wrangler.toml.
           KV_NAMESPACE_ID: 9707ccc4e6894e0a8a29f9bc56e4d081
+          KV_WRITTEN_FILE: ${{ runner.temp }}/kv-written.txt
 
       - name: Avisos no navegador
         # Quem assinou os avisos de uma UF no site recebe as mudanças dela
