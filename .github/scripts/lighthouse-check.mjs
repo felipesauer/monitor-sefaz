@@ -151,6 +151,33 @@ for (const [key, reports] of [...groups.entries()].sort()) {
       .slice(0, 6);
     if (parts.length) console.log(`  ${key}: ${id}: ${parts.join(' · ')}`);
   }
+  // De onde vem cada mudança de layout: posição e tamanho do elemento na hora
+  // do salto, o trecho do HTML e a causa que o Lighthouse aponta (fonte,
+  // imagem sem tamanho, conteúdo injetado). O seletor sozinho não basta.
+  for (const item of (report.audits?.['layout-shifts']?.details?.items ?? []).slice(0, 3)) {
+    const rect = item.node?.boundingRect;
+    const where = rect
+      ? ` em y=${Math.round(rect.top)} h=${Math.round(rect.height)} w=${Math.round(rect.width)}`
+      : '';
+    const snippet = String(item.node?.snippet ?? '')
+      .replace(/\s+/g, ' ')
+      .slice(0, 140);
+    const causes = (item.subItems?.items ?? [])
+      .map((sub) => sub.cause ?? sub.extra?.value ?? '')
+      .filter(Boolean)
+      .slice(0, 3);
+    console.log(
+      `  ${key}: salto${where}${causes.length ? ` · causa ${causes.join(', ')}` : ''} · ${snippet}`
+    );
+  }
+  const culprits = report.audits?.['cls-culprits-insight']?.details?.items ?? [];
+  for (const group of culprits.slice(0, 2)) {
+    const lines = (group.items ?? [group])
+      .slice(0, 4)
+      .map((i) => i.cause ?? i.label ?? i.node?.selector ?? '')
+      .filter(Boolean);
+    if (lines.length) console.log(`  ${key}: cls-culprits: ${lines.join(' · ')}`);
+  }
   for (const id of [
     'bootup-time',
     'mainthread-work-breakdown',
@@ -175,3 +202,51 @@ for (const [key, reports] of [...groups.entries()].sort()) {
 
 if (failed) process.exit(1);
 console.log('Lighthouse dentro dos mínimos.');
+
+// Os saltos lidos do trace (gravado com --save-assets na 1ª rodada de cada
+// página): quando cada um aconteceu, a nota e onde o elemento estava antes e
+// depois, em pixels da tela. O relatório só guarda a posição final, que não diz
+// se o elemento estava visível na hora do salto.
+for (const file of readdirSync(dir).filter((f) => /-1-0\.trace\.json$/.test(f))) {
+  const key = file.replace(/-1-0\.trace\.json$/, '');
+  let events;
+  let shots = [];
+  try {
+    const trace = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+    const all = trace.traceEvents ?? trace;
+    events = all.filter((e) => e.name === 'LayoutShift');
+    shots = all
+      .filter((e) => e.name === 'Screenshot' && e.args?.snapshot)
+      .sort((a, b) => a.ts - b.ts);
+  } catch {
+    continue;
+  }
+  const nav = events.length ? Math.min(...events.map((e) => e.ts)) : 0;
+  const rect = (r) => (Array.isArray(r) ? `[x=${r[0]} y=${r[1]} w=${r[2]} h=${r[3]}]` : '?');
+  for (const e of events.slice(0, 8)) {
+    const data = e.args?.data ?? {};
+    if (!data.score) continue;
+    const nodes = (data.impacted_nodes ?? [])
+      .slice(0, 3)
+      .map((n) => `${rect(n.old_rect)}→${rect(n.new_rect)}`)
+      .join(' ');
+    console.log(
+      `  ${key}: trace salto +${Math.round((e.ts - nav) / 1000)} ms nota ${data.score.toFixed(3)}${data.had_recent_input ? ' (após toque)' : ''} ${nodes}`
+    );
+    // Diagnóstico temporário: o quadro da tela logo antes e logo depois do
+    // salto grande, em base64, para ver o que estava visível.
+    if (data.score >= 0.05 && process.env.LH_FRAMES) {
+      const before = shots.filter((s) => s.ts <= e.ts).at(-1);
+      const after = shots.find((s) => s.ts > e.ts);
+      for (const [label, s] of [
+        ['antes', before],
+        ['depois', after],
+      ]) {
+        if (!s) continue;
+        console.log(`QUADRO ${key} ${label} +${Math.round((s.ts - nav) / 1000)} ms`);
+        console.log(s.args.snapshot);
+        console.log('FIM QUADRO');
+      }
+    }
+  }
+}
