@@ -29,6 +29,8 @@ export interface BrazilProbeReport {
   readonly measuredAt: string;
   readonly colo: string | null;
   readonly country: string | null;
+  /** Como o Worker mediu (ex.: `tls-hello-v1`); ausente nas versões antigas. */
+  readonly method?: string;
   readonly hosts: Record<string, HostMeasure>;
 }
 
@@ -83,12 +85,16 @@ function median(values: number[]): number | null {
 /**
  * O arquivo publicado: para cada serviço, o tempo até o 1º byte do servidor
  * dele, medido de São Paulo (`null` quando o servidor não respondeu ao Worker).
- * Serviços cujo servidor o Worker não mediu ficam de fora.
+ * Serviços cujo servidor o Worker não mediu ficam de fora. `serviceIds` pode
+ * trazer também os serviços sem leitura de status (o servidor existe no
+ * catálogo, a fonte é que não publica), e `collector` a medida da coleta de
+ * cada um, para a comparação da página da UF.
  */
 export function brazilLatencyFile(
   report: BrazilProbeReport,
   serviceIds: readonly string[],
-  hostOf: (serviceId: string) => string | null
+  hostOf: (serviceId: string) => string | null,
+  collector?: Readonly<Record<string, number | null>>
 ): BrazilLatencyDTO {
   const services: Record<string, number | null> = {};
   for (const id of serviceIds) {
@@ -100,7 +106,18 @@ export function brazilLatencyFile(
         ? Math.max(0, Math.round(measure.firstByteMs))
         : null;
   }
-  return { v: 1, measuredAt: report.measuredAt, colo: report.colo, services };
+  const file: BrazilLatencyDTO = {
+    v: 1,
+    measuredAt: report.measuredAt,
+    colo: report.colo,
+    services,
+  };
+  if (collector) {
+    file.collector = Object.fromEntries(
+      Object.keys(services).map((id) => [id, collector[id] ?? null])
+    );
+  }
+  return file;
 }
 
 /** Linhas de log: o resumo e, por host, Brasil × Actions. */

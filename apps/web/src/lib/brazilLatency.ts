@@ -13,12 +13,24 @@ export function isBrazilLatencyStale(
   return !Number.isFinite(measuredAt) || now - measuredAt > BRAZIL_LATENCY_MAX_AGE_MS;
 }
 
-/** Se o arquivo tem medida de algum serviço da lista (a UF entra na sonda). */
+/** Se o arquivo tem medida de algum serviço da lista ou, com `uf`, de algum documento da UF. */
 export function coversAny(
   file: BrazilLatencyDTO | null | undefined,
-  services: readonly ServiceStatusDTO[]
+  services: readonly ServiceStatusDTO[],
+  uf?: string
 ): boolean {
-  return !!file && services.some((s) => s.id in file.services);
+  if (!file) return false;
+  if (services.some((s) => s.id in file.services)) return true;
+  return !!uf && Object.keys(file.services).some((id) => id.endsWith(`:${uf}`));
+}
+
+/**
+ * A medida da coleta de um serviço: a do arquivo quando ele traz, senão a do
+ * card, desde que o card não esteja já mostrando a de São Paulo.
+ */
+function collectorMs(file: BrazilLatencyDTO, s: ServiceStatusDTO): number | null {
+  if (file.collector && s.id in file.collector) return file.collector[s.id] ?? null;
+  return s.latencyFrom === undefined && s.latencyMs >= 0 ? s.latencyMs : null;
 }
 
 export interface BrazilLatencyRow {
@@ -26,18 +38,22 @@ export interface BrazilLatencyRow {
   readonly document: string;
   /** Até o 1º byte, de São Paulo; null quando o servidor não respondeu ao Worker. */
   readonly fromBrazilMs: number | null;
-  /** A medida da coleta (GitHub Actions, nos EUA), a mesma dos cards. */
+  /** A medida da coleta (GitHub Actions, nos EUA). */
   readonly fromCollectorMs: number | null;
+  /** Documento sem leitura de status: só se sabe se o servidor responde. */
+  readonly noStatus?: boolean;
 }
 
 /**
  * As linhas da UF: um serviço por linha, na ordem recebida, só os que o Worker
- * mediu. Vazio quando o arquivo falta ou está velho demais.
+ * mediu; com `uf`, depois deles os documentos da UF que o arquivo traz sem
+ * leitura de status. Vazio quando o arquivo falta ou está velho demais.
  */
 export function brazilLatencyRows(
   file: BrazilLatencyDTO | null | undefined,
   services: readonly ServiceStatusDTO[],
-  now: number = Date.now()
+  now: number = Date.now(),
+  uf?: string
 ): BrazilLatencyRow[] {
   if (!file || isBrazilLatencyStale(file, now)) return [];
   const rows: BrazilLatencyRow[] = [];
@@ -47,8 +63,22 @@ export function brazilLatencyRows(
       serviceId: s.id,
       document: s.document,
       fromBrazilMs: file.services[s.id] ?? null,
-      fromCollectorMs: s.latencyMs >= 0 ? s.latencyMs : null,
+      fromCollectorMs: collectorMs(file, s),
     });
+  }
+  if (uf) {
+    const seen = new Set(services.map((s) => s.id));
+    for (const [id, ms] of Object.entries(file.services)) {
+      const [document, idUf] = id.split(':');
+      if (idUf !== uf || seen.has(id) || !document) continue;
+      rows.push({
+        serviceId: id,
+        document,
+        fromBrazilMs: ms ?? null,
+        fromCollectorMs: file.collector?.[id] ?? null,
+        noStatus: true,
+      });
+    }
   }
   return rows;
 }

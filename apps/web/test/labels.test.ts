@@ -48,6 +48,13 @@ describe('latencyText', () => {
     expect(text.title).toContain('handshake TLS');
   });
 
+  it('diz quando a medida do servidor saiu de São Paulo', () => {
+    const text = latencyText('server', 'sao-paulo');
+    expect(text.label).toBe('Tempo do servidor');
+    expect(text.hint).toBe('mediana da última hora, medida de São Paulo');
+    expect(text.title).toContain('São Paulo');
+  });
+
   it('mantém o texto da página da fonte quando a medida é da fonte ou falta', () => {
     expect(latencyText('source').label).toBe('Tempo de acesso');
     expect(latencyText(undefined).chart).toBe('Tempo de acesso à página da fonte');
