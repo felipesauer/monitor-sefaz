@@ -34,29 +34,26 @@ export function Header({
   const Title = homeHref ? 'p' : 'h1';
   const brand = (
     <>
+      {/* Quadrado escuro com o pulso verde: a marca nova (rodada 9). Fica escuro
+          também no tema escuro, com uma borda para não sumir no fundo. */}
       <div
-        className="flex h-10 w-10 items-center justify-center rounded-xl text-white"
-        style={{ background: 'var(--accent)' }}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border"
+        style={{ background: 'var(--hero-bg)', borderColor: 'var(--hero-surface)' }}
       >
-        <Activity className="h-5 w-5" />
+        <Activity className="h-[18px] w-[18px]" style={{ color: 'var(--brand-pulse)' }} />
       </div>
-      <div className="min-w-0">
-        <Title className="whitespace-nowrap text-base font-bold leading-tight sm:text-lg">
-          Monitor SEFAZ
-        </Title>
-        <p className="hidden text-xs sm:block" style={{ color: 'var(--text-dim)' }}>
-          Disponibilidade de NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e
-        </p>
-      </div>
+      <Title className="whitespace-nowrap font-display text-[17px] font-bold leading-tight sm:text-lg">
+        Monitor SEFAZ
+      </Title>
     </>
   );
 
   return (
     <header
       className="sticky top-0 z-20 border-b backdrop-blur"
-      style={{ background: 'color-mix(in srgb, var(--bg) 85%, transparent)' }}
+      style={{ background: 'color-mix(in srgb, var(--surface) 88%, transparent)' }}
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 lg:flex-nowrap lg:gap-6">
         {homeHref ? (
           <a href={homeHref} className="flex min-w-0 items-center gap-3">
             {brand}
@@ -64,6 +61,13 @@ export function Header({
         ) : (
           <div className="flex min-w-0 items-center gap-3">{brand}</div>
         )}
+
+        {/* No desktop as abas ficam na mesma linha da marca; no celular a linha
+            quebra e elas descem para baixo de tudo (order-last). */}
+        <SiteNav
+          current={currentTab}
+          className="order-last -mx-1 w-[calc(100%+0.5rem)] lg:order-none lg:mx-0 lg:mr-auto lg:w-auto"
+        />
 
         <div className="flex shrink-0 items-center gap-2">
           {/* atualização */}
@@ -85,7 +89,7 @@ export function Header({
           <button
             type="button"
             onClick={onRefresh}
-            className="hidden h-9 w-9 items-center justify-center rounded-lg border sm:flex transition-colors hover:opacity-80"
+            className="hidden h-9 w-9 items-center justify-center rounded-[10px] border sm:flex transition-colors hover:opacity-80"
             style={{ background: 'var(--surface)' }}
             title="Atualizar agora"
             aria-label="Atualizar agora"
@@ -95,7 +99,7 @@ export function Header({
           <button
             type="button"
             onClick={onTogglePause}
-            className="hidden h-9 w-9 items-center justify-center rounded-lg border sm:flex transition-colors hover:opacity-80"
+            className="hidden h-9 w-9 items-center justify-center rounded-[10px] border sm:flex transition-colors hover:opacity-80"
             style={{ background: 'var(--surface)' }}
             title={paused ? 'Retomar atualização' : 'Pausar atualização'}
             aria-label={paused ? 'Retomar' : 'Pausar'}
@@ -105,7 +109,7 @@ export function Header({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:opacity-80"
+            className="flex h-9 w-9 items-center justify-center rounded-[10px] border transition-colors hover:opacity-80"
             style={{ background: 'var(--surface)' }}
             title="Alternar tema"
             aria-label="Alternar tema"
@@ -117,7 +121,6 @@ export function Header({
           </button>
         </div>
       </div>
-      <SiteNav current={currentTab} />
     </header>
   );
 }

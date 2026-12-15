@@ -16,20 +16,34 @@
   --color-down: oklch(0.63 0.23 27);
   --color-err: oklch(0.6 0.02 260);
   --color-contingency: oklch(0.6 0.19 264);
-  /* 0,55: o accent como texto passa de 4,5:1 sobre surface e surface-2 (WCAG AA). */
-  --color-accent: oklch(0.55 0.21 264);
+  /* 0,47: o accent como texto passa de 4,5:1 sobre surface e surface-2 (WCAG AA). */
+  --color-accent: oklch(0.47 0.21 277);
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
   --color-star: oklch(0.8 0.16 85);
 }
 
 :root {
-  --bg: oklch(0.98 0.004 260);
+  /* Cara nova (rodada 9): fundo cinza-azulado claro, tinta quase preta, accent
+     índigo e a faixa escura do topo da home (--hero-*). */
+  --bg: oklch(0.973 0.004 265);
   --surface: oklch(1 0 0);
-  --surface-2: oklch(0.97 0.005 260);
-  --border: oklch(0.9 0.006 260);
-  --text: oklch(0.25 0.02 260);
-  /* 0,53: 4,8:1 sobre surface-2 (0,55 dava 4,45, abaixo do AA). */
-  --text-dim: oklch(0.53 0.02 260);
-  --shadow: 0 1px 2px oklch(0.2 0.02 260 / 0.06), 0 4px 16px oklch(0.2 0.02 260 / 0.04);
+  --surface-2: oklch(0.962 0.006 265);
+  --border: oklch(0.925 0.008 265);
+  --text: oklch(0.2 0.03 265);
+  /* 0,5: 5,3:1 sobre surface-2 (WCAG AA). */
+  --text-dim: oklch(0.5 0.03 265);
+  --shadow: 0 1px 2px oklch(0.2 0.03 265 / 0.05);
+  --shadow-lift: 0 1px 2px oklch(0.2 0.03 265 / 0.06), 0 8px 24px oklch(0.2 0.03 265 / 0.08);
+
+  --hero-bg: oklch(0.2 0.03 265);
+  --hero-surface: oklch(0.26 0.04 265);
+  --hero-text: oklch(0.99 0 0);
+  /* 0,8: 8:1 sobre a faixa escura. */
+  --hero-dim: oklch(0.8 0.02 265);
+  --brand-pulse: oklch(0.8 0.18 150);
+  /* Aba ativa: fundo índigo bem claro com o texto índigo escuro (8:1). */
+  --tab-active-bg: oklch(0.95 0.03 277);
+  --tab-active-text: oklch(0.4 0.17 277);
 
   --ok: var(--color-ok);
   --slow: var(--color-slow);
@@ -43,15 +57,20 @@
 }
 
 :root.dark {
-  --bg: oklch(0.17 0.012 260);
-  --surface: oklch(0.21 0.014 260);
-  --surface-2: oklch(0.25 0.016 260);
-  --border: oklch(0.3 0.016 260);
-  --text: oklch(0.96 0.005 260);
-  --text-dim: oklch(0.68 0.02 260);
+  --bg: oklch(0.16 0.02 265);
+  --surface: oklch(0.2 0.022 265);
+  --surface-2: oklch(0.245 0.024 265);
+  --border: oklch(0.3 0.024 265);
+  --text: oklch(0.96 0.005 265);
+  --text-dim: oklch(0.7 0.02 265);
   /* No escuro o link precisa ser mais claro que o accent dos botões: 5,8:1 sobre surface-2. */
-  --link: oklch(0.72 0.15 264);
-  --shadow: 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px oklch(0 0 0 / 0.25);
+  --link: oklch(0.74 0.14 277);
+  --shadow: 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow-lift: 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px oklch(0 0 0 / 0.3);
+  --hero-bg: oklch(0.22 0.04 268);
+  --hero-surface: oklch(0.28 0.045 268);
+  --tab-active-bg: oklch(0.3 0.06 277);
+  --tab-active-text: oklch(0.9 0.05 277);
 }
 
 * {
@@ -74,6 +93,28 @@ body {
     Roboto,
     sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Títulos em Space Grotesk (OFL, public/fonts). Só o subconjunto latino, com
+ * preload no index.html; `optional` não troca a fonte depois do primeiro paint,
+ * então os títulos nunca pulam.
+ */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: optional;
+  src: url('/fonts/space-grotesk-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2122,
+    U+2212;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
 }
 
 /* Animação do "ping" do badge operacional. */
@@ -100,12 +141,6 @@ body {
   animation: fade-in 0.3s ease both;
 }
 
-/*
- * Altura reservada de um estado da home ainda não desenhado (content-visibility):
- * cabeçalho mais as linhas de cards, de 2, 3 ou um por documento conforme a
- * largura. Um card tem ~116 px e o espaço entre linhas é 8 px; sobra um pouco de
- * folga de propósito, porque reservar menos corta cards (ver UfSections).
- */
 /* O panorama fica abaixo da dobra: altura reservada enquanto não é desenhado. */
 .overview-deferred {
   contain-intrinsic-size: auto 640px;
@@ -116,6 +151,12 @@ body {
   }
 }
 
+/*
+ * Altura reservada de um estado da home ainda não desenhado (content-visibility):
+ * cabeçalho mais as linhas de cards, de 2, 3 ou um por documento conforme a
+ * largura. Um card tem ~116 px e o espaço entre linhas é 8 px; sobra um pouco de
+ * folga de propósito, porque reservar menos corta cards (ver UfSections).
+ */
 .uf-deferred {
   contain-intrinsic-size: auto calc(48px + var(--rows, 1) * 132px);
 }
