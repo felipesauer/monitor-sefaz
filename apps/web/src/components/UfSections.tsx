@@ -309,6 +309,10 @@ export function UfSections({
               ? 'Tudo no ar'
               : 'Sem leitura';
         const color = loading ? 'var(--text-dim)' : STATE_META[summaryState].color;
+        const deferred = deferOffscreen && index >= EAGER_SECTIONS;
+        const cards = loading
+          ? ufAuthorizations(g.uf).filter((a) => documents.includes(a.document)).length
+          : g.services.length + g.missing.length;
         return (
           <section
             key={g.uf}
@@ -316,13 +320,21 @@ export function UfSections({
             aria-labelledby={`uf-${g.uf}-title`}
             // Estados fora da tela não calculam estilo nem layout até chegar perto
             // (são 27 seções e ~4.500 elementos na home). Os primeiros desenham
-            // normalmente: na borda da tela, uma seção ainda não desenhada vira
-            // alvo de toque encoberto para o auditor de acessibilidade. O tamanho
-            // intrínseco reserva a altura e o "auto" guarda a real.
+            // normalmente. Enquanto não desenha, a seção ocupa a altura reservada
+            // (`.uf-deferred`, pelas linhas de cards em cada largura) e corta o que
+            // passa dela: reservar menos que o real deixava cards "encobertos" para
+            // o auditor de acessibilidade. O "auto" guarda a altura real depois.
             className={
-              deferOffscreen && index >= EAGER_SECTIONS
-                ? 'scroll-mt-24 [contain-intrinsic-size:auto_240px] [content-visibility:auto]'
-                : 'scroll-mt-24'
+              deferred ? 'uf-deferred scroll-mt-24 [content-visibility:auto]' : 'scroll-mt-24'
+            }
+            style={
+              deferred
+                ? ({
+                    '--rows': Math.ceil(cards / 2),
+                    '--rows-sm': Math.ceil(cards / 3),
+                    '--rows-lg': Math.ceil(cards / Math.max(1, documents.length)),
+                  } as React.CSSProperties)
+                : undefined
             }
           >
             <header className="mb-2 flex items-center gap-3">

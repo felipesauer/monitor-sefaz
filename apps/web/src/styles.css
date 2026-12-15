@@ -99,3 +99,23 @@ body {
 .animate-fade-in {
   animation: fade-in 0.3s ease both;
 }
+
+/*
+ * Altura reservada de um estado da home ainda não desenhado (content-visibility):
+ * cabeçalho mais as linhas de cards, de 2, 3 ou um por documento conforme a
+ * largura. Um card tem ~116 px e o espaço entre linhas é 8 px; sobra um pouco de
+ * folga de propósito, porque reservar menos corta cards (ver UfSections).
+ */
+.uf-deferred {
+  contain-intrinsic-size: auto calc(48px + var(--rows, 1) * 132px);
+}
+@media (min-width: 640px) {
+  .uf-deferred {
+    contain-intrinsic-size: auto calc(48px + var(--rows-sm, 1) * 132px);
+  }
+}
+@media (min-width: 1024px) {
+  .uf-deferred {
+    contain-intrinsic-size: auto calc(48px + var(--rows-lg, 1) * 132px);
+  }
+}

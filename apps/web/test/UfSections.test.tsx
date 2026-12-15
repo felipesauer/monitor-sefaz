@@ -149,5 +149,10 @@ describe('UfSections', () => {
     // Em ordem de nome: Acre, Alagoas, Amapá ficam; Amazonas e Bahia adiam.
     const deferred = [...container.querySelectorAll('section[class*="content-visibility"]')];
     expect(deferred.map((s) => s.id)).toEqual(['uf-AM', 'uf-BA']);
+    // Reserva a altura pelas linhas de cards: 2 documentos = 1 linha em cada largura.
+    const am = deferred[0] as HTMLElement;
+    expect(am.classList.contains('uf-deferred')).toBe(true);
+    expect(am.style.getPropertyValue('--rows')).toBe('1');
+    expect(am.style.getPropertyValue('--rows-lg')).toBe('1');
   });
 });
