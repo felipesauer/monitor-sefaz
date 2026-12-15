@@ -1,5 +1,7 @@
 import {
   PUSH_KEY_PREFIX,
+  PUSH_VAPID_KEY,
+  vapidKeysSchema,
   pushRecordSchema,
   pushSubscribeRequestSchema,
   pushUnsubscribeRequestSchema,
@@ -115,4 +117,18 @@ function safeJson(text: string): unknown {
   } catch {
     return null;
   }
+}
+
+/**
+ * `GET /push/key`: a chave pública VAPID que o navegador usa para assinar. A
+ * coleta gera o par e guarda no KV; daqui sai só a pública. Sem chave ainda
+ * (antes da primeira coleta), 404: o site esconde o botão.
+ */
+export async function publicKey(env: PushEnv): Promise<PushResult> {
+  if (!env.HISTORY) return { ok: false, status: 501, error: 'KV indisponível' };
+  const raw = await env.HISTORY.get(PUSH_VAPID_KEY, { cacheTtl: 3600 });
+  if (!raw) return { ok: false, status: 404, error: 'chave ainda não gerada' };
+  const parsed = vapidKeysSchema.safeParse(JSON.parse(raw) as unknown);
+  if (!parsed.success) return { ok: false, status: 500, error: 'chave inválida no KV' };
+  return { ok: true, status: 200, body: { publicKey: parsed.data.publicKey } };
 }

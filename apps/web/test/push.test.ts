@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { base64UrlToBytes, toggleUf } from '../src/lib/push.js';
+import { describe, expect, it, vi } from 'vitest';
+import { base64UrlToBytes, loadPushConfig, toggleUf } from '../src/lib/push.js';
 
 describe('push', () => {
   it('liga e desliga UFs mantendo a lista ordenada e sem repetir', () => {
@@ -10,5 +10,37 @@ describe('push', () => {
 
   it('converte a chave VAPID base64url em bytes', () => {
     expect([...base64UrlToBytes('AQID_-8')]).toEqual([1, 2, 3, 255, 239]);
+  });
+
+  it('usa a chave do build quando ela existe, sem perguntar ao Worker', async () => {
+    const fetchImpl = vi.fn();
+    const config = await loadPushConfig(fetchImpl as unknown as typeof fetch, {
+      apiBase: 'https://w.example/',
+      publicKey: 'BEnv',
+      base: '/monitor-sefaz/',
+    });
+    expect(config).toEqual({
+      apiBase: 'https://w.example',
+      publicKey: 'BEnv',
+      base: '/monitor-sefaz/',
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('busca a chave no Worker quando o build não tem', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ publicKey: 'BKv' }));
+    const config = await loadPushConfig(fetchImpl as unknown as typeof fetch, {
+      apiBase: 'https://w.example',
+    });
+    expect(fetchImpl).toHaveBeenCalledWith('https://w.example/push/key');
+    expect(config).toMatchObject({ publicKey: 'BKv', base: '/' });
+  });
+
+  it('sem Worker ou sem chave, não oferece avisos', async () => {
+    const notFound = vi.fn(async () => new Response('{}', { status: 404 }));
+    expect(await loadPushConfig(notFound as unknown as typeof fetch, {})).toBeNull();
+    expect(
+      await loadPushConfig(notFound as unknown as typeof fetch, { apiBase: 'https://w.example' })
+    ).toBeNull();
   });
 });

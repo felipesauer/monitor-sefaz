@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PUSH_KEY_PREFIX, type NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { deliverPush, messagesByUf, pushableEvents, type PushStore } from '../src/webPush.js';
+import {
+  PUSH_KEY_PREFIX,
+  PUSH_VAPID_KEY,
+  type NotificationEventDTO,
+} from '@monitor-sefaz/contracts';
+import {
+  deliverPush,
+  ensureVapidKeys,
+  messagesByUf,
+  pushableEvents,
+  type PushStore,
+} from '../src/webPush.js';
 
 const at = '2026-12-15T17:05:00.000Z';
 
@@ -33,6 +43,7 @@ function memoryStore(entries: Record<string, string>): PushStore & { deleted: st
       Object.keys(entries).filter((k) => k.startsWith(prefix))
     ),
     get: vi.fn(async (key: string) => entries[key] ?? null),
+    put: vi.fn(async (key: string, value: string) => void (entries[key] = value)),
     delete: vi.fn(async (key: string) => void deleted.push(key)),
   };
 }
@@ -101,5 +112,45 @@ describe('deliverPush', () => {
     expect(JSON.parse(send.mock.calls[0]![1] as string).title).toBe('SEFAZ-MT: NF-e fora do ar');
     expect(result).toEqual({ subscriptions: 4, sent: 1, failed: 0, removed: 1 });
     expect(store.deleted).toEqual([`${PUSH_KEY_PREFIX}c`]);
+  });
+});
+
+describe('ensureVapidKeys', () => {
+  const generate = vi.fn(() => ({ publicKey: 'BNova', privateKey: 'nova' }));
+
+  it('gera e grava o par quando o KV não tem chave', async () => {
+    const entries: Record<string, string> = {};
+    const store = memoryStore(entries);
+    const keys = await ensureVapidKeys(store, generate, new Date(at));
+    expect(keys).toEqual({ publicKey: 'BNova', privateKey: 'nova', created: true });
+    expect(JSON.parse(entries[PUSH_VAPID_KEY]!)).toEqual({
+      v: 1,
+      publicKey: 'BNova',
+      privateKey: 'nova',
+      createdAt: at,
+    });
+  });
+
+  it('reaproveita o par que já está no KV, sem gerar outro', async () => {
+    generate.mockClear();
+    const entries = {
+      [PUSH_VAPID_KEY]: JSON.stringify({
+        v: 1,
+        publicKey: 'BVelha',
+        privateKey: 'velha',
+        createdAt: at,
+      }),
+    };
+    const store = memoryStore(entries);
+    const keys = await ensureVapidKeys(store, generate);
+    expect(keys).toEqual({ publicKey: 'BVelha', privateKey: 'velha', created: false });
+    expect(generate).not.toHaveBeenCalled();
+    expect(store.put).not.toHaveBeenCalled();
+  });
+
+  it('gera de novo se o que está no KV é ilegível', async () => {
+    const entries: Record<string, string> = { [PUSH_VAPID_KEY]: '{quebrado' };
+    const keys = await ensureVapidKeys(memoryStore(entries), generate);
+    expect(keys.created).toBe(true);
   });
 });

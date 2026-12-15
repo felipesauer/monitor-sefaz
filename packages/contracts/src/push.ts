@@ -109,3 +109,19 @@ export const pushMessageSchema = z.object({
   tag: z.string(),
 });
 export type PushMessageDTO = z.infer<typeof pushMessageSchema>;
+
+/**
+ * Onde ficam as chaves VAPID no KV. A coleta gera o par na primeira vez e
+ * guarda aqui; o Worker só entrega a pública (`GET /push/key`). Variáveis
+ * `VAPID_*` no ambiente, se existirem, continuam valendo antes desta chave.
+ */
+export const PUSH_VAPID_KEY = 'push:vapid';
+
+/** O par de chaves VAPID, em base64url (o formato do `web-push`). */
+export const vapidKeysSchema = z.object({
+  v: z.literal(1),
+  publicKey: z.string().min(1),
+  privateKey: z.string().min(1),
+  createdAt: z.string(),
+});
+export type VapidKeysDTO = z.infer<typeof vapidKeysSchema>;

@@ -11,7 +11,7 @@ import {
   type KvRoundText,
 } from '@monitor-sefaz/contracts';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
-import { subscribe, unsubscribe, type PushEnv, type PushResult } from './push.js';
+import { publicKey, subscribe, unsubscribe, type PushEnv, type PushResult } from './push.js';
 import { checkFreshness, type WatchdogEnv } from './watchdog.js';
 
 /** Bindings declarados no wrangler.toml, mais o secret do despachante. */
@@ -56,11 +56,15 @@ function error(message: string, status: number): Response {
 }
 
 /** Resposta das rotas de push: nunca vai para cache. */
-function pushResponse(result: PushResult): Response {
+function pushResponse(result: PushResult, cacheControl = 'no-store'): Response {
   const body = result.ok ? result.body : { error: result.error };
   return new Response(JSON.stringify(body), {
     status: result.status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS },
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': result.ok ? cacheControl : 'no-store',
+      ...CORS,
+    },
   });
 }
 
@@ -181,6 +185,10 @@ export default {
       return error('a coleta saiu do Worker: o GitHub Actions grava o histórico', 410);
     }
     // Avisos no navegador: só guarda a assinatura; a coleta entrega (push.ts).
+    if (pathname.endsWith('/push/key')) {
+      if (request.method !== 'GET') return error('use GET', 405);
+      return pushResponse(await publicKey(env), 'public, max-age=3600');
+    }
     if (pathname.endsWith('/push/subscribe') || pathname.endsWith('/push/unsubscribe')) {
       if (request.method !== 'POST') return error('use POST', 405);
       return pushResponse(

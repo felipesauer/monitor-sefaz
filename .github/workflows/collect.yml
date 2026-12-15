@@ -100,7 +100,7 @@ jobs:
       - name: Avisos no navegador
         # Quem assinou os avisos de uma UF no site recebe as mudanças dela
         # (Web Push). O Worker guarda as assinaturas no KV; aqui elas são lidas
-        # só quando há transição. Sem as chaves VAPID, não faz nada.
+        # só quando há transição. Na primeira vez gera as chaves VAPID no KV.
         continue-on-error: true
         run: pnpm --filter @monitor-sefaz/collector push "$RUNNER_TEMP/push-events.json"
         env:

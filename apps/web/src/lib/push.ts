@@ -15,11 +15,34 @@ export interface PushConfig {
   readonly base: string;
 }
 
-export function pushConfig(): PushConfig | null {
-  const apiBase = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/$/, '');
-  const publicKey = (import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined)?.trim();
-  if (!apiBase || !publicKey) return null;
-  return { apiBase, publicKey, base: import.meta.env.BASE_URL ?? '/' };
+/**
+ * Monta a configuração. A chave pública vem de `VITE_VAPID_PUBLIC_KEY`, se o
+ * site foi publicado com ela; senão, do Worker (`GET /push/key`), que a lê do
+ * KV onde a coleta guardou o par. Sem Worker ou sem chave → null (sem botão).
+ */
+export async function loadPushConfig(
+  fetchImpl: typeof fetch = fetch,
+  env: { apiBase?: string; publicKey?: string; base?: string } = {
+    apiBase: import.meta.env.VITE_API_BASE_URL as string | undefined,
+    publicKey: import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined,
+    base: import.meta.env.BASE_URL as string | undefined,
+  }
+): Promise<PushConfig | null> {
+  const apiBase = env.apiBase?.trim().replace(/\/$/, '');
+  if (!apiBase) return null;
+  const base = env.base ?? '/';
+  const fromEnv = env.publicKey?.trim();
+  if (fromEnv) return { apiBase, publicKey: fromEnv, base };
+  try {
+    const res = await fetchImpl(`${apiBase}/push/key`);
+    if (!res.ok) return null;
+    const body = (await res.json()) as { publicKey?: unknown };
+    return typeof body.publicKey === 'string' && body.publicKey
+      ? { apiBase, publicKey: body.publicKey, base }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** O navegador aceita Web Push? (No iPhone, só com o site na Tela de Início.) */

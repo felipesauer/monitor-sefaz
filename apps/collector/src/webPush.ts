@@ -1,10 +1,13 @@
 import {
   PUSH_KEY_PREFIX,
+  PUSH_VAPID_KEY,
   pushRecordSchema,
+  vapidKeysSchema,
   type NotificationEventDTO,
   type PushMessageDTO,
   type PushRecordDTO,
   type PushSubscriptionDTO,
+  type VapidKeysDTO,
 } from '@monitor-sefaz/contracts';
 import type { KvRestConfig } from './kvHistory.js';
 
@@ -99,7 +102,45 @@ export function messagesByUf(events: readonly NotificationEventDTO[]): Map<strin
 export interface PushStore {
   listKeys(prefix: string): Promise<string[]>;
   get(key: string): Promise<string | null>;
+  put(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
+}
+
+export interface VapidPair {
+  readonly publicKey: string;
+  readonly privateKey: string;
+}
+
+/**
+ * As chaves VAPID guardadas no KV. Na primeira vez (chave ausente ou ilegível)
+ * gera um par novo e grava: assim os avisos ligam sem ninguém copiar chave para
+ * o GitHub. Trocar o par invalida as assinaturas antigas, por isso só se gera
+ * quando não há nenhum válido.
+ */
+export async function ensureVapidKeys(
+  store: PushStore,
+  generate: () => VapidPair,
+  now: Date = new Date()
+): Promise<VapidPair & { readonly created: boolean }> {
+  const raw = await store.get(PUSH_VAPID_KEY);
+  if (raw) {
+    try {
+      const parsed = vapidKeysSchema.safeParse(JSON.parse(raw) as unknown);
+      if (parsed.success) {
+        return {
+          publicKey: parsed.data.publicKey,
+          privateKey: parsed.data.privateKey,
+          created: false,
+        };
+      }
+    } catch {
+      // JSON quebrado: cai na geração abaixo.
+    }
+  }
+  const pair = generate();
+  const record: VapidKeysDTO = { v: 1, ...pair, createdAt: now.toISOString() };
+  await store.put(PUSH_VAPID_KEY, JSON.stringify(record));
+  return { ...pair, created: true };
 }
 
 /** O KV pela API REST do Cloudflare (o mesmo token da gravação da rodada). */
@@ -135,6 +176,14 @@ export function kvPushStore(config: KvRestConfig, fetchImpl: typeof fetch = fetc
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`KV GET: HTTP ${res.status}`);
       return res.text();
+    },
+    async put(key, value) {
+      const res = await fetchImpl(`${ns}/values/${encodeURIComponent(key)}`, {
+        method: 'PUT',
+        headers: { ...auth, 'Content-Type': 'text/plain' },
+        body: value,
+      });
+      if (!res.ok) throw new Error(`KV PUT: HTTP ${res.status}`);
     },
     async delete(key) {
       const res = await fetchImpl(`${ns}/values/${encodeURIComponent(key)}`, {

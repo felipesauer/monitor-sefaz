@@ -4,39 +4,41 @@ import {
   currentSubscription,
   disablePush,
   enablePush,
-  pushConfig,
+  loadPushConfig,
   pushSupported,
   storedUfs,
+  type PushConfig,
 } from '../lib/push.js';
 
 type State = 'hidden' | 'off' | 'on' | 'denied';
 
 /**
  * "Receber avisos da SEFAZ-XX neste navegador". Só aparece depois de montar
- * (no HTML pré-renderizado não há navegador para perguntar) e quando o site foi
- * publicado com a chave VAPID e a URL do Worker.
+ * (no HTML pré-renderizado não há navegador para perguntar) e quando o Worker
+ * tem a chave VAPID para entregar.
  */
 export function PushToggle({ uf }: { uf: string }) {
   const [state, setState] = useState<State>('hidden');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [config, setConfig] = useState<PushConfig | null>(null);
 
   useEffect(() => {
-    const config = pushConfig();
-    if (!config || !pushSupported()) return;
-    if (Notification.permission === 'denied') {
-      setState('denied');
-      return;
-    }
+    if (!pushSupported()) return;
     let cancelled = false;
-    void currentSubscription(config)
-      .catch(() => null)
-      .then((sub) => {
-        if (cancelled) return;
-        const on =
-          sub !== null && Notification.permission === 'granted' && storedUfs().includes(uf);
-        setState(on ? 'on' : 'off');
-      });
+    void (async () => {
+      const loaded = await loadPushConfig();
+      if (cancelled || !loaded) return;
+      setConfig(loaded);
+      if (Notification.permission === 'denied') {
+        setState('denied');
+        return;
+      }
+      const sub = await currentSubscription(loaded).catch(() => null);
+      if (cancelled) return;
+      const on = sub !== null && Notification.permission === 'granted' && storedUfs().includes(uf);
+      setState(on ? 'on' : 'off');
+    })();
     return () => {
       cancelled = true;
     };
@@ -47,7 +49,6 @@ export function PushToggle({ uf }: { uf: string }) {
   const sefaz = `SEFAZ-${uf}`;
 
   async function toggle(on: boolean) {
-    const config = pushConfig();
     if (!config) return;
     setBusy(true);
     setMessage(null);

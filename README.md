@@ -255,15 +255,14 @@ assinar cada aviso não cabe nos 10 ms de CPU do Worker Free. Assinatura que o
 serviço de push dá como vencida é apagada. Leitura com falha (`ERROR`) não vira
 aviso.
 
-Para ligar num deploy, gere um par de chaves VAPID e grave no repositório:
+As chaves VAPID não precisam de configuração: na primeira coleta o passo
+"Avisos no navegador" gera o par e guarda no KV (`push:vapid`), e o site busca a
+chave pública no Worker (`GET /push/key`). Basta o site ter `WORKER_URL`. A
+entrega usa o mesmo `CLOUDFLARE_KV_TOKEN` da gravação da rodada.
 
-    npx web-push generate-vapid-keys
-    gh variable set VAPID_PUBLIC_KEY   # a "Public Key"
-    gh secret set VAPID_PRIVATE_KEY    # a "Private Key"
-
-O build do site lê `VAPID_PUBLIC_KEY` (vira `VITE_VAPID_PUBLIC_KEY`) e precisa
-também de `WORKER_URL`; sem as duas, o botão não aparece. A entrega usa o mesmo
-`CLOUDFLARE_KV_TOKEN` da gravação da rodada.
+Quem preferir as próprias chaves pode gravá-las no repositório
+(`VAPID_PUBLIC_KEY` como variável e `VAPID_PRIVATE_KEY` como secret); elas valem
+antes das do KV. Trocar de par invalida as assinaturas que já existem.
 
 ## Feed RSS e selos
 
