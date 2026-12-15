@@ -58,6 +58,14 @@ for (const [key, reports] of [...groups.entries()].sort()) {
         const audit = reports[0].audits?.[ref.id];
         if (ref.weight > 0 && typeof audit?.score === 'number' && audit.score < 1) {
           console.log(`  - ${ref.id}: ${audit.title}`);
+          // Os elementos apontados, com o trecho do HTML, até 8 por auditoria.
+          for (const item of (audit.details?.items ?? []).slice(0, 8)) {
+            const node = item.node ?? {};
+            const where = node.selector ?? '';
+            const snippet = (node.snippet ?? '').replace(/\s+/g, ' ').slice(0, 160);
+            const why = (node.explanation ?? '').split('\n')[0].slice(0, 160);
+            if (where || snippet) console.log(`      ${where} ${snippet} ${why}`.trimEnd());
+          }
         }
       }
     }
