@@ -1,5 +1,12 @@
 # @monitor-sefaz/contracts
 
+## 0.13.0
+
+### Minor Changes
+
+- f91a585: `brazilLatencySchema` ganha `history`, as últimas 24 h da medida de São Paulo em intervalos de 15 minutos, uma série por servidor e o índice da série de cada serviço.
+- 31b2a24: `serviceStatusSchema` ganha `latencyFrom` (opcional, `'sao-paulo'`), que diz quando o tempo do servidor foi medido pelo Worker perto de São Paulo; `brazilLatencySchema` ganha `collector`, a medida da coleta dos mesmos serviços para a comparação.
+
 ## 0.12.0
 
 ### Minor Changes
