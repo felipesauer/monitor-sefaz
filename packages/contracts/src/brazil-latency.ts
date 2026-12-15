@@ -4,12 +4,13 @@ import { z } from 'zod';
  * Latência medida a partir de São Paulo (`brazil-latency.json`).
  *
  * Um Worker de teste da Cloudflare, posicionado perto de São Paulo, abre uma
- * conexão com cada servidor de autorização e mede até o primeiro byte da
- * resposta (TCP, TLS e um `HEAD /`). A coleta do Actions, que roda nos EUA,
- * pede essa medida a cada rodada e publica este arquivo ao lado do status.
+ * conexão TCP com cada servidor de autorização, manda um ClientHello de TLS e
+ * mede até o primeiro byte da resposta (a conexão mais uma ida e volta). A
+ * coleta do Actions, que roda nos EUA, pede essa medida a cada rodada e publica
+ * este arquivo ao lado do status.
  *
- * Alguns servidores não respondem ao Worker (exigem certificado digital ou
- * recusam a Cloudflare): para esses o valor é `null`.
+ * Servidor que não responde ao Worker (fora do ar ou recusando a Cloudflare)
+ * fica com `null`.
  */
 export const brazilLatencySchema = z.object({
   v: z.literal(1),

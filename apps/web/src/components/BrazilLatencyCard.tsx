@@ -78,8 +78,8 @@ export function BrazilLatencyCard({
       <p className="mt-3 text-xs leading-relaxed" style={{ color: 'var(--text-dim)' }}>
         Medido às {formatTime(Date.parse(file.measuredAt))} (horário de Brasília)
         {file.colo ? `, pelo datacenter ${file.colo} da Cloudflare` : ''}. "Sem resposta" quer dizer
-        que o servidor recusou a conexão de teste, por exigir certificado digital ou bloquear a
-        Cloudflare; não indica que a SEFAZ esteja fora do ar.
+        que o servidor não respondeu à conexão de teste a tempo, em geral por bloquear os endereços
+        da Cloudflare; não indica que a SEFAZ esteja fora do ar.
       </p>
     </section>
   );

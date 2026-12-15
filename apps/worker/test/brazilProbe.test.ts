@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   catalogHosts,
+  clientHello,
   measureAll,
   measureHost,
   PROBE_CONCURRENCY,
@@ -8,24 +9,28 @@ import {
   type ProbeSocketLike,
 } from '../src/brazilProbe.js';
 
-/** Socket falso: responde `reply` depois que recebe a requisição. */
+/** Socket falso: responde `reply` depois que recebe o ClientHello. */
 function fakeSocket(
-  reply: 'ok' | 'closed' | 'never' | Error,
-  onWrite?: () => void
+  reply: 'ok' | 'alert' | 'closed' | 'never' | Error,
+  onWrite?: (chunk: Uint8Array) => void
 ): ProbeSocketLike {
   let respond: (() => void) | undefined;
   const readable = new ReadableStream<Uint8Array>({
     start(controller) {
       respond = () => {
-        if (reply === 'ok') controller.enqueue(new TextEncoder().encode('HTTP/1.1 200 OK\r\n'));
+        // ServerHello (registro 0x16) ou alerta (0x15).
+        if (reply === 'ok')
+          controller.enqueue(new Uint8Array([0x16, 0x03, 0x03, 0x00, 0x58, 0x02]));
+        else if (reply === 'alert')
+          controller.enqueue(new Uint8Array([0x15, 0x03, 0x03, 0x00, 0x02]));
         else if (reply === 'closed') controller.close();
         else if (reply instanceof Error) controller.error(reply);
       };
     },
   });
   const writable = new WritableStream<Uint8Array>({
-    write() {
-      onWrite?.();
+    write(chunk) {
+      onWrite?.(chunk);
       respond?.();
     },
   });
@@ -39,9 +44,27 @@ function clock() {
 }
 
 describe('measureHost', () => {
-  it('mede até o primeiro byte do HEAD', async () => {
-    const result = await measureHost('a.gov.br:443', 1000, () => fakeSocket('ok'), clock());
-    expect(result).toEqual({ firstByteMs: 10, outcome: 'ok' });
+  it('mede da conexão TCP até a resposta ao ClientHello', async () => {
+    let options: unknown;
+    let sent: Uint8Array | undefined;
+    const result = await measureHost(
+      'a.gov.br:443',
+      1000,
+      (_address, opts) => {
+        options = opts;
+        return fakeSocket('ok', (chunk) => (sent = chunk));
+      },
+      clock()
+    );
+    expect(result).toEqual({ firstByteMs: 10, outcome: 'ok', reply: 'handshake' });
+    // TCP comum: o TLS é o ClientHello montado aqui, não o do Worker.
+    expect(options).toMatchObject({ secureTransport: 'off' });
+    expect(sent?.[0]).toBe(0x16);
+  });
+
+  it('conta um alerta TLS como resposta (o servidor está lá)', async () => {
+    const result = await measureHost('a.gov.br:443', 1000, () => fakeSocket('alert'), clock());
+    expect(result).toEqual({ firstByteMs: 10, outcome: 'ok', reply: 'alert' });
   });
 
   it('registra erro, conexão fechada e tempo esgotado sem rejeitar', async () => {
@@ -73,9 +96,23 @@ describe('measureAll', () => {
     const keys = Array.from({ length: 12 }, (_, i) => `h${i}.gov.br:443`);
     const trace = (async () => new Response('colo=GRU\nloc=BR\n')) as typeof fetch;
     const report = await measureAll(connect, keys, trace);
-    expect(report).toMatchObject({ colo: 'GRU', country: 'BR' });
+    expect(report).toMatchObject({ colo: 'GRU', country: 'BR', method: 'tls-hello-v1' });
     expect(Object.keys(report.hosts)).toEqual(keys);
     expect(peak).toBeLessThanOrEqual(PROBE_CONCURRENCY);
+  });
+});
+
+describe('clientHello', () => {
+  it('monta um registro de handshake TLS com o nome do servidor (SNI)', () => {
+    const hello = clientHello('nfe.sefaz.mt.gov.br', new Uint8Array(32));
+    // Registro: handshake (0x16), versão 3.1, tamanho do resto.
+    expect([...hello.slice(0, 3)]).toEqual([0x16, 0x03, 0x01]);
+    expect((hello[3]! << 8) | hello[4]!).toBe(hello.length - 5);
+    // Mensagem: ClientHello (1), tamanho em 24 bits, TLS 1.2.
+    expect(hello[5]).toBe(0x01);
+    expect((hello[6]! << 16) | (hello[7]! << 8) | hello[8]!).toBe(hello.length - 9);
+    expect([...hello.slice(9, 11)]).toEqual([0x03, 0x03]);
+    expect(new TextDecoder().decode(hello)).toContain('nfe.sefaz.mt.gov.br');
   });
 });
 
