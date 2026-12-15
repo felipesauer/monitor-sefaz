@@ -1,4 +1,4 @@
-import type { BrazilLatencyDTO, ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import type { BrazilLatencyDTO, HistoryPointDTO, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 
 /** Medida mais velha que isto não aparece: o Worker parou de responder. */
 export const BRAZIL_LATENCY_MAX_AGE_MS = 2 * 60 * 60 * 1000;
@@ -81,4 +81,32 @@ export function brazilLatencyRows(
     }
   }
   return rows;
+}
+
+/**
+ * As 24 h de São Paulo de um serviço como pontos do gráfico de latência: um por
+ * intervalo com medida, no meio dele. Intervalo sem medida não vira ponto, e o
+ * gráfico quebra a linha ali.
+ */
+export function brazilHistoryPoints(
+  file: BrazilLatencyDTO | null | undefined,
+  serviceId: string
+): HistoryPointDTO[] {
+  const history = file?.history;
+  const row = history?.index[serviceId];
+  const values = row === undefined ? undefined : history?.series[row];
+  const start = history ? Date.parse(history.start) : NaN;
+  if (!history || !values || !Number.isFinite(start)) return [];
+  const step = history.stepMinutes * 60_000;
+  const points: HistoryPointDTO[] = [];
+  values.forEach((ms, i) => {
+    if (ms === null) return;
+    points.push({
+      timestamp: new Date(start + i * step + step / 2).toISOString(),
+      state: 'OPERATIONAL',
+      cStat: null,
+      latencyMs: ms,
+    });
+  });
+  return points;
 }

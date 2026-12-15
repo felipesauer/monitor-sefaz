@@ -1,3 +1,4 @@
+import type { BrazilLatencyDTO } from '@monitor-sefaz/contracts';
 import type { BrazilProbeReport } from './brazilLatency.js';
 
 /**
@@ -142,4 +143,26 @@ export function brazilBuckets(
     if (values.some((v) => v !== null)) hosts[host] = values;
   }
   return { start: new Date(startMs).toISOString(), stepMinutes, hosts };
+}
+
+/**
+ * O `history` do brazil-latency.json: as 24 h por servidor, e por serviço o
+ * índice da série do servidor dele. Serviços sem servidor medido ficam de fora.
+ */
+export function brazilHistory(
+  buckets: BrazilBuckets,
+  serviceIds: readonly string[],
+  hostOf: (serviceId: string) => string | null
+): NonNullable<BrazilLatencyDTO['history']> {
+  const series: (number | null)[][] = [];
+  const row = new Map<string, number>();
+  const index: Record<string, number> = {};
+  for (const id of serviceIds) {
+    const host = hostOf(id);
+    const values = host ? buckets.hosts[host] : undefined;
+    if (!host || !values) continue;
+    if (!row.has(host)) row.set(host, series.push(values) - 1);
+    index[id] = row.get(host)!;
+  }
+  return { start: buckets.start, stepMinutes: buckets.stepMinutes, series, index };
 }

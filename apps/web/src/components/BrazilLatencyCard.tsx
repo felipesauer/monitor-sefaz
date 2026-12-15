@@ -1,6 +1,14 @@
 import type { UF } from '@monitor-sefaz/catalog';
 import type { BrazilLatencyDTO, ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { brazilLatencyRows, coversAny, isBrazilLatencyStale } from '../lib/brazilLatency.js';
+import { useState } from 'react';
+import {
+  brazilHistoryPoints,
+  brazilLatencyRows,
+  coversAny,
+  isBrazilLatencyStale,
+  type BrazilLatencyRow,
+} from '../lib/brazilLatency.js';
+import { LatencyChart } from './LatencyChart.js';
 import { DOC_LABEL, formatLatency, ofUf } from '../lib/labels.js';
 import { formatDay, formatTime } from '../lib/time.js';
 
@@ -14,6 +22,61 @@ function Ms({ ms, empty }: { ms: number | null; empty: string }) {
         {unit}
       </span>
     </span>
+  );
+}
+
+/**
+ * As últimas 24 h de São Paulo, um documento por vez: os botões escolhem qual.
+ * Some quando nenhum documento da UF tem série no arquivo.
+ */
+function BrazilHistory({
+  file,
+  rows,
+}: {
+  file: BrazilLatencyDTO;
+  rows: readonly BrazilLatencyRow[];
+}) {
+  const withData = rows
+    .map((row) => ({ row, points: brazilHistoryPoints(file, row.serviceId) }))
+    .filter(({ points }) => points.length >= 2);
+  const [picked, setPicked] = useState<string | null>(null);
+  if (withData.length === 0) return null;
+  const current = withData.find(({ row }) => row.serviceId === picked) ?? withData[0]!;
+  const label = (row: BrazilLatencyRow) => DOC_LABEL[row.document] ?? row.document;
+  return (
+    <div className="mt-4 border-t pt-4">
+      <h3 className="text-sm font-semibold">Últimas 24 horas, de São Paulo</h3>
+      <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--text-dim)' }}>
+        Mediana de cada 15 minutos. Um trecho sem linha é um período em que o servidor não respondeu
+        ao teste ou a medida não chegou.
+      </p>
+      {withData.length > 1 && (
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Documento do gráfico">
+          {withData.map(({ row }) => {
+            const active = row.serviceId === current.row.serviceId;
+            return (
+              <button
+                key={row.serviceId}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setPicked(row.serviceId)}
+                className="min-h-8 rounded-lg border px-2.5 py-1 text-xs font-semibold"
+                style={
+                  active
+                    ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff' }
+                    : { background: 'var(--surface)', borderColor: 'var(--border)' }
+                }
+              >
+                {label(row)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="mt-3">
+        <LatencyChart points={current.points} />
+      </div>
+    </div>
   );
 }
 
@@ -105,6 +168,7 @@ export function BrazilLatencyCard({
         da Cloudflare; não indica que a SEFAZ esteja fora do ar. Nos documentos sem leitura de
         status, a resposta mostra que o servidor está acessível, não que esteja autorizando notas.
       </p>
+      <BrazilHistory file={file} rows={rows} />
     </section>
   );
 }

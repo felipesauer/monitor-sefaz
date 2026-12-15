@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import {
   BRAZIL_LATENCY_MAX_AGE_MS,
+  brazilHistoryPoints,
   brazilLatencyRows,
   coversAny,
   isBrazilLatencyStale,
@@ -79,5 +80,25 @@ describe('isBrazilLatencyStale e coversAny', () => {
     expect(coversAny(file, [service('NFe:RJ', 1)])).toBe(false);
     expect(coversAny(file, [], 'SP')).toBe(true);
     expect(coversAny(file, [], 'RJ')).toBe(false);
+  });
+});
+
+describe('brazilHistoryPoints', () => {
+  it('um ponto por intervalo com medida, no meio dele', () => {
+    const withHistory = {
+      ...file,
+      history: {
+        start: '2026-12-15T17:00:00.000Z',
+        stepMinutes: 15,
+        series: [[50, null, 55]],
+        index: { 'NFe:SP': 0 },
+      },
+    };
+    expect(brazilHistoryPoints(withHistory, 'NFe:SP')).toEqual([
+      { timestamp: '2026-12-15T17:07:30.000Z', state: 'OPERATIONAL', cStat: null, latencyMs: 50 },
+      { timestamp: '2026-12-15T17:37:30.000Z', state: 'OPERATIONAL', cStat: null, latencyMs: 55 },
+    ]);
+    expect(brazilHistoryPoints(withHistory, 'CTe:SP')).toEqual([]);
+    expect(brazilHistoryPoints(file, 'NFe:SP')).toEqual([]);
   });
 });
