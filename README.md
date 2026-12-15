@@ -173,7 +173,9 @@ opcional e desativada por padrão.
   UFs de um documento; antes de 15/12/2026 o histórico só tem essa medida. Quando o servidor
   responde ao Worker de teste perto de São Paulo, o card mostra essa medida no lugar
   (`latencyFrom: "sao-paulo"`): da conexão aberta até a primeira resposta a um ClientHello
-  de TLS, mediana da última hora, guardada em `brazil-latency-window.json`. A medida dos EUA
+  de TLS, mediana da última hora, guardada em `brazil-latency-window.json`. O Worker
+  desiste de um servidor que não abre a conexão em 3 s e mede de novo, uma vez, os que
+  esgotaram o prazo. A medida dos EUA
   fica para os servidores que recusam a Cloudflare e para a comparação na página da UF, que
   também desenha as últimas 24 h de São Paulo de cada documento (mediana de cada 15 minutos).
   Servidores que aceitam a conexão mas não respondem ao ClientHello ganham um número

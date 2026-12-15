@@ -116,6 +116,48 @@ describe('measureAll', () => {
   });
 });
 
+describe('tempo de conexão', () => {
+  it('desiste cedo quando a conexão TCP não abre', async () => {
+    const neverOpens: ConnectFn = () => ({
+      ...fakeSocket('never'),
+      opened: new Promise(() => {}),
+    });
+    const started = Date.now();
+    const result = await measureHost('a.gov.br:443', 5_000, neverOpens, undefined, 20);
+    expect(result).toEqual({ firstByteMs: null, outcome: 'timeout', detail: 'sem conexão TCP' });
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it('com a conexão aberta, espera o prazo total pela resposta', async () => {
+    const result = await measureHost('a.gov.br:443', 60, () => fakeSocket('ok'), undefined, 20);
+    expect(result.outcome).toBe('ok');
+  });
+});
+
+describe('segunda tentativa', () => {
+  it('mede de novo, uma vez, quem esgotou o prazo e fica com a resposta', async () => {
+    const calls = new Map<string, number>();
+    const connect: ConnectFn = ({ hostname }) => {
+      const n = (calls.get(hostname) ?? 0) + 1;
+      calls.set(hostname, n);
+      if (hostname === 'oscila.gov.br' && n === 1) {
+        return { ...fakeSocket('never'), opened: new Promise(() => {}) };
+      }
+      if (hostname === 'fora.gov.br')
+        return { ...fakeSocket('never'), opened: new Promise(() => {}) };
+      return fakeSocket('ok');
+    };
+    const trace = (async () => new Response('colo=GRU\nloc=BR\n')) as typeof fetch;
+    const keys = ['ok.gov.br:443', 'oscila.gov.br:443', 'fora.gov.br:443'];
+    const report = await measureAll(connect, keys, trace);
+    expect(report.hosts['oscila.gov.br:443']!.outcome).toBe('ok');
+    expect(report.hosts['fora.gov.br:443']!.outcome).toBe('timeout');
+    expect(calls.get('ok.gov.br')).toBe(1);
+    expect(calls.get('oscila.gov.br')).toBe(2);
+    expect(calls.get('fora.gov.br')).toBe(2);
+  }, 20_000);
+});
+
 describe('clientHello', () => {
   it('monta um registro de handshake TLS com o nome do servidor (SNI)', () => {
     const hello = clientHello('nfe.sefaz.mt.gov.br', new Uint8Array(32));
