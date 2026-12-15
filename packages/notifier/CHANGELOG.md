@@ -1,5 +1,16 @@
 # @monitor-sefaz/notifier
 
+## 0.2.0
+
+### Minor Changes
+
+- ae3d4d4: Novo tipo de evento `COLLECTION_STALE` ("Coleta parada"), emitido quando o monitor fica tempo demais sem uma coleta nova. O notifier formata o aviso com há quantos minutos chegou a última rodada.
+
+### Patch Changes
+
+- Updated dependencies [ae3d4d4]
+  - @monitor-sefaz/contracts@0.7.0
+
 ## 0.1.8
 
 ### Patch Changes
