@@ -364,7 +364,9 @@ Cada coleta publica, junto com o site:
   em faixas de tempo, as operações do autorizador, a contingência e quem cai junto.
 - **Manutenção programada do SVRS** (domingos, 7h–9h) avisada na tela; horários no fuso de
   Brasília.
-- **Filtros** por documento e por UF; **banner** de saúde geral.
+- **Faixa do topo** da home com o estado do país numa frase, a hora da última leitura e quatro
+  números: serviços no ar, disponibilidade, tempo médio de acesso e quantos estão com problema.
+- **Filtros** por documento e por UF.
 - **Modo TV** (`/#tv`): a visão para tela de NOC, só o essencial e atualizando sozinha; e
   **tema claro/escuro**.
 - **Últimas Notas Técnicas** e um FAQ explicando cStat, autorizadores e contingência.

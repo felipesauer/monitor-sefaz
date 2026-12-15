@@ -11,8 +11,7 @@ import {
 } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
-import { GlobalBanner } from '../components/GlobalBanner.js';
-import { UpdateInfo } from '../components/UpdateInfo.js';
+import { HomeHero } from '../components/HomeHero.js';
 import { ButtonLink } from '../components/ButtonLink.js';
 import { useTvMode } from '../hooks/useTvMode.js';
 import { useNearViewport } from '../hooks/useNearViewport.js';
@@ -170,27 +169,22 @@ export function DashboardPage() {
         onRefresh={refetchAll}
       />
 
+      <HomeHero
+        summary={summary.data}
+        services={all}
+        generatedAt={status.data?.generatedAt}
+        refreshIntervalMs={POLL_INTERVAL_MS}
+        tv={tv}
+      />
+
       <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
-        {tv ? (
+        {tv && (
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-semibold">Modo TV · atualiza sozinho a cada minuto</p>
             <ButtonLink href="#">Sair do modo TV</ButtonLink>
           </div>
-        ) : (
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--text-dim)' }}>
-            Acompanhe em tempo real a disponibilidade dos serviços de autorização da SEFAZ para os
-            documentos fiscais eletrônicos, por estado e por UF. Os dados são consolidados a partir
-            do monitoramento público da SEFAZ.
-          </p>
         )}
 
-        {(summary.data || summary.isLoading) && (
-          <GlobalBanner summary={summary.data} services={all} />
-        )}
-
-        {(status.data || status.isLoading) && (
-          <UpdateInfo generatedAt={status.data?.generatedAt} refreshIntervalMs={POLL_INTERVAL_MS} />
-        )}
         <MaintenanceNotice />
 
         <BrazilMap
