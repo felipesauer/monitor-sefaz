@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { UF_NAME, formatLatency, formatPercent } from '../src/lib/labels.js';
+import { UF_NAME, formatLatency, formatPercent, latencyText } from '../src/lib/labels.js';
 
 describe('UF_NAME', () => {
   it('nomeia as 27 UFs a partir do catalog', () => {
@@ -37,5 +37,19 @@ describe('formatPercent', () => {
     expect(formatPercent(99.9)).toBe('99,9%');
     expect(formatPercent(100)).toBe('100%');
     expect(formatPercent(66.66)).toBe('66,7%');
+  });
+});
+
+describe('latencyText', () => {
+  it('explica a medida do servidor com a mediana da última hora', () => {
+    const text = latencyText('server');
+    expect(text.label).toBe('Tempo do servidor');
+    expect(text.hint).toBe('mediana da última hora');
+    expect(text.title).toContain('conexão e TLS');
+  });
+
+  it('mantém o texto da página da fonte quando a medida é da fonte ou falta', () => {
+    expect(latencyText('source').label).toBe('Tempo de acesso');
+    expect(latencyText(undefined).chart).toBe('Tempo de acesso à página da fonte');
   });
 });

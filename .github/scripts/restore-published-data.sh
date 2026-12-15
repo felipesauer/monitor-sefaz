@@ -26,7 +26,7 @@ for f in history.json technical-notes.json; do
   echo "restaurado: $f"
 done
 
-for f in notifier-state.json status.json summary.json news.json uptime-daily.json; do
+for f in notifier-state.json status.json summary.json news.json uptime-daily.json latency-window.json; do
   if fetch "$f" 2>/dev/null; then
     echo "restaurado: $f"
   else

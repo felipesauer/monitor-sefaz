@@ -25,6 +25,7 @@ import {
   DOC_DESCRIPTION,
   DOC_LABEL,
   formatLatency,
+  latencyText,
   formatPercent,
   ofUf,
   UF_NAME,
@@ -271,7 +272,7 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
                 {latency.unit && <span className="ml-1 text-xs font-normal">{latency.unit}</span>}
               </>
             }
-            hint="última leitura"
+            hint={latencyText(service.latencyKind).hint}
           />
           <Stat
             label="Aferido"
@@ -335,7 +336,7 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
           )}
           <div>
             <p className="mb-1 text-xs font-semibold" style={{ color: 'var(--text-dim)' }}>
-              Tempo de acesso à página da fonte
+              {latencyText(service.latencyKind).chart}
             </p>
             <LatencyChart points={points} />
           </div>
