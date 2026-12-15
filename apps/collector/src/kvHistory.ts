@@ -99,3 +99,22 @@ export async function putRound(
   );
   return history;
 }
+
+/** As três variáveis do KV, ou null quando falta alguma (num fork, por exemplo). */
+export function kvConfigFromEnv(env: Record<string, string | undefined>): KvRestConfig | null {
+  const token = env.CLOUDFLARE_KV_TOKEN;
+  const accountId = env.CLOUDFLARE_ACCOUNT_ID;
+  const namespaceId = env.KV_NAMESPACE_ID;
+  if (!token || !accountId || !namespaceId) return null;
+  return { accountId, namespaceId, token };
+}
+
+/**
+ * Marca de que a rodada já foi gravada no KV: o horário da rodada, num arquivo
+ * fora da pasta publicada (`KV_WRITTEN_FILE`). A coleta grava a rodada assim
+ * que o status fica pronto, e o passo `kv-history` do collect.yml só grava de
+ * novo quando a marca não bate com o status.json (a gravação da coleta falhou).
+ */
+export function kvAlreadyWritten(marker: string | null, generatedAt: string): boolean {
+  return marker !== null && marker.trim() === generatedAt;
+}

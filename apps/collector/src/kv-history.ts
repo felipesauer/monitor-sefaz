@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { statusSnapshotSchema, summarySchema } from '@monitor-sefaz/contracts';
-import { kvRestStore, putRound } from './kvHistory.js';
+import { kvAlreadyWritten, kvConfigFromEnv, kvRestStore, putRound } from './kvHistory.js';
 
 /**
  * Leva a rodada recém-coletada para o KV do Worker: o `summary.json` e o
@@ -11,13 +11,15 @@ import { kvRestStore, putRound } from './kvHistory.js';
  *
  * Sem as três variáveis (num fork, por exemplo), não faz nada e sai com 0: o
  * histórico do KV é um extra, a coleta e o Pages não dependem dele.
+ *
+ * A coleta já grava a rodada assim que o status fica pronto (antes do detalhe e
+ * das Notas Técnicas, que dependem do portal nacional). Este passo é a reserva:
+ * com a marca de `KV_WRITTEN_FILE` igual ao status.json, não grava de novo.
  */
 async function main(): Promise<void> {
   const dataDir = resolve(process.argv[2] ?? 'public/data');
-  const token = process.env.CLOUDFLARE_KV_TOKEN;
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const namespaceId = process.env.KV_NAMESPACE_ID;
-  if (!token || !accountId || !namespaceId) {
+  const config = kvConfigFromEnv(process.env);
+  if (!config) {
     console.log(
       'KV: sem CLOUDFLARE_KV_TOKEN, CLOUDFLARE_ACCOUNT_ID ou KV_NAMESPACE_ID; nada a gravar.'
     );
@@ -30,7 +32,13 @@ async function main(): Promise<void> {
   const summary = summarySchema.parse(
     JSON.parse(readFileSync(join(dataDir, 'summary.json'), 'utf8'))
   );
-  const kv = kvRestStore({ accountId, namespaceId, token });
+  const markerPath = process.env.KV_WRITTEN_FILE;
+  const marker = markerPath && existsSync(markerPath) ? readFileSync(markerPath, 'utf8') : null;
+  if (kvAlreadyWritten(marker, snapshot.generatedAt)) {
+    console.log(`KV: rodada de ${snapshot.generatedAt} já gravada pela coleta; nada a fazer.`);
+    return;
+  }
+  const kv = kvRestStore(config);
 
   const history = await putRound(kv, summary, snapshot, (reason) =>
     console.warn(`KV: histórico gravado inválido (${reason}); recomeçando a janela.`)

@@ -35,6 +35,7 @@ import {
 import type { SourceHealth } from '@monitor-sefaz/core';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 import { buildNotificationEvents } from './notifyEvents.js';
+import { kvConfigFromEnv, kvRestStore, putRound } from './kvHistory.js';
 import { reconcileTechnicalNotes, technicalNoteEvents } from './technicalNotes.js';
 import { buildDigestEvent, parseDigestHour, utcDate } from './digest.js';
 import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
@@ -183,6 +184,31 @@ function loadTechnicalNotes(path: string): TechnicalNotesFileDTO {
     return technicalNotesFileSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
   } catch {
     return { updatedAt: new Date(0).toISOString(), notes: [] };
+  }
+}
+
+/**
+ * Grava a rodada no KV do Worker logo que o status fica pronto e deixa a marca
+ * em `KV_WRITTEN_FILE` para o passo `kv-history` não gravar de novo. Sem as
+ * variáveis do KV, ou se falhar, não faz nada além do aviso: o passo seguinte
+ * do collect.yml grava a rodada como antes.
+ */
+async function writeRoundToKvNow(snapshot: StatusSnapshotDTO, summary: SummaryDTO): Promise<void> {
+  const config = kvConfigFromEnv(process.env);
+  if (!config) return;
+  try {
+    const history = await putRound(kvRestStore(config), summary, snapshot, (reason) =>
+      console.warn(`KV: histórico gravado inválido (${reason}); recomeçando a janela.`)
+    );
+    const marker = process.env.KV_WRITTEN_FILE;
+    if (marker) writeFileSync(marker, snapshot.generatedAt);
+    console.log(
+      `KV: rodada de ${snapshot.generatedAt} gravada logo após o status; ${Object.keys(history.segments).length} séries.`
+    );
+  } catch (err) {
+    console.warn(
+      `KV: gravação na coleta falhou (${err instanceof Error ? err.message : String(err)}); o passo seguinte tenta de novo.`
+    );
   }
 }
 
@@ -492,11 +518,17 @@ async function main(): Promise<void> {
     `Coletado: ${services.length} serviços (${summary.operational} operacionais) → ${outDir}`
   );
 
-  await writeDetails(outDir, pages, catalog, generatedAt);
-
-  // Notas Técnicas: coleta própria (não afeta o piso de status). Atualiza o
-  // technical-notes.json versionado e devolve as NTs novas para notificar.
-  const freshNotes = await collectTechnicalNotes(outDir, generatedAt);
+  // O site ao vivo lê a rodada do KV do Worker. Ela vai para lá agora, junto
+  // com o detalhe e as Notas Técnicas, e não depois deles: com o portal nacional
+  // lento, esses dois levavam até 3 minutos e a rodada chegava atrasada ao site.
+  // Detalhe e Notas Técnicas também rodam juntos: um não depende do outro.
+  const [, , freshNotes] = await Promise.all([
+    writeRoundToKvNow(snapshot, summary),
+    writeDetails(outDir, pages, catalog, generatedAt),
+    // Notas Técnicas: coleta própria (não afeta o piso de status). Atualiza o
+    // technical-notes.json versionado e devolve as NTs novas para notificar.
+    collectTechnicalNotes(outDir, generatedAt),
+  ]);
   if (freshNotes.length > 0) {
     console.log(`Notas Técnicas: ${freshNotes.length} nova(s)`);
   }

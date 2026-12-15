@@ -7,7 +7,13 @@ import {
   type StatusSnapshotDTO,
   type SummaryDTO,
 } from '@monitor-sefaz/contracts';
-import { kvRestStore, putRound, toObservations } from '../src/kvHistory.js';
+import {
+  kvAlreadyWritten,
+  kvConfigFromEnv,
+  kvRestStore,
+  putRound,
+  toObservations,
+} from '../src/kvHistory.js';
 
 const config = { accountId: 'acc', namespaceId: 'ns', token: 'tok' };
 const valueUrl =
@@ -160,5 +166,28 @@ describe('putRound', () => {
 
     expect(legacy.reads).toEqual([KV_ROUND_KEY]);
     expect(after.segments['NFe:SP']!.map((s) => s[1])).toEqual(['DOWN']);
+  });
+});
+
+describe('kvConfigFromEnv', () => {
+  it('só devolve a configuração com as três variáveis', () => {
+    expect(kvConfigFromEnv({})).toBeNull();
+    expect(kvConfigFromEnv({ CLOUDFLARE_KV_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a' })).toBeNull();
+    expect(
+      kvConfigFromEnv({
+        CLOUDFLARE_KV_TOKEN: 't',
+        CLOUDFLARE_ACCOUNT_ID: 'a',
+        KV_NAMESPACE_ID: 'n',
+      })
+    ).toEqual({ token: 't', accountId: 'a', namespaceId: 'n' });
+  });
+});
+
+describe('kvAlreadyWritten', () => {
+  it('só pula a gravação quando a marca é da mesma rodada', () => {
+    const at = '2026-12-15T20:00:00.000Z';
+    expect(kvAlreadyWritten(null, at)).toBe(false);
+    expect(kvAlreadyWritten(`${at}\n`, at)).toBe(true);
+    expect(kvAlreadyWritten('2026-12-15T19:55:00.000Z', at)).toBe(false);
   });
 });
