@@ -245,8 +245,10 @@ No modo self-host, a API expõe (base `/api/v1`):
 
 O Cloudflare Worker expõe um subconjunto (`/status`, `/summary`, `/health` e o
 histórico acumulado em `/history` e `/services/:id/history`). Ele não coleta:
-serve a última rodada e o histórico que a coleta do Actions grava no Workers KV.
-Outros caminhos respondem 404, e a antiga rota `/collect` responde 410.
+serve a última rodada e o histórico que a coleta do Actions grava no Workers KV,
+guardando a rodada lida por 60 s (na memória e no cache do KV), então uma resposta
+pode estar até 1 minuto atrás da última coleta. Outros caminhos respondem 404, e a
+antiga rota `/collect` responde 410.
 
 ## Cadência da coleta
 

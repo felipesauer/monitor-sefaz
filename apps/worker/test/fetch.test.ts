@@ -11,7 +11,7 @@ import {
   statusSnapshotSchema,
   summarySchema,
 } from '@monitor-sefaz/contracts';
-import worker, { type Env } from '../src/index.js';
+import worker, { readRound, ROUND_CACHE_SECONDS, type Env } from '../src/index.js';
 
 const summary = summarySchema.parse({
   environment: 'production',
@@ -45,7 +45,7 @@ const status = statusSnapshotSchema.parse({
   ],
 });
 
-/** KV falso: só o `get(key, 'text')` que o Worker usa. */
+/** KV falso: só o `get(key, ...)` que o Worker usa. Cada chamada é um KV novo (cache vazio). */
 function envWith(values: Record<string, string>): Env & { get: ReturnType<typeof vi.fn> } {
   const get = vi.fn(async (key: string) => values[key] ?? null);
   return { HISTORY: { get } as unknown as KVNamespace, get };
@@ -55,7 +55,7 @@ const call = (path: string, env: Env) =>
   worker.fetch(new Request(`https://worker.example${path}`), env);
 
 describe('Worker fetch', () => {
-  it('serve /status, /summary e /history da rodada gravada numa chave só', async () => {
+  it('serve /status, /summary e /history da rodada gravada numa chave só, com uma leitura', async () => {
     const blob = '{"qualquer":"texto do KV"}';
     const env = envWith({ [KV_ROUND_KEY]: encodeKvRound(summary, status, blob) });
 
@@ -64,21 +64,20 @@ describe('Worker fetch', () => {
     const m = await call('/api/v1/summary', env);
     expect(summarySchema.parse(await m.json())).toEqual(summary);
     expect(await (await call('/api/v1/history', env)).text()).toBe(blob);
-    expect(env.get).toHaveBeenCalledTimes(3);
-    expect(env.get.mock.calls.every(([key]) => key === KV_ROUND_KEY)).toBe(true);
+    // As três rotas saem da mesma rodada, guardada na memória do isolate.
+    expect(env.get).toHaveBeenCalledTimes(1);
+    expect(env.get).toHaveBeenCalledWith(KV_ROUND_KEY, { type: 'text', cacheTtl: 60 });
+    expect(m.headers.get('Access-Control-Allow-Origin')).toBe('*');
   });
 
-  it('serve /status e /summary das chaves antigas enquanto a rodada nova não existe', async () => {
-    const env = envWith({ [LATEST_SNAPSHOT_KEY]: encodeLatestSnapshot(summary, status) });
-
-    const s = await call('/api/v1/status?env=production', env);
-    expect(s.status).toBe(200);
-    expect(statusSnapshotSchema.parse(await s.json())).toEqual(status);
-
-    const m = await call('/api/v1/summary?env=production', env);
-    expect(m.status).toBe(200);
-    expect(summarySchema.parse(await m.json())).toEqual(summary);
-    expect(m.headers.get('Access-Control-Allow-Origin')).toBe('*');
+  it('não lê mais as chaves antigas: sem a rodada, responde 503', async () => {
+    const env = envWith({
+      [LATEST_SNAPSHOT_KEY]: encodeLatestSnapshot(summary, status),
+      [COMPACT_HISTORY_KEY]: '{"v":1}',
+    });
+    expect((await call('/api/v1/status', env)).status).toBe(503);
+    expect((await call('/api/v1/summary', env)).status).toBe(503);
+    expect(env.get.mock.calls.every(([key]) => key === KV_ROUND_KEY)).toBe(true);
   });
 
   it('responde 503 em /status enquanto a coleta não gravou nenhuma rodada', async () => {
@@ -93,7 +92,10 @@ describe('Worker fetch', () => {
 
   it('devolve o blob do histórico como está no KV, sem reescrever', async () => {
     const blob = '{"qualquer":"texto do KV"}';
-    const res = await call('/api/v1/history', envWith({ [COMPACT_HISTORY_KEY]: blob }));
+    const res = await call(
+      '/api/v1/history',
+      envWith({ [KV_ROUND_KEY]: encodeKvRound(summary, status, blob) })
+    );
     expect(res.status).toBe(200);
     expect(await res.text()).toBe(blob);
   });
@@ -105,7 +107,9 @@ describe('Worker fetch', () => {
       [{ id: 'NFe:SP', state: 'OPERATIONAL', cStat: 107, latencyMs: 250 }],
       at
     );
-    const env = envWith({ [COMPACT_HISTORY_KEY]: JSON.stringify(history) });
+    const env = envWith({
+      [KV_ROUND_KEY]: encodeKvRound(summary, status, JSON.stringify(history)),
+    });
 
     const res = await call('/api/v1/services/NFe%3ASP/history?period=6h', env);
     expect(res.status).toBe(200);
@@ -116,7 +120,7 @@ describe('Worker fetch', () => {
   });
 
   it('responde 404 em caminhos desconhecidos sem ler o KV', async () => {
-    const env = envWith({ [LATEST_SNAPSHOT_KEY]: encodeLatestSnapshot(summary, status) });
+    const env = envWith({ [KV_ROUND_KEY]: encodeKvRound(summary, status, '{}') });
     for (const path of ['/', '/favicon.ico', '/wp-login.php']) {
       expect((await call(path, env)).status).toBe(404);
     }
@@ -127,5 +131,33 @@ describe('Worker fetch', () => {
     const env = envWith({});
     expect((await call('/health', env)).status).toBe(200);
     expect((await call('/api/v1/collect', env)).status).toBe(410);
+  });
+});
+
+describe('readRound', () => {
+  const round = encodeKvRound(summary, status, '{"v":1}');
+
+  it('guarda a rodada por ROUND_CACHE_SECONDS e lê o KV de novo depois', async () => {
+    const env = envWith({ [KV_ROUND_KEY]: round });
+    const kv = env.HISTORY!;
+    const t0 = Date.parse('2026-12-15T12:00:00Z');
+
+    expect((await readRound(kv, t0))?.history).toBe('{"v":1}');
+    await readRound(kv, t0 + ROUND_CACHE_SECONDS * 1000 - 1);
+    expect(env.get).toHaveBeenCalledTimes(1);
+
+    await readRound(kv, t0 + ROUND_CACHE_SECONDS * 1000);
+    expect(env.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('não guarda a ausência de rodada: a primeira gravação aparece na leitura seguinte', async () => {
+    const values: Record<string, string> = {};
+    const env = envWith(values);
+    const kv = env.HISTORY!;
+
+    expect(await readRound(kv, 0)).toBeNull();
+    values[KV_ROUND_KEY] = round;
+    expect((await readRound(kv, 1))?.summary).toBe(JSON.stringify(summary));
+    expect(env.get).toHaveBeenCalledTimes(2);
   });
 });

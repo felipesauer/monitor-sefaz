@@ -64,9 +64,9 @@ export function toObservations(snapshot: StatusSnapshotDTO): HistoryObservation[
  * `KV_ROUND_KEY`: uma leitura e uma escrita por coleta.
  *
  * Antes eram duas chaves e duas escritas por coleta, ~580 das 1.000 escritas/dia
- * do free tier. O histórico anterior vem da própria rodada gravada; enquanto ela
- * não existe (a primeira coleta depois da troca), vem da chave antiga
- * `COMPACT_HISTORY_KEY`, para não perder a janela de 72 h.
+ * do free tier. O histórico anterior vem da própria rodada gravada; sem rodada
+ * (um KV novo), o histórico começa vazio. `COMPACT_HISTORY_KEY` aqui é só o nome
+ * que o `CompactHistoryStore` usa: a chave antiga do KV não é mais lida.
  */
 export async function putRound(
   kv: TextStore,
@@ -82,7 +82,7 @@ export async function putRound(
       if (key !== COMPACT_HISTORY_KEY) return kv.get(key);
       const raw = await kv.get(KV_ROUND_KEY);
       const round = raw === null ? null : decodeKvRound(raw);
-      return round ? round.history : kv.get(COMPACT_HISTORY_KEY);
+      return round ? round.history : null;
     },
     async put(key, value) {
       if (key !== COMPACT_HISTORY_KEY) return kv.put(key, value);
