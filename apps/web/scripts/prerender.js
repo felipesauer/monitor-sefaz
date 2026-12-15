@@ -83,6 +83,7 @@ try {
       google: process.env.GOOGLE_SITE_VERIFICATION,
       bing: process.env.BING_SITE_VERIFICATION,
     },
+    apiBaseUrl: process.env.VITE_API_BASE_URL,
     data,
   });
 } finally {

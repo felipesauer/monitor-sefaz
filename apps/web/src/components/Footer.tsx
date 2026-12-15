@@ -46,6 +46,14 @@ export function Footer() {
           >
             RSS das ocorrências
           </a>
+          <a
+            className="hover:underline"
+            href={`${import.meta.env.BASE_URL}openapi.json`}
+            type="application/json"
+            style={{ color: 'var(--link)' }}
+          >
+            API pública (OpenAPI)
+          </a>
         </div>
         <p className="max-w-xl leading-relaxed">
           Projeto open-source e independente. Os dados vêm da página pública de disponibilidade da

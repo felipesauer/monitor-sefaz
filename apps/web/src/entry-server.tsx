@@ -14,6 +14,7 @@ import { renderRobots, renderSitemap } from './lib/sitemap.js';
 import { renderBadges } from './lib/badges.js';
 import { renderIncidentFeed } from './lib/feed.js';
 import type { HistoryFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import { renderOpenApi } from './lib/openapi.js';
 
 /**
  * Entrada do pré-render, compilada pelo build SSR (`vite build --ssr`).
@@ -34,6 +35,8 @@ export interface PrerenderOptions {
   lastmod: string;
   /** Códigos do Search Console e do Bing Webmaster, se configurados. */
   verification?: SiteVerification;
+  /** URL do Worker (VITE_API_BASE_URL), para o `servers` do openapi.json. */
+  apiBaseUrl?: string;
   /**
    * Dados da coleta deste build. Com eles saem o feed RSS das ocorrências e os
    * JSONs dos selos; sem eles (build sem dados), só as páginas.
@@ -81,6 +84,7 @@ export function prerender({
   siteUrl: rawSiteUrl,
   lastmod,
   verification,
+  apiBaseUrl,
   data,
 }: PrerenderOptions): PrerenderedFile[] {
   const siteUrl = resolveSiteUrl(rawSiteUrl);
@@ -100,6 +104,7 @@ export function prerender({
     ...pages,
     { path: 'sitemap.xml', content: renderSitemap(urls, lastmod) },
     { path: 'robots.txt', content: renderRobots(siteUrl) },
+    { path: 'openapi.json', content: renderOpenApi(apiBaseUrl, siteUrl) },
     ...(googleFile
       ? [{ path: googleFile, content: `google-site-verification: ${googleFile}` }]
       : []),
