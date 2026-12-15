@@ -3,7 +3,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { DocumentType, type UF } from '@monitor-sefaz/catalog';
 import { isUp, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { POLL_INTERVAL_MS, useHistorySeries, useStatusSnapshot } from '../hooks/useStatus.js';
+import {
+  POLL_INTERVAL_MS,
+  useHistorySeries,
+  useStatusSnapshot,
+  useUptimeDaily,
+} from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { UpdateInfo } from '../components/UpdateInfo.js';
@@ -14,6 +19,7 @@ import { ServiceDetailPanel } from '../components/ServiceDetailPanel.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { UfDirectory } from '../components/UfDirectory.js';
 import { Footer } from '../components/Footer.js';
+import { MonthlyUptimeTable } from '../components/MonthlyUptimeTable.js';
 import { ButtonLink } from '../components/ButtonLink.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
 import { STATE_META, STATE_SEVERITY, stateTextColor } from '../components/serviceState.js';
@@ -138,6 +144,7 @@ export function UfPage({ uf }: { uf: UF }) {
   const refresh = paused ? false : POLL_INTERVAL_MS;
   const status = useStatusSnapshot(refresh);
   const series = useHistorySeries();
+  const uptimeDaily = useUptimeDaily();
 
   const services = useMemo(
     () =>
@@ -240,6 +247,10 @@ export function UfPage({ uf }: { uf: UF }) {
               A última leitura não trouxe serviços {ofUf(uf)}.
             </p>
           ))}
+
+        {uptimeDaily.data && (
+          <MonthlyUptimeTable uf={uf} daily={uptimeDaily.data} documents={DOCUMENTS} />
+        )}
 
         <section
           className="rounded-xl border p-4 sm:p-5"

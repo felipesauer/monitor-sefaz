@@ -5,6 +5,9 @@ import {
   PERIOD_MS,
   summarySchema,
   technicalNotesFileSchema,
+  emptyUptimeDaily,
+  uptimeDailySchema,
+  type UptimeDailyDTO,
   type DetailSnapshotDTO,
   type HistoryPeriod,
   type HistoryResponseDTO,
@@ -95,6 +98,16 @@ export class StaticDataSource implements DataSource {
       return newsFileSchema.parse(await fetchJson(`${this.base}data/news.json`));
     } catch {
       return EMPTY_NEWS;
+    }
+  }
+
+  public async getUptimeDaily(): Promise<UptimeDailyDTO> {
+    // Tolerante: o arquivo só existe depois da primeira coleta que o grava.
+    // Sem ele, o relatório mensal não aparece.
+    try {
+      return uptimeDailySchema.parse(await fetchJson(`${this.base}data/uptime-daily.json`));
+    } catch {
+      return emptyUptimeDaily();
     }
   }
 }

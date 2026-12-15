@@ -35,6 +35,7 @@ import { reconcileTechnicalNotes, technicalNoteEvents } from './technicalNotes.j
 import { buildDigestEvent, parseDigestHour, utcDate } from './digest.js';
 import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
 import { downsampleHistory } from './historyDownsample.js';
+import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
 
 /** Retenção do histórico estático (ms). Padrão 7 dias. */
 const RETENTION_MS = Number(process.env.HISTORY_RETENTION_MS ?? 7 * 24 * 60 * 60 * 1000);
@@ -287,6 +288,17 @@ async function main(): Promise<void> {
   writeFileSync(join(outDir, 'status.json'), JSON.stringify(snapshot, null, 2));
   writeFileSync(join(outDir, 'summary.json'), JSON.stringify(summary, null, 2));
   writeFileSync(join(outDir, 'history.json'), JSON.stringify(history));
+
+  // Disponibilidade por dia, para o relatório mensal: o history.json só guarda
+  // 7 dias, este arquivo guarda um par de contadores por serviço e por dia.
+  const uptimeDailyPath = join(outDir, 'uptime-daily.json');
+  const uptimeDaily = updateUptimeDaily(
+    loadUptimeDaily(uptimeDailyPath),
+    previousHistory,
+    services,
+    generatedAt
+  );
+  writeFileSync(uptimeDailyPath, JSON.stringify(uptimeDaily));
 
   console.log(
     `Coletado: ${services.length} serviços (${summary.operational} operacionais) → ${outDir}`

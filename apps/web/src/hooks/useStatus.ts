@@ -71,3 +71,13 @@ export function useDetails() {
     staleTime: POLL_INTERVAL_MS,
   });
 }
+
+/** Disponibilidade por dia, para o relatório mensal. Muda a cada coleta, mas devagar. */
+export function useUptimeDaily() {
+  return useQuery({
+    queryKey: ['uptime-daily'],
+    queryFn: () => dataSource.getUptimeDaily(),
+    refetchInterval: POLL_INTERVAL_MS * 15,
+    staleTime: POLL_INTERVAL_MS * 5,
+  });
+}
