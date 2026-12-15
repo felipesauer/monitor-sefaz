@@ -1,5 +1,12 @@
 # @monitor-sefaz/contracts
 
+## 0.11.0
+
+### Minor Changes
+
+- 8a8b7d4: `brazilLatencySchema`: latência até o 1º byte medida a partir de São Paulo, por serviço (`brazil-latency.json`).
+- bf4fc49: Chaves VAPID guardadas no KV: `PUSH_VAPID_KEY` e `vapidKeysSchema`.
+
 ## 0.10.0
 
 ### Minor Changes
