@@ -87,7 +87,12 @@ for (const [key, reports] of [...groups.entries()].sort()) {
         .map((item) => item.node?.selector ?? '')
         .filter(Boolean)
         .join(' | ');
-      console.log(`::notice::${key}: ${ref.id} (${items.length}) ${where}`.trimEnd());
+      // O motivo do primeiro elemento, que costuma valer para os demais.
+      const why = (items[0]?.node?.explanation ?? '')
+        .replace(/\s+/g, ' ')
+        .replace('Fix any of the following: ', '')
+        .slice(0, 240);
+      console.log(`::notice::${key}: ${ref.id} (${items.length}) ${where} ${why}`.trimEnd());
     }
   }
 }
