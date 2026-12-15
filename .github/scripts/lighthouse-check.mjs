@@ -202,3 +202,31 @@ for (const [key, reports] of [...groups.entries()].sort()) {
 
 if (failed) process.exit(1);
 console.log('Lighthouse dentro dos mínimos.');
+
+// Os saltos lidos do trace (gravado com --save-assets na 1ª rodada de cada
+// página): quando cada um aconteceu, a nota e onde o elemento estava antes e
+// depois, em pixels da tela. O relatório só guarda a posição final, que não diz
+// se o elemento estava visível na hora do salto.
+for (const file of readdirSync(dir).filter((f) => /-1-0\.trace\.json$/.test(f))) {
+  const key = file.replace(/-1-0\.trace\.json$/, '');
+  let events;
+  try {
+    const trace = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+    events = (trace.traceEvents ?? trace).filter((e) => e.name === 'LayoutShift');
+  } catch {
+    continue;
+  }
+  const nav = events.length ? Math.min(...events.map((e) => e.ts)) : 0;
+  const rect = (r) => (Array.isArray(r) ? `[x=${r[0]} y=${r[1]} w=${r[2]} h=${r[3]}]` : '?');
+  for (const e of events.slice(0, 8)) {
+    const data = e.args?.data ?? {};
+    if (!data.score) continue;
+    const nodes = (data.impacted_nodes ?? [])
+      .slice(0, 3)
+      .map((n) => `${rect(n.old_rect)}→${rect(n.new_rect)}`)
+      .join(' ');
+    console.log(
+      `  ${key}: trace salto +${Math.round((e.ts - nav) / 1000)} ms nota ${data.score.toFixed(3)}${data.had_recent_input ? ' (após toque)' : ''} ${nodes}`
+    );
+  }
+}
