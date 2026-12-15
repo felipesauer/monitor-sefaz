@@ -11,22 +11,38 @@ export interface LatencySample {
 }
 
 export interface LatencyWindowFile {
+  /**
+   * Como as amostras foram medidas. Quando o método muda, as amostras antigas
+   * deixam de ser comparáveis e a janela recomeça.
+   */
+  method: string;
   updatedAt: string;
   hosts: Record<string, LatencySample[]>;
 }
+
+/**
+ * v2: a medição roda depois da coleta das fontes, não junto. Na v1 o trabalho
+ * da coleta atrasava o relógio da sonda e inflava os números.
+ */
+export const LATENCY_METHOD = 'tls-handshake-v2';
 
 /** Uma hora: com coleta a cada 5 min, cerca de 12 medições por host. */
 export const LATENCY_WINDOW_MS = 60 * 60 * 1000;
 
 export function emptyLatencyWindow(): LatencyWindowFile {
-  return { updatedAt: new Date(0).toISOString(), hosts: {} };
+  return { method: LATENCY_METHOD, updatedAt: new Date(0).toISOString(), hosts: {} };
 }
 
 /** Lê o arquivo sem confiar nele: entradas fora do formato são descartadas. */
 export function parseLatencyWindow(raw: unknown): LatencyWindowFile {
   if (!raw || typeof raw !== 'object') return emptyLatencyWindow();
-  const { updatedAt, hosts } = raw as Partial<LatencyWindowFile>;
-  if (typeof updatedAt !== 'string' || !hosts || typeof hosts !== 'object') {
+  const { method, updatedAt, hosts } = raw as Partial<LatencyWindowFile>;
+  if (
+    method !== LATENCY_METHOD ||
+    typeof updatedAt !== 'string' ||
+    !hosts ||
+    typeof hosts !== 'object'
+  ) {
     return emptyLatencyWindow();
   }
   const clean: Record<string, LatencySample[]> = {};
@@ -42,7 +58,7 @@ export function parseLatencyWindow(raw: unknown): LatencyWindowFile {
     );
     if (ok.length) clean[key] = ok;
   }
-  return { updatedAt, hosts: clean };
+  return { method, updatedAt, hosts: clean };
 }
 
 /** Acrescenta as medições desta coleta e descarta o que saiu da janela. */
@@ -61,7 +77,7 @@ export function recordLatencies(
     const next = ms === undefined ? prev : [...prev, { t: now, ms }];
     if (next.length) hosts[key] = next;
   }
-  return { updatedAt: now, hosts };
+  return { method: LATENCY_METHOD, updatedAt: now, hosts };
 }
 
 function median(values: number[]): number {

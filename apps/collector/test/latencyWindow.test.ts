@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   emptyLatencyWindow,
+  LATENCY_METHOD,
   medianLatencies,
   parseLatencyWindow,
   recordLatencies,
@@ -54,6 +55,7 @@ describe('parseLatencyWindow', () => {
     expect(parseLatencyWindow(null)).toEqual(emptyLatencyWindow());
     expect(parseLatencyWindow({ foo: 1 })).toEqual(emptyLatencyWindow());
     const parsed = parseLatencyWindow({
+      method: LATENCY_METHOD,
       updatedAt: at(0),
       hosts: {
         'a:443': [
@@ -65,5 +67,11 @@ describe('parseLatencyWindow', () => {
       },
     });
     expect(parsed.hosts).toEqual({ 'a:443': [{ t: at(0), ms: 10 }] });
+  });
+
+  it('recomeça a janela quando as amostras são de outro método', () => {
+    const old = { updatedAt: at(0), hosts: { 'a:443': [{ t: at(0), ms: 9000 }] } };
+    expect(parseLatencyWindow(old)).toEqual(emptyLatencyWindow());
+    expect(parseLatencyWindow({ ...old, method: 'outro' })).toEqual(emptyLatencyWindow());
   });
 });
