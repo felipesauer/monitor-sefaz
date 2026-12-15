@@ -1,5 +1,12 @@
 # @monitor-sefaz/contracts
 
+## 0.14.0
+
+### Minor Changes
+
+- 7452827: Novo `compactFromSeries`: converte séries de pontos (o `history.json`) para o formato compacto do histórico, com a média exata da latência por hora.
+- f93702c: `brazil-latency.json` ganha `estimated`: os serviços cujo servidor só aceitou a conexão vinda de São Paulo, com o número estimado pelo tempo da conexão.
+
 ## 0.13.0
 
 ### Minor Changes
