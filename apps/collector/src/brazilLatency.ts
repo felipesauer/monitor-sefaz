@@ -30,19 +30,27 @@ export interface BrazilProbeReport {
   readonly hosts: Record<string, HostMeasure>;
 }
 
+export type BrazilProbeResult =
+  { readonly report: BrazilProbeReport } | { readonly report: null; readonly reason: string };
+
 export async function fetchBrazilProbe(
   probeUrl: string,
-  timeoutMs = 30_000,
+  timeoutMs = 45_000,
   fetchImpl: typeof fetch = fetch
-): Promise<BrazilProbeReport | null> {
+): Promise<BrazilProbeResult> {
+  const url = `${probeUrl.replace(/\/$/, '')}/probe/latency`;
   try {
-    const res = await fetchImpl(`${probeUrl.replace(/\/$/, '')}/probe/latency`, {
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as BrazilProbeReport;
-  } catch {
-    return null;
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) {
+      const body = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
+      return { report: null, reason: `${url} respondeu HTTP ${res.status} ${body}`.trim() };
+    }
+    return { report: (await res.json()) as BrazilProbeReport };
+  } catch (err) {
+    return {
+      report: null,
+      reason: `${url}: ${err instanceof Error ? err.message : String(err)}`,
+    };
   }
 }
 

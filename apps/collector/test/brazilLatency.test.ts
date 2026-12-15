@@ -33,6 +33,10 @@ describe('brazilLatency', () => {
 
   it('devolve null quando o Worker falha', async () => {
     const failing = (async () => new Response('x', { status: 404 })) as typeof fetch;
-    expect(await fetchBrazilProbe('https://w.example/', 1000, failing)).toBeNull();
+    const result = await fetchBrazilProbe('https://w.example/', 1000, failing);
+    expect(result.report).toBeNull();
+    expect(result).toMatchObject({
+      reason: 'https://w.example/probe/latency respondeu HTTP 404 x',
+    });
   });
 });

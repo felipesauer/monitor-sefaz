@@ -331,9 +331,12 @@ async function main(): Promise<void> {
   // Experimento: a mesma medida a partir do Brasil, pelo Worker. Só vai para o log.
   const probeUrl = probeUrlFrom(process.env.WORKER_URL, process.env.PROBE_URL);
   if (probeUrl) {
-    const report = await fetchBrazilProbe(probeUrl);
-    if (report) for (const line of describeComparison(report, measuredNow)) console.log(line);
-    else console.log('Latência no Brasil: o Worker não respondeu.');
+    const result = await fetchBrazilProbe(probeUrl);
+    if (result.report) {
+      for (const line of describeComparison(result.report, measuredNow)) console.log(line);
+    } else {
+      console.log(`Latência no Brasil: sem resposta (${result.reason}).`);
+    }
   }
 
   const snapshot: StatusSnapshotDTO = { environment: 'production', generatedAt, services };
