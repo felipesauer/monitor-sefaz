@@ -14,6 +14,7 @@ import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { UpdateInfo } from '../components/UpdateInfo.js';
 import { StatusLegend } from '../components/StatusLegend.js';
+import { PushToggle } from '../components/PushToggle.js';
 import { UfSections } from '../components/UfSections.js';
 import { LoadingBanner } from '../components/GlobalBanner.js';
 import { ServiceDetailPanel } from '../components/ServiceDetailPanel.js';
@@ -227,6 +228,8 @@ export function UfPage({ uf }: { uf: UF }) {
         {(status.data || status.isLoading) && (
           <UpdateInfo generatedAt={status.data?.generatedAt} refreshIntervalMs={POLL_INTERVAL_MS} />
         )}
+
+        <PushToggle uf={uf} />
 
         <StatusLegend />
 

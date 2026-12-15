@@ -88,6 +88,8 @@ jobs:
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
           VITE_API_BASE_URL: ${{ vars.WORKER_URL }}
+          # Chave pública VAPID dos avisos no navegador; ausente, o botão some.
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
           GOOGLE_SITE_VERIFICATION: ${{ secrets.GOOGLE_SITE_VERIFICATION || vars.GOOGLE_SITE_VERIFICATION }}
           BING_SITE_VERIFICATION: ${{ secrets.BING_SITE_VERIFICATION || vars.BING_SITE_VERIFICATION }}
         run: pnpm --filter "@monitor-sefaz/web..." build

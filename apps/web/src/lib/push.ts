@@ -1,0 +1,125 @@
+/**
+ * Avisos no navegador (Web Push), por UF. O navegador assina no serviço de push
+ * dele e manda a assinatura ao Worker (`POST /push/subscribe`), com a lista de
+ * UFs; a coleta do Actions entrega os avisos. A lista de UFs também fica aqui no
+ * `localStorage`, para a página saber o que já está ligado.
+ */
+
+const STORAGE_KEY = 'monitor-sefaz:push-ufs';
+
+/** O que o site precisa para oferecer avisos. Vazio → o botão não aparece. */
+export interface PushConfig {
+  readonly apiBase: string;
+  readonly publicKey: string;
+  /** Base do site ("/monitor-sefaz/"), onde fica o sw.js. */
+  readonly base: string;
+}
+
+export function pushConfig(): PushConfig | null {
+  const apiBase = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/$/, '');
+  const publicKey = (import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined)?.trim();
+  if (!apiBase || !publicKey) return null;
+  return { apiBase, publicKey, base: import.meta.env.BASE_URL ?? '/' };
+}
+
+/** O navegador aceita Web Push? (No iPhone, só com o site na Tela de Início.) */
+export function pushSupported(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window &&
+    'Notification' in window
+  );
+}
+
+/** A chave VAPID (base64url) no formato que o `pushManager.subscribe` pede. */
+export function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
+  const padded = (value + '='.repeat((4 - (value.length % 4)) % 4))
+    .replace(/-/g, '+')
+    .replace(/_/g, '/');
+  const raw = atob(padded);
+  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
+export function storedUfs(): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]') as unknown;
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function storeUfs(ufs: readonly string[]): void {
+  if (ufs.length === 0) localStorage.removeItem(STORAGE_KEY);
+  else localStorage.setItem(STORAGE_KEY, JSON.stringify(ufs));
+}
+
+/** A lista nova de UFs quando uma é ligada ou desligada, sempre ordenada. */
+export function toggleUf(current: readonly string[], uf: string, on: boolean): string[] {
+  const set = new Set(current);
+  if (on) set.add(uf);
+  else set.delete(uf);
+  return [...set].sort();
+}
+
+async function registration(config: PushConfig): Promise<ServiceWorkerRegistration> {
+  await navigator.serviceWorker.register(`${config.base}sw.js`, { scope: config.base });
+  return navigator.serviceWorker.ready;
+}
+
+async function post(config: PushConfig, path: string, body: unknown): Promise<void> {
+  const res = await fetch(`${config.apiBase}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+/** A assinatura que já existe neste navegador, se houver. */
+export async function currentSubscription(config: PushConfig): Promise<PushSubscription | null> {
+  const reg = await navigator.serviceWorker.getRegistration(config.base);
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+
+/**
+ * Liga os avisos de uma UF: pede permissão, assina e grava no Worker a lista
+ * inteira de UFs. Devolve a lista nova.
+ */
+export async function enablePush(config: PushConfig, uf: string): Promise<string[]> {
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') throw new Error('permissão negada');
+  const reg = await registration(config);
+  const subscription =
+    (await reg.pushManager.getSubscription()) ??
+    (await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: base64UrlToBytes(config.publicKey),
+    }));
+  const ufs = toggleUf(storedUfs(), uf, true);
+  await post(config, '/push/subscribe', { subscription: subscription.toJSON(), ufs });
+  storeUfs(ufs);
+  return ufs;
+}
+
+/**
+ * Desliga os avisos de uma UF. Sem nenhuma UF ligada, apaga a assinatura no
+ * Worker e no navegador.
+ */
+export async function disablePush(config: PushConfig, uf: string): Promise<string[]> {
+  const ufs = toggleUf(storedUfs(), uf, false);
+  const subscription = await currentSubscription(config);
+  if (subscription) {
+    if (ufs.length > 0) {
+      await post(config, '/push/subscribe', { subscription: subscription.toJSON(), ufs });
+    } else {
+      await post(config, '/push/unsubscribe', { endpoint: subscription.endpoint });
+      await subscription.unsubscribe();
+    }
+  }
+  storeUfs(ufs);
+  return ufs;
+}

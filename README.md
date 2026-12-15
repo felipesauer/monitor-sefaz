@@ -27,7 +27,8 @@ Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felip
 - **Consenso multi-fonte** — cruza três fontes com precedência para as oficiais, em
   vez de depender de uma só; se uma cai, as outras sustentam.
 - **Notificações multicanal** — Discord, Slack, Telegram ou webhook quando um serviço
-  cai/volta, entra em contingência, ou sai uma Nota Técnica.
+  cai/volta, entra em contingência, ou sai uma Nota Técnica; e avisos no próprio
+  navegador, por UF.
 - **Detecção de drift** — sinaliza quando uma fonte oficial fica inconsistente (o
   portal mudou o HTML), em vez de mascarar silenciosamente.
 - **Zero-infra por padrão** — roda como site 100% estático no GitHub Pages; sem
@@ -238,6 +239,31 @@ público no Telegram alimentado pela coleta:
 O mesmo vale para um canal no Discord: crie um webhook no canal (Configurações do canal →
 Integrações → Webhooks) e grave a URL em `NOTIFY_DISCORD_WEBHOOK_URL`, no repositório e no
 Worker.
+
+### Avisos no navegador
+
+Cada página de UF tem o botão **Ativar avisos**: o navegador passa a mostrar uma
+notificação quando a SEFAZ daquele estado cai, fica instável, volta ou entra e sai
+de contingência, mesmo com o site fechado. Dá para ligar quantas UFs quiser, e o
+mesmo botão desliga. No iPhone, só funciona com o site adicionado à Tela de Início.
+
+Por dentro é Web Push. O navegador manda a assinatura ao Worker
+(`POST /push/subscribe`, com as UFs), que a guarda no KV, uma chave por
+assinatura e com limite por IP. Quem entrega é a coleta do Actions, no passo
+"Avisos no navegador", e só lê as assinaturas quando houve mudança: cifrar e
+assinar cada aviso não cabe nos 10 ms de CPU do Worker Free. Assinatura que o
+serviço de push dá como vencida é apagada. Leitura com falha (`ERROR`) não vira
+aviso.
+
+Para ligar num deploy, gere um par de chaves VAPID e grave no repositório:
+
+    npx web-push generate-vapid-keys
+    gh variable set VAPID_PUBLIC_KEY   # a "Public Key"
+    gh secret set VAPID_PRIVATE_KEY    # a "Private Key"
+
+O build do site lê `VAPID_PUBLIC_KEY` (vira `VITE_VAPID_PUBLIC_KEY`) e precisa
+também de `WORKER_URL`; sem as duas, o botão não aparece. A entrega usa o mesmo
+`CLOUDFLARE_KV_TOKEN` da gravação da rodada.
 
 ## Feed RSS e selos
 

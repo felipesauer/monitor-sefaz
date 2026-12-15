@@ -12,16 +12,19 @@
     "endpoint-check": "tsx src/endpoint-check.ts",
     "sample-availability": "tsx src/sample-availability.ts",
     "kv-history": "tsx src/kv-history.ts",
-    "news": "tsx src/collect-news.ts"
+    "news": "tsx src/collect-news.ts",
+    "push": "tsx src/push.ts"
   },
   "dependencies": {
     "@monitor-sefaz/catalog": "workspace:*",
     "@monitor-sefaz/contracts": "workspace:*",
     "@monitor-sefaz/core": "workspace:*",
-    "@monitor-sefaz/notifier": "workspace:*"
+    "@monitor-sefaz/notifier": "workspace:*",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/web-push": "^3.6.4",
     "tsx": "^4.23.15"
   }
 }
