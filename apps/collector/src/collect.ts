@@ -27,6 +27,10 @@ import {
   type SummaryDTO,
   type TechnicalNoteDTO,
   type TechnicalNotesFileDTO,
+  compactFromSeries,
+  COMPACT_HISTORY_STEP_MS,
+  PERIOD_MS,
+  pruneCompactHistory,
 } from '@monitor-sefaz/contracts';
 import type { SourceHealth } from '@monitor-sefaz/core';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
@@ -446,6 +450,19 @@ async function main(): Promise<void> {
   writeFileSync(join(outDir, 'status.json'), JSON.stringify(snapshot, null, 2));
   writeFileSync(join(outDir, 'summary.json'), JSON.stringify(summary, null, 2));
   writeFileSync(join(outDir, 'history.json'), JSON.stringify(history));
+  // O site baixa esta versão compacta para os minigráficos e a disponibilidade:
+  // o estado só muda de linha quando muda e a latência vem por hora, nas 72h
+  // que a tela usa. O history.json inteiro (7 dias, ponto a ponto) segue para o
+  // feed e o painel de detalhe.
+  writeFileSync(
+    join(outDir, 'history-compact.json'),
+    JSON.stringify(
+      pruneCompactHistory(
+        compactFromSeries(history.series, generatedAt, COMPACT_HISTORY_STEP_MS),
+        PERIOD_MS['72h']
+      )
+    )
+  );
 
   // Disponibilidade por dia, para o relatório mensal: o history.json só guarda
   // 7 dias, este arquivo guarda um par de contadores por serviço e por dia.

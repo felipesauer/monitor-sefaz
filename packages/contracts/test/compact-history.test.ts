@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   appendObservations,
+  compactFromSeries,
   compactHistorySchema,
   emptyCompactHistory,
   expandAllSeries,
@@ -180,5 +181,56 @@ describe('expandAllSeries', () => {
     );
     const all = expandAllSeries(h);
     expect(Object.keys(all).sort()).toEqual(['CTe:RS', 'NFe:SP']);
+  });
+});
+
+describe('compactFromSeries', () => {
+  const at = (min: number) => new Date(T0 + min * 60_000).toISOString();
+  const point = (min: number, state: string, latencyMs: number, cStat: number | null = 107) => ({
+    timestamp: at(min),
+    state: state as HistoryObservation['state'],
+    cStat,
+    latencyMs,
+  });
+
+  it('abre segmento só quando o estado muda e faz a média exata por hora', () => {
+    const file = compactFromSeries(
+      {
+        'NFe:SP': [
+          point(70, 'DOWN', 900, 109),
+          point(0, 'OPERATIONAL', 100),
+          point(5, 'OPERATIONAL', 200),
+          point(10, 'OPERATIONAL', 600),
+        ],
+      },
+      at(70),
+      STEP
+    );
+    expect(compactHistorySchema.parse(file)).toEqual(file);
+    expect(file.from).toBe(at(0));
+    expect(file.segments['NFe:SP']).toEqual([
+      [T0, 'OPERATIONAL', 107],
+      [T0 + 70 * 60_000, 'DOWN', 109],
+    ]);
+    expect(file.latency['NFe:SP']).toEqual([
+      [T0, 300],
+      [T0 + LATENCY_BUCKET_MS, 900],
+    ]);
+  });
+
+  it('volta aos mesmos estados ao expandir', () => {
+    const file = compactFromSeries(
+      { 'NFe:SP': [point(0, 'OPERATIONAL', 100), point(60, 'DOWN', 0, null)] },
+      at(60),
+      STEP
+    );
+    const points = expandCompactHistory(file, 'NFe:SP', { stepMs: 30 * 60_000 });
+    expect(points.map((p) => p.state)).toEqual(['OPERATIONAL', 'OPERATIONAL', 'DOWN']);
+  });
+
+  it('ignora séries vazias e começa no instante da coleta quando não há pontos', () => {
+    const file = compactFromSeries({ 'NFe:SP': [] }, at(0), STEP);
+    expect(file.segments).toEqual({});
+    expect(file.from).toBe(at(0));
   });
 });
