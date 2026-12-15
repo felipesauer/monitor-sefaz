@@ -1,3 +1,9 @@
+<p align="center">
+  <a href="https://felipesauer.github.io/monitor-sefaz/">
+    <img src="docs/social-preview.png" width="820" alt="Monitor SEFAZ: status ao vivo dos webservices da SEFAZ para NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e nas 27 UFs">
+  </a>
+</p>
+
 # Monitor SEFAZ
 
 [![Star no GitHub](https://img.shields.io/badge/%E2%AD%90_Star_no_GitHub-felipesauer%2Fmonitor--sefaz-f5c518?style=for-the-badge&logo=github)](https://github.com/felipesauer/monitor-sefaz)
@@ -8,9 +14,9 @@
 [![CI](https://img.shields.io/badge/CI-lint%20%C2%B7%20typecheck%20%C2%B7%20test-2ea44f)](.github/workflows/ci.yml)
 
 Status page da disponibilidade dos webservices da SEFAZ para os documentos
-fiscais eletrônicos brasileiros — **NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e, nas 27 UFs**.
-Cruza fontes públicas por consenso, mostra o histórico de uptime num dashboard e
-avisa quando algo cai. Open-source, independente, sem afiliação com a SEFAZ ou a
+fiscais eletrônicos brasileiros: **NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e, nas 27 UFs**.
+Cruza fontes públicas por consenso, mostra o histórico de disponibilidade num painel e
+avisa quando algo cai. Open source, independente, sem vínculo com a SEFAZ ou a
 Receita Federal.
 
 **→ [Acesse o monitor online](https://felipesauer.github.io/monitor-sefaz/)**
@@ -18,7 +24,20 @@ Receita Federal.
 Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felipesauer/monitor-sefaz):
 é o que faz o projeto aparecer para mais gente.
 
-![Dashboard do Monitor SEFAZ](docs/dashboard.png)
+![Painel do Monitor SEFAZ](docs/dashboard.png)
+
+## Páginas do site
+
+| Página                                                                          | Para que serve                                                                                      |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [Painel](https://felipesauer.github.io/monitor-sefaz/)                          | O Brasil agora: mapa por estado, cada documento nas últimas horas e ocorrências recentes.           |
+| [Página do estado](https://felipesauer.github.io/monitor-sefaz/sefaz-mt/)       | Status da SEFAZ de uma UF, quem autoriza cada documento e o que fazer quando ela cai.               |
+| [Contingência](https://felipesauer.github.io/monitor-sefaz/contingencia/)       | Quem está em contingência, para qual SVC vai a NF-e de cada estado e como emitir em cada documento. |
+| [Ocorrências](https://felipesauer.github.io/monitor-sefaz/ocorrencias/)         | Cada queda ou lentidão dos últimos 90 dias, com início, fim e duração.                              |
+| [Disponibilidade](https://felipesauer.github.io/monitor-sefaz/disponibilidade/) | Ranking mensal das 27 UFs, no geral e por documento.                                                |
+| [Notícias](https://felipesauer.github.io/monitor-sefaz/noticias/)               | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e comunicados da Receita.                         |
+
+Mais detalhes de cada página em [O site](#o-site).
 
 ## Destaques
 
@@ -314,7 +333,7 @@ Cada coleta publica, junto com o site:
 
       npx @monitor-sefaz/cli status MT
 
-## Dashboard
+## O site
 
 - **Aba Contingência** (`/contingencia/`): quem está em contingência agora e desde quando,
   o estado de cada documento em cada UF, para qual SVC vai a NF-e de cada estado (com o estado
