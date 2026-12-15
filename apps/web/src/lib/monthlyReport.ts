@@ -83,3 +83,10 @@ const PERCENT_2 = new Intl.NumberFormat('pt-BR', {
 export function formatUptime(percent: number): string {
   return `${PERCENT_2.format(Math.floor(percent * 100) / 100)}%`;
 }
+
+/** Cor do número: verde a partir de 99,5%, amarelo a partir de 98%, vermelho abaixo. */
+export function uptimeColor(percent: number): string {
+  if (percent >= 99.5) return 'var(--ok)';
+  if (percent >= 98) return 'var(--slow)';
+  return 'var(--down)';
+}

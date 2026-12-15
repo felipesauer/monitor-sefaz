@@ -5,6 +5,7 @@ import {
   contingencyMeta,
   homeMeta,
   newsMeta,
+  rankingMeta,
   renderHead,
   resolveSiteUrl,
   ufMeta,
@@ -60,10 +61,15 @@ describe('metadados das abas', () => {
   const lastmod = '2026-12-12T10:00:00-03:00';
 
   it('dá URL, título e descrição próprios a cada aba, no tamanho que o Google exibe', () => {
-    const tabs = [contingencyMeta(siteUrl, lastmod), newsMeta(siteUrl, lastmod)];
+    const tabs = [
+      contingencyMeta(siteUrl, lastmod),
+      newsMeta(siteUrl, lastmod),
+      rankingMeta(siteUrl, lastmod),
+    ];
     expect(tabs.map((m) => m.url)).toEqual([
       'https://exemplo.com.br/contingencia/',
       'https://exemplo.com.br/noticias/',
+      'https://exemplo.com.br/disponibilidade/',
     ]);
     for (const meta of tabs) {
       expect(meta.title.length, meta.title).toBeLessThanOrEqual(60);
