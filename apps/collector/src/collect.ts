@@ -47,7 +47,8 @@ import {
   probeUrlFrom,
 } from './brazilLatency.js';
 import { hostKey, probeHosts } from './latencyProbe.js';
-import { applyServerLatency } from './serverLatency.js';
+import { applyBrazilLatency, applyServerLatency } from './serverLatency.js';
+import { brazilHourMedian, parseBrazilWindow, recordBrazilProbe } from './brazilWindow.js';
 import {
   medianLatencies,
   parseLatencyWindow,
@@ -139,6 +140,16 @@ function loadLatencyWindow(path: string): LatencyWindowFile {
     return parseLatencyWindow(JSON.parse(readFileSync(path, 'utf8')));
   } catch {
     return parseLatencyWindow(null);
+  }
+}
+
+/** O JSON do arquivo, ou `null` se ele faltar ou não der para ler. */
+function readJsonOrNull(path: string): unknown {
+  if (!existsSync(path)) return null;
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return null;
   }
 }
 
@@ -318,7 +329,7 @@ async function main(): Promise<void> {
   const latencyPath = join(outDir, 'latency-window.json');
   const latencyWindow = recordLatencies(loadLatencyWindow(latencyPath), measuredNow, generatedAt);
   writeFileSync(latencyPath, JSON.stringify(latencyWindow));
-  const services = applyServerLatency(
+  const serverServices = applyServerLatency(
     sourceServices,
     (s) => {
       const entry = catalog.resolve(s.document, s.uf as UF, Environment.Production);
@@ -342,16 +353,36 @@ async function main(): Promise<void> {
   // sem medida nova, vira aviso (BRAZIL_PROBE_STALE) lá embaixo, com os outros.
   const probeUrl = probeUrlFrom(process.env.WORKER_URL, process.env.PROBE_URL);
   let brazilFailure: { lastMeasuredAt: string | null; reason: string } | null = null;
+  const brazilWindowPath = join(outDir, 'brazil-latency-window.json');
+  let brazilWindow = parseBrazilWindow(readJsonOrNull(brazilWindowPath));
+  let answeredFromBrazil = new Set<string>();
   if (probeUrl) {
     const result = await fetchBrazilProbe(probeUrl);
     if (result.report) {
       for (const line of describeComparison(result.report, measuredNow)) console.log(line);
-      const byId = new Map(sourceServices.map((s) => [s.id, s]));
-      const file = brazilLatencyFile(result.report, [...byId.keys()], (id) => {
-        const s = byId.get(id)!;
-        const entry = catalog.resolve(s.document, s.uf as UF, Environment.Production);
-        return entry ? hostKey(entry.url) : null;
-      });
+      brazilWindow = recordBrazilProbe(brazilWindow, result.report);
+      writeFileSync(brazilWindowPath, JSON.stringify(brazilWindow));
+      answeredFromBrazil = new Set(
+        Object.entries(result.report.hosts)
+          .filter(([, m]) => m.outcome === 'ok' && m.firstByteMs !== null)
+          .map(([host]) => host)
+      );
+      // Todos os serviços do catálogo, inclusive os sem leitura de status (o
+      // site diz se o servidor deles responde), com a medida da coleta ao lado.
+      const hostById = new Map<string, string>(
+        catalog
+          .listAll(Environment.Production)
+          .map((e) => [`${e.document}:${e.uf}`, hostKey(e.url)] as const)
+      );
+      const collectorMs = Object.fromEntries(
+        serverServices.map((s) => [s.id, s.latencyKind === 'server' ? s.latencyMs : null])
+      );
+      const file = brazilLatencyFile(
+        result.report,
+        [...hostById.keys()],
+        (id) => hostById.get(id) ?? null,
+        collectorMs
+      );
       writeFileSync(join(outDir, 'brazil-latency.json'), JSON.stringify(file));
     } else {
       console.log(`Latência no Brasil: sem resposta (${result.reason}).`);
@@ -368,6 +399,22 @@ async function main(): Promise<void> {
         );
       }
     }
+  }
+
+  // Nos cards, a medida de São Paulo, mais perto de quem emite; a da coleta
+  // (nos EUA) fica para os servidores que não respondem ao Worker.
+  const services = applyBrazilLatency(
+    serverServices,
+    (s) => {
+      const entry = catalog.resolve(s.document, s.uf as UF, Environment.Production);
+      return entry ? hostKey(entry.url) : null;
+    },
+    answeredFromBrazil,
+    (host) => brazilHourMedian(brazilWindow, host, generatedAt)
+  );
+  const fromBrazil = services.filter((s) => s.latencyFrom === 'sao-paulo').length;
+  if (answeredFromBrazil.size) {
+    console.log(`Cards com a medida de São Paulo: ${fromBrazil} de ${services.length} serviços.`);
   }
 
   const snapshot: StatusSnapshotDTO = { environment: 'production', generatedAt, services };

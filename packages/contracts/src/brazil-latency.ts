@@ -10,7 +10,9 @@ import { z } from 'zod';
  * este arquivo ao lado do status.
  *
  * Servidor que não responde ao Worker (fora do ar ou recusando a Cloudflare)
- * fica com `null`.
+ * fica com `null`. Entram também os serviços sem leitura de status (BP-e e
+ * NF3e dos autorizadores próprios): o servidor está no catálogo, só a fonte
+ * pública de status é que não os traz.
  */
 export const brazilLatencySchema = z.object({
   v: z.literal(1),
@@ -20,5 +22,12 @@ export const brazilLatencySchema = z.object({
   colo: z.string().nullable(),
   /** Por serviço (`documento:UF`): ms até o 1º byte, ou `null` sem resposta. */
   services: z.record(z.string(), z.number().int().nonnegative().nullable()),
+  /**
+   * A medida da própria coleta (GitHub Actions, nos EUA) para os mesmos
+   * serviços: o handshake TLS, mediana da última hora; `null` quando a coleta
+   * não mediu. Serve à comparação da página da UF, já que os cards passam a
+   * mostrar a medida de São Paulo.
+   */
+  collector: z.record(z.string(), z.number().int().nonnegative().nullable()).optional(),
 });
 export type BrazilLatencyDTO = z.infer<typeof brazilLatencySchema>;

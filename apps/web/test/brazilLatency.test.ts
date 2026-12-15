@@ -31,6 +31,37 @@ describe('brazilLatencyRows', () => {
     ]);
   });
 
+  it('usa a medida da coleta do arquivo e acrescenta os documentos sem leitura da UF', () => {
+    const withCollector = {
+      ...file,
+      services: { ...file.services, 'BPe:SP': 26, 'BPe:MG': 45 },
+      collector: { 'NFe:SP': 150, 'CTe:SP': null, 'BPe:SP': null, 'BPe:MG': null },
+    };
+    const sp = { ...service('NFe:SP', 53), latencyFrom: 'sao-paulo' } as ServiceStatusDTO;
+    expect(brazilLatencyRows(withCollector, [sp], at, 'SP')).toEqual([
+      { serviceId: 'NFe:SP', document: 'NFe', fromBrazilMs: 53, fromCollectorMs: 150 },
+      {
+        serviceId: 'CTe:SP',
+        document: 'CTe',
+        fromBrazilMs: null,
+        fromCollectorMs: null,
+        noStatus: true,
+      },
+      {
+        serviceId: 'BPe:SP',
+        document: 'BPe',
+        fromBrazilMs: 26,
+        fromCollectorMs: null,
+        noStatus: true,
+      },
+    ]);
+  });
+
+  it('sem a medida da coleta no arquivo, não repete a de São Paulo do card', () => {
+    const sp = { ...service('NFe:SP', 53), latencyFrom: 'sao-paulo' } as ServiceStatusDTO;
+    expect(brazilLatencyRows(file, [sp], at)[0]?.fromCollectorMs).toBeNull();
+  });
+
   it('não mostra nada sem arquivo ou com medida velha', () => {
     expect(brazilLatencyRows(null, [service('NFe:SP', 1)])).toEqual([]);
     expect(
@@ -46,5 +77,7 @@ describe('isBrazilLatencyStale e coversAny', () => {
     expect(isBrazilLatencyStale(null)).toBe(false);
     expect(coversAny(file, [service('NFe:SP', 1)])).toBe(true);
     expect(coversAny(file, [service('NFe:RJ', 1)])).toBe(false);
+    expect(coversAny(file, [], 'SP')).toBe(true);
+    expect(coversAny(file, [], 'RJ')).toBe(false);
   });
 });

@@ -33,7 +33,7 @@ export function BrazilLatencyCard({
   file: BrazilLatencyDTO | null | undefined;
   now?: number;
 }) {
-  if (!file || !coversAny(file, services)) return null;
+  if (!file || !coversAny(file, services, uf)) return null;
   if (isBrazilLatencyStale(file, now)) {
     const at = Date.parse(file.measuredAt);
     return (
@@ -51,7 +51,7 @@ export function BrazilLatencyCard({
       </section>
     );
   }
-  const rows = brazilLatencyRows(file, services, now);
+  const rows = brazilLatencyRows(file, services, now, uf);
   if (rows.length === 0) return null;
   return (
     <section
@@ -60,8 +60,8 @@ export function BrazilLatencyCard({
     >
       <h2 className="text-base font-semibold">Latência medida do Brasil {ofUf(uf)}</h2>
       <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--text-dim)' }}>
-        Tempo até a primeira resposta do servidor de autorização, medido a partir de São Paulo, ao
-        lado da medida da coleta, que roda fora do Brasil.
+        Tempo até a primeira resposta do servidor de autorização, medido a partir de São Paulo (é o
+        número dos cards), ao lado da medida da coleta, que roda fora do Brasil.
       </p>
       <table className="mt-3 w-full text-left text-sm">
         <thead>
@@ -82,6 +82,11 @@ export function BrazilLatencyCard({
             <tr key={row.serviceId} className="border-t">
               <th scope="row" className="py-2 pr-4 font-semibold">
                 {DOC_LABEL[row.document] ?? row.document}
+                {row.noStatus && (
+                  <span className="ml-1 text-xs font-normal" style={{ color: 'var(--text-dim)' }}>
+                    (sem leitura de status)
+                  </span>
+                )}
               </th>
               <td className="py-2 pr-4 text-right">
                 <Ms ms={row.fromBrazilMs} empty="sem resposta" />
@@ -97,7 +102,8 @@ export function BrazilLatencyCard({
         Medido às {formatTime(Date.parse(file.measuredAt))} (horário de Brasília)
         {file.colo ? `, pelo datacenter ${file.colo} da Cloudflare` : ''}. "Sem resposta" quer dizer
         que o servidor não respondeu à conexão de teste a tempo, em geral por bloquear os endereços
-        da Cloudflare; não indica que a SEFAZ esteja fora do ar.
+        da Cloudflare; não indica que a SEFAZ esteja fora do ar. Nos documentos sem leitura de
+        status, a resposta mostra que o servidor está acessível, não que esteja autorizando notas.
       </p>
     </section>
   );

@@ -272,7 +272,7 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
                 {latency.unit && <span className="ml-1 text-xs font-normal">{latency.unit}</span>}
               </>
             }
-            hint={latencyText(service.latencyKind).hint}
+            hint={latencyText(service.latencyKind, service.latencyFrom).hint}
           />
           <Stat
             label="Aferido"
@@ -336,7 +336,7 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
           )}
           <div>
             <p className="mb-1 text-xs font-semibold" style={{ color: 'var(--text-dim)' }}>
-              {latencyText(service.latencyKind).chart}
+              {latencyText(service.latencyKind, service.latencyFrom).chart}
             </p>
             <LatencyChart points={points} />
           </div>

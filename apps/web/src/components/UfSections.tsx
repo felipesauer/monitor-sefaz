@@ -4,6 +4,7 @@ import type { DocumentType, UF } from '@monitor-sefaz/catalog';
 import {
   isUp,
   PERIOD_MS,
+  type BrazilLatencyDTO,
   type ServiceStateValue,
   type ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
@@ -20,6 +21,8 @@ import {
 import { computeUptime } from '../lib/uptime.js';
 import { ufAuthorizations } from '../lib/ufFacts.js';
 import { pageHref } from '../lib/pages.js';
+import { isBrazilLatencyStale } from '../lib/brazilLatency.js';
+import { formatTime } from '../lib/time.js';
 
 interface UfSectionsProps {
   /** Serviços já filtrados (documento e UFs). Vazio enquanto carrega. */
@@ -43,6 +46,18 @@ interface UfSectionsProps {
    * na home, com 27 seções; na página da UF, com uma só, só deslocaria o layout.
    */
   deferOffscreen?: boolean;
+  /**
+   * A medida de São Paulo (`brazil-latency.json`), na página da UF: os
+   * documentos sem leitura de status dizem se o servidor deles responde.
+   */
+  brazil?: BrazilLatencyDTO | null;
+}
+
+/** O servidor de um documento sem leitura respondeu ao Worker de São Paulo. */
+interface ServerReach {
+  ms: number;
+  /** Horário da medida (HH:MM, de Brasília). */
+  at: string;
 }
 
 /** Quantos estados do topo desenham normalmente quando `deferOffscreen` está ligado. */
@@ -180,15 +195,44 @@ function PlaceholderCompactCard({
   kind,
   document,
   authorizer,
+  reach,
 }: {
   kind: 'loading' | 'no-source';
   document: DocumentType;
   authorizer: string;
+  /** O servidor respondeu à conexão de teste feita de São Paulo (só nos sem leitura). */
+  reach?: ServerReach | null;
 }) {
   const loading = kind === 'loading';
+  const docLabel = DOC_LABEL[document] ?? document;
+  if (reach) {
+    const latency = formatLatency(reach.ms);
+    return (
+      <CompactCard
+        title={docLabel}
+        chip={authorizerLabel(authorizer)}
+        color="var(--border)"
+        textColor="var(--text-dim)"
+        status="Servidor responde"
+        detail="sem status"
+        latency={
+          <>
+            {latency.value}
+            {latency.unit && (
+              <span className="ml-0.5 text-[11px] font-normal" style={{ color: 'var(--text-dim)' }}>
+                {latency.unit}
+              </span>
+            )}
+          </>
+        }
+        spark={null}
+        hint={`${docLabel}: a fonte pública não traz o status deste documento no estado. O servidor de autorização respondeu à conexão de teste feita de São Paulo às ${reach.at} (horário de Brasília), o que mostra que ele está acessível, mas não que esteja autorizando notas.`}
+      />
+    );
+  }
   return (
     <CompactCard
-      title={DOC_LABEL[document] ?? document}
+      title={docLabel}
       chip={authorizerLabel(authorizer)}
       color="var(--border)"
       textColor="var(--text-dim)"
@@ -234,7 +278,13 @@ export function UfSections({
   linkToUf = true,
   headingLevel = 3,
   deferOffscreen = false,
+  brazil,
 }: UfSectionsProps) {
+  const reachOf = (document: DocumentType, uf: UF): ServerReach | null => {
+    const ms =
+      brazil && !isBrazilLatencyStale(brazil) ? brazil.services[`${document}:${uf}`] : null;
+    return typeof ms === 'number' ? { ms, at: formatTime(Date.parse(brazil!.measuredAt)) } : null;
+  };
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   // Fim da janela de 24h: a leitura mais recente das séries.
   const end = Object.values(series).reduce(
@@ -424,7 +474,9 @@ export function UfSections({
                       title="A fonte pública não traz este documento no estado."
                     >
                       {DOC_LABEL[m.document] ?? m.document}
-                      <span className="font-normal">sem leitura</span>
+                      <span className="font-normal">
+                        {reachOf(m.document, g.uf) ? 'servidor responde' : 'sem leitura'}
+                      </span>
                     </span>
                   </li>
                 ))}
@@ -460,6 +512,7 @@ export function UfSections({
                           kind="no-source"
                           document={m.document}
                           authorizer={m.authorizer}
+                          reach={reachOf(m.document, g.uf)}
                         />
                       )),
                     ]}

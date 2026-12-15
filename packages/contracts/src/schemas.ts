@@ -34,6 +34,10 @@ export type StatusSourceValue = z.infer<typeof statusSourceSchema>;
 export const latencyKindSchema = z.enum(['server', 'source']);
 export type LatencyKindValue = z.infer<typeof latencyKindSchema>;
 
+/** De onde saiu a medida de `latencyMs` (ver `serviceStatusSchema.latencyFrom`). */
+export const latencyFromSchema = z.enum(['sao-paulo']);
+export type LatencyFromValue = z.infer<typeof latencyFromSchema>;
+
 /** Ambiente em formato textual usado na API (contrato em inglês). */
 export const environmentSchema = z.enum(['production', 'homologation']);
 export type EnvironmentValue = z.infer<typeof environmentSchema>;
@@ -66,6 +70,12 @@ export const serviceStatusSchema = z.object({
    * baixar a página da fonte de status, igual para as UFs de um documento.
    */
   latencyKind: latencyKindSchema.optional(),
+  /**
+   * De onde o tempo do servidor foi medido. `sao-paulo`: pelo Worker perto de
+   * São Paulo, do início da conexão até o 1º byte da resposta a um ClientHello,
+   * mediana da última hora. Ausente: pela própria coleta (GitHub Actions, nos EUA).
+   */
+  latencyFrom: latencyFromSchema.optional(),
   source: statusSourceSchema.optional(),
   error: z.string().nullable(),
   checkedAt: z.string(), // ISO 8601 — quando o MONITOR coletou

@@ -100,9 +100,9 @@ export function ServiceCard({ service, spark = [], onSelect }: ServiceCardProps)
           <p
             className="cursor-help text-[10px] uppercase tracking-wide"
             style={{ color: 'var(--text-dim)' }}
-            title={latencyText(service.latencyKind).title}
+            title={latencyText(service.latencyKind, service.latencyFrom).title}
           >
-            {latencyText(service.latencyKind).label}
+            {latencyText(service.latencyKind, service.latencyFrom).label}
           </p>
           <div className="font-mono text-3xl font-bold tracking-tighter">
             {latency.value}

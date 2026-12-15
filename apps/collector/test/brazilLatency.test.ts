@@ -108,6 +108,22 @@ describe('brazilLatencyFile', () => {
       services: { 'NFe:SP': 53, 'NFe:MG': null },
     });
   });
+
+  it('traz a medida da coleta dos mesmos serviços quando recebe', () => {
+    const file = brazilLatencyFile(
+      {
+        measuredAt: '2026-12-15T18:00:00Z',
+        colo: 'GRU',
+        country: 'BR',
+        hosts: { 'bpe.sp:443': { firstByteMs: 26, outcome: 'ok' } },
+      },
+      ['BPe:SP', 'NFe:SP'],
+      (id) => (id === 'BPe:SP' ? 'bpe.sp:443' : null),
+      { 'NFe:SP': 150 }
+    );
+    expect(file.services).toEqual({ 'BPe:SP': 26 });
+    expect(file.collector).toEqual({ 'BPe:SP': null });
+  });
 });
 
 describe('brazilProbeStaleEvent', () => {

@@ -264,6 +264,7 @@ export function UfPage({ uf }: { uf: UF }) {
               onSelect={setSelected}
               linkToUf={false}
               headingLevel={2}
+              brazil={brazilLatency.data}
             />
           ) : (
             <p className="py-10 text-center text-sm" style={{ color: 'var(--text-dim)' }}>

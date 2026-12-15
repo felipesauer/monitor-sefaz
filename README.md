@@ -156,7 +156,10 @@ opcional e desativada por padrão.
   NFC-e de SP, MG, PR e dos demais autorizadores próprios vem do IntegraNotas.
 - **Autorizadores próprios sem fonte pública.** O BP-e de MG, MS, MT, PR e SP e o NF3e de
   MG, MS, MT e PR não têm página oficial nem IntegraNotas: ficam fora da coleta padrão (o mapa
-  os mostra como **Sem leitura**) e só são lidos no modo `soap`, que exige certificado A1.
+  os mostra como **Sem leitura**) e só são lidos no modo `soap`, que exige certificado A1. Na
+  página da UF, quando o servidor deles responde à conexão de teste feita de São Paulo, o card
+  diz **Servidor responde**: o servidor está acessível, mas isso não confirma que esteja
+  autorizando notas.
 - **Tempo do servidor não é o tempo de autorizar uma nota.** Desde 15/12/2026, a cada
   coleta o collector abre uma conexão com o webservice de cada autorizador (o endereço do
   catálogo) e mede o handshake TLS, da conexão aberta até o servidor responder; nenhum dado é
@@ -165,7 +168,11 @@ opcional e desativada por padrão.
   número. A medição sai dos servidores do GitHub Actions, fora do Brasil, e não inclui o
   processamento do serviço, que exigiria certificado A1. Quando o servidor não responde na
   coleta, fica o tempo de baixar a página da fonte (`latencyKind: "source"`), igual para as
-  UFs de um documento; antes de 15/12/2026 o histórico só tem essa medida.
+  UFs de um documento; antes de 15/12/2026 o histórico só tem essa medida. Quando o servidor
+  responde ao Worker de teste perto de São Paulo, o card mostra essa medida no lugar
+  (`latencyFrom: "sao-paulo"`): da conexão aberta até a primeira resposta a um ClientHello
+  de TLS, mediana da última hora, guardada em `brazil-latency-window.json`. A medida dos EUA
+  fica para os servidores que recusam a Cloudflare e para a comparação na página da UF.
 - **Contingência do CT-e fora do catálogo.** O SVC do CT-e ainda não está mapeado; o
   painel não mostra contingência para o CT-e.
 - **Cadência.** O Worker pede uma coleta a cada 5 minutos, mas o Actions não garante

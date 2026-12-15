@@ -69,6 +69,46 @@ describe('UfSections', () => {
     expect(screen.getByText('Tudo no ar')).toBeInTheDocument();
   });
 
+  it('diz que o servidor do documento sem leitura responde, pela medida de São Paulo', () => {
+    render(
+      <UfSections
+        services={[service('NFe', 'SP', 'OPERATIONAL', 'SP')]}
+        documents={DOCS}
+        ufs={['SP']}
+        series={{}}
+        onSelect={() => {}}
+        brazil={{
+          v: 1,
+          measuredAt: new Date().toISOString(),
+          colo: 'GRU',
+          services: { 'BPe:SP': 26 },
+        }}
+      />
+    );
+    expect(screen.queryByText('Sem leitura')).not.toBeInTheDocument();
+    expect(screen.getByText('Servidor responde')).toBeInTheDocument();
+    expect(screen.getByText('26')).toBeInTheDocument();
+  });
+
+  it('mantém "Sem leitura" quando o servidor não respondeu ou a medida é velha', () => {
+    render(
+      <UfSections
+        services={[service('NFe', 'SP', 'OPERATIONAL', 'SP')]}
+        documents={DOCS}
+        ufs={['SP']}
+        series={{}}
+        onSelect={() => {}}
+        brazil={{
+          v: 1,
+          measuredAt: '2020-01-01T00:00:00Z',
+          colo: 'GRU',
+          services: { 'BPe:SP': 26 },
+        }}
+      />
+    );
+    expect(screen.getByText('Sem leitura')).toBeInTheDocument();
+  });
+
   it('abre o serviço ao clicar no card', () => {
     const onSelect = vi.fn();
     render(

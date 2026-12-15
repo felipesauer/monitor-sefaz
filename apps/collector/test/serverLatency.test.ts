@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { applyServerLatency } from '../src/serverLatency.js';
+import { applyBrazilLatency, applyServerLatency } from '../src/serverLatency.js';
 
 function service(id: string, latencyMs: number): ServiceStatusDTO {
   const [document, uf] = id.split(':') as [ServiceStatusDTO['document'], string];
@@ -58,5 +58,42 @@ describe('applyServerLatency', () => {
       ['NFe:AC', 900, 'source'],
       ['DCe:MT', 700, 'source'],
     ]);
+  });
+});
+
+describe('applyBrazilLatency', () => {
+  const hosts: Record<string, string | null> = {
+    'NFe:MT': 'nfe.mt:443',
+    'NFe:MS': 'nfe.ms:443',
+    'DCe:MT': null,
+  };
+  const hostOf = (s: ServiceStatusDTO) => hosts[s.id] ?? null;
+  const medians: Record<string, number | null> = { 'nfe.mt:443': 43, 'nfe.ms:443': 50 };
+
+  it('usa a mediana de São Paulo só para os hosts que responderam nesta rodada', () => {
+    const before = [
+      { ...service('NFe:MT', 150), latencyKind: 'server' as const },
+      { ...service('NFe:MS', 160), latencyKind: 'server' as const },
+      { ...service('DCe:MT', 900), latencyKind: 'source' as const },
+    ];
+    const out = applyBrazilLatency(
+      before,
+      hostOf,
+      new Set(['nfe.mt:443']),
+      (h) => medians[h] ?? null
+    );
+    expect(out[0]).toMatchObject({
+      latencyMs: 43,
+      latencyKind: 'server',
+      latencyFrom: 'sao-paulo',
+    });
+    expect(out[1]).toBe(before[1]);
+    expect(out[2]).toBe(before[2]);
+  });
+
+  it('sem mediana (janela vazia), mantém a medida da coleta', () => {
+    const before = [{ ...service('NFe:MT', 150), latencyKind: 'server' as const }];
+    const out = applyBrazilLatency(before, hostOf, new Set(['nfe.mt:443']), () => null);
+    expect(out[0]).toBe(before[0]);
   });
 });
