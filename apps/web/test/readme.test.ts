@@ -27,7 +27,8 @@ describe('README', () => {
     const outputs =
       /^https:\/\/felipesauer\.github\.io\/monitor-sefaz\/(openapi\.json|embed\.html\?uf=[A-Z]{2}|(sefaz-[a-z]{2}\/)?feed\.xml|badges\/[a-z0-9-]+\.json)$/;
     const pages = links.filter((link) => !outputs.test(link));
-    expect(new Set(pages).size).toBe(28);
+    // Toda página que o prerender gera aparece no README: as abas e as 27 UFs.
+    expect(new Set(pages).size).toBe(ALL_PAGES.length);
     for (const link of pages) expect(built.has(link), link).toBe(true);
   });
 
