@@ -96,6 +96,8 @@ jobs:
         run: node .github/scripts/lighthouse-summary.mjs "${{ runner.temp }}/lighthouse" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Conferir os mínimos
+        env:
+          LH_FRAMES: '1'
         run: node .github/scripts/lighthouse-check.mjs "${{ runner.temp }}/lighthouse"
 
       - name: Guardar relatórios

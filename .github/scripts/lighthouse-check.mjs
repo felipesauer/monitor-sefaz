@@ -210,9 +210,14 @@ console.log('Lighthouse dentro dos mínimos.');
 for (const file of readdirSync(dir).filter((f) => /-1-0\.trace\.json$/.test(f))) {
   const key = file.replace(/-1-0\.trace\.json$/, '');
   let events;
+  let shots = [];
   try {
     const trace = JSON.parse(readFileSync(join(dir, file), 'utf8'));
-    events = (trace.traceEvents ?? trace).filter((e) => e.name === 'LayoutShift');
+    const all = trace.traceEvents ?? trace;
+    events = all.filter((e) => e.name === 'LayoutShift');
+    shots = all
+      .filter((e) => e.name === 'Screenshot' && e.args?.snapshot)
+      .sort((a, b) => a.ts - b.ts);
   } catch {
     continue;
   }
@@ -228,5 +233,20 @@ for (const file of readdirSync(dir).filter((f) => /-1-0\.trace\.json$/.test(f)))
     console.log(
       `  ${key}: trace salto +${Math.round((e.ts - nav) / 1000)} ms nota ${data.score.toFixed(3)}${data.had_recent_input ? ' (após toque)' : ''} ${nodes}`
     );
+    // Diagnóstico temporário: o quadro da tela logo antes e logo depois do
+    // salto grande, em base64, para ver o que estava visível.
+    if (data.score >= 0.05 && process.env.LH_FRAMES) {
+      const before = shots.filter((s) => s.ts <= e.ts).at(-1);
+      const after = shots.find((s) => s.ts > e.ts);
+      for (const [label, s] of [
+        ['antes', before],
+        ['depois', after],
+      ]) {
+        if (!s) continue;
+        console.log(`QUADRO ${key} ${label} +${Math.round((s.ts - nav) / 1000)} ms`);
+        console.log(s.args.snapshot);
+        console.log('FIM QUADRO');
+      }
+    }
   }
 }
