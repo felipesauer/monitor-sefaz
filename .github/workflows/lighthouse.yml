@@ -85,7 +85,7 @@ jobs:
               # de layout com a posição de antes e de depois.
               assets=""; [ "$run" = 1 ] && assets="--save-assets"
               npx -y lighthouse@13.6.0 "$SITE$path" $assets \
-                --quiet --output=json --output-path="$OUT/$name-mobile-$run.json" \
+                --quiet --disable-full-page-screenshot --output=json --output-path="$OUT/$name-mobile-$run.json" \
                 --chrome-flags="--headless=new --no-sandbox" \
                 || echo "::warning::falhou $name rodada $run"
             done
