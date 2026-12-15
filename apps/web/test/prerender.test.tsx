@@ -228,6 +228,10 @@ describe('prerender', () => {
       },
     });
     expect(file(withData, 'feed.xml')).toContain('<rss version="2.0"');
+    expect(file(withData, 'sefaz-mt/feed.xml')).toContain('ocorrências na SEFAZ-MT');
+    expect(file(withData, 'sefaz-mt/index.html')).toContain(
+      'title="Monitor SEFAZ: ocorrências na SEFAZ-MT" href="https://exemplo.com.br/monitor/sefaz-mt/feed.xml"'
+    );
     expect(file(withData, 'index.html')).toContain(
       'type="application/rss+xml" title="Monitor SEFAZ: ocorrências" href="https://exemplo.com.br/monitor/feed.xml"'
     );

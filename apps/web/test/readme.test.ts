@@ -24,7 +24,7 @@ describe('README', () => {
     // Arquivos que o prerender também publica: openapi.json (openapi.test.ts) e, quando
     // há dados da coleta, o feed e os selos (feed.test.ts).
     const outputs =
-      /^https:\/\/felipesauer\.github\.io\/monitor-sefaz\/(openapi\.json|feed\.xml|badges\/[a-z0-9-]+\.json)$/;
+      /^https:\/\/felipesauer\.github\.io\/monitor-sefaz\/(openapi\.json|(sefaz-[a-z]{2}\/)?feed\.xml|badges\/[a-z0-9-]+\.json)$/;
     const pages = links.filter((link) => !outputs.test(link));
     expect(new Set(pages).size).toBe(28);
     for (const link of pages) expect(built.has(link), link).toBe(true);
