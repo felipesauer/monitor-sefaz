@@ -1,10 +1,9 @@
-import {
-  isUp,
-  uptimeDay,
-  type HistoryPointDTO,
-  type IncidentArchiveDTO,
-  type ServiceStateValue,
+import type {
+  HistoryPointDTO,
+  IncidentArchiveDTO,
+  ServiceStateValue,
 } from '@monitor-sefaz/contracts';
+import { isUp, uptimeDay } from '@monitor-sefaz/contracts/lite';
 import { STATE_SEVERITY } from '../components/serviceState.js';
 
 /** Uma ocorrência: um trecho fora do ar ou instável, de um autorizador num documento. */

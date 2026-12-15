@@ -1,16 +1,16 @@
-import {
-  resilientStatusSnapshotSchema,
-  type DetailSnapshotDTO,
-  type HistoryPeriod,
-  type HistoryPointDTO,
-  type HistoryResponseDTO,
-  type BrazilLatencyDTO,
-  type IncidentArchiveDTO,
-  type NewsFileDTO,
-  type StatusSnapshotDTO,
-  type SummaryDTO,
-  type TechnicalNotesFileDTO,
-  type UptimeDailyDTO,
+import { readStatusSnapshot } from '../lib/homeShapes.js';
+import type {
+  DetailSnapshotDTO,
+  HistoryPeriod,
+  HistoryPointDTO,
+  HistoryResponseDTO,
+  BrazilLatencyDTO,
+  IncidentArchiveDTO,
+  NewsFileDTO,
+  StatusSnapshotDTO,
+  SummaryDTO,
+  TechnicalNotesFileDTO,
+  UptimeDailyDTO,
 } from '@monitor-sefaz/contracts';
 
 /** Mapa `id do serviço` → série de pontos, usado para os sparklines dos cards. */
@@ -87,10 +87,10 @@ export async function fetchJson(url: string): Promise<unknown> {
  *    o estado "sem serviços" em vez de uma tela de erro.
  */
 export function parseStatusSnapshot(data: unknown, source: string): StatusSnapshotDTO {
-  const result = resilientStatusSnapshotSchema.safeParse(data);
-  if (result.success) {
-    return result.data;
+  const snapshot = readStatusSnapshot(data);
+  if (snapshot) {
+    return snapshot;
   }
-  console.warn(`Snapshot de status inválido (${source}); exibindo vazio.`, result.error.issues);
+  console.warn(`Snapshot de status inválido (${source}); exibindo vazio.`);
   return { environment: 'production', generatedAt: new Date().toISOString(), services: [] };
 }

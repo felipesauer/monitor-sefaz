@@ -1,29 +1,25 @@
 import { asCompactHistory } from '../lib/compactHistoryShape.js';
+import type {
+  IncidentArchiveDTO,
+  UptimeDailyDTO,
+  DetailSnapshotDTO,
+  HistoryPeriod,
+  HistoryResponseDTO,
+  NewsFileDTO,
+  StatusSnapshotDTO,
+  SummaryDTO,
+  TechnicalNotesFileDTO,
+  BrazilLatencyDTO,
+} from '@monitor-sefaz/contracts';
 import {
-  detailSnapshotSchema,
   expandAllSeries,
   LATENCY_BUCKET_MS,
-  historyFileSchema,
-  newsFileSchema,
   PERIOD_MS,
-  summarySchema,
-  technicalNotesFileSchema,
   emptyUptimeDaily,
   emptyIncidentArchive,
-  incidentArchiveSchema,
-  type IncidentArchiveDTO,
-  uptimeDailySchema,
-  type UptimeDailyDTO,
-  type DetailSnapshotDTO,
-  type HistoryPeriod,
-  type HistoryResponseDTO,
-  type NewsFileDTO,
-  type StatusSnapshotDTO,
-  type SummaryDTO,
-  type TechnicalNotesFileDTO,
-  brazilLatencySchema,
-  type BrazilLatencyDTO,
-} from '@monitor-sefaz/contracts';
+} from '@monitor-sefaz/contracts/lite';
+import { asSummary, asTechnicalNotes } from '../lib/homeShapes.js';
+import { loadSchemas } from './loadSchemas.js';
 import {
   EMPTY_DETAILS,
   EMPTY_NEWS,
@@ -59,11 +55,13 @@ export class StaticDataSource implements DataSource {
   }
 
   public async getSummary(): Promise<SummaryDTO> {
-    return summarySchema.parse(await fetchJson(`${this.base}data/summary.json`));
+    return asSummary(await fetchJson(`${this.base}data/summary.json`));
   }
 
   public async getHistory(id: string, period: HistoryPeriod): Promise<HistoryResponseDTO> {
-    const file = historyFileSchema.parse(await fetchJson(`${this.base}data/history.json`));
+    const file = (await loadSchemas()).historyFileSchema.parse(
+      await fetchJson(`${this.base}data/history.json`)
+    );
     const all = file.series[id] ?? [];
     const cutoff = Date.parse(file.updatedAt) - PERIOD_MS[period];
     const points = all.filter((p) => Date.parse(p.timestamp) >= cutoff);
@@ -79,7 +77,9 @@ export class StaticDataSource implements DataSource {
       const compact = asCompactHistory(await fetchJson(`${this.base}data/history-compact.json`));
       return expandAllSeries(compact, { stepMs: LATENCY_BUCKET_MS });
     } catch {
-      const file = historyFileSchema.parse(await fetchJson(`${this.base}data/history.json`));
+      const file = (await loadSchemas()).historyFileSchema.parse(
+        await fetchJson(`${this.base}data/history.json`)
+      );
       return file.series;
     }
   }
@@ -89,9 +89,7 @@ export class StaticDataSource implements DataSource {
     // roda com sucesso. Se faltar (404) ou vier inválido, devolve vazio em vez
     // de derrubar o dashboard — a seção simplesmente não aparece.
     try {
-      return technicalNotesFileSchema.parse(
-        await fetchJson(`${this.base}data/technical-notes.json`)
-      );
+      return asTechnicalNotes(await fetchJson(`${this.base}data/technical-notes.json`));
     } catch {
       return { updatedAt: new Date(0).toISOString(), notes: [] };
     }
@@ -102,7 +100,9 @@ export class StaticDataSource implements DataSource {
     // primeira coleta com a camada de detalhe. Faltando ou inválido, o painel
     // mostra só o cabeçalho.
     try {
-      return detailSnapshotSchema.parse(await fetchJson(`${this.base}data/details.json`));
+      return (await loadSchemas()).detailSnapshotSchema.parse(
+        await fetchJson(`${this.base}data/details.json`)
+      );
     } catch {
       return EMPTY_DETAILS;
     }
@@ -112,7 +112,9 @@ export class StaticDataSource implements DataSource {
     // Tolerante: o news.json só existe depois da primeira rodada do feed. Sem
     // ele, a aba de notícias avisa que ainda não há publicações.
     try {
-      return newsFileSchema.parse(await fetchJson(`${this.base}data/news.json`));
+      return (await loadSchemas()).newsFileSchema.parse(
+        await fetchJson(`${this.base}data/news.json`)
+      );
     } catch {
       return EMPTY_NEWS;
     }
@@ -122,7 +124,9 @@ export class StaticDataSource implements DataSource {
     // Tolerante: o arquivo só existe depois da primeira coleta que o grava.
     // Sem ele, o relatório mensal não aparece.
     try {
-      return uptimeDailySchema.parse(await fetchJson(`${this.base}data/uptime-daily.json`));
+      return (await loadSchemas()).uptimeDailySchema.parse(
+        await fetchJson(`${this.base}data/uptime-daily.json`)
+      );
     } catch {
       return emptyUptimeDaily();
     }
@@ -131,7 +135,9 @@ export class StaticDataSource implements DataSource {
   public async getIncidentArchive(): Promise<IncidentArchiveDTO> {
     // Tolerante como o uptime-daily.json: sem o arquivo, a aba mostra que ainda não há registro.
     try {
-      return incidentArchiveSchema.parse(await fetchJson(`${this.base}data/incidents.json`));
+      return (await loadSchemas()).incidentArchiveSchema.parse(
+        await fetchJson(`${this.base}data/incidents.json`)
+      );
     } catch {
       return emptyIncidentArchive();
     }
@@ -140,7 +146,9 @@ export class StaticDataSource implements DataSource {
   public async getBrazilLatency(): Promise<BrazilLatencyDTO | null> {
     // Tolerante: o arquivo só existe quando o Worker de São Paulo respondeu.
     try {
-      return brazilLatencySchema.parse(await fetchJson(`${this.base}data/brazil-latency.json`));
+      return (await loadSchemas()).brazilLatencySchema.parse(
+        await fetchJson(`${this.base}data/brazil-latency.json`)
+      );
     } catch {
       return null;
     }

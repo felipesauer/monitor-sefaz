@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, FileText, ExternalLink } from 'lucide-react';
-import { compareTechnicalNotes, type TechnicalNoteDTO } from '@monitor-sefaz/contracts';
+import type { TechnicalNoteDTO } from '@monitor-sefaz/contracts';
+import { compareTechnicalNotes } from '@monitor-sefaz/contracts/lite';
 import { DOC_LABEL } from '../lib/labels.js';
 
 interface Props {

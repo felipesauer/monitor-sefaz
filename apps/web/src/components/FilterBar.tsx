@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { ServiceStateValue } from '@monitor-sefaz/contracts';
-import { DocumentType } from '@monitor-sefaz/contracts';
+import { DocumentType } from '@monitor-sefaz/contracts/lite';
 import { STATE_META } from './serviceState.js';
 import { DOC_DESCRIPTION, UF_NAME } from '../lib/labels.js';
 

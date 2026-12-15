@@ -1,13 +1,12 @@
 import { memo, type ReactNode } from 'react';
 import { ButtonLink } from './ButtonLink.js';
 import type { DocumentType, UF } from '@monitor-sefaz/catalog';
-import {
-  isUp,
-  PERIOD_MS,
-  type BrazilLatencyDTO,
-  type ServiceStateValue,
-  type ServiceStatusDTO,
+import type {
+  BrazilLatencyDTO,
+  ServiceStateValue,
+  ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
+import { isUp, PERIOD_MS } from '@monitor-sefaz/contracts/lite';
 import type { HistorySeries } from '../api/DataSource.js';
 import { Sparkline } from './Sparkline.js';
 import { STATE_META, STATE_SEVERITY, stateTextColor } from './serviceState.js';

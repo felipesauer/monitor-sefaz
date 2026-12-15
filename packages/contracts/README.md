@@ -81,6 +81,21 @@ await history.append(
 );
 ```
 
+### Entrada `lite`, sem Zod
+
+Quem só precisa das funções e constantes (no navegador, por exemplo) pode
+importar de `@monitor-sefaz/contracts/lite`, que não carrega o Zod:
+
+```ts
+import { isUp, PERIOD_MS, expandAllSeries, uptimeDay } from '@monitor-sefaz/contracts/lite';
+```
+
+Ela traz `isUp`, `averageLatency`, `compareTechnicalNotes`, `PERIOD_MS`,
+`LATENCY_BUCKET_MS`, `expandCompactHistory`, `expandAllSeries`, `uptimeDay`,
+`emptyUptimeDaily`, `monthlyUptime`, `emptyIncidentArchive` e os enums
+`DocumentType` e `Environment`. Os schemas e os tipos continuam na entrada
+principal.
+
 ## Licença
 
 [MIT](LICENSE) © Felipe Sauer

@@ -1,4 +1,5 @@
-import { monthlyUptime, type UptimeDailyDTO } from '@monitor-sefaz/contracts';
+import type { UptimeDailyDTO } from '@monitor-sefaz/contracts';
+import { monthlyUptime } from '@monitor-sefaz/contracts/lite';
 
 /** Meses mostrados no relatório: os mais recentes com leitura. */
 export const REPORT_MONTHS = 6;

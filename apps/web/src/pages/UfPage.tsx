@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { DocumentType, type UF } from '@monitor-sefaz/catalog';
-import { isUp, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import { isUp } from '@monitor-sefaz/contracts/lite';
 import {
   POLL_INTERVAL_MS,
   useHistorySeries,

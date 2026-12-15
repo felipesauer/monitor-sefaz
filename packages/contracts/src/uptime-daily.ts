@@ -1,6 +1,17 @@
 import { z } from 'zod';
 import { isUp } from './availability.js';
 import type { HistoryFileDTO, ServiceStateValue, ServiceStatusDTO } from './schemas.js';
+import { uptimeDay } from './uptime-day.js';
+
+// As partes sem Zod (o dia no horário de Brasília, o arquivo vazio e a soma por
+// mês) ficam em uptime-day.ts, que o site importa pela entrada `lite`.
+export {
+  UPTIME_DAILY_TIME_ZONE,
+  emptyUptimeDaily,
+  monthlyUptime,
+  uptimeDay,
+  type MonthlyUptime,
+} from './uptime-day.js';
 
 /**
  * Disponibilidade por dia de cada serviço, acumulada pela coleta e publicada
@@ -9,8 +20,6 @@ import type { HistoryFileDTO, ServiceStateValue, ServiceStatusDTO } from './sche
  * por dia, durante uns 6 meses.
  */
 
-/** Fuso do dia do relatório: o horário de Brasília, como no resto do site. */
-export const UPTIME_DAILY_TIME_ZONE = 'America/Sao_Paulo';
 /**
  * Dias guardados: os 6 meses do relatório com folga. Cada dia custa uns 4 KB
  * (216 serviços), e o painel baixa o arquivo inteiro na página da UF.
@@ -29,22 +38,6 @@ export const uptimeDailySchema = z.object({
   days: z.record(z.string(), z.record(z.string(), uptimeCounterSchema)),
 });
 export type UptimeDailyDTO = z.infer<typeof uptimeDailySchema>;
-
-export function emptyUptimeDaily(): UptimeDailyDTO {
-  return { v: 1, updatedAt: new Date(0).toISOString(), days: {} };
-}
-
-const dayFormat = new Intl.DateTimeFormat('en-CA', {
-  timeZone: UPTIME_DAILY_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-/** Dia `AAAA-MM-DD` de um instante, no horário de Brasília. */
-export function uptimeDay(at: string | number): string {
-  return dayFormat.format(new Date(at));
-}
 
 /**
  * "Sem dados" é falha da fonte, não da SEFAZ: não entra na conta, nem como
@@ -101,34 +94,4 @@ export function pruneUptimeDaily(
   const cutoff = uptimeDay(Date.parse(`${today}T12:00:00Z`) - keepDays * 86_400_000);
   const days = Object.fromEntries(Object.entries(daily.days).filter(([day]) => day > cutoff));
   return { ...daily, days };
-}
-
-/** Disponibilidade de um serviço num mês (`AAAA-MM`). */
-export interface MonthlyUptime {
-  readonly month: string;
-  readonly up: number;
-  readonly total: number;
-  /** Dias com leitura no mês. */
-  readonly days: number;
-}
-
-/**
- * Junta os dias em meses para um serviço. Meses sem leitura ficam de fora.
- * Ordem: o mês mais recente primeiro.
- */
-export function monthlyUptime(daily: UptimeDailyDTO, id: string): MonthlyUptime[] {
-  const months = new Map<string, { up: number; total: number; days: number }>();
-  for (const [day, services] of Object.entries(daily.days)) {
-    const counter = services[id];
-    if (!counter || counter[1] === 0) continue;
-    const month = day.slice(0, 7);
-    const acc = months.get(month) ?? { up: 0, total: 0, days: 0 };
-    acc.up += counter[0];
-    acc.total += counter[1];
-    acc.days += 1;
-    months.set(month, acc);
-  }
-  return [...months.entries()]
-    .map(([month, acc]) => ({ month, ...acc }))
-    .sort((a, b) => b.month.localeCompare(a.month));
 }

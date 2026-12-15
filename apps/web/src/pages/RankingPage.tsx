@@ -14,7 +14,7 @@ import { buildRanking, type UptimeCell } from '../lib/ranking.js';
 import { incidentsFromArchive, incidentStatsByUf, type UfIncidentStats } from '../lib/incidents.js';
 import { INCIDENTS } from '../lib/pages.js';
 import { formatDuration } from '../lib/time.js';
-import { uptimeDay } from '@monitor-sefaz/contracts';
+import { uptimeDay } from '@monitor-sefaz/contracts/lite';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const dim = { color: 'var(--text-dim)' };

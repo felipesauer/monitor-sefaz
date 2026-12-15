@@ -1,4 +1,5 @@
-import { PERIOD_MS, type HistoryPeriod, type HistoryPointDTO } from '@monitor-sefaz/contracts';
+import type { HistoryPeriod, HistoryPointDTO } from '@monitor-sefaz/contracts';
+import { PERIOD_MS } from '@monitor-sefaz/contracts/lite';
 import { formatTime } from '../lib/time.js';
 import { STATE_META } from './serviceState.js';
 import { bucketTimeline } from '../lib/uptime.js';

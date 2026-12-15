@@ -1,26 +1,27 @@
 import { asCompactHistory } from '../lib/compactHistoryShape.js';
+import { asStatusSnapshot, asSummary } from '../lib/homeShapes.js';
+import { loadSchemas } from './loadSchemas.js';
+import type {
+  CompactHistoryDTO,
+  DetailSnapshotDTO,
+  HistoryPeriod,
+  HistoryResponseDTO,
+  NewsFileDTO,
+  StatusSnapshotDTO,
+  SummaryDTO,
+  TechnicalNotesFileDTO,
+  BrazilLatencyDTO,
+  IncidentArchiveDTO,
+  UptimeDailyDTO,
+} from '@monitor-sefaz/contracts';
 import {
   expandAllSeries,
   expandCompactHistory,
-  historyResponseSchema,
   LATENCY_BUCKET_MS,
   PERIOD_MS,
-  statusSnapshotSchema,
-  summarySchema,
-  type CompactHistoryDTO,
-  type DetailSnapshotDTO,
-  type HistoryPeriod,
-  type HistoryResponseDTO,
-  type NewsFileDTO,
-  type StatusSnapshotDTO,
-  type SummaryDTO,
-  type TechnicalNotesFileDTO,
   emptyUptimeDaily,
   emptyIncidentArchive,
-  type BrazilLatencyDTO,
-  type IncidentArchiveDTO,
-  type UptimeDailyDTO,
-} from '@monitor-sefaz/contracts';
+} from '@monitor-sefaz/contracts/lite';
 import {
   EMPTY_DETAILS,
   EMPTY_NEWS,
@@ -33,7 +34,8 @@ import {
 
 /**
  * Fonte ao vivo: consome a API REST (servidor Fastify self-host ou Cloudflare
- * Worker). Valida toda resposta contra os schemas Zod de contracts.
+ * Worker). Confere o formato de toda resposta: status e resumo sem o Zod (são
+ * os da home), o resto com os schemas de contracts, carregados sob demanda.
  */
 /**
  * Quanto tempo o blob `/history` já lido vale na memória. O Worker o serve com
@@ -63,13 +65,11 @@ export class ApiDataSource implements DataSource {
     // parse tolerante aqui (que devolve {services:[]} sem lançar) neutralizaria
     // o fallback. A resiliência por-item fica só no StaticDataSource, que é o
     // último recurso e não tem para onde cair.
-    return statusSnapshotSchema.parse(
-      await fetchJson(`${this.baseUrl}/api/v1/status?${params.toString()}`)
-    );
+    return asStatusSnapshot(await fetchJson(`${this.baseUrl}/api/v1/status?${params.toString()}`));
   }
 
   public async getSummary(): Promise<SummaryDTO> {
-    return summarySchema.parse(await fetchJson(`${this.baseUrl}/api/v1/summary?env=production`));
+    return asSummary(await fetchJson(`${this.baseUrl}/api/v1/summary?env=production`));
   }
 
   /**
@@ -97,7 +97,7 @@ export class ApiDataSource implements DataSource {
         this.historyBlobAvailable = false;
       }
     }
-    return historyResponseSchema.parse(
+    return (await loadSchemas()).historyResponseSchema.parse(
       await fetchJson(
         `${this.baseUrl}/api/v1/services/${encodeURIComponent(id)}/history?period=${period}`
       )
