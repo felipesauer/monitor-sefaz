@@ -212,6 +212,30 @@ variáveis dele como secrets:
 
 Sem nenhum `NOTIFY_*` no Worker, o aviso fica só no log dele.
 
+### Canal público no Telegram
+
+Para quem quer só receber os avisos, sem rodar nada, o jeito mais simples é um canal
+público no Telegram alimentado pela coleta:
+
+1. No Telegram, crie um **canal público** (por exemplo `@monitorsefaz`).
+2. Fale com o [@BotFather](https://t.me/BotFather), crie um bot com `/newbot` e guarde o token.
+3. Adicione o bot ao canal como **administrador**, com permissão de publicar mensagens.
+4. Grave os secrets no repositório (Settings → Secrets and variables → Actions):
+   `NOTIFY_TELEGRAM_BOT_TOKEN` com o token e `NOTIFY_TELEGRAM_CHAT_ID` com o nome do canal,
+   com `@` (num canal público o Bot API aceita o nome no lugar do id numérico).
+5. Para o aviso de coleta parada chegar ao mesmo canal, grave os dois também no Worker:
+
+       pnpm --filter @monitor-sefaz/worker exec wrangler secret put NOTIFY_TELEGRAM_BOT_TOKEN
+       pnpm --filter @monitor-sefaz/worker exec wrangler secret put NOTIFY_TELEGRAM_CHAT_ID
+
+6. Opcional: limite o que vai para o canal com a variável do repositório `NOTIFY_EVENTS` (por exemplo
+   `SERVICE_DOWN,SERVICE_RECOVERED,CONTINGENCY_ENTERED,CONTINGENCY_EXITED,COLLECTION_STALE`)
+   e ligue o resumo diário com `NOTIFY_DIGEST_HOUR`.
+
+O mesmo vale para um canal no Discord: crie um webhook no canal (Configurações do canal →
+Integrações → Webhooks) e grave a URL em `NOTIFY_DISCORD_WEBHOOK_URL`, no repositório e no
+Worker.
+
 ## Feed RSS e selos
 
 Cada coleta publica, junto com o site:
