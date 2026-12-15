@@ -7,19 +7,23 @@ import { performance } from 'node:perf_hooks';
  * As fontes de status (IntegraNotas e portal nacional) só dão o tempo de baixar
  * a PRÓPRIA página, uma medição por documento repetida em todas as UFs. Aqui
  * abrimos uma conexão com o host do webservice de cada autorizador (o endereço
- * do catálogo) e cronometramos a conexão TCP e o handshake TLS, até o servidor
- * responder. Nenhum dado é enviado: a conexão fecha logo em seguida.
+ * do catálogo) e cronometramos o handshake TLS, da conexão TCP aberta até o
+ * servidor responder. Nenhum dado é enviado: a conexão fecha logo em seguida.
+ *
+ * Por que a conexão TCP fica de fora: vistos dos runners do GitHub, vários
+ * servidores descartam os primeiros pacotes de conexão, e o sistema só tenta de
+ * novo depois de 1, 3 ou 7 s. Esse tempo de espera não é o servidor respondendo.
  *
  * Por que só até o TLS: sem certificado A1, a maioria dos webservices recusa o
  * cliente no próprio handshake (alerta "certificate required" ou "handshake
  * failure"). Esse alerta já é a resposta do servidor, então medir até ele dá
- * um número comparável para todos os autorizadores. O DNS fica de fora (o
- * cache do runner o deixa irregular), e não é o tempo de processar uma nota.
+ * um número comparável para todos os autorizadores. Não é o tempo de
+ * processar uma nota.
  */
 
 /** Socket mínimo de que a sonda precisa (o `TLSSocket` do Node atende). */
 export interface ProbeSocket {
-  on(event: 'lookup' | 'connect' | 'secureConnect', listener: () => void): unknown;
+  on(event: 'connect' | 'secureConnect', listener: () => void): unknown;
   on(event: 'error', listener: (err: Error) => void): unknown;
   destroy(): unknown;
 }
@@ -78,7 +82,7 @@ export function probeHandshake(
 
   return new Promise((resolve) => {
     let settled = false;
-    let start = deps.now();
+    let start = 0;
     let connected = false;
     const socket = deps.connect(host, port);
     const cancelTimer = deps.timer(timeoutMs, () => finish(null));
@@ -90,12 +94,11 @@ export function probeHandshake(
       resolve(value === null ? null : Math.max(0, Math.round(value)));
     };
 
-    // O relógio começa depois do DNS.
-    socket.on('lookup', () => {
-      start = deps.now();
-    });
+    // O relógio começa com a conexão TCP aberta (DNS e novas tentativas de
+    // conexão ficam de fora).
     socket.on('connect', () => {
       connected = true;
+      start = deps.now();
     });
     socket.on('secureConnect', () => finish(deps.now() - start));
     // Alerta TLS ou reset DEPOIS da conexão: o servidor respondeu (recusou o

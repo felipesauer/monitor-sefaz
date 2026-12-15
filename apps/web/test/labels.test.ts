@@ -45,7 +45,7 @@ describe('latencyText', () => {
     const text = latencyText('server');
     expect(text.label).toBe('Tempo do servidor');
     expect(text.hint).toBe('mediana da última hora');
-    expect(text.title).toContain('conexão e TLS');
+    expect(text.title).toContain('handshake TLS');
   });
 
   it('mantém o texto da página da fonte quando a medida é da fonte ou falta', () => {

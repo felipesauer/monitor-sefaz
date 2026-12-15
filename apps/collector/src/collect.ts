@@ -117,11 +117,11 @@ function buildSummary(
 }
 
 /** Tempo máximo de uma medição de latência; o servidor que demora mais fica sem número. */
-const PROBE_TIMEOUT_MS = Number(process.env.LATENCY_PROBE_TIMEOUT_MS ?? 5_000);
+const PROBE_TIMEOUT_MS = Number(process.env.LATENCY_PROBE_TIMEOUT_MS ?? 12_000);
 /** Quantos hosts medir ao mesmo tempo (hoje são cerca de 40: todos de uma vez). */
 const PROBE_CONCURRENCY = Number(process.env.LATENCY_PROBE_CONCURRENCY ?? 64);
 /** Teto da rodada de medições; passado dele a coleta segue com quem já respondeu. */
-const PROBE_DEADLINE_MS = Number(process.env.LATENCY_PROBE_DEADLINE_MS ?? 6_000);
+const PROBE_DEADLINE_MS = Number(process.env.LATENCY_PROBE_DEADLINE_MS ?? 12_000);
 
 function loadLatencyWindow(path: string): LatencyWindowFile {
   if (!existsSync(path)) return parseLatencyWindow(null);

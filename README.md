@@ -158,8 +158,8 @@ opcional e desativada por padrão.
   os mostra como **Sem leitura**) e só são lidos no modo `soap`, que exige certificado A1.
 - **Tempo do servidor não é o tempo de autorizar uma nota.** Desde 15/12/2026, a cada
   coleta o collector abre uma conexão com o webservice de cada autorizador (o endereço do
-  catálogo) e mede a conexão TCP e o handshake TLS, até o servidor responder; nenhum dado é
-  enviado e o DNS fica de fora. O site mostra a **mediana da última hora** desse host
+  catálogo) e mede o handshake TLS, da conexão aberta até o servidor responder; nenhum dado é
+  enviado, e o DNS e as novas tentativas de conexão TCP ficam de fora. O site mostra a **mediana da última hora** desse host
   (`latencyKind: "server"`), então UFs no mesmo autorizador (SVRS, SVAN) mostram o mesmo
   número. A medição sai dos servidores do GitHub Actions, fora do Brasil, e não inclui o
   processamento do serviço, que exigiria certificado A1. Quando o servidor não responde na

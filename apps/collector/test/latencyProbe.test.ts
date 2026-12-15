@@ -45,14 +45,12 @@ describe('hostKey', () => {
 });
 
 describe('probeHandshake', () => {
-  it('mede da resolução do DNS até o fim do handshake', async () => {
+  it('mede da conexão TCP aberta até o fim do handshake', async () => {
     const f = fake();
     const result = probeHandshake('nfe.sefaz.mt.gov.br:443', 5000, f.deps);
-    f.tick(40); // DNS não conta
-    f.socket.emit('lookup');
-    f.tick(30);
+    f.tick(3040); // DNS e novas tentativas de conexão não contam
     f.socket.emit('connect');
-    f.tick(55.4);
+    f.tick(85.4);
     f.socket.emit('secureConnect');
     await expect(result).resolves.toBe(85);
     expect(f.calls).toEqual(['nfe.sefaz.mt.gov.br:443']);
@@ -64,10 +62,9 @@ describe('probeHandshake', () => {
   it('conta o alerta TLS depois da conexão como resposta do servidor', async () => {
     const f = fake();
     const result = probeHandshake('h:443', 5000, f.deps);
-    f.socket.emit('lookup');
     f.tick(20);
     f.socket.emit('connect');
-    f.tick(60);
+    f.tick(80);
     f.socket.emit('error', new Error('tlsv13 alert certificate required'));
     await expect(result).resolves.toBe(80);
   });
@@ -89,7 +86,7 @@ describe('probeHandshake', () => {
   it('o tempo esgotado vale mesmo antes da conexão (DNS ou SYN sem resposta)', async () => {
     const f = fake();
     const result = probeHandshake('mudo:443', 5000, f.deps);
-    f.socket.onTimeout(); // nem lookup nem connect aconteceram
+    f.socket.onTimeout(); // a conexão nem abriu
     await expect(result).resolves.toBeNull();
     expect(f.socket.destroyed).toBe(true);
   });

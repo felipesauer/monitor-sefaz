@@ -21,10 +21,11 @@ export interface LatencyWindowFile {
 }
 
 /**
- * v2: a medição roda depois da coleta das fontes, não junto. Na v1 o trabalho
- * da coleta atrasava o relógio da sonda e inflava os números.
+ * v3: só o handshake TLS, medido depois da coleta das fontes. Na v1 a sonda
+ * rodava junto com a coleta e incluía as novas tentativas de conexão TCP, o
+ * que inflava os números.
  */
-export const LATENCY_METHOD = 'tls-handshake-v2';
+export const LATENCY_METHOD = 'tls-handshake-v3';
 
 /** Uma hora: com coleta a cada 5 min, cerca de 12 medições por host. */
 export const LATENCY_WINDOW_MS = 60 * 60 * 1000;
