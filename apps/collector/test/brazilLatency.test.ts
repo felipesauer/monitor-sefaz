@@ -39,4 +39,35 @@ describe('brazilLatency', () => {
       reason: 'https://w.example/probe/latency respondeu HTTP 404 x',
     });
   });
+  it('tenta de novo quando só a conexão falha', async () => {
+    let calls = 0;
+    const flaky = (async () => {
+      calls += 1;
+      if (calls < 3) {
+        throw new TypeError('fetch failed', {
+          cause: Object.assign(new Error('Connect Timeout Error'), {
+            code: 'UND_ERR_CONNECT_TIMEOUT',
+          }),
+        });
+      }
+      return Response.json({ colo: 'GRU', hosts: {} });
+    }) as typeof fetch;
+    const result = await fetchBrazilProbe('https://w.example', 1000, flaky);
+    expect(calls).toBe(3);
+    expect(result.report).toMatchObject({ colo: 'GRU' });
+  });
+
+  it('desiste depois das tentativas e diz quantas foram', async () => {
+    let calls = 0;
+    const down = (async () => {
+      calls += 1;
+      throw new TypeError('fetch failed', {
+        cause: Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }),
+      });
+    }) as typeof fetch;
+    const result = await fetchBrazilProbe('https://w.example', 1000, down, 2);
+    expect(calls).toBe(2);
+    expect(result).toMatchObject({ report: null });
+    expect(result.report === null && result.reason).toContain('[2 tentativas]');
+  });
 });

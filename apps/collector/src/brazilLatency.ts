@@ -36,22 +36,32 @@ export type BrazilProbeResult =
 export async function fetchBrazilProbe(
   probeUrl: string,
   timeoutMs = 45_000,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  attempts = 3
 ): Promise<BrazilProbeResult> {
   const url = `${probeUrl.replace(/\/$/, '')}/probe/latency`;
-  try {
-    const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
-    if (!res.ok) {
-      const body = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
-      return { report: null, reason: `${url} respondeu HTTP ${res.status} ${body}`.trim() };
+  let reason = '';
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
+      if (!res.ok) {
+        const body = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
+        return { report: null, reason: `${url} respondeu HTTP ${res.status} ${body}`.trim() };
+      }
+      return { report: (await res.json()) as BrazilProbeReport };
+    } catch (err) {
+      reason = `${url}: ${describeError(err)}`;
+      // Só a conexão falhou (o runner às vezes não alcança o workers.dev): vale tentar de novo.
+      if (!isConnectError(err)) break;
     }
-    return { report: (await res.json()) as BrazilProbeReport };
-  } catch (err) {
-    return {
-      report: null,
-      reason: `${url}: ${describeError(err)}`,
-    };
   }
+  return { report: null, reason: attempts > 1 ? `${reason} [${attempts} tentativas]` : reason };
+}
+
+function isConnectError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const code = (err.cause as { code?: string } | undefined)?.code ?? '';
+  return /^(UND_ERR_CONNECT|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENETUNREACH)/.test(code);
 }
 
 /** A mensagem e a causa (o `fetch` do Node diz só "fetch failed" e põe o resto em `cause`). */
