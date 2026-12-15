@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { UfSections } from '../src/components/UfSections.js';
@@ -194,5 +194,41 @@ describe('UfSections', () => {
     expect(am.classList.contains('uf-deferred')).toBe(true);
     expect(am.style.getPropertyValue('--rows')).toBe('1');
     expect(am.style.getPropertyValue('--rows-lg')).toBe('1');
+  });
+
+  it('monta os cards dos estados adiados só quando a seção chega perto da tela', () => {
+    const callbacks: IntersectionObserverCallback[] = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: IntersectionObserverCallback) {
+          callbacks.push(cb);
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    const ufs = ['AC', 'AL', 'AM', 'AP', 'BA'] as const;
+    const services = ufs.flatMap((uf) => [service('NFe', uf), service('BPe', uf)]);
+    render(
+      <UfSections
+        deferOffscreen
+        services={services}
+        documents={DOCS}
+        ufs={ufs}
+        series={{}}
+        onSelect={() => {}}
+      />
+    );
+    const cards = (name: string) =>
+      within(screen.getByRole('region', { name })).queryAllByRole('button');
+    expect(cards('Acre')).toHaveLength(2);
+    expect(cards('Bahia')).toHaveLength(0);
+    act(() => {
+      for (const cb of callbacks)
+        cb([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+    });
+    expect(cards('Bahia')).toHaveLength(2);
+    vi.unstubAllGlobals();
   });
 });

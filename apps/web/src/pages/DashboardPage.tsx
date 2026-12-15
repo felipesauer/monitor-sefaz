@@ -15,6 +15,7 @@ import { GlobalBanner } from '../components/GlobalBanner.js';
 import { UpdateInfo } from '../components/UpdateInfo.js';
 import { ButtonLink } from '../components/ButtonLink.js';
 import { useTvMode } from '../hooks/useTvMode.js';
+import { useNearViewport } from '../hooks/useNearViewport.js';
 import { FilterBar, type DocumentFilter } from '../components/FilterBar.js';
 import { UfSections } from '../components/UfSections.js';
 import { OverviewCharts } from '../components/OverviewCharts.js';
@@ -80,6 +81,11 @@ export function DashboardPage() {
   const statusData = useDeferredValue(status.data);
   const seriesData = useDeferredValue(series.data);
   const statusLoading = !statusData && !status.isError;
+  // Gráficos e ocorrências ficam abaixo da dobra no celular: só montam (e só
+  // percorrem as 72h de todas as séries) quando a pessoa rola até perto deles.
+  // No modo TV a tela inteira é a vitrine, então monta tudo de uma vez.
+  const [chartsRef, chartsNear] = useNearViewport<HTMLDivElement>(!tv);
+  const [incidentsRef, incidentsNear] = useNearViewport<HTMLElement>(!tv);
 
   const all = useMemo(() => statusData?.services ?? [], [statusData]);
 
@@ -114,7 +120,7 @@ export function DashboardPage() {
 
   // Ocorrências das últimas 72h, nos documentos e estados que os filtros deixam ver.
   const incidents = useMemo(() => {
-    if (!seriesData || !statusData) return [];
+    if (!seriesData || !statusData || !incidentsNear) return [];
     const end = Date.parse(statusData.generatedAt);
     const authorizer = new Map(all.map((s) => [s.id, s.authorizer]));
     const docs = new Set<string>(docFilter === 'ALL' ? DOCUMENTS : [docFilter]);
@@ -122,7 +128,7 @@ export function DashboardPage() {
       (i) =>
         docs.has(i.document) && (selectedUfs.size === 0 || i.ufs.some((uf) => selectedUfs.has(uf)))
     );
-  }, [seriesData, statusData, all, docFilter, selectedUfs]);
+  }, [seriesData, statusData, incidentsNear, all, docFilter, selectedUfs]);
 
   // Agrupamento por estado (ADR-18): os documentos e os estados que os filtros deixam ver.
   const shownDocuments = useMemo<readonly DocumentType[]>(
@@ -196,13 +202,16 @@ export function DashboardPage() {
           loading={statusLoading}
         />
 
-        <OverviewCharts
-          series={seriesData}
-          documents={shownDocuments}
-          end={statusData ? Date.parse(statusData.generatedAt) : undefined}
-        />
+        <div ref={chartsRef}>
+          <OverviewCharts
+            series={chartsNear ? seriesData : undefined}
+            documents={shownDocuments}
+            end={statusData ? Date.parse(statusData.generatedAt) : undefined}
+          />
+        </div>
 
         <section
+          ref={incidentsRef}
           className="flex flex-col gap-3 rounded-xl border p-4 sm:p-5"
           style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
           aria-labelledby="ocorrencias-title"
@@ -216,7 +225,7 @@ export function DashboardPage() {
               autorizador que caíram juntos aparecem como uma ocorrência só.
             </p>
           </div>
-          {seriesData && statusData ? (
+          {seriesData && statusData && incidentsNear ? (
             <IncidentList
               incidents={incidents}
               showService

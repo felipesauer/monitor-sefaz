@@ -23,6 +23,7 @@ import { ufAuthorizations } from '../lib/ufFacts.js';
 import { pageHref } from '../lib/pages.js';
 import { isBrazilLatencyStale } from '../lib/brazilLatency.js';
 import { formatTime } from '../lib/time.js';
+import { useNearViewport } from '../hooks/useNearViewport.js';
 
 interface UfSectionsProps {
   /** Serviços já filtrados (documento e UFs). Vazio enquanto carrega. */
@@ -58,6 +59,33 @@ interface ServerReach {
   ms: number;
   /** Horário da medida (HH:MM, de Brasília). */
   at: string;
+}
+
+/**
+ * A grade de cards de um estado. Com `defer`, os cards só montam quando a seção
+ * chega perto da tela: são ~150 cards com minigráfico na home, e montar todos
+ * quando os dados chegam era o que mais travava o celular. Até lá a seção fica
+ * com a altura reservada (`.uf-deferred`).
+ */
+function CardGrid({
+  columns,
+  defer,
+  children,
+}: {
+  columns: number;
+  defer: boolean;
+  children: () => ReactNode;
+}) {
+  const [ref, near] = useNearViewport<HTMLDivElement>(defer);
+  return (
+    <div
+      ref={ref}
+      className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
+      style={{ '--cols': columns } as React.CSSProperties}
+    >
+      {!defer || near ? children() : null}
+    </div>
+  );
 }
 
 /** Quantos estados do topo desenham normalmente quando `deferOffscreen` está ligado. */
@@ -482,44 +510,43 @@ function UfSectionsImpl({
                 ))}
               </ul>
             ) : (
-              <div
-                className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
-                style={{ '--cols': documents.length } as React.CSSProperties}
-              >
-                {loading
-                  ? // Fora da tela, a seção carregando fica só com o cabeçalho e a
-                    // altura reservada: os cards de espera dos 24 estados de baixo
-                    // eram metade do HTML da home e só atrasavam a hidratação.
-                    (deferred ? [] : ufAuthorizations(g.uf))
-                      .filter((a) => documents.includes(a.document))
-                      .map((a) => (
-                        <PlaceholderCompactCard
-                          key={a.document}
-                          kind="loading"
-                          document={a.document}
-                          authorizer={a.authorizer}
-                        />
-                      ))
-                  : [
-                      ...g.services.map((s) => (
-                        <ServiceCompactCard
-                          key={s.id}
-                          service={s}
-                          spark={series[s.id]}
-                          onSelect={onSelect}
-                        />
-                      )),
-                      ...g.missing.map((m) => (
-                        <PlaceholderCompactCard
-                          key={m.document}
-                          kind="no-source"
-                          document={m.document}
-                          authorizer={m.authorizer}
-                          reach={reachOf(m.document, g.uf)}
-                        />
-                      )),
-                    ]}
-              </div>
+              <CardGrid columns={documents.length} defer={deferred}>
+                {() =>
+                  loading
+                    ? // Fora da tela, a seção carregando fica só com o cabeçalho e a
+                      // altura reservada: os cards de espera dos 24 estados de baixo
+                      // eram metade do HTML da home e só atrasavam a hidratação.
+                      (deferred ? [] : ufAuthorizations(g.uf))
+                        .filter((a) => documents.includes(a.document))
+                        .map((a) => (
+                          <PlaceholderCompactCard
+                            key={a.document}
+                            kind="loading"
+                            document={a.document}
+                            authorizer={a.authorizer}
+                          />
+                        ))
+                    : [
+                        ...g.services.map((s) => (
+                          <ServiceCompactCard
+                            key={s.id}
+                            service={s}
+                            spark={series[s.id]}
+                            onSelect={onSelect}
+                          />
+                        )),
+                        ...g.missing.map((m) => (
+                          <PlaceholderCompactCard
+                            key={m.document}
+                            kind="no-source"
+                            document={m.document}
+                            authorizer={m.authorizer}
+                            reach={reachOf(m.document, g.uf)}
+                          />
+                        )),
+                      ]
+                }
+              </CardGrid>
             )}
           </section>
         );
