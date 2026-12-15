@@ -223,6 +223,10 @@ Sem nenhum `NOTIFY_*` no Worker, o aviso fica só no log dele.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e os estados que dividem o
   autorizador.
+- **Disponibilidade por mês** em cada página de estado: a parcela das leituras em que cada
+  documento estava no ar, nos últimos 6 meses. A coleta soma um par de contadores por
+  serviço e por dia em `uptime-daily.json` (200 dias de retenção, uns 4 KB por dia); na
+  primeira vez, os dias anteriores vêm dos 7 dias do `history.json`.
 - **Mapa do Brasil** clicável, cada UF colorida pelo pior estado agregado, com um painel ao
   lado: o resumo do país ("Brasil agora") ou, com um estado em foco, cada documento dele.
 - **Panorama** da janela (6h/24h/72h): o estado de cada documento no tempo, a mediana do

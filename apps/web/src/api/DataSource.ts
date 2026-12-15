@@ -8,6 +8,7 @@ import {
   type StatusSnapshotDTO,
   type SummaryDTO,
   type TechnicalNotesFileDTO,
+  type UptimeDailyDTO,
 } from '@monitor-sefaz/contracts';
 
 /** Mapa `id do serviço` → série de pontos, usado para os sparklines dos cards. */
@@ -37,6 +38,8 @@ export interface DataSource {
   getDetails(): Promise<DetailSnapshotDTO>;
   /** Feed da aba de notícias (o news.json que o Actions gera). */
   getNews(): Promise<NewsFileDTO>;
+  /** Disponibilidade por dia (o uptime-daily.json da coleta), para o relatório mensal. */
+  getUptimeDaily(): Promise<UptimeDailyDTO>;
 }
 
 /** Snapshot de detalhe vazio: a seção do painel simplesmente não aparece. */
