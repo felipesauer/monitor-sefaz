@@ -1,5 +1,12 @@
 # @monitor-sefaz/contracts
 
+## 0.10.0
+
+### Minor Changes
+
+- 0720f90: Arquivo de ocorrências de 90 dias (`incidents.json`): schema `incidentArchiveSchema` e as funções `recordIncidentRound`, `seedIncidentsFromHistory` e `pruneIncidentArchive`.
+- 0e67e53: Esquemas dos avisos no navegador (Web Push): assinatura, pedido de cadastro por UF, registro no KV e a mensagem entregue, com a lista de serviços de push aceitos.
+
 ## 0.9.0
 
 ### Minor Changes
