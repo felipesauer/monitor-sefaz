@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   brazilBuckets,
+  brazilHistory,
   brazilHourMedian,
   emptyBrazilWindow,
   parseBrazilWindow,
@@ -111,5 +112,24 @@ describe('brazilBuckets', () => {
     expect(b.hosts.a).toHaveLength(96);
     expect(b.hosts.a!.slice(-2)).toEqual([20, 50]);
     expect(Date.parse(b.start)).toBe(Date.parse(t(15)) - 95 * 15 * 60_000);
+  });
+});
+
+describe('brazilHistory', () => {
+  it('uma série por servidor e o índice de cada serviço', () => {
+    const h = brazilHistory(
+      { start: t(0), stepMinutes: 15, hosts: { svrs: [1, 2], sp: [3, null] } },
+      ['NFe:AC', 'NFe:SP', 'NFe:RS', 'BPe:MS'],
+      (id) => ({ 'NFe:AC': 'svrs', 'NFe:RS': 'svrs', 'NFe:SP': 'sp', 'BPe:MS': 'ms' })[id] ?? null
+    );
+    expect(h).toEqual({
+      start: t(0),
+      stepMinutes: 15,
+      series: [
+        [1, 2],
+        [3, null],
+      ],
+      index: { 'NFe:AC': 0, 'NFe:SP': 1, 'NFe:RS': 0 },
+    });
   });
 });

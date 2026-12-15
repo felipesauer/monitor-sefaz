@@ -48,7 +48,13 @@ import {
 } from './brazilLatency.js';
 import { hostKey, probeHosts } from './latencyProbe.js';
 import { applyBrazilLatency, applyServerLatency } from './serverLatency.js';
-import { brazilHourMedian, parseBrazilWindow, recordBrazilProbe } from './brazilWindow.js';
+import {
+  brazilBuckets,
+  brazilHistory,
+  brazilHourMedian,
+  parseBrazilWindow,
+  recordBrazilProbe,
+} from './brazilWindow.js';
 import {
   medianLatencies,
   parseLatencyWindow,
@@ -382,6 +388,11 @@ async function main(): Promise<void> {
         [...hostById.keys()],
         (id) => hostById.get(id) ?? null,
         collectorMs
+      );
+      file.history = brazilHistory(
+        brazilBuckets(brazilWindow, result.report.measuredAt),
+        [...hostById.keys()],
+        (id) => hostById.get(id) ?? null
       );
       writeFileSync(join(outDir, 'brazil-latency.json'), JSON.stringify(file));
     } else {

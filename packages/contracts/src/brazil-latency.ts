@@ -29,5 +29,20 @@ export const brazilLatencySchema = z.object({
    * mostrar a medida de São Paulo.
    */
   collector: z.record(z.string(), z.number().int().nonnegative().nullable()).optional(),
+  /**
+   * As últimas 24 h da medida de São Paulo, em intervalos de `stepMinutes`
+   * (mediana de cada intervalo, `null` sem medida). Uma série por servidor em
+   * `series`; `index` diz qual série é a de cada serviço (vários serviços
+   * dividem o mesmo servidor, como os do SVRS).
+   */
+  history: z
+    .object({
+      /** Início do primeiro intervalo (ISO 8601). */
+      start: z.string(),
+      stepMinutes: z.number().int().positive(),
+      series: z.array(z.array(z.number().int().nonnegative().nullable())),
+      index: z.record(z.string(), z.number().int().nonnegative()),
+    })
+    .optional(),
 });
 export type BrazilLatencyDTO = z.infer<typeof brazilLatencySchema>;
