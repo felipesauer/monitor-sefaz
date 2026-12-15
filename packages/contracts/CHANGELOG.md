@@ -1,5 +1,11 @@
 # @monitor-sefaz/contracts
 
+## 0.9.0
+
+### Minor Changes
+
+- 9ce0b3d: `ServiceStatus` ganha o campo opcional `latencyKind`: `server` quando `latencyMs` é a mediana da última hora da conexão e do handshake TLS com o webservice do autorizador, `source` quando é o tempo de baixar a página da fonte de status.
+
 ## 0.8.0
 
 ### Minor Changes
