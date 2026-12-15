@@ -1,5 +1,11 @@
 # @monitor-sefaz/contracts
 
+## 0.15.0
+
+### Minor Changes
+
+- 3f8d11f: `authorizerDetailSchema` ganha `readAt` opcional: o horário da última leitura de um autorizador cuja página não carregou na coleta atual.
+
 ## 0.14.0
 
 ### Minor Changes
