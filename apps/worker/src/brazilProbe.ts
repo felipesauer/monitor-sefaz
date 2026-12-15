@@ -1,39 +1,37 @@
-import { connect } from 'cloudflare:sockets';
 import { Catalog, Environment } from '@monitor-sefaz/catalog';
 
 /**
  * Experimento: medir a latência dos servidores da SEFAZ a partir do Brasil.
  *
- * A sonda da coleta roda no GitHub Actions, nos EUA, e mede o caminho até lá.
- * Um Durable Object criado com `locationHint: 'sam'` fica num datacenter da
- * Cloudflare na América do Sul, e as conexões que ele abre saem de lá. Aqui ele
- * mede TCP e handshake TLS de cada host do catálogo, do mesmo jeito que a sonda
- * da coleta, e devolve os números com o datacenter onde rodou.
+ * A sonda da coleta roda no GitHub Actions, nos EUA. Aqui a medição roda num
+ * Worker à parte (`src/probeWorker.ts`, `wrangler deploy --env probe`) com
+ * posicionamento fixo perto de São Paulo, e devolve os números junto com o
+ * datacenter de onde as conexões saíram.
  *
- * O Worker do Cloudflare não deixa desligar a verificação do certificado, e a
- * cadeia ICP-Brasil de vários servidores não é aceita: aí o handshake falha
- * depois que o certificado chega. O tempo até essa falha também fica
- * registrado, separado, para decidir se ele serve como medida.
+ * O que a primeira tentativa ensinou: o `opened` do TLS no Worker resolve
+ * antes do handshake (o TLS dava 0 ms), e o runtime só abre umas 6 conexões de
+ * saída por vez (o TCP crescia na ordem da fila). Por isso a medida aqui é o
+ * tempo até o primeiro byte de um `HEAD /` pelo TLS (TCP, TLS e uma ida e
+ * volta HTTP), com no máximo 5 hosts por vez.
  */
 
 /** O mínimo do socket do Cloudflare que a medição usa (os testes passam um falso). */
 export interface ProbeSocketLike {
   readonly opened: Promise<unknown>;
-  startTls(): ProbeSocketLike;
+  readonly readable: ReadableStream<Uint8Array>;
+  readonly writable: WritableStream<Uint8Array>;
   close(): Promise<void>;
 }
 
 export type ConnectFn = (
   address: { hostname: string; port: number },
-  options: { secureTransport: 'starttls'; allowHalfOpen: boolean }
+  options: { secureTransport: 'on'; allowHalfOpen: boolean }
 ) => ProbeSocketLike;
 
 export interface HostMeasure {
-  /** Conexão TCP, em ms; `null` se nem conectou. */
-  readonly tcpMs: number | null;
-  /** Do início do TLS até o handshake terminar (ou falhar), em ms. */
-  readonly tlsMs: number | null;
-  readonly outcome: 'ok' | 'tls-error' | 'tcp-error' | 'timeout';
+  /** Até o primeiro byte da resposta HTTP, em ms; `null` sem resposta. */
+  readonly firstByteMs: number | null;
+  readonly outcome: 'ok' | 'error' | 'timeout';
   /** Mensagem do erro, curta, para entender as falhas. */
   readonly detail?: string;
 }
@@ -54,7 +52,7 @@ function shortError(err: unknown): string {
   return (err instanceof Error ? err.message : String(err)).slice(0, 120);
 }
 
-/** Mede um `host:porta`. Nunca rejeita. */
+/** Mede um `host:porta`: conexão TLS, `HEAD /` e o primeiro byte. Nunca rejeita. */
 export async function measureHost(
   key: string,
   timeoutMs: number,
@@ -68,36 +66,30 @@ export async function measureHost(
     const t0 = now();
     socket = connectFn(
       { hostname: hostname!, port },
-      { secureTransport: 'starttls', allowHalfOpen: false }
+      { secureTransport: 'on', allowHalfOpen: false }
     );
-    const tcp = await withTimeout(
-      socket.opened.then(
-        () => null,
-        (err: unknown) => err
-      ),
+    const request = `HEAD / HTTP/1.1\r\nHost: ${hostname}\r\nConnection: close\r\n\r\n`;
+    const exchange = (async () => {
+      const writer = socket!.writable.getWriter();
+      await writer.write(new TextEncoder().encode(request));
+      writer.releaseLock();
+      const reader = socket!.readable.getReader();
+      const first = await reader.read();
+      reader.releaseLock();
+      if (first.done) throw new Error('conexão fechada sem resposta');
+      return now() - t0;
+    })();
+    const result = await withTimeout(
+      exchange.catch((err: unknown) => ({ err })),
       timeoutMs
     );
-    if (tcp === TIMEOUT) return { tcpMs: null, tlsMs: null, outcome: 'timeout' };
-    if (tcp !== null)
-      return { tcpMs: null, tlsMs: null, outcome: 'tcp-error', detail: shortError(tcp) };
-    const t1 = now();
-    const tls = socket.startTls();
-    socket = tls;
-    const done = await withTimeout(
-      tls.opened.then(
-        () => null,
-        (err: unknown) => err
-      ),
-      timeoutMs
-    );
-    const t2 = now();
-    if (done === TIMEOUT) return { tcpMs: t1 - t0, tlsMs: null, outcome: 'timeout' };
-    if (done !== null) {
-      return { tcpMs: t1 - t0, tlsMs: t2 - t1, outcome: 'tls-error', detail: shortError(done) };
+    if (result === TIMEOUT) return { firstByteMs: null, outcome: 'timeout' };
+    if (typeof result !== 'number') {
+      return { firstByteMs: null, outcome: 'error', detail: shortError(result.err) };
     }
-    return { tcpMs: t1 - t0, tlsMs: t2 - t1, outcome: 'ok' };
+    return { firstByteMs: result, outcome: 'ok' };
   } catch (err) {
-    return { tcpMs: null, tlsMs: null, outcome: 'tcp-error', detail: shortError(err) };
+    return { firstByteMs: null, outcome: 'error', detail: shortError(err) };
   } finally {
     void socket?.close().catch(() => {});
   }
@@ -123,9 +115,11 @@ export interface ProbeReport {
 }
 
 /** Datacenter e país de onde este código está rodando, pelo `cdn-cgi/trace`. */
-async function whereAmI(): Promise<{ colo: string | null; country: string | null }> {
+export async function whereAmI(
+  fetchImpl: typeof fetch = fetch
+): Promise<{ colo: string | null; country: string | null }> {
   try {
-    const res = await fetch('https://www.cloudflare.com/cdn-cgi/trace');
+    const res = await fetchImpl('https://www.cloudflare.com/cdn-cgi/trace');
     const text = await res.text();
     return {
       colo: /^colo=(\w+)$/m.exec(text)?.[1] ?? null,
@@ -136,61 +130,29 @@ async function whereAmI(): Promise<{ colo: string | null; country: string | null
   }
 }
 
-/** Uma medição a cada tanto: chamar mais vezes devolve a última. */
-export const PROBE_REUSE_MS = 60_000;
-const HOST_TIMEOUT_MS = 10_000;
+/** Hosts medidos ao mesmo tempo: abaixo do limite de conexões de saída do runtime. */
+export const PROBE_CONCURRENCY = 5;
+const HOST_TIMEOUT_MS = 8_000;
 
-/**
- * O Durable Object que mede. Fica na América do Sul porque o Worker o cria com
- * `locationHint: 'sam'`; a primeira criação fixa o lugar dele para sempre.
- */
-export class BrazilProbe {
-  private last: ProbeReport | null = null;
-  private running: Promise<ProbeReport> | null = null;
-
-  constructor(_state: DurableObjectState, _env: unknown) {}
-
-  public async fetch(): Promise<Response> {
-    const report = await this.report();
-    return new Response(JSON.stringify(report), {
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
-    });
-  }
-
-  private async report(): Promise<ProbeReport> {
-    if (this.last && Date.now() - Date.parse(this.last.measuredAt) < PROBE_REUSE_MS) {
-      return this.last;
+/** Mede todos os hosts do catálogo, `PROBE_CONCURRENCY` por vez. */
+export async function measureAll(
+  connectFn: ConnectFn,
+  keys: readonly string[] = catalogHosts(),
+  fetchImpl: typeof fetch = fetch
+): Promise<ProbeReport> {
+  const where = await whereAmI(fetchImpl);
+  const results = new Map<string, HostMeasure>();
+  let next = 0;
+  const workers = Array.from({ length: Math.min(PROBE_CONCURRENCY, keys.length) }, async () => {
+    while (next < keys.length) {
+      const key = keys[next++]!;
+      results.set(key, await measureHost(key, HOST_TIMEOUT_MS, connectFn));
     }
-    this.running ??= this.measure().finally(() => {
-      this.running = null;
-    });
-    return this.running;
-  }
-
-  private async measure(): Promise<ProbeReport> {
-    const where = await whereAmI();
-    const keys = catalogHosts();
-    const results = await Promise.all(
-      keys.map((key) => measureHost(key, HOST_TIMEOUT_MS, connect as unknown as ConnectFn))
-    );
-    const report: ProbeReport = {
-      measuredAt: new Date().toISOString(),
-      ...where,
-      hosts: Object.fromEntries(keys.map((key, i) => [key, results[i]!])),
-    };
-    this.last = report;
-    return report;
-  }
-}
-
-export interface ProbeEnv {
-  BRAZIL_PROBE?: DurableObjectNamespace;
-}
-
-/** `GET /probe/latency`: pede a medição ao Durable Object da América do Sul. */
-export async function handleBrazilProbe(env: ProbeEnv): Promise<Response | null> {
-  if (!env.BRAZIL_PROBE) return null;
-  const id = env.BRAZIL_PROBE.idFromName('sam-v1');
-  const stub = env.BRAZIL_PROBE.get(id, { locationHint: 'sam' });
-  return stub.fetch('https://probe.internal/');
+  });
+  await Promise.all(workers);
+  return {
+    measuredAt: new Date().toISOString(),
+    ...where,
+    hosts: Object.fromEntries(keys.map((key) => [key, results.get(key)!])),
+  };
 }
