@@ -16,6 +16,7 @@ import { feedPath, renderIncidentFeed } from './lib/feed.js';
 import type { HistoryFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
 import { ALL_UFS } from '@monitor-sefaz/catalog';
 import { renderOpenApi } from './lib/openapi.js';
+import { EMBED_PATH, renderEmbed } from './lib/embed.js';
 
 /**
  * Entrada do pré-render, compilada pelo build SSR (`vite build --ssr`).
@@ -106,6 +107,7 @@ export function prerender({
     { path: 'sitemap.xml', content: renderSitemap(urls, lastmod) },
     { path: 'robots.txt', content: renderRobots(siteUrl) },
     { path: 'openapi.json', content: renderOpenApi(apiBaseUrl, siteUrl) },
+    { path: EMBED_PATH, content: renderEmbed(siteUrl) },
     ...(googleFile
       ? [{ path: googleFile, content: `google-site-verification: ${googleFile}` }]
       : []),
