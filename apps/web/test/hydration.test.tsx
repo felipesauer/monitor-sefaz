@@ -6,12 +6,14 @@ import { hydrateRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from '../src/App.js';
 import { HOME, type Page } from '../src/lib/pages.js';
+import { StaticPageView } from '../src/staticPageView.js';
+import { loadPageView, type PageView } from '../src/pageViews.js';
 
-function tree(page: Page) {
+function tree(page: Page, View: PageView) {
   return (
     <StrictMode>
       <QueryClientProvider client={new QueryClient()}>
-        <App page={page} />
+        <App page={page} View={View} />
       </QueryClientProvider>
     </StrictMode>
   );
@@ -24,7 +26,9 @@ function tree(page: Page) {
  */
 async function hydrate(page: Page = HOME): Promise<{ container: HTMLElement; errors: unknown[] }> {
   const container = document.createElement('div');
-  container.innerHTML = renderToString(tree(page));
+  // O pré-render usa todas as páginas de uma vez; o navegador carrega só a aberta.
+  container.innerHTML = renderToString(tree(page, StaticPageView));
+  const View = await loadPageView(page);
   document.body.appendChild(container);
 
   const errors: unknown[] = [];
@@ -33,7 +37,9 @@ async function hydrate(page: Page = HOME): Promise<{ container: HTMLElement; err
   });
   let root: Root | undefined;
   await act(async () => {
-    root = hydrateRoot(container, tree(page), { onRecoverableError: (err) => errors.push(err) });
+    root = hydrateRoot(container, tree(page, View), {
+      onRecoverableError: (err) => errors.push(err),
+    });
   });
   consoleError.mockRestore();
   roots.push(root!);

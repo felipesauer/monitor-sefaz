@@ -1,5 +1,5 @@
+import { asCompactHistory } from '../lib/compactHistoryShape.js';
 import {
-  compactHistorySchema,
   expandAllSeries,
   expandCompactHistory,
   historyResponseSchema,
@@ -127,9 +127,7 @@ export class ApiDataSource implements DataSource {
     if (this.historyBlob && now - this.historyBlob.at < HISTORY_BLOB_TTL_MS) {
       return this.historyBlob.value;
     }
-    const value = fetchJson(`${this.baseUrl}/api/v1/history`).then((raw) =>
-      compactHistorySchema.parse(raw)
-    );
+    const value = fetchJson(`${this.baseUrl}/api/v1/history`).then(asCompactHistory);
     const entry = { at: now, value };
     this.historyBlob = entry;
     value.catch(() => {

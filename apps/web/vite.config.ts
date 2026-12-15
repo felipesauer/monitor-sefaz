@@ -12,6 +12,11 @@ const base = process.env.BASE_PATH ?? '/';
 export default defineConfig({
   base,
   plugins: [react(), tailwindcss()],
+  build: {
+    // O pré-render lê o manifesto para pôr em cada página o modulepreload do
+    // código dela (scripts/prerender.js), e depois o apaga de dist/.
+    manifest: true,
+  },
   ssr: {
     // O build SSR (pré-render) deixa as dependências de fora do bundle e o Node
     // as resolve a partir de apps/web. O zod não está ali: é dependência do

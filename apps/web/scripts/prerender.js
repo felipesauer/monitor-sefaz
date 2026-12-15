@@ -70,7 +70,22 @@ function collectedData() {
   }
 }
 
+/** O manifesto do vite build, para os modulepreload de cada página. */
+function viteManifest() {
+  const path = join(distDir, '.vite', 'manifest.json');
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    console.warn('prerender: sem dist/.vite/manifest.json; páginas sem modulepreload');
+    return undefined;
+  } finally {
+    // O manifesto é só do build; não vai para o site.
+    rmSync(join(distDir, '.vite'), { recursive: true, force: true });
+  }
+}
+
 const lastmod = contentLastModified();
+const manifest = viteManifest();
 const data = collectedData();
 let files;
 try {
@@ -85,6 +100,7 @@ try {
     },
     apiBaseUrl: process.env.VITE_API_BASE_URL,
     data,
+    manifest,
   });
 } finally {
   // O bundle SSR só existe para este passo; não fica para trás nem se ele falhar.
