@@ -11,11 +11,12 @@ import {
   type KvRoundText,
 } from '@monitor-sefaz/contracts';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
+import { handleBrazilProbe, type ProbeEnv } from './brazilProbe.js';
 import { subscribe, unsubscribe, type PushEnv, type PushResult } from './push.js';
 import { checkFreshness, type WatchdogEnv } from './watchdog.js';
 
 /** Bindings declarados no wrangler.toml, mais o secret do despachante. */
-export interface Env extends DispatchEnv, WatchdogEnv, PushEnv {
+export interface Env extends DispatchEnv, WatchdogEnv, PushEnv, ProbeEnv {
   /** KV com a rodada e o histórico. Ausente em dev sem `--kv`. */
   HISTORY?: KVNamespace;
 }
@@ -163,6 +164,8 @@ async function handleServiceHistory(id: string, url: URL, env: Env): Promise<Res
   }
 }
 
+export { BrazilProbe } from './brazilProbe.js';
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') {
@@ -188,6 +191,17 @@ export default {
           ? await subscribe(request, env)
           : await unsubscribe(request, env)
       );
+    }
+
+    // Experimento: latência dos servidores medida de um datacenter na América
+    // do Sul (brazilProbe.ts). Sem o Durable Object configurado, 404.
+    if (pathname.endsWith('/probe/latency')) {
+      const probe = await handleBrazilProbe(env);
+      if (!probe) return error('sonda do Brasil não configurada', 404);
+      const headers = new Headers(probe.headers);
+      for (const [k, v] of Object.entries(CORS)) headers.set(k, v);
+      headers.set('Cache-Control', 'no-store');
+      return new Response(probe.body, { status: probe.status, headers });
     }
 
     if (pathname.endsWith('/status')) return handleLatest('status', env);

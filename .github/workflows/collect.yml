@@ -72,6 +72,8 @@ jobs:
           NOTIFY_DIGEST_HOUR: ${{ vars.NOTIFY_DIGEST_HOUR }}
           # Transições desta coleta, fora da pasta publicada, para o passo de push.
           PUSH_EVENTS_FILE: ${{ runner.temp }}/push-events.json
+          # Experimento: compara no log a latência medida do Brasil pelo Worker.
+          WORKER_URL: ${{ vars.WORKER_URL }}
 
       - name: Atualizar o feed de notícias
         # A aba de notícias do site lê o news.json desta pasta: Notas Técnicas

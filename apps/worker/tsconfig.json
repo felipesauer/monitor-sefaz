@@ -8,5 +8,9 @@
     "noEmit": true
   },
   "include": ["src"],
-  "references": [{ "path": "../../packages/contracts" }, { "path": "../../packages/notifier" }]
+  "references": [
+    { "path": "../../packages/catalog" },
+    { "path": "../../packages/contracts" },
+    { "path": "../../packages/notifier" }
+  ]
 }
