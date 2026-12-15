@@ -63,11 +63,31 @@ for (const [key, reports] of [...groups.entries()].sort()) {
             const node = item.node ?? {};
             const where = node.selector ?? '';
             const snippet = (node.snippet ?? '').replace(/\s+/g, ' ').slice(0, 160);
-            const why = (node.explanation ?? '').replace(/\s+/g, ' ').replace('Fix any of the following: ', '').slice(0, 200);
+            const why = (node.explanation ?? '')
+              .replace(/\s+/g, ' ')
+              .replace('Fix any of the following: ', '')
+              .slice(0, 200);
             if (where || snippet) console.log(`      ${where} ${snippet} ${why}`.trimEnd());
           }
         }
       }
+    }
+  }
+}
+
+// Auditorias de acessibilidade abaixo de 100 mesmo com a nota dentro do mínimo:
+// só aviso, para ver o que falta sem baixar o relatório.
+for (const [key, reports] of [...groups.entries()].sort()) {
+  for (const ref of reports[0].categories?.accessibility?.auditRefs ?? []) {
+    const audit = reports[0].audits?.[ref.id];
+    if (ref.weight > 0 && typeof audit?.score === 'number' && audit.score < 1) {
+      const items = audit.details?.items ?? [];
+      const where = items
+        .slice(0, 6)
+        .map((item) => item.node?.selector ?? '')
+        .filter(Boolean)
+        .join(' | ');
+      console.log(`::notice::${key}: ${ref.id} (${items.length}) ${where}`.trimEnd());
     }
   }
 }
