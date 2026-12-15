@@ -52,6 +52,7 @@ export interface HostMeasure {
 }
 
 const TIMEOUT = Symbol('timeout');
+const OPENED = Symbol('opened');
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | typeof TIMEOUT> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -121,12 +122,18 @@ function replyKind(first: Uint8Array): HostMeasure['reply'] {
   return 'other';
 }
 
-/** Mede um `host:porta`: conexão TCP, ClientHello e o primeiro byte da resposta. Nunca rejeita. */
+/**
+ * Mede um `host:porta`: conexão TCP, ClientHello e o primeiro byte da resposta.
+ * Nunca rejeita. Sem a conexão TCP aberta em `connectTimeoutMs`, desiste antes
+ * do prazo total: os servidores que recusam a Cloudflare nem abrem a conexão, e
+ * esperar o prazo inteiro por eles segurava a vez dos outros.
+ */
 export async function measureHost(
   key: string,
   timeoutMs: number,
   connectFn: ConnectFn,
-  now: () => number = () => Date.now()
+  now: () => number = () => Date.now(),
+  connectTimeoutMs: number = timeoutMs
 ): Promise<HostMeasure> {
   const [hostname, portText] = key.split(':');
   const port = Number(portText ?? '443');
@@ -156,10 +163,21 @@ export async function measureHost(
       if (first.done) throw new Error('conexão fechada sem resposta');
       return { ms: now() - t0, reply: replyKind(first.value) };
     })();
-    const result = await withTimeout(
-      exchange.catch((err: unknown) => ({ err })),
-      timeoutMs
-    );
+    // Sem conexão aberta no prazo curto, o resultado é o mesmo do prazo total.
+    const noConnection = withTimeout(
+      socket.opened.then(
+        () => OPENED,
+        () => OPENED
+      ),
+      connectTimeoutMs
+    ).then((r) => (r === TIMEOUT ? TIMEOUT : new Promise<never>(() => {})));
+    const result = await Promise.race([
+      withTimeout(
+        exchange.catch((err: unknown) => ({ err })),
+        timeoutMs
+      ),
+      noConnection,
+    ]);
     if (result === TIMEOUT) {
       return withConnect({
         firstByteMs: null,
@@ -222,23 +240,48 @@ export async function whereAmI(
 /** Hosts medidos ao mesmo tempo: abaixo do limite de conexões de saída do runtime. */
 export const PROBE_CONCURRENCY = 5;
 const HOST_TIMEOUT_MS = 8_000;
+/** Prazo para a conexão TCP abrir; quem não abre nisso não abriria nos 8 s. */
+export const CONNECT_TIMEOUT_MS = 3_000;
 
-/** Mede todos os hosts do catálogo, `PROBE_CONCURRENCY` por vez. */
-export async function measureAll(
+/** Mede `keys`, `PROBE_CONCURRENCY` por vez. */
+async function measurePass(
+  keys: readonly string[],
   connectFn: ConnectFn,
-  keys: readonly string[] = catalogHosts(),
-  fetchImpl: typeof fetch = fetch
-): Promise<ProbeReport> {
-  const where = await whereAmI(fetchImpl);
+  now: () => number
+): Promise<Map<string, HostMeasure>> {
   const results = new Map<string, HostMeasure>();
   let next = 0;
   const workers = Array.from({ length: Math.min(PROBE_CONCURRENCY, keys.length) }, async () => {
     while (next < keys.length) {
       const key = keys[next++]!;
-      results.set(key, await measureHost(key, HOST_TIMEOUT_MS, connectFn));
+      results.set(key, await measureHost(key, HOST_TIMEOUT_MS, connectFn, now, CONNECT_TIMEOUT_MS));
     }
   });
   await Promise.all(workers);
+  return results;
+}
+
+/**
+ * Mede todos os hosts do catálogo, `PROBE_CONCURRENCY` por vez, e tenta de novo,
+ * uma vez, os que esgotaram o prazo. Na primeira passada, de 8 a 20 dos 40 hosts
+ * variavam entre responder e não responder de uma coleta para a outra; a segunda
+ * tentativa fica com a medida que respondeu.
+ */
+export async function measureAll(
+  connectFn: ConnectFn,
+  keys: readonly string[] = catalogHosts(),
+  fetchImpl: typeof fetch = fetch,
+  now: () => number = () => Date.now()
+): Promise<ProbeReport> {
+  const where = await whereAmI(fetchImpl);
+  const results = await measurePass(keys, connectFn, now);
+  const retry = keys.filter((key) => results.get(key)?.outcome === 'timeout');
+  if (retry.length > 0) {
+    const second = await measurePass(retry, connectFn, now);
+    for (const [key, measure] of second) {
+      if (measure.outcome !== 'timeout') results.set(key, measure);
+    }
+  }
   return {
     measuredAt: new Date().toISOString(),
     method: PROBE_METHOD,
