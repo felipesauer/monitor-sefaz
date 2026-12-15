@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PUSH_KEY_PREFIX } from '@monitor-sefaz/contracts';
+import { PUSH_KEY_PREFIX, PUSH_VAPID_KEY } from '@monitor-sefaz/contracts';
 import worker, { type Env } from '../src/index.js';
 import { pushKeyFor } from '../src/push.js';
 
@@ -95,5 +95,39 @@ describe('Worker /push', () => {
     const { env } = kvEnv();
     const res = await worker.fetch(new Request('https://worker.example/push/subscribe'), env);
     expect(res.status).toBe(405);
+  });
+});
+
+describe('Worker GET /push/key', () => {
+  const get = (env: Env, method = 'GET') =>
+    worker.fetch(new Request('https://worker.example/push/key', { method }), env);
+
+  it('entrega só a chave pública, com cache', async () => {
+    const { env } = kvEnv({
+      [PUSH_VAPID_KEY]: JSON.stringify({
+        v: 1,
+        publicKey: 'BPub',
+        privateKey: 'segredo',
+        createdAt: '2026-12-15T18:00:00Z',
+      }),
+    });
+    const res = await get(env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=3600');
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ publicKey: 'BPub' });
+    expect(text).not.toContain('segredo');
+  });
+
+  it('404 sem cache enquanto a coleta não gerou a chave', async () => {
+    const { env } = kvEnv();
+    const res = await get(env);
+    expect(res.status).toBe(404);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('só aceita GET', async () => {
+    const { env } = kvEnv();
+    expect((await get(env, 'POST')).status).toBe(405);
   });
 });
