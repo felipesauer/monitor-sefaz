@@ -2,6 +2,7 @@ import { DashboardPage } from './pages/DashboardPage.js';
 import { UfPage } from './pages/UfPage.js';
 import { ContingencyPage } from './pages/ContingencyPage.js';
 import { NewsPage } from './pages/NewsPage.js';
+import { RankingPage } from './pages/RankingPage.js';
 import { pageId, type Page } from './lib/pages.js';
 
 function PageBody({ page }: { page: Page }) {
@@ -12,6 +13,8 @@ function PageBody({ page }: { page: Page }) {
       return <ContingencyPage />;
     case 'news':
       return <NewsPage />;
+    case 'ranking':
+      return <RankingPage />;
     default:
       return <DashboardPage />;
   }

@@ -260,6 +260,9 @@ Cada coleta publica, junto com o site:
   o estado de cada documento em cada UF, para qual SVC vai a NF-e de cada estado (com o estado
   do SVC-AN e do SVC-RS) e as modalidades de contingência de cada documento, com filtro por
   documento e por estado.
+- **Aba Disponibilidade** (`/disponibilidade/`): o ranking das 27 UFs no mês, da mais
+  disponível para a menos, no geral e na NF-e, NFC-e, CT-e e MDF-e, com os últimos 6 meses
+  para escolher. Sai do mesmo `uptime-daily.json` do relatório de cada estado.
 - **Aba Notícias** (`/noticias/`): Notas Técnicas, Informes Técnicos, Ajustes SINIEF e
   notícias da Receita, com filtro por tipo e por documento.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,

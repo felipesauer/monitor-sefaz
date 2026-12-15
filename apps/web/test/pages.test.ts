@@ -4,6 +4,7 @@ import {
   CONTINGENCY,
   HOME,
   NEWS,
+  RANKING,
   pageFromId,
   pageFromPath,
   pageHref,
@@ -12,14 +13,16 @@ import {
 } from '../src/lib/pages.js';
 
 describe('páginas', () => {
-  it('são a home, as abas de contingência e notícias e uma por UF', () => {
-    expect(ALL_PAGES).toHaveLength(30);
-    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(30);
+  it('são a home, as abas de contingência, notícias e disponibilidade e uma por UF', () => {
+    expect(ALL_PAGES).toHaveLength(31);
+    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(31);
   });
 
   it('dá às abas caminhos em português', () => {
     expect(pagePath(CONTINGENCY)).toBe('contingencia/');
     expect(pagePath(NEWS)).toBe('noticias/');
+    expect(pagePath(RANKING)).toBe('disponibilidade/');
+    expect(pageFromPath('/disponibilidade/', '/')).toEqual(RANKING);
     expect(pageHref(NEWS)).toBe('/noticias/');
     expect(pageFromPath('/monitor-sefaz/contingencia/', '/monitor-sefaz/')).toEqual(CONTINGENCY);
     expect(pageFromPath('/noticias/index.html', '/')).toEqual(NEWS);

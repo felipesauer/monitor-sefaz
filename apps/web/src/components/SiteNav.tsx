@@ -1,13 +1,14 @@
-import { CONTINGENCY, HOME, NEWS, pageHref, type Page } from '../lib/pages.js';
+import { CONTINGENCY, HOME, NEWS, RANKING, pageHref, type Page } from '../lib/pages.js';
 
 /** As abas do site, na ordem em que aparecem. */
 const TABS: { page: Page; label: string }[] = [
   { page: HOME, label: 'Painel' },
   { page: CONTINGENCY, label: 'Contingência' },
+  { page: RANKING, label: 'Disponibilidade' },
   { page: NEWS, label: 'Notícias' },
 ];
 
-export type SiteTab = 'home' | 'contingency' | 'news';
+export type SiteTab = 'home' | 'contingency' | 'news' | 'ranking';
 
 /**
  * Abas do site, no cabeçalho de todas as páginas. São links comuns (cada aba é

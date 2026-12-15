@@ -182,6 +182,17 @@ export function newsMeta(siteUrl: string, lastmod: string): PageMeta {
   });
 }
 
+/** Aba de disponibilidade: mira "qual sefaz cai mais", "ranking sefaz". */
+export function rankingMeta(siteUrl: string, lastmod: string): PageMeta {
+  return tabMeta({ kind: 'ranking' }, siteUrl, lastmod, {
+    title: 'Qual SEFAZ cai mais? Disponibilidade por estado no mês',
+    description:
+      'Ranking mensal de disponibilidade dos webservices da SEFAZ nas 27 UFs, no geral e por documento (NF-e, NFC-e, CT-e, MDF-e), medido de 5 em 5 minutos.',
+    ogTitle: 'Disponibilidade da SEFAZ por estado — Monitor SEFAZ',
+    crumb: 'Disponibilidade',
+  });
+}
+
 export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta {
   switch (page.kind) {
     case 'home':
@@ -190,6 +201,8 @@ export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta
       return contingencyMeta(siteUrl, lastmod);
     case 'news':
       return newsMeta(siteUrl, lastmod);
+    case 'ranking':
+      return rankingMeta(siteUrl, lastmod);
     default:
       return ufMeta(page.uf, siteUrl, lastmod);
   }

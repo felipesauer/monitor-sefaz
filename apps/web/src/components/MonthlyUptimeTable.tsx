@@ -1,20 +1,18 @@
 import { CalendarRange } from 'lucide-react';
 import type { UptimeDailyDTO } from '@monitor-sefaz/contracts';
 import { DOC_LABEL, ofUf } from '../lib/labels.js';
-import { buildMonthlyReport, formatMonth, formatUptime } from '../lib/monthlyReport.js';
+import {
+  buildMonthlyReport,
+  formatMonth,
+  formatUptime,
+  uptimeColor,
+} from '../lib/monthlyReport.js';
 import type { UF } from '@monitor-sefaz/catalog';
 
 interface MonthlyUptimeTableProps {
   uf: UF;
   daily: UptimeDailyDTO;
   documents: readonly string[];
-}
-
-/** Cor do número: verde a partir de 99,5%, amarelo a partir de 98%, vermelho abaixo. */
-function uptimeColor(percent: number): string {
-  if (percent >= 99.5) return 'var(--ok)';
-  if (percent >= 98) return 'var(--slow)';
-  return 'var(--down)';
 }
 
 function formatDay(day: string): string {
