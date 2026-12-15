@@ -244,6 +244,9 @@ Cada coleta publica, junto com o site:
   normalizações), uma entrada por autorizador e documento. Serve para acompanhar num leitor
   de RSS ou ligar a um canal do Slack ou do Teams. Endereço:
   [felipesauer.github.io/monitor-sefaz/feed.xml](https://felipesauer.github.io/monitor-sefaz/feed.xml).
+  Cada UF tem também o seu, só com as ocorrências que a atingiram, no caminho da página
+  dela: [sefaz-mt/feed.xml](https://felipesauer.github.io/monitor-sefaz/sefaz-mt/feed.xml),
+  `sefaz-sp/feed.xml` e assim por diante.
 - **Selos de status** no formato _endpoint_ do [shields.io](https://shields.io/badges/endpoint-badge):
   `badges/<uf>.json` com o pior estado da UF e `badges/<documento>-<uf>.json` por serviço.
   Para pôr no README do seu projeto:

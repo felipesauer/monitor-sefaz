@@ -20,6 +20,7 @@ import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { UfDirectory } from '../components/UfDirectory.js';
 import { Footer } from '../components/Footer.js';
 import { MonthlyUptimeTable } from '../components/MonthlyUptimeTable.js';
+import { feedPath } from '../lib/feed.js';
 import { ButtonLink } from '../components/ButtonLink.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
 import { STATE_META, STATE_SEVERITY, stateTextColor } from '../components/serviceState.js';
@@ -340,6 +341,18 @@ export function UfPage({ uf }: { uf: UF }) {
               emissão off-line no MDF-e.
             </li>
           </ol>
+          <p className="mt-3 text-sm leading-relaxed">
+            Para saber quando a {sefaz} cair ou voltar, assine o{' '}
+            <a
+              className="hover:underline"
+              href={`${import.meta.env.BASE_URL}${feedPath(uf)}`}
+              type="application/rss+xml"
+              style={{ color: 'var(--link)' }}
+            >
+              RSS das ocorrências {ofUf(uf)}
+            </a>{' '}
+            num leitor de RSS ou no Slack.
+          </p>
         </section>
 
         <section

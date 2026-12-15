@@ -12,8 +12,9 @@ import {
 } from './lib/seo.js';
 import { renderRobots, renderSitemap } from './lib/sitemap.js';
 import { renderBadges } from './lib/badges.js';
-import { renderIncidentFeed } from './lib/feed.js';
+import { feedPath, renderIncidentFeed } from './lib/feed.js';
 import type { HistoryFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import { ALL_UFS } from '@monitor-sefaz/catalog';
 import { renderOpenApi } from './lib/openapi.js';
 
 /**
@@ -110,7 +111,11 @@ export function prerender({
       : []),
     ...(data
       ? [
-          { path: 'feed.xml', content: renderIncidentFeed(data.history, data.status, siteUrl) },
+          { path: feedPath(), content: renderIncidentFeed(data.history, data.status, siteUrl) },
+          ...ALL_UFS.map((uf) => ({
+            path: feedPath(uf),
+            content: renderIncidentFeed(data.history, data.status, siteUrl, uf),
+          })),
           ...renderBadges(data.status),
         ]
       : []),

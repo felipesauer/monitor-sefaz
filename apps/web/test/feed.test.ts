@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HistoryFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
-import { renderIncidentFeed } from '../src/lib/feed.js';
+import { feedPath, feedTitle, renderIncidentFeed } from '../src/lib/feed.js';
 import { renderBadges } from '../src/lib/badges.js';
 
 const NOW = '2026-12-15T12:00:00.000Z';
@@ -75,6 +75,28 @@ describe('renderIncidentFeed', () => {
     expect(xml).toContain(`<link>${SITE}sefaz-sp/</link>`);
     expect(xml).toContain(`<guid isPermaLink="false">CTe:SP:${at(1)}</guid>`);
     expect(xml).toContain('ainda sem normalizar.');
+  });
+});
+
+describe('renderIncidentFeed por UF', () => {
+  const sp = renderIncidentFeed(history, status, SITE, 'SP');
+  const ac = renderIncidentFeed(history, status, SITE, 'AC');
+
+  it('se anuncia como o feed da UF, no caminho da página dela', () => {
+    expect(sp).toContain('<title>Monitor SEFAZ: ocorrências na SEFAZ-SP</title>');
+    expect(sp).toContain(`<atom:link href="${SITE}sefaz-sp/feed.xml" rel="self"`);
+    expect(sp).toContain(`<link>${SITE}sefaz-sp/</link>`);
+  });
+
+  it('só traz as ocorrências que atingiram a UF', () => {
+    expect(sp.match(/<item>/g)).toHaveLength(2);
+    expect(ac).not.toContain('<item>');
+  });
+
+  it('feedPath e feedTitle casam com o feed geral sem UF', () => {
+    expect(feedPath()).toBe('feed.xml');
+    expect(feedPath('MT')).toBe('sefaz-mt/feed.xml');
+    expect(feedTitle()).toBe('Monitor SEFAZ: ocorrências');
   });
 });
 

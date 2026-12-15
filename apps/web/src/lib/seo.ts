@@ -1,4 +1,5 @@
 import { UF_INFO, type UF } from '@monitor-sefaz/catalog';
+import { feedPath, feedTitle } from './feed.js';
 import { inUf } from './labels.js';
 import { pagePath, type Page } from './pages.js';
 
@@ -30,6 +31,8 @@ export interface PageMeta {
   twitterDescription: string;
   /** Dados estruturados (schema.org). */
   jsonLd: Record<string, unknown>;
+  /** Feed RSS próprio da página (o da UF), anunciado ao lado do feed geral. */
+  feed?: { path: string; title: string };
 }
 
 export function homeMeta(siteUrl: string): PageMeta {
@@ -79,6 +82,7 @@ export function ufMeta(uf: UF, siteUrl: string, lastmod: string): PageMeta {
     description,
     url,
     ogTitle: `Status da ${sefaz} ao vivo — Monitor SEFAZ`,
+    feed: { path: feedPath(uf), title: feedTitle(uf) },
     ogDescription: description,
     twitterDescription: description,
     jsonLd: {
@@ -260,7 +264,12 @@ export function renderHead(
     // aviso que dá para deixar em cada página.
     `<link rel="sitemap" type="application/xml" title="Sitemap" href="${escapeHtml(`${siteUrl}sitemap.xml`)}" />`,
     // Leitores de RSS acham o feed de ocorrências por esta tag.
-    `<link rel="alternate" type="application/rss+xml" title="Monitor SEFAZ: ocorrências" href="${escapeHtml(`${siteUrl}feed.xml`)}" />`,
+    `<link rel="alternate" type="application/rss+xml" title="${escapeHtml(feedTitle())}" href="${escapeHtml(`${siteUrl}${feedPath()}`)}" />`,
+    ...(meta.feed
+      ? [
+          `<link rel="alternate" type="application/rss+xml" title="${escapeHtml(meta.feed.title)}" href="${escapeHtml(`${siteUrl}${meta.feed.path}`)}" />`,
+        ]
+      : []),
     ...(google ? [`<meta name="google-site-verification" content="${escapeHtml(google)}" />`] : []),
     ...(bing ? [`<meta name="msvalidate.01" content="${escapeHtml(bing)}" />`] : []),
     // Open Graph / Twitter: sem isto, o link compartilhado no WhatsApp ou no

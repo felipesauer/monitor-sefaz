@@ -46,9 +46,24 @@ function incidentDescription(incident: Incident): string {
   return `${ufs} ${since}${until}`;
 }
 
-function incidentLink(incident: Incident, siteUrl: string): string {
-  const uf = incident.ufs.find((u): u is UF => (ALL_UFS as readonly string[]).includes(u));
+function incidentLink(incident: Incident, siteUrl: string, only?: UF): string {
+  const uf = only ?? incident.ufs.find((u): u is UF => (ALL_UFS as readonly string[]).includes(u));
   return uf ? `${siteUrl}${pagePath({ kind: 'uf', uf })}` : siteUrl;
+}
+
+/** Caminho do feed, relativo à raiz do site: "feed.xml" ou "sefaz-sp/feed.xml". */
+export function feedPath(uf?: UF): string {
+  return uf ? `${pagePath({ kind: 'uf', uf })}feed.xml` : 'feed.xml';
+}
+
+function feedDescription(uf?: UF): string {
+  const where = uf ? ` que atingiram a SEFAZ-${uf}` : ' dos webservices da SEFAZ';
+  return `Quedas, instabilidades e normalizações${where} nos últimos 7 dias.`;
+}
+
+/** Título do feed, o mesmo no canal e na tag que anuncia o feed na página. */
+export function feedTitle(uf?: UF): string {
+  return uf ? `Monitor SEFAZ: ocorrências na SEFAZ-${uf}` : 'Monitor SEFAZ: ocorrências';
 }
 
 /**
@@ -56,11 +71,16 @@ function incidentLink(incident: Incident, siteUrl: string): string {
  * instável de um autorizador num documento, mais recentes primeiro. O `guid`
  * fica fixo pelo início da ocorrência, então o leitor mostra a mesma entrada
  * atualizada quando ela normaliza, em vez de uma nova.
+ *
+ * Com `uf`, o feed só traz as ocorrências que atingiram aquela UF (uma queda do
+ * SVRS entra no feed de cada UF que ele atende) e cada item aponta para a
+ * página dela.
  */
 export function renderIncidentFeed(
   history: HistoryFileDTO,
   status: StatusSnapshotDTO,
-  siteUrl: string
+  siteUrl: string,
+  uf?: UF
 ): string {
   const now = Date.parse(status.generatedAt);
   const authorizer = new Map(status.services.map((s) => [s.id, s.authorizer]));
@@ -68,14 +88,16 @@ export function renderIncidentFeed(
     history.series,
     (id) => authorizer.get(id),
     now - FEED_WINDOW_MS
-  ).slice(0, FEED_MAX_ITEMS);
+  )
+    .filter((incident) => !uf || incident.ufs.includes(uf))
+    .slice(0, FEED_MAX_ITEMS);
 
   const items = incidents.map((incident) => {
     const guid = `${incident.document}:${incident.authorizer}:${new Date(incident.start).toISOString()}`;
     return [
       '    <item>',
       `      <title>${escapeXml(incidentTitle(incident))}</title>`,
-      `      <link>${escapeXml(incidentLink(incident, siteUrl))}</link>`,
+      `      <link>${escapeXml(incidentLink(incident, siteUrl, uf))}</link>`,
       `      <guid isPermaLink="false">${escapeXml(guid)}</guid>`,
       `      <pubDate>${new Date(incident.start).toUTCString()}</pubDate>`,
       `      <description>${escapeXml(incidentDescription(incident))}</description>`,
@@ -87,10 +109,10 @@ export function renderIncidentFeed(
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
     '  <channel>',
-    '    <title>Monitor SEFAZ: ocorrências</title>',
-    `    <link>${escapeXml(siteUrl)}</link>`,
-    `    <atom:link href="${escapeXml(`${siteUrl}feed.xml`)}" rel="self" type="application/rss+xml" />`,
-    '    <description>Quedas, instabilidades e normalizações dos webservices da SEFAZ nos últimos 7 dias.</description>',
+    `    <title>${escapeXml(feedTitle(uf))}</title>`,
+    `    <link>${escapeXml(uf ? `${siteUrl}${pagePath({ kind: 'uf', uf })}` : siteUrl)}</link>`,
+    `    <atom:link href="${escapeXml(`${siteUrl}${feedPath(uf)}`)}" rel="self" type="application/rss+xml" />`,
+    `    <description>${escapeXml(feedDescription(uf))}</description>`,
     '    <language>pt-BR</language>',
     `    <lastBuildDate>${new Date(now).toUTCString()}</lastBuildDate>`,
     '    <ttl>5</ttl>',
