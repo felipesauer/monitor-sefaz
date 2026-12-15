@@ -1,5 +1,8 @@
 import {
+  compactHistorySchema,
   detailSnapshotSchema,
+  expandAllSeries,
+  LATENCY_BUCKET_MS,
   historyFileSchema,
   newsFileSchema,
   PERIOD_MS,
@@ -68,8 +71,19 @@ export class StaticDataSource implements DataSource {
   }
 
   public async getHistorySeries(): Promise<HistorySeries> {
-    const file = historyFileSchema.parse(await fetchJson(`${this.base}data/history.json`));
-    return file.series;
+    // Os minigráficos e a disponibilidade usam a versão compacta (72h, latência
+    // por hora), bem menor que o history.json ponto a ponto; é a mesma
+    // resolução que o Worker entrega no modo ao vivo. Sem ela (coleta antiga),
+    // cai no arquivo completo.
+    try {
+      const compact = compactHistorySchema.parse(
+        await fetchJson(`${this.base}data/history-compact.json`)
+      );
+      return expandAllSeries(compact, { stepMs: LATENCY_BUCKET_MS });
+    } catch {
+      const file = historyFileSchema.parse(await fetchJson(`${this.base}data/history.json`));
+      return file.series;
+    }
   }
 
   public async getTechnicalNotes(): Promise<TechnicalNotesFileDTO> {

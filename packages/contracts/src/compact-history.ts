@@ -228,3 +228,55 @@ export const PERIOD_MS: Record<z.infer<typeof historyPeriodSchema>, number> = {
   '24h': 24 * 60 * 60 * 1000,
   '72h': 72 * 60 * 60 * 1000,
 };
+
+/**
+ * Converte séries de pontos (o `history.json`) para o formato compacto, para o
+ * site estático baixar só o que os minigráficos e a disponibilidade usam.
+ *
+ * Diferente de `appendObservations`, aqui temos todas as amostras de uma vez,
+ * então a latência de cada hora é a média exata dos pontos daquela hora.
+ */
+export function compactFromSeries(
+  series: Readonly<Record<string, readonly HistoryPointDTO[]>>,
+  updatedAt: string,
+  stepMs: number
+): CompactHistoryDTO {
+  const segments: CompactHistoryDTO['segments'] = {};
+  const latency: CompactHistoryDTO['latency'] = {};
+  let first = Date.parse(updatedAt);
+
+  for (const [id, raw] of Object.entries(series)) {
+    const points = raw
+      .map((p) => ({ ms: Date.parse(p.timestamp), p }))
+      .filter((x) => Number.isFinite(x.ms))
+      .sort((a, b) => a.ms - b.ms);
+    if (points.length === 0) continue;
+    first = Math.min(first, points[0]!.ms);
+
+    const segs: HistorySegment[] = [];
+    const sums = new Map<number, { total: number; count: number }>();
+    for (const { ms, p } of points) {
+      const last = segs[segs.length - 1];
+      if (!last || last[1] !== p.state || last[2] !== p.cStat) segs.push([ms, p.state, p.cStat]);
+      const bucket = Math.floor(ms / LATENCY_BUCKET_MS) * LATENCY_BUCKET_MS;
+      const acc = sums.get(bucket) ?? { total: 0, count: 0 };
+      acc.total += p.latencyMs;
+      acc.count += 1;
+      sums.set(bucket, acc);
+    }
+    segments[id] = segs;
+    latency[id] = [...sums.entries()].map(([start, acc]) => [
+      start,
+      Math.round(acc.total / acc.count),
+    ]);
+  }
+
+  return {
+    v: 1,
+    updatedAt,
+    from: new Date(first).toISOString(),
+    stepMs,
+    segments,
+    latency,
+  };
+}
