@@ -1,0 +1,58 @@
+name: Testes no navegador
+
+# Roda os testes do Playwright (apps/web/e2e) num Chrome de computador e num de
+# celular, sobre o site buildado. O status.json vem de uma fixture do próprio
+# teste, então não depende da coleta nem da rede.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/e2e.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/e2e.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build do site
+        run: pnpm --filter "@monitor-sefaz/web..." build
+
+      - name: Instalar o Chromium
+        run: pnpm --filter @monitor-sefaz/web exec playwright install --with-deps chromium
+
+      - name: Testes no navegador
+        run: pnpm --filter @monitor-sefaz/web e2e
+
+      - name: Relatório dos testes
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

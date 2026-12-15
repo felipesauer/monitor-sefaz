@@ -29,3 +29,7 @@ packages/core/test-*.mjs
 .mnema/state/
 .mnema/config.local.json
 .mnema/audit/.audit.lock*
+
+# Saída dos testes no navegador (Playwright)
+playwright-report/
+test-results/
