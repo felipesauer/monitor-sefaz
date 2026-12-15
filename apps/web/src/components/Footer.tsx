@@ -18,9 +18,9 @@ export function Footer() {
       style={{ color: 'var(--text-dim)' }}
     >
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4">
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <a
-            className="inline-flex items-center gap-1.5 hover:underline"
+            className="inline-flex min-h-8 items-center gap-1.5 px-1 hover:underline"
             href="https://github.com/felipesauer/monitor-sefaz"
             target="_blank"
             rel="noopener"
@@ -30,7 +30,7 @@ export function Footer() {
             Código no GitHub
           </a>
           <a
-            className="hover:underline"
+            className="inline-flex min-h-8 items-center px-1 hover:underline"
             href="https://www.nfe.fazenda.gov.br/portal/disponibilidade.aspx"
             target="_blank"
             rel="noreferrer"
@@ -39,7 +39,7 @@ export function Footer() {
             Fonte oficial SEFAZ
           </a>
           <a
-            className="hover:underline"
+            className="inline-flex min-h-8 items-center px-1 hover:underline"
             href={`${import.meta.env.BASE_URL}feed.xml`}
             type="application/rss+xml"
             style={{ color: 'var(--link)' }}
@@ -47,7 +47,7 @@ export function Footer() {
             RSS das ocorrências
           </a>
           <a
-            className="hover:underline"
+            className="inline-flex min-h-8 items-center px-1 hover:underline"
             href={`${import.meta.env.BASE_URL}openapi.json`}
             type="application/json"
             style={{ color: 'var(--link)' }}
