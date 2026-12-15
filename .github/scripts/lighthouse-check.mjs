@@ -97,5 +97,80 @@ for (const [key, reports] of [...groups.entries()].sort()) {
   }
 }
 
+// Desempenho de cada página: as métricas e o que mais pesou, da rodada com a
+// nota mediana. Só informa, para entender a variação sem baixar o relatório.
+const METRICS = [
+  'first-contentful-paint',
+  'largest-contentful-paint',
+  'total-blocking-time',
+  'cumulative-layout-shift',
+  'speed-index',
+];
+for (const [key, reports] of [...groups.entries()].sort()) {
+  const scored = reports
+    .filter((r) => typeof r.categories?.performance?.score === 'number')
+    .sort((a, b) => a.categories.performance.score - b.categories.performance.score);
+  const report = scored[Math.floor((scored.length - 1) / 2)];
+  if (!report) continue;
+  const all = scored.map((r) => Math.round(r.categories.performance.score * 100)).join('/');
+  const metrics = METRICS.map((id) => report.audits?.[id])
+    .filter(Boolean)
+    .map((a) => `${a.title} ${a.displayValue ?? '?'}`)
+    .join(' · ');
+  console.log(`::notice::${key}: desempenho ${all} · ${metrics}`);
+  // Auditorias sem peso na nota (diagnósticos e "insights") que não passaram.
+  const weak = (report.categories.performance.auditRefs ?? [])
+    .map((ref) => ({ ref, audit: report.audits?.[ref.id] }))
+    .filter(
+      ({ ref, audit }) =>
+        !METRICS.includes(ref.id) &&
+        audit &&
+        typeof audit.score === 'number' &&
+        audit.score < 0.9 &&
+        audit.scoreDisplayMode !== 'informative'
+    )
+    .map(({ audit }) => `${audit.id}${audit.displayValue ? ` (${audit.displayValue})` : ''}`);
+  if (weak.length) console.log(`  ${key}: a melhorar ${weak.slice(0, 12).join(', ')}`);
+  for (const id of [
+    'largest-contentful-paint-element',
+    'lcp-breakdown-insight',
+    'lcp-discovery-insight',
+  ]) {
+    const items = report.audits?.[id]?.details?.items ?? [];
+    const flat = items.flatMap((item) => (item.items ? item.items : [item]));
+    const parts = flat
+      .map((item) =>
+        item.node?.selector
+          ? `elemento ${item.node.selector}`
+          : item.subpart || item.phase || item.label
+            ? `${item.subpart ?? item.phase ?? item.label} ${Math.round(item.duration ?? item.timing ?? 0)} ms`
+            : ''
+      )
+      .filter(Boolean)
+      .slice(0, 6);
+    if (parts.length) console.log(`  ${key}: ${id}: ${parts.join(' · ')}`);
+  }
+  for (const id of [
+    'bootup-time',
+    'mainthread-work-breakdown',
+    'render-blocking-insight',
+    'network-dependency-tree-insight',
+    'unused-javascript',
+  ]) {
+    const audit = report.audits?.[id];
+    const items = (audit?.details?.items ?? []).slice(0, 5);
+    if (!items.length) continue;
+    const parts = items.map((item) => {
+      const name = String(item.url ?? item.groupLabel ?? item.group ?? item.label ?? '')
+        .replace(/^https?:\/\/[^/]+/, '')
+        .slice(-60);
+      const ms = item.total ?? item.duration ?? item.wastedMs ?? item.scripting;
+      const kb = item.wastedBytes ?? item.transferSize;
+      return `${name}${typeof ms === 'number' ? ` ${Math.round(ms)} ms` : ''}${typeof kb === 'number' ? ` ${Math.round(kb / 1024)} KB` : ''}`;
+    });
+    console.log(`  ${key}: ${id}: ${parts.join(' · ')}`);
+  }
+}
+
 if (failed) process.exit(1);
 console.log('Lighthouse dentro dos mínimos.');
