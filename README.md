@@ -263,9 +263,9 @@ Quem marca o ritmo é o Cron Trigger do Worker: a cada 5 minutos ele só dispara
 plano Workers Free cada execução, agendada ou não, tem 10 ms de CPU e uma rodada
 gasta ~160 ms; medido em 72h, 55% das execuções agendadas eram cortadas e o
 histórico ficava com buracos de horas. Pelo mesmo motivo o Worker também não
-coleta ao responder `/status` e `/summary`: a coleta grava a última rodada no KV
-(`latest:v1`, resumo e snapshot num valor só) e o Worker a devolve como texto,
-sem parse. O cron do próprio Actions (`collect-schedule.yml`, de hora em
+coleta ao responder `/status` e `/summary`: a coleta grava a rodada no KV
+(`round:v2`: resumo, snapshot e histórico num valor só) e o Worker devolve a
+parte pedida como texto, sem parse. O cron do próprio Actions (`collect-schedule.yml`, de hora em
 hora, que na prática entrega uma execução a cada ~5h) fica como rede de
 segurança.
 
@@ -275,10 +275,11 @@ estado para a seguinte pelo cache do Actions.
 O histórico do KV é guardado num **formato compacto** (`packages/contracts`):
 o estado vira _run-length_ (segmento novo só quando muda) e a latência é agregada
 por hora. Isso mantém 72h × 216 serviços em ~260 KB numa única chave de KV, em
-vez dos megabytes que um ponto por checagem exigiria. Com a chave da última
-rodada, são duas escritas por coleta: ~580 por dia na cadência de 5 minutos,
-dentro do limite de 1.000/dia do free tier. A SPA expande de volta para pontos, na resolução que cada
-componente precisa.
+vez dos megabytes que um ponto por checagem exigiria. Como o histórico vai na
+mesma chave da rodada, é uma escrita por coleta: ~290 por dia na cadência de 5
+minutos, dentro do limite de 1.000/dia do free tier. A SPA baixa o blob uma vez e
+o expande de volta para pontos no navegador, na resolução que cada componente
+precisa: os _sparklines_ dos cards e a série do painel de cada serviço saem dele.
 
 ## Uso
 
@@ -298,7 +299,7 @@ Para rodar localmente é necessário Node 22.12+ e pnpm.
 
 O mesmo motor de coleta alimenta três formas de rodar:
 
-**SPA estática (GitHub Pages).** Um GitHub Actions coleta e versiona os JSONs; a SPA
+**SPA estática (GitHub Pages).** Um GitHub Actions coleta e publica os JSONs no Pages, sem commit; a SPA
 apenas os lê. Não requer infraestrutura. O build pré-renderiza a home e as 27
 páginas por UF: o conteúdo chega no HTML, pronto para buscadores, e o status ao
 vivo vem depois, por fetch.

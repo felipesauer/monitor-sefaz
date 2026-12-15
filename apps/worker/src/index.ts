@@ -104,10 +104,11 @@ async function handleHistoryBlob(env: Env): Promise<Response> {
 
 /**
  * `/services/:id/history`: a série de um serviço. É a única rota que ainda faz
- * parse do blob, porque o painel de detalhe pede a série já expandida; ela só
- * roda quando alguém abre um serviço. Sem a validação Zod (o blob vem da nossa
- * própria coleta), o custo cai para o do `JSON.parse`. Se o blob estiver
- * ilegível, responde 502 e a SPA usa só o histórico estático.
+ * parse do blob (~260 KB), o que no plano Free pode passar dos 10 ms de CPU. A
+ * SPA não a usa mais: expande a série do painel a partir de `/history`, no
+ * navegador. Fica para quem consome a API pública. Sem a validação Zod (o blob
+ * vem da nossa própria coleta), o custo cai para o do `JSON.parse`. Se o blob
+ * estiver ilegível, responde 502.
  */
 async function handleServiceHistory(id: string, url: URL, env: Env): Promise<Response> {
   if (!env.HISTORY) return noKv();

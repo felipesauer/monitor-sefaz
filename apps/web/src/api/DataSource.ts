@@ -51,10 +51,21 @@ export const EMPTY_NEWS: NewsFileDTO = {
   items: [],
 };
 
+/** Resposta HTTP fora do 2xx; guarda o status para quem precisa distinguir um 404. */
+export class HttpError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number
+  ) {
+    super(message);
+    this.name = 'HttpError';
+  }
+}
+
 export async function fetchJson(url: string): Promise<unknown> {
   const response = await fetch(url, { headers: { Accept: 'application/json' } });
   if (!response.ok) {
-    throw new Error(`Falha ao buscar ${url}: HTTP ${response.status}`);
+    throw new HttpError(`Falha ao buscar ${url}: HTTP ${response.status}`, response.status);
   }
   return response.json();
 }
