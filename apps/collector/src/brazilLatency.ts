@@ -19,7 +19,7 @@ export function probeUrlFrom(workerUrl: string | undefined, probeUrl?: string): 
 }
 
 interface HostMeasure {
-  /** TCP, TLS e um `HEAD /` até o primeiro byte da resposta. */
+  /** Da conexão TCP até o primeiro byte da resposta a um ClientHello de TLS. */
   readonly firstByteMs: number | null;
   readonly outcome: string;
   readonly detail?: string;
