@@ -135,13 +135,14 @@ for (const [key, reports] of [...groups.entries()].sort()) {
     'largest-contentful-paint-element',
     'lcp-breakdown-insight',
     'lcp-discovery-insight',
+    'layout-shifts',
   ]) {
     const items = report.audits?.[id]?.details?.items ?? [];
     const flat = items.flatMap((item) => (item.items ? item.items : [item]));
     const parts = flat
       .map((item) =>
         item.node?.selector
-          ? `elemento ${item.node.selector}`
+          ? `elemento ${item.node.selector}${typeof item.score === 'number' ? ` (${item.score.toFixed(3)})` : ''}`
           : item.subpart || item.phase || item.label
             ? `${item.subpart ?? item.phase ?? item.label} ${Math.round(item.duration ?? item.timing ?? 0)} ms`
             : ''
