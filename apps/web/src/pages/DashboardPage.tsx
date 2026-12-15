@@ -202,7 +202,10 @@ export function DashboardPage() {
           loading={statusLoading}
         />
 
-        <div ref={chartsRef}>
+        {/* Fora da tela o panorama não é desenhado (content-visibility): o Chrome
+            contava como salto o gráfico "Serviços com problema" sendo montado lá
+            embaixo, e a nota de estabilidade (CLS) da home ficava em 0,08. */}
+        <div ref={chartsRef} className="overview-deferred [content-visibility:auto]">
           <OverviewCharts
             series={chartsNear ? seriesData : undefined}
             documents={shownDocuments}
