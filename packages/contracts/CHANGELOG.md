@@ -1,5 +1,11 @@
 # @monitor-sefaz/contracts
 
+## 0.8.0
+
+### Minor Changes
+
+- bc7f7a8: Disponibilidade por dia de cada serviço (`uptimeDailySchema`, publicado como `uptime-daily.json`), com as funções para somar uma rodada, preencher os dias anteriores a partir do `history.json`, podar a retenção e juntar os dias em meses (`monthlyUptime`).
+
 ## 0.7.0
 
 ### Minor Changes
