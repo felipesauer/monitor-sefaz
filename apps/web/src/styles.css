@@ -106,6 +106,16 @@ body {
  * largura. Um card tem ~116 px e o espaço entre linhas é 8 px; sobra um pouco de
  * folga de propósito, porque reservar menos corta cards (ver UfSections).
  */
+/* O panorama fica abaixo da dobra: altura reservada enquanto não é desenhado. */
+.overview-deferred {
+  contain-intrinsic-size: auto 640px;
+}
+@media (min-width: 1024px) {
+  .overview-deferred {
+    contain-intrinsic-size: auto 380px;
+  }
+}
+
 .uf-deferred {
   contain-intrinsic-size: auto calc(48px + var(--rows, 1) * 132px);
 }
