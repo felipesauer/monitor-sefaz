@@ -14,11 +14,12 @@ export type SiteTab = 'home' | 'contingency' | 'news' | 'ranking' | 'incidents';
 /**
  * Abas do site, no cabeçalho de todas as páginas. São links comuns (cada aba é
  * uma página pré-renderizada), e a aba da página atual leva `aria-current`.
+ * O `className` vem do cabeçalho, que decide onde as abas ficam em cada largura.
  */
-export function SiteNav({ current }: { current?: SiteTab }) {
+export function SiteNav({ current, className }: { current?: SiteTab; className?: string }) {
   return (
-    <nav aria-label="Seções do site" className="mx-auto max-w-7xl px-4">
-      <ul className="-mb-px flex gap-1 overflow-x-auto">
+    <nav aria-label="Seções do site" className={className}>
+      <ul className="flex gap-1 overflow-x-auto">
         {TABS.map(({ page, label }) => {
           const active = page.kind === current;
           return (
@@ -26,11 +27,12 @@ export function SiteNav({ current }: { current?: SiteTab }) {
               <a
                 href={pageHref(page)}
                 aria-current={active ? 'page' : undefined}
-                className="inline-block whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold transition-colors"
-                style={{
-                  borderColor: active ? 'var(--accent)' : 'transparent',
-                  color: active ? 'var(--text)' : 'var(--text-dim)',
-                }}
+                className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors hover:bg-[var(--surface-2)]"
+                style={
+                  active
+                    ? { background: 'var(--tab-active-bg)', color: 'var(--tab-active-text)' }
+                    : { color: 'var(--text-dim)' }
+                }
               >
                 {label}
               </a>

@@ -10,17 +10,26 @@ function GithubMark({ className }: { className?: string }) {
   );
 }
 
+const footerLink = 'inline-flex min-h-8 items-center gap-1.5 px-1 hover:underline';
+
 /** Rodapé com fonte oficial, repositório e aviso de não-afiliação. */
 export function Footer() {
   return (
     <footer
-      className="mt-10 border-t pt-6 pb-10 text-center text-xs"
-      style={{ color: 'var(--text-dim)' }}
+      className="mt-10 border-t text-xs"
+      style={{ background: 'var(--surface)', color: 'var(--text-dim)' }}
     >
-      <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4">
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 md:flex-row md:items-center md:justify-between">
+        <p className="max-w-xl leading-relaxed">
+          <strong className="font-semibold" style={{ color: 'var(--text)' }}>
+            Monitor SEFAZ
+          </strong>{' '}
+          · projeto open source e independente. Os dados vêm das páginas públicas de disponibilidade
+          da SEFAZ. Não somos afiliados à SEFAZ ou à Receita Federal.
+        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <a
-            className="inline-flex min-h-8 items-center gap-1.5 px-1 hover:underline"
+            className={footerLink}
             href="https://github.com/felipesauer/monitor-sefaz"
             target="_blank"
             rel="noopener"
@@ -30,7 +39,7 @@ export function Footer() {
             Código no GitHub
           </a>
           <a
-            className="inline-flex min-h-8 items-center px-1 hover:underline"
+            className={footerLink}
             href="https://www.nfe.fazenda.gov.br/portal/disponibilidade.aspx"
             target="_blank"
             rel="noreferrer"
@@ -39,7 +48,7 @@ export function Footer() {
             Fonte oficial SEFAZ
           </a>
           <a
-            className="inline-flex min-h-8 items-center px-1 hover:underline"
+            className={footerLink}
             href={`${import.meta.env.BASE_URL}feed.xml`}
             type="application/rss+xml"
             style={{ color: 'var(--link)' }}
@@ -47,7 +56,7 @@ export function Footer() {
             RSS das ocorrências
           </a>
           <a
-            className="inline-flex min-h-8 items-center px-1 hover:underline"
+            className={footerLink}
             href={`${import.meta.env.BASE_URL}openapi.json`}
             type="application/json"
             style={{ color: 'var(--link)' }}
@@ -55,10 +64,6 @@ export function Footer() {
             API pública (OpenAPI)
           </a>
         </div>
-        <p className="max-w-xl leading-relaxed">
-          Projeto open-source e independente. Os dados vêm da página pública de disponibilidade da
-          SEFAZ. Não somos afiliados à SEFAZ ou à Receita Federal.
-        </p>
       </div>
     </footer>
   );
