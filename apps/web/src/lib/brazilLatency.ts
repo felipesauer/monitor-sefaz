@@ -42,6 +42,8 @@ export interface BrazilLatencyRow {
   readonly fromCollectorMs: number | null;
   /** Documento sem leitura de status: só se sabe se o servidor responde. */
   readonly noStatus?: boolean;
+  /** O servidor só aceitou a conexão: `fromBrazilMs` é estimado por ela. */
+  readonly estimated?: boolean;
 }
 
 /**
@@ -56,6 +58,7 @@ export function brazilLatencyRows(
   uf?: string
 ): BrazilLatencyRow[] {
   if (!file || isBrazilLatencyStale(file, now)) return [];
+  const estimated = new Set(file.estimated ?? []);
   const rows: BrazilLatencyRow[] = [];
   for (const s of services) {
     if (!(s.id in file.services)) continue;
@@ -64,6 +67,7 @@ export function brazilLatencyRows(
       document: s.document,
       fromBrazilMs: file.services[s.id] ?? null,
       fromCollectorMs: collectorMs(file, s),
+      ...(estimated.has(s.id) ? { estimated: true } : {}),
     });
   }
   if (uf) {
@@ -77,6 +81,7 @@ export function brazilLatencyRows(
         fromBrazilMs: ms ?? null,
         fromCollectorMs: file.collector?.[id] ?? null,
         noStatus: true,
+        ...(estimated.has(id) ? { estimated: true } : {}),
       });
     }
   }

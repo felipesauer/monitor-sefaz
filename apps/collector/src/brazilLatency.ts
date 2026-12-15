@@ -21,8 +21,12 @@ export function probeUrlFrom(workerUrl: string | undefined, probeUrl?: string): 
 interface HostMeasure {
   /** Da conexão TCP até o primeiro byte da resposta a um ClientHello de TLS. */
   readonly firstByteMs: number | null;
+  /** Só a conexão TCP; o Worker manda também quando o ClientHello fica sem resposta. */
+  readonly connectMs?: number;
   readonly outcome: string;
   readonly detail?: string;
+  /** Marcado aqui: `firstByteMs` estimado pela conexão TCP (`estimateFromConnect`). */
+  readonly estimated?: boolean;
 }
 
 export interface BrazilProbeReport {
@@ -82,6 +86,39 @@ function median(values: number[]): number | null {
   return sorted[Math.floor(sorted.length / 2)]!;
 }
 
+/** Hosts com as duas medidas que bastam para confiar na razão entre elas. */
+export const MIN_RATIO_HOSTS = 5;
+
+/**
+ * Alguns servidores aceitam a conexão TCP vinda de São Paulo mas nunca
+ * respondem ao ClientHello (os do MS, o www.sefaz.mt, o sefazvirtual). Para
+ * não deixá-los sem medida, estima o tempo até o 1º byte pela conexão:
+ * `connectMs` vezes a razão mediana entre as duas medidas nos hosts que deram
+ * ambas nesta mesma rodada, do mesmo datacenter. Os estimados saem marcados.
+ * Sem hosts suficientes para a razão, devolve o relatório como veio.
+ */
+export function estimateFromConnect(report: BrazilProbeReport): BrazilProbeReport {
+  const ratios = Object.values(report.hosts)
+    .filter((m) => m.outcome === 'ok' && m.firstByteMs !== null && (m.connectMs ?? 0) > 0)
+    .map((m) => m.firstByteMs! / m.connectMs!);
+  if (ratios.length < MIN_RATIO_HOSTS) return report;
+  const ratio = [...ratios].sort((a, b) => a - b)[Math.floor(ratios.length / 2)]!;
+  const hosts: Record<string, HostMeasure> = {};
+  for (const [host, m] of Object.entries(report.hosts)) {
+    hosts[host] =
+      m.firstByteMs === null && typeof m.connectMs === 'number' && m.connectMs > 0
+        ? {
+            ...m,
+            firstByteMs: Math.round(m.connectMs * ratio),
+            outcome: 'ok',
+            estimated: true,
+            detail: `estimada pela conexão TCP, ${m.connectMs} ms × ${ratio.toFixed(2)}`,
+          }
+        : m;
+  }
+  return { ...report, hosts };
+}
+
 /**
  * O arquivo publicado: para cada serviço, o tempo até o 1º byte do servidor
  * dele, medido de São Paulo (`null` quando o servidor não respondeu ao Worker).
@@ -112,6 +149,11 @@ export function brazilLatencyFile(
     colo: report.colo,
     services,
   };
+  const estimated = Object.keys(services).filter((id) => {
+    const host = hostOf(id);
+    return host ? report.hosts[host]?.estimated === true : false;
+  });
+  if (estimated.length) file.estimated = estimated;
   if (collector) {
     file.collector = Object.fromEntries(
       Object.keys(services).map((id) => [id, collector[id] ?? null])
@@ -126,11 +168,18 @@ export function describeComparison(
   actions: ReadonlyMap<string, number>
 ): string[] {
   const entries = Object.entries(report.hosts);
-  const ok = entries.filter(([, m]) => m.outcome === 'ok' && m.firstByteMs !== null);
+  const ok = entries.filter(
+    ([, m]) => m.outcome === 'ok' && m.firstByteMs !== null && !m.estimated
+  );
+  const estimated = entries.filter(([, m]) => m.estimated).length;
   const both = ok.filter(([host]) => actions.has(host));
   const lines = [
     `Latência no Brasil (datacenter ${report.colo ?? '?'}, ${report.country ?? '?'}): ` +
-      `${ok.length} de ${entries.length} hosts responderam; mediana até o 1º byte ` +
+      `${ok.length} de ${entries.length} hosts responderam` +
+      (estimated
+        ? ` e ${estimated} ${estimated === 1 ? 'só aceitou' : 'só aceitaram'} a conexão (estimado por ela)`
+        : '') +
+      `; mediana até o 1º byte ` +
       `${median(ok.map(([, m]) => m.firstByteMs!)) ?? '—'} ms. Nos ${both.length} hosts ` +
       `medidos pelos dois: Brasil ${median(both.map(([, m]) => m.firstByteMs!)) ?? '—'} ms ` +
       `até o 1º byte × Actions ${median(both.map(([h]) => actions.get(h)!)) ?? '—'} ms só de TLS`,

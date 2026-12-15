@@ -56,7 +56,8 @@ describe('measureHost', () => {
       },
       clock()
     );
-    expect(result).toEqual({ firstByteMs: 10, outcome: 'ok', reply: 'handshake' });
+    // Relógio: começa em 10, a conexão abre em 20 e a resposta chega em 30.
+    expect(result).toEqual({ firstByteMs: 20, connectMs: 10, outcome: 'ok', reply: 'handshake' });
     // TCP comum: o TLS é o ClientHello montado aqui, não o do Worker.
     expect(options).toMatchObject({ secureTransport: 'off' });
     expect(sent?.[0]).toBe(0x16);
@@ -64,7 +65,7 @@ describe('measureHost', () => {
 
   it('conta um alerta TLS como resposta (o servidor está lá)', async () => {
     const result = await measureHost('a.gov.br:443', 1000, () => fakeSocket('alert'), clock());
-    expect(result).toEqual({ firstByteMs: 10, outcome: 'ok', reply: 'alert' });
+    expect(result).toEqual({ firstByteMs: 20, connectMs: 10, outcome: 'ok', reply: 'alert' });
   });
 
   it('registra erro, conexão fechada e tempo esgotado sem rejeitar', async () => {
@@ -76,6 +77,19 @@ describe('measureHost', () => {
     expect((await measureHost('a.gov.br:443', 20, () => fakeSocket('never'))).outcome).toBe(
       'timeout'
     );
+    expect(await measureHost('a.gov.br:443', 20, () => fakeSocket('never'))).toMatchObject({
+      connectMs: expect.any(Number),
+      detail: 'conectou, sem resposta ao ClientHello',
+    });
+    const neverOpens: ConnectFn = () => ({
+      ...fakeSocket('never'),
+      opened: new Promise(() => {}),
+    });
+    expect(await measureHost('a.gov.br:443', 20, neverOpens)).toEqual({
+      firstByteMs: null,
+      outcome: 'timeout',
+      detail: 'sem conexão TCP',
+    });
     const boom: ConnectFn = () => {
       throw new Error('bloqueado');
     };

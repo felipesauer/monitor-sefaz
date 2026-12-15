@@ -23,6 +23,18 @@ describe('BrazilLatencyCard', () => {
     expect(screen.getByRole('table')).toBeInTheDocument();
   });
 
+  it('marca o número estimado pela conexão', () => {
+    render(
+      <BrazilLatencyCard
+        uf="SP"
+        services={[service('NFe:SP', 300)]}
+        file={{ ...file, estimated: ['NFe:SP'] }}
+        now={at + 1}
+      />
+    );
+    expect(screen.getByText('(estimado)')).toBeInTheDocument();
+  });
+
   it('desenha as 24 h do documento escolhido', () => {
     const withHistory = {
       ...file,
