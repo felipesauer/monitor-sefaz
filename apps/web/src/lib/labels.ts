@@ -114,7 +114,7 @@ export function latencyText(kind: string | undefined): LatencyText {
     ? {
         label: 'Tempo do servidor',
         title:
-          'Tempo para conectar ao webservice do autorizador na SEFAZ (conexão e TLS), mediana da última hora, medido a partir dos servidores da coleta. Não é o tempo de processar uma nota — a SEFAZ não publica essa métrica.',
+          'Tempo de resposta do webservice do autorizador na SEFAZ ao abrir uma conexão segura (handshake TLS), mediana da última hora, medido a partir dos servidores da coleta. Não é o tempo de processar uma nota — a SEFAZ não publica essa métrica.',
         hint: 'mediana da última hora',
         chart: 'Tempo de conexão ao servidor da SEFAZ',
       }
