@@ -151,6 +151,33 @@ for (const [key, reports] of [...groups.entries()].sort()) {
       .slice(0, 6);
     if (parts.length) console.log(`  ${key}: ${id}: ${parts.join(' · ')}`);
   }
+  // De onde vem cada mudança de layout: posição e tamanho do elemento na hora
+  // do salto, o trecho do HTML e a causa que o Lighthouse aponta (fonte,
+  // imagem sem tamanho, conteúdo injetado). O seletor sozinho não basta.
+  for (const item of (report.audits?.['layout-shifts']?.details?.items ?? []).slice(0, 3)) {
+    const rect = item.node?.boundingRect;
+    const where = rect
+      ? ` em y=${Math.round(rect.top)} h=${Math.round(rect.height)} w=${Math.round(rect.width)}`
+      : '';
+    const snippet = String(item.node?.snippet ?? '')
+      .replace(/\s+/g, ' ')
+      .slice(0, 140);
+    const causes = (item.subItems?.items ?? [])
+      .map((sub) => sub.cause ?? sub.extra?.value ?? '')
+      .filter(Boolean)
+      .slice(0, 3);
+    console.log(
+      `  ${key}: salto${where}${causes.length ? ` · causa ${causes.join(', ')}` : ''} · ${snippet}`
+    );
+  }
+  const culprits = report.audits?.['cls-culprits-insight']?.details?.items ?? [];
+  for (const group of culprits.slice(0, 2)) {
+    const lines = (group.items ?? [group])
+      .slice(0, 4)
+      .map((i) => i.cause ?? i.label ?? i.node?.selector ?? '')
+      .filter(Boolean);
+    if (lines.length) console.log(`  ${key}: cls-culprits: ${lines.join(' · ')}`);
+  }
   for (const id of [
     'bootup-time',
     'mainthread-work-breakdown',
