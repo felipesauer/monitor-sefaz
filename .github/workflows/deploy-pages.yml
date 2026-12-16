@@ -44,6 +44,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Chamado pela coleta, builda a main de agora, não o commit em que a
+          # coleta começou: uma coleta que já rodava quando uma PR foi mesclada
+          # terminava depois do deploy da PR e publicava o código antigo de volta
+          # (aconteceu em 16/12, com a #226 fora do ar por alguns minutos).
+          ref: ${{ inputs.data-artifact && 'main' || '' }}
           # O lastmod do sitemap é a data do último commit que mudou o site ou o
           # catalog (scripts/prerender.js). Num clone raso, esse commit não
           # existe e o lastmod viraria a data de cada coleta.
