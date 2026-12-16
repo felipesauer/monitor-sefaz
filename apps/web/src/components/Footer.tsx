@@ -105,22 +105,7 @@ export function Footer() {
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <SourceList title="Portal DF-e do SVRS" sources={OFFICIAL_SOURCES} />
-            <div className="flex flex-col gap-4">
-              <SourceList title="Portais nacionais da Receita" sources={RECEITA_SOURCES} />
-              <p className="leading-relaxed">
-                Como terceira opinião, a coleta também lê o{' '}
-                <a
-                  className="hover:underline"
-                  href="https://integranotas.com.br/api/sefaz"
-                  target="_blank"
-                  rel="noreferrer"
-                  style={link}
-                >
-                  IntegraNotas
-                </a>
-                , que não é oficial.
-              </p>
-            </div>
+            <SourceList title="Portais nacionais da Receita" sources={RECEITA_SOURCES} />
           </div>
         </section>
 

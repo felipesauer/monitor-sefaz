@@ -27,7 +27,7 @@ describe('Footer: fontes', () => {
     expect(hrefs).toContain('https://www.nfe.fazenda.gov.br/portal/disponibilidade.aspx');
     expect(hrefs).toContain('https://www.cte.fazenda.gov.br/portal/disponibilidade.aspx');
     expect(fontes).toHaveTextContent('MDF-e e DC-e');
-    expect(fontes).toHaveTextContent('IntegraNotas, que não é oficial');
+    expect(fontes).not.toHaveTextContent('IntegraNotas');
   });
 
   it('aponta a API, o MCP, o RSS e o "Como medimos"', () => {
