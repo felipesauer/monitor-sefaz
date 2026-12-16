@@ -22,10 +22,43 @@ export const NFE_PORTAL_BASE = 'https://www.nfe.fazenda.gov.br/portal/';
 /** Base do portal DF-e do SVRS (MDF-e, DC-e...). */
 export const SVRS_PORTAL_BASE = 'https://dfe-portal.svrs.rs.gov.br';
 
+/**
+ * Valor de um parâmetro do link sem os espaços em branco. Os portais da Receita
+ * identificam o arquivo por um código em base64 (`conteudo=tPfSKHC+1jQ=`) e o
+ * "+" desse código pode chegar como espaço. Tirar o espaço deixava o código com
+ * um caractere a menos, e o link abria outra coisa ou nada. Quando só a troca
+ * por "+" fecha o tamanho do base64 (múltiplo de 4), o espaço era um "+"; fora
+ * isso o espaço é quebra de linha do HTML e sai.
+ */
+function cleanQueryValue(value: string): string {
+  const removed = value.replace(/\s/g, '');
+  if (removed === value || !/^[A-Za-z0-9+/=\s]+$/.test(value)) return removed;
+  const plus = value.replace(/ /g, '+').replace(/\s/g, '');
+  return removed.length % 4 !== 0 && plus.length % 4 === 0 ? plus : removed;
+}
+
+/** O href sem espaços em branco, com o "+" dos códigos do portal de volta. */
+export function cleanHref(href: string): string {
+  const trimmed = href.trim();
+  const at = trimmed.indexOf('?');
+  if (at < 0) return trimmed.replace(/\s/g, '');
+  const path = trimmed.slice(0, at).replace(/\s/g, '');
+  const query = trimmed
+    .slice(at + 1)
+    .split('&')
+    .map((pair) => {
+      const eq = pair.indexOf('=');
+      if (eq < 0) return pair.replace(/\s/g, '');
+      return `${pair.slice(0, eq).replace(/\s/g, '')}=${cleanQueryValue(pair.slice(eq + 1))}`;
+    })
+    .join('&');
+  return `${path}?${query}`;
+}
+
 /** Normaliza um href relativo do portal para URL absoluta; mantém http(s) como está. */
 function absolutize(href: string | undefined, base: string): string | null {
   if (!href) return null;
-  const clean = href.trim().replace(/\s/g, '');
+  const clean = cleanHref(href);
   if (!clean || clean === '#') return null;
   if (/^https?:\/\//i.test(clean)) return clean;
   return `${base}${clean.replace(/^\/+/, '')}`;

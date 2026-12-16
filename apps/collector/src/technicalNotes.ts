@@ -35,6 +35,22 @@ export function repairMojibake(title: string): string {
   return repaired.includes('\ufffd') ? title : repaired;
 }
 
+/**
+ * Diz se `saved` é o mesmo link que `scraped` salvo sem o "+". Até dez/2026 o
+ * parser tirava o espaço que o portal escreve no lugar do "+" do código do
+ * arquivo (`conteudo=tPfSKHC+1jQ=` saía `conteudo=tPfSKHC1jQ=`), e o link
+ * salvo não abria a NT. Com o "+" de volta, o link novo substitui o salvo.
+ */
+export function isLinkWithoutPlus(saved: string | null, scraped: string | null): boolean {
+  return (
+    saved != null &&
+    scraped != null &&
+    scraped.includes('+') &&
+    !saved.includes('+') &&
+    saved === scraped.replace(/\+/g, '')
+  );
+}
+
 /** Resultado do reconcile: arquivo atualizado + as NTs realmente novas. */
 export interface TechnicalNotesDiff {
   readonly file: TechnicalNotesFileDTO;
@@ -58,11 +74,21 @@ export function reconcileTechnicalNotes(
 ): TechnicalNotesDiff {
   // Os títulos salvos antes da correção do charset são consertados antes de
   // comparar; sem isso toda NT antiga voltaria como "nova" (e notificaria).
-  const repaired: TechnicalNoteDTO[] = known.notes.map((n) => ({
-    ...n,
-    title: repairMojibake(n.title),
-    document: documentOf(n) as TechnicalNoteDTO['document'],
-  }));
+  const repaired: TechnicalNoteDTO[] = known.notes.map((n) => {
+    const note: TechnicalNoteDTO = {
+      ...n,
+      title: repairMojibake(n.title),
+      document: documentOf(n) as TechnicalNoteDTO['document'],
+    };
+    // O link salvo sem o "+" volta a ser o do portal; a NT não conta como nova.
+    const fixed = scraped.find(
+      (s) =>
+        s.document === note.document &&
+        s.title === note.title &&
+        isLinkWithoutPlus(note.link, s.link)
+    );
+    return fixed ? { ...note, link: fixed.link } : note;
+  });
   const knownByKey = new Map(repaired.map((n) => [noteKey(n), n]));
   const knownDocuments = new Set(repaired.map((n) => documentOf(n)));
   const fresh: TechnicalNoteDTO[] = [];

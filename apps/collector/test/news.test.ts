@@ -235,6 +235,45 @@ describe('reconcileNews', () => {
   });
 });
 
+describe('reconcileNews com NT salva sem o "+" no link', () => {
+  it('passa a usar o link certo e guarda quando a NT apareceu', () => {
+    const broken = 'https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=tPfSKHC1jQ=';
+    const fixed = 'https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=tPfSKHC+1jQ=';
+    const title = 'Nota Técnica 2025.002 v.1.60 - Publicada em 04/12/2026';
+    const known = reconcileNews(
+      EMPTY,
+      [
+        candidate({
+          title,
+          link: broken,
+          category: 'technical-note',
+          documents: [DocumentType.NFe],
+        }),
+      ],
+      AT
+    );
+    const file = reconcileNews(
+      known,
+      [
+        candidate({
+          title,
+          link: fixed,
+          category: 'technical-note',
+          documents: [DocumentType.NFe],
+        }),
+      ],
+      LATER
+    );
+    expect(file.items).toHaveLength(1);
+    expect(file.items[0]).toMatchObject({
+      id: newsId({ title, link: fixed, source: 'x' }),
+      link: fixed,
+      firstSeenAt: AT,
+    });
+    expect(file.items[0]!.id).toContain('tPfSKHC+1jQ');
+  });
+});
+
 describe('shouldRefreshNews', () => {
   const now = Date.parse(LATER);
   it('busca de novo depois do intervalo, ou com data ilegível ou no futuro', () => {

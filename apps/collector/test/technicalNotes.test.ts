@@ -3,6 +3,7 @@ import { DocumentType } from '@monitor-sefaz/catalog';
 import type { TechnicalNotesFileDTO } from '@monitor-sefaz/contracts';
 import type { TechnicalNote } from '@monitor-sefaz/core';
 import {
+  isLinkWithoutPlus,
   reconcileTechnicalNotes,
   repairMojibake,
   technicalNoteEvents,
@@ -171,5 +172,57 @@ describe('reconcileTechnicalNotes com títulos salvos com mojibake', () => {
       firstSeenAt: AT,
       document: DocumentType.NFe,
     });
+  });
+});
+
+describe('reconcileTechnicalNotes com links salvos sem o "+"', () => {
+  const BROKEN = 'https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=tPfSKHC1jQ=';
+  const FIXED = 'https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=tPfSKHC+1jQ=';
+
+  it('troca o link salvo pelo do portal sem tratar a NT como nova', () => {
+    const known: TechnicalNotesFileDTO = {
+      updatedAt: AT,
+      notes: [
+        { title: 'NT 2025.002 v1.60', link: BROKEN, firstSeenAt: AT, document: DocumentType.NFe },
+      ],
+    };
+    const { file, fresh } = reconcileTechnicalNotes(
+      known,
+      [note('NT 2025.002 v1.60', FIXED, DocumentType.NFe, '2026-12-04')],
+      LATER
+    );
+    expect(fresh).toEqual([]);
+    expect(file.notes).toHaveLength(1);
+    expect(file.notes[0]).toMatchObject({
+      link: FIXED,
+      firstSeenAt: AT,
+      publishedAt: '2026-12-04',
+    });
+  });
+
+  it('não mexe em NT de outro documento nem em link que não é o mesmo', () => {
+    const known: TechnicalNotesFileDTO = {
+      updatedAt: AT,
+      notes: [
+        { title: 'NT X', link: BROKEN, firstSeenAt: AT, document: DocumentType.CTe },
+        { title: 'NT Y', link: 'https://exemplo.org/b', firstSeenAt: AT },
+      ],
+    };
+    const { file } = reconcileTechnicalNotes(
+      known,
+      [note('NT X', FIXED), note('NT Y', 'https://exemplo.org/b+c')],
+      LATER
+    );
+    expect(file.notes.find((n) => n.document === DocumentType.CTe)!.link).toBe(BROKEN);
+    expect(file.notes.some((n) => n.link === 'https://exemplo.org/b')).toBe(true);
+  });
+});
+
+describe('isLinkWithoutPlus', () => {
+  it('reconhece o link salvo sem o "+"', () => {
+    expect(isLinkWithoutPlus('a?c=ab1=', 'a?c=a+b1=')).toBe(true);
+    expect(isLinkWithoutPlus('a?c=ab1=', 'a?c=ab1=')).toBe(false);
+    expect(isLinkWithoutPlus(null, 'a?c=a+b1=')).toBe(false);
+    expect(isLinkWithoutPlus('a?c=a+b1=', 'a?c=a+b1=')).toBe(false);
   });
 });
