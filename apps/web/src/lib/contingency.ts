@@ -229,3 +229,27 @@ export function svcState(
     'OPERATIONAL'
   );
 }
+
+/**
+ * A entrada em contingência mais recente da série (7 dias): o serviço e o
+ * primeiro ponto daquela sequência. `null` quando nenhum serviço passou por
+ * contingência no período.
+ */
+export function lastContingencyStart(
+  series: Readonly<Record<string, readonly HistoryPointDTO[]>> | undefined
+): { id: string; since: string } | null {
+  if (!series) return null;
+  let best: { id: string; since: string } | null = null;
+  for (const [id, points] of Object.entries(series)) {
+    const sorted = [...points].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+    let previous: string | undefined;
+    for (const point of sorted) {
+      const starts = point.state === 'CONTINGENCY' && previous !== 'CONTINGENCY';
+      if (starts && (!best || Date.parse(point.timestamp) > Date.parse(best.since))) {
+        best = { id, since: point.timestamp };
+      }
+      previous = point.state;
+    }
+  }
+  return best;
+}

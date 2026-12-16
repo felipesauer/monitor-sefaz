@@ -38,7 +38,7 @@ import {
   ofUf,
 } from '../lib/labels.js';
 import { documentsWithoutStatus } from '../lib/coverage.js';
-import { HOME, INCIDENTS, pageHref } from '../lib/pages.js';
+import { CONTINGENCY, HOME, INCIDENTS, pageHref } from '../lib/pages.js';
 import {
   cteContingency,
   DOCUMENTS,
@@ -334,6 +334,15 @@ export function UfPage({ uf }: { uf: UF }) {
                 RSS das ocorrências {ofUf(uf)}
               </a>{' '}
               num leitor de RSS ou no Slack.
+            </p>
+            <p className="mt-3 text-sm">
+              <a
+                href={pageHref(CONTINGENCY)}
+                className="font-semibold hover:underline"
+                style={{ color: 'var(--link)' }}
+              >
+                Guia completo de contingência
+              </a>
             </p>
           </section>
         </div>

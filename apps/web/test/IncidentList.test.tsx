@@ -1,0 +1,45 @@
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { IncidentList } from '../src/components/IncidentList.js';
+import type { Incident } from '../src/lib/incidents.js';
+
+const NOW = Date.parse('2026-12-16T12:00:00Z');
+const incidents: Incident[] = Array.from({ length: 5 }, (_, i) => ({
+  document: 'NFE',
+  authorizer: 'SP',
+  ufs: ['SP'],
+  state: 'DOWN',
+  start: NOW - (i + 1) * 3_600_000,
+  end: NOW - (i + 1) * 3_600_000 + 600_000,
+}));
+
+describe('IncidentList', () => {
+  it('sem onMore, avisa quantas ficaram de fora', () => {
+    render(<IncidentList incidents={incidents} showService now={NOW} emptyText="" limit={3} />);
+    expect(screen.getByText('Mais 2 ocorrências no período.')).toBeTruthy();
+  });
+
+  it('com onMore, mostra o botão Carregar mais e chama ao clicar', () => {
+    const onMore = vi.fn();
+    render(
+      <IncidentList
+        incidents={incidents}
+        showService
+        now={NOW}
+        emptyText=""
+        limit={3}
+        onMore={onMore}
+      />
+    );
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: /Carregar mais/ }));
+    expect(onMore).toHaveBeenCalledOnce();
+  });
+
+  it('sem nada de fora, não mostra o botão', () => {
+    render(
+      <IncidentList incidents={incidents} now={NOW} emptyText="" limit={10} onMore={() => {}} />
+    );
+    expect(screen.queryByRole('button', { name: /Carregar mais/ })).toBeNull();
+  });
+});

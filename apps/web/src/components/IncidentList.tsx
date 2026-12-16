@@ -13,6 +13,8 @@ interface IncidentListProps {
   limit?: number;
   /** Nível do título de cada dia, para seguir a hierarquia de onde a lista entra. */
   headingLevel?: 3 | 4;
+  /** Com ele, o aviso de que há mais vira o botão "Carregar mais". */
+  onMore?: () => void;
 }
 
 /**
@@ -26,6 +28,7 @@ export function IncidentList({
   now,
   emptyText,
   limit = 20,
+  onMore,
 }: IncidentListProps) {
   if (incidents.length === 0) {
     return (
@@ -106,11 +109,24 @@ export function IncidentList({
           </ul>
         </div>
       ))}
-      {incidents.length > shown.length && (
-        <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-          Mais {incidents.length - shown.length} ocorrências no período.
-        </p>
-      )}
+      {incidents.length > shown.length &&
+        (onMore ? (
+          <button
+            type="button"
+            onClick={onMore}
+            className="self-center rounded-lg border px-4 py-2 text-sm font-semibold transition-colors hover:bg-[var(--surface-2)]"
+            style={{ borderColor: 'var(--border)' }}
+          >
+            Carregar mais
+            <span className="ml-1.5 font-normal" style={{ color: 'var(--text-dim)' }}>
+              ({incidents.length - shown.length} restantes)
+            </span>
+          </button>
+        ) : (
+          <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
+            Mais {incidents.length - shown.length} ocorrências no período.
+          </p>
+        ))}
     </div>
   );
 }
