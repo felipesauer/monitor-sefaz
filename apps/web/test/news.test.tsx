@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { NewsItemDTO } from '@monitor-sefaz/contracts';
 import { NewsList } from '../src/components/NewsList.js';
 import {
@@ -126,5 +126,18 @@ describe('NewsList', () => {
     expect(screen.queryByText('Item 2')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar mais (3)' }));
     expect(screen.getByText('Item 3')).toBeInTheDocument();
+  });
+});
+
+describe('FeedCard ("Receba as ocorrências")', () => {
+  it('aponta o RSS geral das ocorrências e oferece copiar o endereço', async () => {
+    const { FeedCard } = await import('../src/pages/NewsPage.js');
+    render(<FeedCard />);
+    const card = screen.getByRole('region', { name: 'Receba as ocorrências' });
+    expect(within(card).getByRole('link', { name: 'Assinar o RSS' })).toHaveAttribute(
+      'href',
+      '/feed.xml'
+    );
+    expect(within(card).getByRole('button', { name: 'Copiar endereço do RSS' })).toBeVisible();
   });
 });
