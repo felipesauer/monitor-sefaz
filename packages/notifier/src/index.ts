@@ -4,6 +4,8 @@ export { detectTransitions } from './diff.js';
 export { toDiscordPayload, type DiscordPayload } from './format/discord.js';
 export { toSlackPayload, type SlackPayload } from './format/slack.js';
 export { toTelegramPayload, type TelegramPayload } from './format/telegram.js';
+export { toTeamsPayload, type TeamsPayload } from './format/teams.js';
+export { toGoogleChatPayload, type GoogleChatPayload } from './format/googleChat.js';
 export { labelFor, describeEvent, type EventLabel } from './format/labels.js';
 
 // Canais (I/O via fetch injetável)
@@ -16,6 +18,8 @@ export {
 export { DiscordChannel } from './channels/DiscordChannel.js';
 export { SlackChannel } from './channels/SlackChannel.js';
 export { TelegramChannel } from './channels/TelegramChannel.js';
+export { TeamsChannel } from './channels/TeamsChannel.js';
+export { GoogleChatChannel } from './channels/GoogleChatChannel.js';
 export { WebhookChannel } from './channels/WebhookChannel.js';
 
 // Config + orquestrador

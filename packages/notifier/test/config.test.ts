@@ -26,6 +26,14 @@ describe('parseNotifierConfig', () => {
     expect(cfg.channels.map((c) => c.name).sort()).toEqual(['discord', 'webhook']);
   });
 
+  it('ativa Teams e Google Chat pelas próprias vars', () => {
+    const cfg = parseNotifierConfig({
+      NOTIFY_TEAMS_WEBHOOK_URL: 'https://teams/x',
+      NOTIFY_GOOGLE_CHAT_WEBHOOK_URL: 'https://chat/x',
+    });
+    expect(cfg.channels.map((c) => c.name)).toEqual(['teams', 'google-chat']);
+  });
+
   it('Telegram exige token E chat_id (só um não ativa)', () => {
     expect(parseNotifierConfig({ NOTIFY_TELEGRAM_BOT_TOKEN: 'T' }).channels).toHaveLength(0);
     const cfg = parseNotifierConfig({

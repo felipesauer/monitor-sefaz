@@ -230,9 +230,10 @@ Eventos:
 | `COLLECTION_STALE`                           | A coleta parou: nenhuma rodada nova há 30 min ou mais.     |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou há 30 min ou mais. |
 
-Canais: **Discord**, **Slack**, **Telegram** e **webhook genérico** (recebe o
-evento como JSON cru). As variáveis (`NOTIFY_DISCORD_WEBHOOK_URL`,
-`NOTIFY_SLACK_WEBHOOK_URL`, `NOTIFY_TELEGRAM_BOT_TOKEN` + `NOTIFY_TELEGRAM_CHAT_ID`,
+Canais: **Discord**, **Slack**, **Telegram**, **Microsoft Teams**, **Google Chat** e
+**webhook genérico** (recebe o evento como JSON cru). As variáveis
+(`NOTIFY_DISCORD_WEBHOOK_URL`, `NOTIFY_SLACK_WEBHOOK_URL`, `NOTIFY_TELEGRAM_BOT_TOKEN` +
+`NOTIFY_TELEGRAM_CHAT_ID`, `NOTIFY_TEAMS_WEBHOOK_URL`, `NOTIFY_GOOGLE_CHAT_WEBHOOK_URL`,
 `NOTIFY_WEBHOOK_URL`, `NOTIFY_EVENTS`, `NOTIFY_DIGEST_HOUR`) estão documentadas em
 [`.env.example`](.env.example). Funciona tanto no caminho estático (via GitHub
 Actions) quanto no self-host (API).
