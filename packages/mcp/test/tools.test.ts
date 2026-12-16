@@ -88,7 +88,7 @@ describe('list_sefaz_incidents', () => {
     const r = await call('list_sefaz_incidents');
     expect(r.text).toContain('Últimos 7 dias: 2 ocorrência(s)');
     expect(r.text).toContain(
-      '- CT-e Indisponível no MT (MT): desde 16/12/2026, 12:00, em andamento há 1 h'
+      '- CT-e Indisponível no MT: desde 16/12/2026, 12:00, em andamento há 1 h'
     );
     expect(r.text).toContain(
       '- NF-e Indisponível no SVRS (AC, AL): de 15/12/2026, 10:05 a 15/12/2026, 10:40 (35 min)'
@@ -99,7 +99,7 @@ describe('list_sefaz_incidents', () => {
 
   it('olha mais para trás com days e filtra por UF', async () => {
     const r = await call('list_sefaz_incidents', { uf: 'SP', days: 90 });
-    expect(r.text).toContain('NF-e Instável no SP (SP)');
+    expect(r.text).toContain('NF-e Instável no SP:');
   });
 
   it('mostra só as em andamento', async () => {

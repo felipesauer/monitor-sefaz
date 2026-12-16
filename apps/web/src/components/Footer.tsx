@@ -88,7 +88,7 @@ export function Footer() {
               Monitor SEFAZ
             </strong>{' '}
             · projeto aberto, sem vínculo com a SEFAZ ou com a Receita Federal. O estado de cada
-            documento vem das páginas públicas de disponibilidade ao lado.
+            documento vem das páginas públicas de disponibilidade, listadas em Fontes oficiais.
           </p>
           <a className={footerLink} href={`${base}disponibilidade/#como-medimos`} style={link}>
             Como medimos

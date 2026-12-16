@@ -7,7 +7,7 @@ import { PageHero } from '../components/PageHero.js';
 import { Footer } from '../components/Footer.js';
 import { NewsList } from '../components/NewsList.js';
 import { CopyLinkButton } from '../components/CopyLinkButton.js';
-import { Rss } from 'lucide-react';
+import { CalendarPlus, Rss } from 'lucide-react';
 import { HOME, pageHref } from '../lib/pages.js';
 import { formatNewsDate } from '../lib/news.js';
 import { feedPath } from '../lib/feed.js';
@@ -52,6 +52,14 @@ function NextMaintenance() {
           h (Brasília). Os estados que usam o SVRS podem ficar fora do ar nesse intervalo.
         </p>
       </div>
+      <a
+        href={`${import.meta.env.BASE_URL}data/manutencao-svrs.ics`}
+        className="inline-flex min-h-8 items-center gap-1.5 self-start rounded-lg border px-3 py-1.5 text-xs font-semibold"
+        style={{ borderColor: 'var(--border)', color: 'var(--text)' }}
+      >
+        <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+        Pôr na sua agenda (.ics)
+      </a>
     </section>
   );
 }

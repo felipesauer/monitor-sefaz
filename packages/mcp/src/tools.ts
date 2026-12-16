@@ -339,7 +339,13 @@ const listIncidents: Tool = {
       );
       for (const g of groups.slice(0, MAX_INCIDENTS)) {
         const start = Date.parse(g.start);
-        const what = `${docLabel(g.document)} ${STATE_LABEL[g.state]} no ${g.authorizer} (${g.ufs.join(', ')})`;
+        // "no MT (MT)" repetia a UF: os estados só vão entre parênteses quando o
+        // autorizador atende mais de um (SVRS, SVAN, ...).
+        const where =
+          g.ufs.length === 1 && g.ufs[0] === g.authorizer
+            ? g.authorizer
+            : `${g.authorizer} (${g.ufs.join(', ')})`;
+        const what = `${docLabel(g.document)} ${STATE_LABEL[g.state]} no ${where}`;
         if (g.end === null) {
           lines.push(
             `- ${what}: desde ${brasilia(start)}, em andamento há ${duration(now - start)}`
