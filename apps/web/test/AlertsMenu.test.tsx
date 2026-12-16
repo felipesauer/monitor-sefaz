@@ -34,7 +34,7 @@ describe('AlertsMenu', () => {
     expect(dialog).toHaveFocus();
     expect(screen.queryByRole('button', { name: /Ativar avisos/ })).toBeNull();
 
-    fireEvent.click(screen.getByRole('combobox', { name: 'Estado' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Assunto' }));
     fireEvent.click(screen.getByRole('option', { name: 'Mato Grosso (MT)' }));
     expect(await screen.findByRole('button', { name: /Ativar avisos/ })).toBeEnabled();
     expect(
@@ -45,20 +45,32 @@ describe('AlertsMenu', () => {
   it('oferece a NFS-e Nacional na mesma lista', async () => {
     render(<AlertsMenu />);
     fireEvent.click(screen.getByRole('button', { name: 'Receber alertas' }));
-    fireEvent.click(screen.getByRole('combobox', { name: 'Estado' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Assunto' }));
     fireEvent.click(screen.getByRole('option', { name: 'NFS-e Nacional (Sefin e ADN)' }));
     expect(await screen.findByText(/quando a NFS-e Nacional cair ou voltar/)).toBeInTheDocument();
   });
 
+  it('oferece as Notas Técnicas novas na mesma lista', async () => {
+    render(<AlertsMenu />);
+    fireEvent.click(screen.getByRole('button', { name: 'Receber alertas' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Assunto' }));
+    fireEvent.click(
+      screen.getByRole('option', { name: 'Notas Técnicas novas (NF-e, CT-e e outros)' })
+    );
+    expect(await screen.findByText(/quando sair uma Nota Técnica nova/)).toBeInTheDocument();
+  });
+
   it('com avisos ligados, marca o botão e abre no primeiro estado ligado', async () => {
-    push.storedUfs.mockReturnValue(['SP', 'NFSE']);
+    push.storedUfs.mockReturnValue(['SP', 'NFSE', 'NT']);
     render(<AlertsMenu />);
     const button = await screen.findByRole('button', {
       name: 'Receber alertas (avisos ligados neste navegador)',
     });
     fireEvent.click(button);
-    expect(screen.getByRole('combobox', { name: 'Estado' })).toHaveTextContent('São Paulo (SP)');
-    expect(screen.getByText('Ligados neste navegador: SP, NFS-e Nacional.')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Assunto' })).toHaveTextContent('São Paulo (SP)');
+    expect(
+      screen.getByText('Ligados neste navegador: SP, NFS-e Nacional, Notas Técnicas novas.')
+    ).toBeInTheDocument();
   });
 
   it('atualiza a marca quando um aviso é ligado com o painel aberto', async () => {

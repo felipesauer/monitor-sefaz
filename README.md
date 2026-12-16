@@ -334,6 +334,11 @@ notificação quando a SEFAZ daquele estado cai, fica instável, volta ou entra 
 de contingência, mesmo com o site fechado. Dá para ligar quantas UFs quiser, e o
 mesmo botão desliga. No iPhone, só funciona com o site adicionado à Tela de Início.
 
+O mesmo aviso existe para a NFS-e Nacional (na página dela, quando a Sefin Nacional ou o
+ADN cai ou volta) e para Nota Técnica nova (na aba Notícias, quando a coleta acha uma NT
+que ainda não tinha visto). O botão **Receber alertas** do cabeçalho liga qualquer um
+deles sem sair da página: a assinatura guarda as UFs e as chaves `NFSE` e `NT`.
+
 Por dentro é Web Push. O navegador manda a assinatura ao Worker
 (`POST /push/subscribe`, com as UFs), que a guarda no KV, uma chave por
 assinatura e com limite por IP. Quem entrega é a coleta do Actions, no passo
@@ -444,7 +449,8 @@ código.
 - **Aba Notícias** (`/noticias/`): Notas Técnicas, Informes Técnicos, Ajustes SINIEF e
   notícias da Receita, com filtro por tipo e por documento (cada filtro mostra quantas
   publicações tem). A mais recente do filtro aparece em destaque; as outras vêm com o dia e o
-  mês num quadro, o tipo e os documentos em selos. Ao lado, o quadro **Receba as ocorrências**
+  mês num quadro, o tipo e os documentos em selos. Ao lado, o botão de aviso no navegador de
+  Nota Técnica nova, o quadro **Receba as ocorrências**
   (o RSS geral das quedas e o caminho para o RSS e os avisos de cada estado), a próxima
   manutenção do SVRS e as fontes do feed.
 - **Aba Integrações** (`/integracoes/`): tudo o que leva o status para fora do site, com o

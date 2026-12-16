@@ -77,7 +77,9 @@ describe('PushToggle', () => {
 
   it('também serve à NFS-e Nacional, com a chave NFSE e o texto dela', async () => {
     setPermission('default');
-    render(<PushToggle topic="NFSE" name="NFS-e Nacional" events="cair ou voltar" />);
+    render(
+      <PushToggle topic="NFSE" of="da NFS-e Nacional" when="a NFS-e Nacional cair ou voltar" />
+    );
     fireEvent.click(await screen.findByRole('button', { name: /Ativar avisos/ }));
     await waitFor(() => expect(push.enablePush).toHaveBeenCalledWith(expect.anything(), 'NFSE'));
     expect(
@@ -85,6 +87,17 @@ describe('PushToggle', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('region', { name: 'Avisos da NFS-e Nacional no navegador' })
+    ).toBeTruthy();
+  });
+
+  it('também serve às Notas Técnicas, com a chave NT e o texto delas', async () => {
+    setPermission('default');
+    render(<PushToggle topic="NT" of="de Nota Técnica nova" when="sair uma Nota Técnica nova" />);
+    expect(await screen.findByText(/quando sair uma Nota Técnica nova/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ativar avisos/ }));
+    await waitFor(() => expect(push.enablePush).toHaveBeenCalledWith(expect.anything(), 'NT'));
+    expect(
+      screen.getByRole('region', { name: 'Avisos de Nota Técnica nova no navegador' })
     ).toBeTruthy();
   });
 });

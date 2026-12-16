@@ -29,10 +29,11 @@ const BADGE: Record<Exclude<State, 'mounting'>, { label: string; color: string }
 
 /**
  * De uma UF (`uf`), ou de outro assunto que a coleta avisa, como a NFS-e
- * Nacional: `topic` é a chave da assinatura, `name` o nome no texto e `events`
- * o que dispara o aviso ("cair ou voltar").
+ * Nacional ou as Notas Técnicas: `topic` é a chave da assinatura, `of` completa
+ * "Avisos ..." ("da NFS-e Nacional") e `when` completa "quando ..." ("a NFS-e
+ * Nacional cair ou voltar").
  */
-export type PushToggleProps = { uf: string } | { topic: string; name: string; events: string };
+export type PushToggleProps = { uf: string } | { topic: string; of: string; when: string };
 
 /**
  * "Receber avisos da SEFAZ-XX neste navegador". O bloco fica sempre na página
@@ -47,8 +48,9 @@ export function PushToggle(props: PushToggleProps) {
   const [config, setConfig] = useState<PushConfig | null>(null);
 
   const uf = 'uf' in props ? props.uf : props.topic;
-  const sefaz = 'uf' in props ? `SEFAZ-${props.uf}` : props.name;
-  const events = 'uf' in props ? 'cair, voltar ou entrar em contingência' : props.events;
+  const of = 'uf' in props ? `da SEFAZ-${props.uf}` : props.of;
+  const when =
+    'uf' in props ? `a SEFAZ-${props.uf} cair, voltar ou entrar em contingência` : props.when;
 
   /** Lê a permissão e a assinatura atuais e devolve o estado certo. */
   const refresh = useCallback(
@@ -113,7 +115,7 @@ export function PushToggle(props: PushToggleProps) {
     try {
       await enablePush(config, uf);
       setState('on');
-      setMessage(`Pronto. Quando a ${sefaz} ${events}, você recebe um aviso.`);
+      setMessage(`Pronto. Quando ${when}, você recebe um aviso.`);
     } catch {
       if (Notification.permission === 'denied') {
         setState('denied');
@@ -139,7 +141,7 @@ export function PushToggle(props: PushToggleProps) {
     try {
       await disablePush(config, uf);
       setState('off');
-      setMessage(`Avisos da ${sefaz} desligados neste navegador.`);
+      setMessage(`Avisos ${of} desligados neste navegador.`);
     } catch {
       setState(await refresh(config));
       setMessage('Não foi possível desligar os avisos agora. Tente de novo em instantes.');
@@ -168,10 +170,10 @@ export function PushToggle(props: PushToggleProps) {
   const text =
     message ??
     {
-      checking: `Verificando os avisos da ${sefaz} neste navegador…`,
-      unavailable: `Este navegador não recebe avisos. No iPhone, adicione o site à Tela de Início e abra por lá para ativar os da ${sefaz}.`,
-      off: `Receba um aviso no navegador quando a ${sefaz} ${events}.`,
-      on: `Avisos da ${sefaz} ligados neste navegador.`,
+      checking: `Verificando os avisos ${of} neste navegador…`,
+      unavailable: `Este navegador não recebe avisos. No iPhone, adicione o site à Tela de Início e abra por lá para ativar os avisos ${of}.`,
+      off: `Receba um aviso no navegador quando ${when}.`,
+      on: `Avisos ${of} ligados neste navegador.`,
       denied: `As notificações deste site estão bloqueadas no navegador. Libere no cadeado ao lado do endereço e clique em Verificar de novo.`,
     }[state];
 
@@ -190,7 +192,7 @@ export function PushToggle(props: PushToggleProps) {
 
   return (
     <section
-      aria-label={`Avisos da ${sefaz} no navegador`}
+      aria-label={`Avisos ${of} no navegador`}
       className="flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
       style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
     >

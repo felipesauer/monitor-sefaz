@@ -641,7 +641,8 @@ async function main(): Promise<void> {
     console.log(`Notas Técnicas: ${freshNotes.length} nova(s)`);
   }
 
-  // Avisos no navegador: as transições desta coleta ficam num arquivo fora da
+  // Avisos no navegador: as transições desta coleta (e as Notas Técnicas novas)
+  // ficam num arquivo fora da
   // pasta publicada, para o passo de push do collect.yml entregar depois da
   // gravação no KV (`push.ts`). Sem PUSH_EVENTS_FILE, nada muda.
   const pushEventsFile = process.env.PUSH_EVENTS_FILE;
@@ -653,7 +654,14 @@ async function main(): Promise<void> {
         summary.sources,
         generatedAt
       ).filter((e) => e.serviceId);
-      writeFileSync(pushEventsFile, JSON.stringify([...transitions, ...nfseNotifications]));
+      writeFileSync(
+        pushEventsFile,
+        JSON.stringify([
+          ...transitions,
+          ...nfseNotifications,
+          ...technicalNoteEvents(freshNotes, generatedAt),
+        ])
+      );
     } catch (err) {
       console.warn(
         `Eventos para push não gravados: ${err instanceof Error ? err.message : String(err)}`
