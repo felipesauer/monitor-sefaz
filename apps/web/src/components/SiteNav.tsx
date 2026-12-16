@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { CONTINGENCY, HOME, INCIDENTS, NEWS, RANKING, pageHref, type Page } from '../lib/pages.js';
 
 /** As abas do site, na ordem em que aparecem. */
@@ -17,9 +18,37 @@ export type SiteTab = 'home' | 'contingency' | 'news' | 'ranking' | 'incidents';
  * O `className` vem do cabeçalho, que decide onde as abas ficam em cada largura.
  */
 export function SiteNav({ current, className }: { current?: SiteTab; className?: string }) {
+  const list = useRef<HTMLUListElement>(null);
+  // Em tela estreita as abas rolam de lado. Sem barra de rolagem, nada dizia
+  // que havia mais à direita: um esmaecido na borda mostra que a lista continua,
+  // e a aba atual entra na tela (em Notícias, ela ficava cortada).
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const ul = list.current;
+    if (!ul) return;
+    const active = ul.querySelector<HTMLElement>('[aria-current="page"]');
+    if (active && active.offsetLeft + active.offsetWidth > ul.clientWidth) {
+      ul.scrollLeft = active.offsetLeft + active.offsetWidth - ul.clientWidth;
+    }
+    const update = () => setMore(ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 1);
+    update();
+    ul.addEventListener('scroll', update, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    observer?.observe(ul);
+    return () => {
+      ul.removeEventListener('scroll', update);
+      observer?.disconnect();
+    };
+  }, [current]);
+  const fade = more
+    ? {
+        maskImage: 'linear-gradient(to right, #000 calc(100% - 32px), transparent)',
+        WebkitMaskImage: 'linear-gradient(to right, #000 calc(100% - 32px), transparent)',
+      }
+    : undefined;
   return (
     <nav aria-label="Seções do site" className={className}>
-      <ul className="no-scrollbar flex gap-1 overflow-x-auto">
+      <ul ref={list} className="no-scrollbar flex gap-1 overflow-x-auto" style={fade}>
         {TABS.map(({ page, label }) => {
           const active = page.kind === current;
           return (

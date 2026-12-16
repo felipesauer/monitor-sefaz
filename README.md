@@ -51,7 +51,10 @@ Mais detalhes de cada página em [O site](#o-site).
 
 ## O que ele monitora
 
-Os oito documentos fiscais eletrônicos, nas 27 UFs, **216 serviços** no total:
+Os oito documentos fiscais eletrônicos, nas 27 UFs, **216 serviços** no total. Em 207
+deles há status lido das fontes públicas; os outros 9 (o BP-e de MG, MS, MT, PR e SP e a
+NF3e de MG, MS, MT e PR, com autorizador próprio) não aparecem em nenhuma página pública
+de disponibilidade, e o site mostra só se o servidor deles responde:
 
 - NF-e: Nota Fiscal Eletrônica (modelo 55)
 - NFC-e: Nota Fiscal de Consumidor Eletrônica (modelo 65)
