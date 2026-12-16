@@ -161,6 +161,36 @@ describe('formatters', () => {
   });
 });
 
+describe('describeEvent com publicação oficial', () => {
+  it('traz o tipo, os documentos e o título', () => {
+    const text = describeEvent({
+      type: 'OFFICIAL_PUBLICATION',
+      occurredAt: AT,
+      payload: {
+        category: 'legislation',
+        title: 'Ajuste SINIEF 12/2026',
+        documents: ['NFe', 'NFCe'],
+      },
+    });
+    expect(text).toBe('[Ajuste SINIEF · NF-e, NFC-e] Ajuste SINIEF 12/2026');
+  });
+
+  it('sem documentos, fica só o tipo; sem categoria conhecida, só o título', () => {
+    const informe = describeEvent({
+      type: 'OFFICIAL_PUBLICATION',
+      occurredAt: AT,
+      payload: { category: 'technical-report', title: 'Informe Técnico 2026.002' },
+    });
+    expect(informe).toBe('[Informe Técnico] Informe Técnico 2026.002');
+    const plain = describeEvent({
+      type: 'OFFICIAL_PUBLICATION',
+      occurredAt: AT,
+      payload: { title: 'Algo' },
+    });
+    expect(plain).toBe('Algo');
+  });
+});
+
 describe('describeEvent com Nota Técnica', () => {
   const nt = (payload: Record<string, unknown>): NotificationEventDTO => ({
     type: 'TECHNICAL_NOTE',

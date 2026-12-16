@@ -225,6 +225,7 @@ Eventos:
 | `SERVICE_DOWN` / `SERVICE_RECOVERED`         | Um serviço saiu / voltou ao ar.                            |
 | `CONTINGENCY_ENTERED` / `CONTINGENCY_EXITED` | Entrou / saiu de contingência (SVC).                       |
 | `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada, com o documento.              |
+| `OFFICIAL_PUBLICATION`                       | Novo Ajuste SINIEF ou Informe Técnico no Portal da NF-e.   |
 | `SOURCE_DEGRADED`                            | Uma fonte oficial ficou degradada (drift).                 |
 | `DAILY_DIGEST`                               | Resumo diário de saúde (opcional, por hora configurável).  |
 | `COLLECTION_STALE`                           | A coleta parou: nenhuma rodada nova há 30 min ou mais.     |
@@ -237,6 +238,12 @@ Canais: **Discord**, **Slack**, **Telegram**, **Microsoft Teams**, **Google Chat
 `NOTIFY_WEBHOOK_URL`, `NOTIFY_EVENTS`, `NOTIFY_DIGEST_HOUR`) estão documentadas em
 [`.env.example`](.env.example). Funciona tanto no caminho estático (via GitHub
 Actions) quanto no self-host (API).
+
+O aviso de Ajuste SINIEF e Informe Técnico (`OFFICIAL_PUBLICATION`) sai do passo do feed de
+notícias, que lê o Portal da NF-e no máximo uma vez por hora: cada publicação nova vira um
+aviso com o tipo, os documentos citados no título e o título. A primeira leitura só guarda
+o que já existe, e uma leitura com mais de 5 novas de uma vez (sinal de que a fonte mudou)
+não avisa nada. As Notas Técnicas seguem no aviso próprio, `TECHNICAL_NOTE`.
 
 O aviso de coleta parada sai do Worker, que roda a cada 5 minutos com
 regularidade (o cron do Actions não garante isso). Quando a última rodada no KV

@@ -91,6 +91,17 @@ jobs:
         # e, se falhar, não segura a coleta: o feed anterior continua publicado.
         continue-on-error: true
         run: pnpm --filter @monitor-sefaz/collector news "$GITHUB_WORKSPACE/$DATA_DIR"
+        env:
+          # Ajuste SINIEF ou Informe Técnico novo vira aviso (OFFICIAL_PUBLICATION)
+          # pelos mesmos canais da coleta. Sem nenhum, é no-op.
+          NOTIFY_DISCORD_WEBHOOK_URL: ${{ secrets.NOTIFY_DISCORD_WEBHOOK_URL }}
+          NOTIFY_SLACK_WEBHOOK_URL: ${{ secrets.NOTIFY_SLACK_WEBHOOK_URL }}
+          NOTIFY_TELEGRAM_BOT_TOKEN: ${{ secrets.NOTIFY_TELEGRAM_BOT_TOKEN }}
+          NOTIFY_TELEGRAM_CHAT_ID: ${{ secrets.NOTIFY_TELEGRAM_CHAT_ID }}
+          NOTIFY_TEAMS_WEBHOOK_URL: ${{ secrets.NOTIFY_TEAMS_WEBHOOK_URL }}
+          NOTIFY_GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.NOTIFY_GOOGLE_CHAT_WEBHOOK_URL }}
+          NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+          NOTIFY_EVENTS: ${{ vars.NOTIFY_EVENTS }}
 
       - name: Gravar a rodada e o histórico no KV do Worker
         # Uma chave só (round:v2), uma escrita por coleta. O Worker a lê para

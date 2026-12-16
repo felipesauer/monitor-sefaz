@@ -166,6 +166,9 @@ export type SummaryDTO = z.infer<typeof summarySchema>;
  *   de DOWN/RECOVERED — contingência conta como "no ar", então os dois podem
  *   coexistir numa mesma coleta.
  * - TECHNICAL_NOTE: nova Nota Técnica publicada (Fase 6).
+ * - OFFICIAL_PUBLICATION: novo Ajuste SINIEF ou Informe Técnico no Portal da NF-e,
+ *   lido pelo feed de notícias. `payload.category` (`legislation` ou
+ *   `technical-report`), `payload.title`, `payload.link` e `payload.documents`.
  * - SOURCE_DEGRADED: uma fonte oficial ficou degradada (sinal de drift, Fase 8).
  * - DAILY_DIGEST: resumo periódico de saúde (Fase 7).
  * - COLLECTION_STALE: a coleta parou (o Worker não vê rodada nova há tempo
@@ -180,6 +183,7 @@ export const notificationEventTypeSchema = z.enum([
   'CONTINGENCY_ENTERED',
   'CONTINGENCY_EXITED',
   'TECHNICAL_NOTE',
+  'OFFICIAL_PUBLICATION',
   'SOURCE_DEGRADED',
   'DAILY_DIGEST',
   'COLLECTION_STALE',

@@ -18,6 +18,7 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 | `SERVICE_DOWN` / `SERVICE_RECOVERED`         | Um serviço saiu / voltou ao ar            |
 | `CONTINGENCY_ENTERED` / `CONTINGENCY_EXITED` | Entrou / saiu de contingência (SVC)       |
 | `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada               |
+| `OFFICIAL_PUBLICATION`                       | Novo Ajuste SINIEF ou Informe Técnico     |
 | `SOURCE_DEGRADED`                            | Uma fonte oficial ficou degradada (drift) |
 | `DAILY_DIGEST`                               | Resumo diário de saúde                    |
 | `COLLECTION_STALE`                           | A coleta parou há tempo demais            |
