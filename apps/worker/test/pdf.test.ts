@@ -80,6 +80,25 @@ describe('fetchPdf', () => {
       status: 502,
     });
   });
+
+  it('quando o https falha antes de responder, tenta o mesmo arquivo por http', async () => {
+    const fetchImpl = vi.fn(async (target: string) => {
+      if (target.startsWith('https:')) throw new TypeError('certificado não reconhecido');
+      return pdfResponse();
+    });
+    const res = await fetchPdf(NT, CORS, fetchImpl as unknown as typeof fetch);
+    expect(res).toBeInstanceOf(Response);
+    expect(fetchImpl.mock.calls.map((c) => c[0])).toEqual([NT, NT.replace('https:', 'http:')]);
+
+    const never = vi.fn(async () => {
+      throw new TypeError('fora do ar');
+    });
+    expect(await fetchPdf(NT, CORS, never as unknown as typeof fetch)).toMatchObject({
+      status: 502,
+      message: 'o portal não respondeu',
+    });
+    expect(never).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('rota /pdf', () => {
