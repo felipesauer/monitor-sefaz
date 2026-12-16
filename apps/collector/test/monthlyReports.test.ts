@@ -9,8 +9,10 @@ import {
   emptyMonthlyReports,
   LONGEST_INCIDENTS,
   monthIncidents,
+  nfseMonth,
   updateMonthlyReports,
 } from '../src/monthlyReports.js';
+import type { NfseDailyFile } from '../src/nfseDaily.js';
 
 const daily: UptimeDailyDTO = {
   v: 1,
@@ -157,5 +159,54 @@ describe('updateMonthlyReports', () => {
     expect(
       updateMonthlyReports(emptyMonthlyReports(), daily, archive, '2026-12-01T01:00:00.000Z').added
     ).toEqual([]);
+  });
+});
+
+describe('NFS-e Nacional no relatório', () => {
+  const nfseDaily: NfseDailyFile = {
+    v: 1,
+    updatedAt: '2026-12-01T12:00:00.000Z',
+    days: {
+      '2026-11-29': { sefin: [280, 288, 1], adn: [288, 288, 0] },
+      '2026-11-30': { sefin: [288, 288, 1] },
+      '2026-12-01': { sefin: [10, 10, 0] },
+    },
+  };
+
+  it('soma as leituras e as quedas de cada API no mês', () => {
+    expect(nfseMonth(nfseDaily, '2026-11')).toEqual([
+      { id: 'sefin', name: 'Sefin Nacional', uptime: [568, 576], incidents: 2, days: 2 },
+      {
+        id: 'adn',
+        name: 'ADN (Ambiente de Dados Nacional)',
+        uptime: [288, 288],
+        incidents: 0,
+        days: 1,
+      },
+    ]);
+    expect(nfseMonth(nfseDaily, '2026-10')).toBeUndefined();
+    expect(nfseMonth(undefined, '2026-11')).toBeUndefined();
+  });
+
+  it('entra no relatório do mês, e fica de fora sem o arquivo', () => {
+    const report = buildMonthlyReport(
+      daily,
+      archive,
+      '2026-11',
+      '2026-12-01T12:00:00.000Z',
+      nfseDaily
+    );
+    expect(report?.nfse?.map((r) => r.id)).toEqual(['sefin', 'adn']);
+    expect(() => monthlyReportsFileSchema.parse({ v: 1, months: [report] })).not.toThrow();
+    const without = buildMonthlyReport(daily, archive, '2026-11', '2026-12-01T12:00:00.000Z');
+    expect(without).not.toHaveProperty('nfse');
+    const { file } = updateMonthlyReports(
+      emptyMonthlyReports(),
+      daily,
+      archive,
+      '2026-12-01T12:00:00.000Z',
+      nfseDaily
+    );
+    expect(file.months[0]!.nfse?.[0]!.incidents).toBe(2);
   });
 });

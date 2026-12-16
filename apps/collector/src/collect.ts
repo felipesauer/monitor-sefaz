@@ -32,6 +32,7 @@ import {
   COMPACT_HISTORY_STEP_MS,
   PERIOD_MS,
   pruneCompactHistory,
+  uptimeDay,
 } from '@monitor-sefaz/contracts';
 import type { SourceHealth } from '@monitor-sefaz/core';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
@@ -45,6 +46,7 @@ import { downsampleHistory } from './historyDownsample.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
 import { loadIncidentArchive, updateIncidentArchive } from './incidentArchive.js';
 import { loadMonthlyReports, updateMonthlyReports } from './monthlyReports.js';
+import { parseNfseDaily, recordNfseDaily, seedNfseDaily } from './nfseDaily.js';
 import {
   BRAZIL_STALE_AFTER_MS,
   brazilLatencyFile,
@@ -521,6 +523,9 @@ async function main(): Promise<void> {
   // Quedas que passaram a valer ou terminaram nesta rodada viram aviso, com os
   // outros, lá embaixo (push e canais do notifier).
   let nfseNotifications: NotificationEventDTO[] = [];
+  // Por dia, para o relatório mensal: a janela acima só guarda 7 dias.
+  const nfseDailyPath = join(outDir, 'nfse-daily.json');
+  let nfseDaily = parseNfseDaily(readJsonOrNull(nfseDailyPath));
   try {
     const nfseWindowPath = join(outDir, 'nfse-window.json');
     const samples = await checkNfse();
@@ -530,6 +535,13 @@ async function main(): Promise<void> {
     nfseNotifications = nfseEvents(previousNfse, nfseWindow, generatedAt);
     for (const e of nfseNotifications) console.log(`NFS-e Nacional: ${e.type} ${e.serviceId}`);
     writeFileSync(nfseWindowPath, JSON.stringify(nfseWindow));
+    nfseDaily = recordNfseDaily(
+      seedNfseDaily(nfseDaily, previousNfse, uptimeDay(generatedAt)),
+      samples,
+      nfseNotifications,
+      generatedAt
+    );
+    writeFileSync(nfseDailyPath, JSON.stringify(nfseDaily));
     writeFileSync(
       join(outDir, 'nfse.json'),
       JSON.stringify(nfseFile(nfseWindow, samples, generatedAt))
@@ -615,7 +627,8 @@ async function main(): Promise<void> {
     loadMonthlyReports(reportsPath),
     uptimeDaily,
     incidents,
-    generatedAt
+    generatedAt,
+    nfseDaily
   );
   writeFileSync(reportsPath, JSON.stringify(reports.file));
   if (reports.added.length) {

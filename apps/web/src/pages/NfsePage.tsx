@@ -1,6 +1,6 @@
 import { ExternalLink, Info, Rss } from 'lucide-react';
 import type { NfseFileDTO, NfseIncidentDTO, NfseServiceDTO } from '@monitor-sefaz/contracts';
-import { useNfse } from '../hooks/useStatus.js';
+import { useMonthlyReports, useNfse } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
@@ -9,9 +9,11 @@ import { PushToggle } from '../components/PushToggle.js';
 import { Kpi, KpiStrip } from '../components/Kpi.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { NfseMonth } from '../components/NfseMonth.js';
 import { STATE_META } from '../components/serviceState.js';
 import { NO_DATA } from '../lib/labels.js';
-import { HOME, pageHref } from '../lib/pages.js';
+import { HOME, pageHref, reportPage } from '../lib/pages.js';
+import { latestNfseReport, monthName } from '../lib/reports.js';
 import { NFSE_FEED_PATH } from '../lib/feed.js';
 import { formatDuration, formatTime, formatTimeFrom } from '../lib/time.js';
 import {
@@ -219,6 +221,7 @@ export function NfsePage() {
   const byId = new Map(groups.production.map((s) => [s.id, s] as const));
   const sefin = byId.get('sefin');
   const adn = byId.get('adn');
+  const lastMonth = latestNfseReport(useMonthlyReports().data);
 
   return (
     <div style={{ minHeight: '100vh' }}>
@@ -318,6 +321,21 @@ export function NfsePage() {
           </div>
         )}
         {file && <Incidents file={file} now={now} />}
+        {lastMonth && (
+          <NfseMonth
+            report={lastMonth}
+            id="nfse-mes"
+            title={`No mês: ${monthName(lastMonth.month)}`}
+          >
+            <a
+              href={pageHref(reportPage(lastMonth.month))}
+              className="self-start font-semibold hover:underline"
+              style={{ color: 'var(--link)' }}
+            >
+              Relatório completo de {monthName(lastMonth.month)}
+            </a>
+          </NfseMonth>
+        )}
         {file && groups.restricted.length > 0 && (
           <section aria-labelledby="nfse-restrita" className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">

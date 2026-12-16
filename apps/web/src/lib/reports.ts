@@ -62,6 +62,17 @@ export function shortDay(day: string): string {
   return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 }
 
+/** O relatório mais novo que traz a NFS-e Nacional, ou `null`. */
+export function latestNfseReport(
+  file: MonthlyReportsFileDTO | null | undefined
+): MonthlyReportDTO | null {
+  const months = file?.months ?? [];
+  for (let i = months.length - 1; i >= 0; i -= 1) {
+    if (months[i]!.nfse?.length) return months[i]!;
+  }
+  return null;
+}
+
 export function findReport(
   file: MonthlyReportsFileDTO | null | undefined,
   month: string

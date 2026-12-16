@@ -41,6 +41,24 @@ export const monthlyReportIncidentSchema = z.object({
 });
 export type MonthlyReportIncidentDTO = z.infer<typeof monthlyReportIncidentSchema>;
 
+/**
+ * Uma API da NFS-e Nacional no mês (Sefin ou ADN, as de produção). A coleta
+ * mede essas APIs fora do catálogo dos autorizadores, então elas ficam fora das
+ * contas por UF e por documento e têm a sua própria linha.
+ */
+export const monthlyReportNfseApiSchema = z.object({
+  /** `sefin` ou `adn`. */
+  id: z.string(),
+  name: z.string(),
+  /** Leituras fora do ar contam contra; lenta conta como no ar. */
+  uptime: uptimeCountSchema,
+  /** Quedas confirmadas (duas leituras seguidas fora do ar) que começaram no mês. */
+  incidents: z.number().int().nonnegative(),
+  /** Dias do mês com alguma leitura da API. */
+  days: z.number().int().nonnegative(),
+});
+export type MonthlyReportNfseApiDTO = z.infer<typeof monthlyReportNfseApiSchema>;
+
 export const monthlyReportSchema = z.object({
   /** `AAAA-MM`. */
   month: z.string().regex(/^\d{4}-\d{2}$/),
@@ -66,6 +84,11 @@ export const monthlyReportSchema = z.object({
    * do primeiro dia; null quando cobria o mês inteiro.
    */
   incidentsSince: z.string().nullable(),
+  /**
+   * A NFS-e Nacional no mês, uma linha por API. Ausente nos meses fechados
+   * antes de a coleta começar a guardar a NFS-e por dia.
+   */
+  nfse: z.array(monthlyReportNfseApiSchema).optional(),
 });
 export type MonthlyReportDTO = z.infer<typeof monthlyReportSchema>;
 
