@@ -362,8 +362,9 @@ pela sigla (a tecla `/` põe o cursor nela).
   do SVC-AN e do SVC-RS) e as modalidades de contingência de cada documento, com filtro por
   documento e por estado.
 - **Aba Ocorrências** (`/ocorrencias/`): cada queda ou instabilidade dos últimos 90 dias, com
-  início, fim e duração, filtrável por estado, documento e período (7, 30 ou 90 dias), com a
-  média de tempo até voltar. Sai do `incidents.json`, que a coleta mantém a cada rodada; a
+  início, fim e duração, filtrável por estado, documento, tipo (fora do ar ou instável) e
+  período (7, 30 ou 90 dias), com a média de tempo até voltar, o estado com mais ocorrências,
+  um gráfico por dia e o botão **Baixar CSV** com o que o filtro mostra. Sai do `incidents.json`, que a coleta mantém a cada rodada; a
   página de cada estado mostra as 10 últimas.
 - **Aba Disponibilidade** (`/disponibilidade/`): o ranking das 27 UFs no mês, da mais
   disponível para a menos, no geral e na NF-e, NFC-e, CT-e e MDF-e, com quantas quedas cada
