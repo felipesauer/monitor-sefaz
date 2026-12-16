@@ -354,7 +354,8 @@ Cada coleta publica, junto com o site:
 
 Cada aba abre com uma faixa no topo: o nome da aba, o título e, quando a aba tem, os números do
 momento (em contingência agora, quantas ocorrências e quanto demoraram para voltar, o estado mais
-e o menos disponível do mês).
+e o menos disponível do mês). No cabeçalho, a busca leva direto à página de um estado pelo nome ou
+pela sigla (a tecla `/` põe o cursor nela).
 
 - **Aba Contingência** (`/contingencia/`): quem está em contingência agora e desde quando,
   o estado de cada documento em cada UF, para qual SVC vai a NF-e de cada estado (com o estado
