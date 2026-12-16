@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 /**
  * Um número de destaque no topo das páginas: rótulo em cima, valor grande
  * embaixo. Fica dentro de um `<dl>`; sem dado ainda, recebe "—" no mesmo
- * lugar, para a página não pular quando o valor chega.
+ * lugar, para a página não pular quando o valor chega. Na faixa escura das
+ * abas, --kpi-bg dá a caixa preenchida do protótipo.
  */
 export function Kpi({
   label,
@@ -16,7 +17,10 @@ export function Kpi({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl border p-3.5">
+    <div
+      className="flex flex-col gap-1.5 rounded-[14px] border p-3.5 sm:p-4"
+      style={{ background: 'var(--kpi-bg, transparent)' }}
+    >
       <dt className="text-[13px]" style={{ color: 'var(--text-dim)' }}>
         {label}
       </dt>

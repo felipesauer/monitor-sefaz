@@ -108,7 +108,7 @@ export function IncidentsPage() {
       <PageHero
         eyebrow="Ocorrências"
         title="Ocorrências da SEFAZ"
-        width="max-w-5xl"
+        width="max-w-7xl"
         intro={
           <>
             Cada vez que um webservice da SEFAZ ficou fora do ar ou instável nos últimos 90 dias,
@@ -133,7 +133,7 @@ export function IncidentsPage() {
         </dl>
       </PageHero>
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6">
+      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
         <section
           className="flex flex-wrap items-end gap-3 rounded-2xl border p-4 sm:p-5"
           style={card}

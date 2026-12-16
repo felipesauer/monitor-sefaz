@@ -360,10 +360,11 @@ Cada coleta publica, junto com o site:
 
 ## O site
 
-Cada aba abre com uma faixa no topo: o nome da aba, o título e, quando a aba tem, os números do
-momento (em contingência agora, quantas ocorrências e quanto demoraram para voltar, o estado mais
-e o menos disponível do mês). No cabeçalho, a busca leva direto à página de um estado pelo nome ou
-pela sigla (a tecla `/` põe o cursor nela).
+Cada aba abre com uma faixa escura no topo: o caminho de volta ao painel ("Painel / Ocorrências"), o
+título e, quando a aba tem, os números do momento em caixas (em contingência agora, quantas
+ocorrências e quanto demoraram para voltar, o estado mais e o menos disponível do mês). No
+cabeçalho, a busca leva direto à página de um estado pelo nome ou pela sigla (a tecla `/` põe o
+cursor nela).
 
 No rodapé de todas as páginas ficam as fontes oficiais, uma por documento: as páginas de
 disponibilidade do SVRS (NF-e, NFC-e, CT-e, MDF-e e DC-e, BP-e, NFCom e NF3e) e os portais
