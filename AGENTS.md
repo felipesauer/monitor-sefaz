@@ -1,7 +1,7 @@
 # Regras para agentes neste repositório
 
 Monitor SEFAZ: monorepo pnpm + turbo (Node >=22.12, pnpm 10, TypeScript estrito, Vitest). Pacotes publicáveis em `packages/`
-(`catalog`, `cli`, `contracts`, `core`, `notifier`); aplicações em `apps/` (`api`, `collector`, `web`, `worker`). Cada regra abaixo diz
+(`catalog`, `cli`, `contracts`, `core`, `mcp`, `notifier`); aplicações em `apps/` (`api`, `collector`, `web`, `worker`). Cada regra abaixo diz
 onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além da revisão.
 
 ## Comandos (da raiz)
@@ -62,7 +62,7 @@ onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além
 
 - `packages/contracts`: tipos compartilhados. `packages/catalog`: endpoints e autorizadores (só dados). `packages/core`: motor de
   coleta (consenso, parsers, envelopes SOAP, checkers). `packages/notifier`: notificações. `packages/cli`: o status no terminal
-  (`npx @monitor-sefaz/cli status MT`).
+  (`npx @monitor-sefaz/cli status MT`). `packages/mcp`: servidor MCP para assistentes de IA (stdio pelo npm; HTTP no Worker, em `/mcp`).
 - `apps/collector`: coleta e `endpoint-check`; `apps/web`: dashboard (Vite, pré-render); `apps/api`; `apps/worker`: Cloudflare Worker.
 - `.github/workflows/`: `ci.yml` (o portão), `collect.yml` (disparado a cada 5 minutos pelo Cron Trigger do Worker; o `collect-schedule.yml`, de hora em hora, é a rede de segurança), `deploy-pages.yml`, `deploy-worker.yml`, `drift-check.yml`, `e2e.yml` (testes no navegador), `endpoint-check.yml`, `lighthouse.yml`, `release.yml`, `study-sampling.yml` e `study-lighthouse.yml` (estudos, manuais).
 - Guia humano: `CONTRIBUTING.md`.

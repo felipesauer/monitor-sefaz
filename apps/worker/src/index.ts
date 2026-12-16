@@ -12,11 +12,12 @@ import {
 } from '@monitor-sefaz/contracts';
 import { badgeFor, parseBadgePath, renderBadgeSvg, type BadgeRequest } from './badge.js';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
+import { handleMcp, type McpEnv } from './mcp.js';
 import { publicKey, subscribe, unsubscribe, type PushEnv, type PushResult } from './push.js';
 import { checkFreshness, type WatchdogEnv } from './watchdog.js';
 
 /** Bindings declarados no wrangler.toml, mais o secret do despachante. */
-export interface Env extends DispatchEnv, WatchdogEnv, PushEnv {
+export interface Env extends DispatchEnv, WatchdogEnv, PushEnv, McpEnv {
   /** KV com a rodada e o histórico. Ausente em dev sem `--kv`. */
   HISTORY?: KVNamespace;
 }
@@ -190,12 +191,12 @@ async function handleBadge(request: BadgeRequest, env: Env): Promise<Response> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { headers: CORS });
-    }
-
     const url = new URL(request.url);
     const { pathname } = url;
+
+    if (request.method === 'OPTIONS' && !pathname.endsWith('/mcp')) {
+      return new Response(null, { headers: CORS });
+    }
 
     if (pathname.endsWith('/health')) {
       return jsonText(JSON.stringify({ status: 'ok' }));
@@ -222,6 +223,12 @@ export default {
     const badge = parseBadgePath(pathname);
     if (typeof badge === 'string') return error(badge, 404);
     if (badge) return handleBadge(badge, env);
+
+    // Servidor MCP remoto (ChatGPT, conectores do Claude): ver mcp.ts.
+    if (pathname.endsWith('/mcp')) {
+      const kv = env.HISTORY;
+      return handleMcp(request, env, async () => (kv ? readPart(kv, 'status') : null));
+    }
 
     if (pathname.endsWith('/status')) return handleLatest('status', env);
     if (pathname.endsWith('/summary')) return handleLatest('summary', env);

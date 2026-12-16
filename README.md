@@ -403,6 +403,27 @@ pela sigla (a tecla `/` põe o cursor nela).
   **tema claro/escuro**.
 - **Últimas Notas Técnicas** e um FAQ explicando cStat, autorizadores e contingência.
 
+## Assistentes de IA (MCP)
+
+O Claude, o ChatGPT, o Cursor e outros assistentes respondem "a SEFAZ-MT está no ar?" com os
+dados do monitor pelo servidor [MCP](https://modelcontextprotocol.io/)
+[`@monitor-sefaz/mcp`](packages/mcp). São quatro ferramentas, todas só de leitura: o status
+de uma UF (ou o que está fora do normal no Brasil), as quedas dos últimos dias, as últimas
+Notas Técnicas e comunicados, e a janela de manutenção do SVRS.
+
+- **Remoto**, sem instalar nada: o Worker serve o servidor em
+  `https://monitor-sefaz.felipe-sauer77.workers.dev/mcp` (HTTP, sem autenticação). É o
+  endereço para um conector personalizado do Claude (claude.ai e app) ou do ChatGPT (modo
+  desenvolvedor). No Claude Code:
+
+      claude mcp add --transport http monitor-sefaz https://monitor-sefaz.felipe-sauer77.workers.dev/mcp
+
+- **Local** (stdio), para o Claude Desktop, o Cursor e afins, no arquivo de servidores MCP:
+
+      { "mcpServers": { "monitor-sefaz": { "command": "npx", "args": ["-y", "@monitor-sefaz/mcp"] } } }
+
+Mais exemplos no [README do pacote](packages/mcp#readme).
+
 ## API HTTP
 
 No modo self-host, a API expõe (base `/api/v1`):
@@ -423,7 +444,8 @@ histórico acumulado em `/history` e `/services/:id/history`), o selo em SVG
 (`/badge/:uf.svg` e `/badge/:documento/:uf.svg`, veja [Feed RSS e selos](#feed-rss-e-selos)),
 mais as rotas dos avisos no
 navegador (`GET /push/key`, `POST /push/subscribe` e `POST /push/unsubscribe`, veja
-[Avisos no navegador](#avisos-no-navegador)). Ele não coleta:
+[Avisos no navegador](#avisos-no-navegador)) e o servidor MCP em `POST /mcp` (veja
+[Assistentes de IA](#assistentes-de-ia-mcp)). Ele não coleta:
 serve a última rodada e o histórico que a coleta do Actions grava no Workers KV,
 guardando a rodada lida por 60 s (na memória e no cache do KV), então uma resposta
 pode estar até 1 minuto atrás da última coleta. Outros caminhos respondem 404, e a
@@ -576,7 +598,7 @@ serve o que o collector gravou.
 
 ### Pacotes no npm
 
-Os cinco pacotes de `packages/` são publicados sob o escopo
+Os seis pacotes de `packages/` são publicados sob o escopo
 [`@monitor-sefaz`](https://www.npmjs.com/org/monitor-sefaz) e podem ser usados
 fora do projeto:
 
@@ -587,6 +609,7 @@ fora do projeto:
 | [`@monitor-sefaz/contracts`](packages/contracts) | Schemas Zod e DTOs — úteis para validar as respostas da API pública.                  |
 | [`@monitor-sefaz/notifier`](packages/notifier)   | Detecção de transições e canais de notificação.                                       |
 | [`@monitor-sefaz/cli`](packages/cli)             | Consulta o status no terminal: `npx @monitor-sefaz/cli status MT`.                    |
+| [`@monitor-sefaz/mcp`](packages/mcp)             | Servidor MCP: o Claude, o ChatGPT e outros assistentes consultam o monitor.           |
 
     npm i @monitor-sefaz/catalog
 

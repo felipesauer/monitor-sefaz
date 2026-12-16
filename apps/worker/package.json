@@ -13,6 +13,7 @@
   "dependencies": {
     "@monitor-sefaz/catalog": "workspace:*",
     "@monitor-sefaz/contracts": "workspace:*",
+    "@monitor-sefaz/mcp": "workspace:*",
     "@monitor-sefaz/notifier": "workspace:*"
   },
   "devDependencies": {
