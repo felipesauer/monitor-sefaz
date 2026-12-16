@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Shuffle } from 'lucide-react';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
-import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import {
   POLL_INTERVAL_MS,
   useDetails,
@@ -39,28 +38,104 @@ const UFS_BY_NAME: readonly UF[] = [...ALL_UFS].sort((a, b) =>
   (UF_NAME[a] ?? a).localeCompare(UF_NAME[b] ?? b, 'pt-BR')
 );
 
-/** Um serviço em contingência agora, com desde quando. */
-function ContingencyRow({ service, since }: { service: ServiceStatusDTO; since: string | null }) {
-  const sinceMs = since ? Date.parse(since) : NaN;
+const flagSrc = (uf: string) => `${import.meta.env.BASE_URL}flags/${uf.toLowerCase()}.png`;
+
+/** Rótulo curto de cada estado, para caber na célula da matriz. */
+const SHORT_LABEL: Record<ServiceStateValue, string> = {
+  OPERATIONAL: 'Normal',
+  SLOWDOWN: 'Lento',
+  DOWN: 'Fora',
+  CONTINGENCY: 'Contingência',
+  ERROR: 'Sem dados',
+};
+
+/** Selo com ponto e fundo na cor do estado. */
+function StateChip({ state, label }: { state: ServiceStateValue; label?: string }) {
+  const { color } = STATE_META[state];
   return (
-    <li className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t py-2.5 text-sm">
-      <span className="font-semibold">{DOC_LABEL[service.document] ?? service.document}</span>
+    <span
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold"
+      style={{
+        background: `color-mix(in srgb, ${color} 16%, var(--surface))`,
+        color: stateTextColor(color),
+      }}
+    >
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} aria-hidden />
+      {label ?? SHORT_LABEL[state]}
+    </span>
+  );
+}
+
+/** Os documentos de um estado em contingência, num cartão só. */
+function ContingencyCard({
+  uf,
+  services,
+  since,
+}: {
+  uf: string;
+  services: ServiceStatusDTO[];
+  since: string | null;
+}) {
+  const sinceMs = since ? Date.parse(since) : NaN;
+  const docs = services.map((s) => DOC_LABEL[s.document] ?? s.document);
+  const via = [...new Set(services.map((s) => authorizerLabel(s.authorizer)))];
+  const join = (list: string[]) =>
+    list.length > 1 ? `${list.slice(0, -1).join(', ')} e ${list[list.length - 1]}` : list[0];
+  return (
+    <li>
       <a
-        href={pageHref({ kind: 'uf', uf: service.uf as UF })}
-        className="hover:underline"
-        style={{ color: 'var(--link)' }}
+        href={pageHref({ kind: 'uf', uf: uf as UF })}
+        className="flex h-full items-center gap-3.5 rounded-xl border p-4 transition-shadow hover:shadow-[var(--shadow-lift)]"
+        style={{
+          background: 'var(--surface)',
+          borderColor: 'color-mix(in srgb, var(--contingency) 22%, var(--border))',
+          color: 'var(--text)',
+        }}
       >
-        SEFAZ-{service.uf}
-      </a>
-      <span style={dim}>via {authorizerLabel(service.authorizer)}</span>
-      {!Number.isNaN(sinceMs) && (
-        <span className="text-xs" style={dim}>
-          desde {formatTime(sinceMs)} (há {formatDuration(Date.now() - sinceMs)})
+        <img
+          src={flagSrc(uf)}
+          alt=""
+          width={40}
+          height={28}
+          loading="lazy"
+          className="h-7 w-10 shrink-0 rounded object-cover"
+          style={{ boxShadow: '0 0 0 1px var(--border)' }}
+        />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-[15px] font-bold">
+            {UF_NAME[uf as UF] ?? uf} · {join(docs)}
+          </span>
+          <span className="text-[13px]" style={dim}>
+            Autorizando pela {join(via)}
+            {!Number.isNaN(sinceMs) && <> desde {formatTime(sinceMs)}</>}.
+          </span>
         </span>
-      )}
+        {!Number.isNaN(sinceMs) && (
+          <span
+            className="shrink-0 font-mono text-[13px] font-bold"
+            style={{ color: stateTextColor('var(--contingency)') }}
+          >
+            há {formatDuration(Date.now() - sinceMs)}
+          </span>
+        )}
+      </a>
     </li>
   );
 }
+
+/** O que conferir antes de emitir em contingência. */
+const BEFORE_STEPS = [
+  <>
+    Veja no{' '}
+    <a href={pageHref(HOME)} className="underline" style={{ color: 'var(--link)' }}>
+      painel
+    </a>{' '}
+    se a queda é da SEFAZ ou só da sua conexão.
+  </>,
+  <>Confira se o estado já publicou aviso de contingência.</>,
+  <>Escolha a modalidade do documento na lista abaixo e anote o horário de entrada.</>,
+  <>Quando o autorizador voltar, transmita o que ficou pendente dentro do prazo.</>,
+];
 
 /**
  * Aba de contingência: quem está em contingência agora, a matriz documento ×
@@ -93,6 +168,12 @@ export function ContingencyPage() {
   );
   const active = useMemo(() => servicesInContingency(services), [services]);
   const matrix = useMemo(() => serviceMatrix(services), [services]);
+  // Um cartão por estado, na ordem em que o estado aparece primeiro.
+  const activeByUf = useMemo(() => {
+    const byUf = new Map<string, ServiceStatusDTO[]>();
+    for (const s of active) byUf.set(s.uf, [...(byUf.get(s.uf) ?? []), s]);
+    return [...byUf.entries()];
+  }, [active]);
 
   const documents = docFilter === 'ALL' ? DOCUMENTS : DOCUMENTS.filter((d) => d === docFilter);
   const ufs = ufFilter === 'ALL' ? UFS_BY_NAME : UFS_BY_NAME.filter((u) => u === ufFilter);
@@ -154,10 +235,11 @@ export function ContingencyPage() {
         </dl>
       </PageHero>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
+      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
         <section
-          className="flex flex-wrap items-end gap-3 rounded-2xl border p-4 sm:p-5"
+          className="flex flex-wrap items-end gap-3 rounded-2xl border p-4"
           style={card}
+          aria-label="Filtros"
         >
           <label className="flex flex-col gap-1 text-xs font-semibold" style={dim}>
             Documento
@@ -191,43 +273,8 @@ export function ContingencyPage() {
               ))}
             </select>
           </label>
-        </section>
-
-        <section className="rounded-2xl border p-5 sm:p-6" style={card}>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <Shuffle className="h-4 w-4" style={{ color: 'var(--contingency)' }} />
-            Em contingência agora
-          </h2>
-          <NoScriptNotice />
-          {status.isLoading && (
-            <p className="mt-3 text-sm" style={dim} aria-busy="true">
-              Carregando o status ao vivo…
-            </p>
-          )}
-          {status.isError && (
-            <p className="mt-3 text-sm" style={{ color: 'var(--down)' }}>
-              Não foi possível carregar o status. Tente novamente.
-            </p>
-          )}
-          {status.data &&
-            (active.length > 0 ? (
-              <ul className="mt-2">
-                {active.map((s) => (
-                  <ContingencyRow
-                    key={s.id}
-                    service={s}
-                    since={contingencySince(series.data?.[s.id])}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-sm" style={dim}>
-                Nenhum serviço {docFilter === 'ALL' && ufFilter === 'ALL' ? '' : 'do filtro '}
-                está em contingência na última leitura.
-              </p>
-            ))}
           {status.data && (
-            <div className="mt-3">
+            <div className="sm:ml-auto">
               <UpdateInfo
                 generatedAt={status.data.generatedAt}
                 refreshIntervalMs={POLL_INTERVAL_MS}
@@ -236,62 +283,144 @@ export function ContingencyPage() {
           )}
         </section>
 
-        {showSvc && (
-          <section className="rounded-2xl border p-5 sm:p-6" style={card}>
-            <h2 className="text-lg font-semibold">Para qual SVC vai a NF-e de cada estado</h2>
-            <p className="mt-1 text-sm leading-relaxed" style={dim}>
-              Quando a SEFAZ ativa a contingência da NF-e, a emissão passa para o ambiente virtual
-              de contingência do estado. O estado de cada SVC vem do details.json da coleta.
+        <section
+          className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6"
+          style={{
+            ...card,
+            background: 'color-mix(in srgb, var(--contingency) 4%, var(--surface))',
+            borderColor: 'color-mix(in srgb, var(--contingency) 28%, var(--border))',
+          }}
+        >
+          <h2 className="flex items-center gap-2.5 text-xl font-semibold">
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{
+                background: 'var(--contingency)',
+                boxShadow: '0 0 0 4px color-mix(in srgb, var(--contingency) 20%, transparent)',
+              }}
+              aria-hidden
+            />
+            Em contingência agora
+          </h2>
+          <NoScriptNotice />
+          {status.isLoading && (
+            <p className="text-sm" style={dim} aria-busy="true">
+              Carregando o status ao vivo…
             </p>
-            <div className="mt-3 flex flex-col gap-4">
-              {svcs
-                .filter((s) => s.ufs.length > 0)
-                .map(({ svc, ufs: svcUfs }) => {
-                  const state = details.data ? svcState(details.data, svc) : null;
-                  const meta = state ? STATE_META[state] : null;
-                  return (
-                    <div key={svc}>
-                      <h3 className="text-sm font-semibold">
-                        {authorizerLabel(svc)}{' '}
-                        <span className="font-normal" style={dim}>
-                          {AUTHORIZER_NAME[svc]}
-                        </span>
-                      </h3>
-                      <p className="mb-2 mt-0.5 text-xs" style={dim}>
-                        {meta ? (
-                          <>
-                            Agora:{' '}
-                            <span style={{ color: stateTextColor(meta.color) }}>{meta.label}</span>
-                          </>
-                        ) : (
-                          'Sem leitura do estado agora.'
-                        )}
-                      </p>
-                      <UfChipLinks
-                        ufs={svcUfs}
-                        label={`Estados que usam o ${authorizerLabel(svc)}`}
-                      />
-                    </div>
-                  );
+          )}
+          {status.isError && (
+            <p className="text-sm" style={{ color: 'var(--down)' }}>
+              Não foi possível carregar o status. Tente novamente.
+            </p>
+          )}
+          {status.data &&
+            (activeByUf.length > 0 ? (
+              <ul className="grid gap-3 md:grid-cols-2">
+                {activeByUf.map(([uf, list]) => {
+                  // O começo mais antigo entre os documentos do estado.
+                  const since = list
+                    .map((s) => contingencySince(series.data?.[s.id]))
+                    .filter((v): v is string => v != null)
+                    .sort()[0];
+                  return <ContingencyCard key={uf} uf={uf} services={list} since={since ?? null} />;
                 })}
-            </div>
-          </section>
-        )}
+              </ul>
+            ) : (
+              <p className="text-sm" style={dim}>
+                Nenhum serviço {docFilter === 'ALL' && ufFilter === 'ALL' ? '' : 'do filtro '}
+                está em contingência na última leitura.
+              </p>
+            ))}
+        </section>
 
-        <section className="rounded-2xl border p-5 sm:p-6" style={card}>
-          <h2 className="text-lg font-semibold">Estado de cada documento por UF</h2>
-          <p className="mt-1 text-xs" style={dim}>
-            O estado do serviço de status de cada documento em cada UF, na última leitura.
-          </p>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-xs">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          {showSvc ? (
+            <section className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6" style={card}>
+              <div>
+                <h2 className="text-xl font-semibold">Para qual SVC vai a NF-e de cada estado</h2>
+                <p className="mt-1 text-sm leading-relaxed" style={dim}>
+                  Quando a SEFAZ do estado ativa a contingência da NF-e, a autorização passa para um
+                  destes ambientes virtuais. O estado de cada um vem da última coleta.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {svcs
+                  .filter((s) => s.ufs.length > 0)
+                  .map(({ svc, ufs: svcUfs }) => {
+                    const state = details.data ? svcState(details.data, svc) : null;
+                    const total = nfeSvcUfs().find((s) => s.svc === svc)?.ufs.length ?? 0;
+                    return (
+                      <div
+                        key={svc}
+                        className="flex flex-col gap-3 rounded-xl p-4"
+                        style={{ background: 'var(--surface-2)' }}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="font-display text-lg font-bold">{authorizerLabel(svc)}</h3>
+                          {state ? (
+                            <StateChip
+                              state={state}
+                              label={state === 'OPERATIONAL' ? 'Operando' : STATE_META[state].label}
+                            />
+                          ) : (
+                            <span className="text-xs" style={dim}>
+                              Sem leitura agora
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[13px]" style={dim}>
+                          {AUTHORIZER_NAME[svc]}. Atende {total}{' '}
+                          {total === 1 ? 'estado' : 'estados'}.
+                        </p>
+                        <UfChipLinks
+                          ufs={svcUfs}
+                          label={`Estados que usam o ${authorizerLabel(svc)}`}
+                        />
+                      </div>
+                    );
+                  })}
+              </div>
+            </section>
+          ) : (
+            <div className="hidden lg:block" />
+          )}
+
+          <section
+            className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6"
+            style={{
+              ...card,
+              background: 'color-mix(in srgb, var(--slow) 6%, var(--surface))',
+              borderColor: 'color-mix(in srgb, var(--slow) 30%, var(--border))',
+            }}
+          >
+            <h2 className="text-xl font-semibold">Antes de entrar em contingência</h2>
+            <ol className="flex list-decimal flex-col gap-2.5 pl-5 text-sm leading-relaxed">
+              {BEFORE_STEPS.map((step, i) => (
+                <li key={i}>{step}</li>
+              ))}
+            </ol>
+          </section>
+        </div>
+
+        <section className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6" style={card}>
+          <div>
+            <h2 className="text-xl font-semibold">Estado de cada documento por UF</h2>
+            <p className="mt-1 text-sm" style={dim}>
+              Cada célula é o serviço de status daquele documento no estado, na última leitura.
+            </p>
+          </div>
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full text-left text-[13px]">
               <thead>
-                <tr style={dim}>
-                  <th scope="col" className="py-1.5 pr-3 font-semibold">
-                    UF
+                <tr
+                  className="text-xs font-bold uppercase tracking-wide"
+                  style={{ ...dim, background: 'var(--surface-2)' }}
+                >
+                  <th scope="col" className="px-3.5 py-2.5">
+                    Estado
                   </th>
                   {documents.map((d) => (
-                    <th key={d} scope="col" className="px-2 py-1.5 font-semibold">
+                    <th key={d} scope="col" className="px-2 py-2.5">
                       {DOC_LABEL[d]}
                     </th>
                   ))}
@@ -300,27 +429,30 @@ export function ContingencyPage() {
               <tbody>
                 {ufs.map((uf) => (
                   <tr key={uf} className="border-t">
-                    <th scope="row" className="py-1.5 pr-3 font-semibold">
+                    <th scope="row" className="px-3.5 py-2 font-semibold">
                       <a
                         href={pageHref({ kind: 'uf', uf })}
-                        className="hover:underline"
-                        style={{ color: 'var(--link)' }}
+                        className="flex items-center gap-2.5 whitespace-nowrap hover:underline"
+                        style={{ color: 'var(--text)' }}
                       >
-                        {uf}
+                        <img
+                          src={flagSrc(uf)}
+                          alt=""
+                          width={24}
+                          height={17}
+                          loading="lazy"
+                          className="h-[17px] w-6 shrink-0 rounded-[3px] object-cover"
+                          style={{ boxShadow: '0 0 0 1px var(--border)' }}
+                        />
+                        {UF_NAME[uf]}
                       </a>
                     </th>
                     {documents.map((d) => {
                       const service = matrix.get(cellKey(d, uf));
-                      const meta = service ? STATE_META[service.state] : null;
                       return (
-                        <td key={d} className="px-2 py-1.5">
-                          {meta ? (
-                            <span
-                              className="whitespace-nowrap font-semibold"
-                              style={{ color: stateTextColor(meta.color) }}
-                            >
-                              {meta.label}
-                            </span>
+                        <td key={d} className="px-2 py-2">
+                          {service ? (
+                            <StateChip state={service.state} />
                           ) : (
                             <span style={dim}>{status.data ? '—' : '…'}</span>
                           )}
@@ -334,38 +466,58 @@ export function ContingencyPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border p-5 sm:p-6" style={card}>
-          <h2 className="text-lg font-semibold">Como emitir em contingência, por documento</h2>
-          <p className="mt-1 text-sm leading-relaxed" style={dim}>
-            Resumo das modalidades previstas nos manuais de cada documento. A ativação e os prazos
-            seguem a legislação de cada estado.
-          </p>
-          <div className="mt-3 flex flex-col gap-4">
+        <section className="flex flex-col gap-3.5">
+          <div>
+            <h2 className="text-xl font-semibold">Como emitir em contingência, por documento</h2>
+            <p className="mt-1 text-sm leading-relaxed" style={dim}>
+              Resumo das modalidades previstas nos manuais de cada documento. A ativação e os prazos
+              seguem a legislação de cada estado.
+            </p>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {documents.map((d) => {
               const { modes, note } = CONTINGENCY_MODES[d];
               return (
-                <div key={d}>
-                  <h3 className="text-sm font-semibold">{DOC_LABEL[d]}</h3>
-                  {modes.length > 0 && (
-                    <ul className="mt-1 flex flex-col gap-1.5 text-sm leading-relaxed">
-                      {modes.map((m) => (
-                        <li key={m.name}>
-                          <strong>{m.name}</strong>
-                          {m.tpEmis && <span style={dim}> (tpEmis {m.tpEmis})</span>}:{' '}
-                          {m.description}
-                        </li>
-                      ))}
-                    </ul>
+                <li
+                  key={d}
+                  className="flex flex-col gap-2.5 rounded-2xl border p-[18px]"
+                  style={card}
+                >
+                  <h3 className="font-display text-base font-bold">{DOC_LABEL[d]}</h3>
+                  {modes.length === 0 && (
+                    <span
+                      className="self-start rounded-md px-2 py-0.5 text-xs font-semibold"
+                      style={{ background: 'var(--surface-2)', ...dim }}
+                    >
+                      Sem modalidade mapeada
+                    </span>
                   )}
+                  {modes.map((m) => (
+                    <div key={m.name} className="flex flex-col gap-1">
+                      <span
+                        className="self-start rounded-md px-2 py-0.5 text-xs font-semibold"
+                        style={{
+                          background: 'color-mix(in srgb, var(--link) 12%, var(--surface))',
+                          color: 'var(--link)',
+                        }}
+                      >
+                        {m.name}
+                        {m.tpEmis && <span className="font-normal"> (tpEmis {m.tpEmis})</span>}
+                      </span>
+                      <p className="text-[13px] leading-relaxed" style={dim}>
+                        {m.description}
+                      </p>
+                    </div>
+                  ))}
                   {note && (
-                    <p className="mt-1 text-xs" style={dim}>
+                    <p className="text-xs" style={dim}>
                       {note}
                     </p>
                   )}
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </section>
       </main>
 
