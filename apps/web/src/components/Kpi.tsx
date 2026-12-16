@@ -35,6 +35,7 @@ export function toneColor(tone: KpiTone): string {
 export function Kpi({
   label,
   small,
+  text,
   loading,
   tone,
   context,
@@ -45,6 +46,11 @@ export function Kpi({
   loading?: boolean;
   /** Para valores em texto ("Nenhuma em 90 dias"), que pedem letra menor. */
   small?: boolean;
+  /**
+   * Um nome ("Mato Grosso do Sul") em vez de um número: usa a letra dos
+   * títulos, mais estreita que a monoespaçada, para caber sem cortar.
+   */
+  text?: boolean;
   /** Pinta o valor: verde para "Nenhum", vermelho quando há problema. */
   tone?: KpiTone;
   /** A linha embaixo do valor: comparação, mini gráfico ou quem. */
@@ -57,13 +63,18 @@ export function Kpi({
         {label}
       </dt>
       <dd
-        className={`flex min-h-[30px] items-end font-mono font-bold tracking-tight leading-none tabular-nums ${small ? 'text-lg sm:text-xl' : 'text-[24px] sm:text-[30px]'}`}
+        className={`flex min-h-[30px] items-end font-bold tracking-tight leading-none tabular-nums ${text ? 'font-display' : 'font-mono'} ${small ? 'text-lg sm:text-xl' : 'text-[24px] sm:text-[30px]'}`}
         style={tone && !loading ? { color: TONE_COLOR[tone] } : undefined}
       >
         {loading ? (
           <Skeleton className={small ? 'h-[0.9em] w-[6em]' : 'h-[0.85em] w-[3.2em]'} />
         ) : (
-          <span className="min-w-0 truncate">{children}</span>
+          <span
+            className="min-w-0 truncate"
+            title={typeof children === 'string' ? children : undefined}
+          >
+            {children}
+          </span>
         )}
       </dd>
       <dd

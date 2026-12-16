@@ -45,6 +45,7 @@ import {
   ufAuthorizations,
   ufsSharingAuthorizer,
 } from '../lib/ufFacts.js';
+import { ALL_DOC_NAMES, DocNames, NoHyphenBreak } from '../components/DocNames.js';
 
 /** Valor do campo tpEmis da NF-e emitida em cada SVC (Manual do Contribuinte). */
 const SVC_TP_EMIS: Record<string, number> = { SVCAN: 6, SVCRS: 7 };
@@ -186,10 +187,10 @@ export function UfPage({ uf }: { uf: UF }) {
         }
         intro={
           <>
-            A SEFAZ {ofUf(uf)} está fora do ar ou instável? Acompanhe ao vivo a disponibilidade da
-            NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e {inUf(uf)}, com o status lido das
-            fontes públicas da SEFAZ (sem certificado digital) e atualizado a cada minuto. Quando um
-            documento não tem leitura no estado, a tabela abaixo avisa.
+            A SEFAZ {ofUf(uf)} está fora do ar ou instável? Acompanhe ao vivo a disponibilidade da{' '}
+            <DocNames names={ALL_DOC_NAMES} /> {inUf(uf)}, com o status lido das fontes públicas da
+            SEFAZ (sem certificado digital) e atualizado a cada minuto. Quando um documento não tem
+            leitura no estado, a tabela abaixo avisa.
           </>
         }
         services={services}
@@ -297,17 +298,19 @@ export function UfPage({ uf }: { uf: UF }) {
                   </strong>{' '}
                   Numa paralisação longa, a SEFAZ ativa a emissão pelo {authorizerLabel(svc)}{' '}
                   (tpEmis {SVC_TP_EMIS[svc]}): acompanhe o aviso e ajuste o emissor. Sem SVC ativa,
-                  dá para emitir em EPEC ou FS-DA.
+                  dá para emitir em EPEC ou <span className="whitespace-nowrap">FS-DA</span>.
                 </li>
               )}
               <li>
-                <strong>A NFC-e não usa SVC.</strong> A saída é a contingência off-line (tpEmis 9):
-                emita e transmita as notas assim que o serviço voltar, dentro do prazo da legislação{' '}
-                {ofUf(uf)}.
+                <strong>A NFC-e não usa SVC.</strong> A saída é a contingência{' '}
+                <span className="whitespace-nowrap">off-line</span> (tpEmis 9): emita e transmita as
+                notas assim que o serviço voltar, dentro do prazo da legislação {ofUf(uf)}.
               </li>
               <li>
-                <strong>CT-e e MDF-e têm contingência própria:</strong> SVC, EPEC ou FS-DA no CT-e,
-                e emissão off-line no MDF-e.
+                <strong>CT-e e MDF-e têm contingência própria:</strong>{' '}
+                <NoHyphenBreak>
+                  SVC, EPEC ou FS-DA no CT-e, e emissão off-line no MDF-e.
+                </NoHyphenBreak>
               </li>
             </ol>
             <p className="mt-3 text-sm leading-relaxed">

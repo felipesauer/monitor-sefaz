@@ -15,6 +15,7 @@ import { SVRS_MAINTENANCE, nextSvrsMaintenance } from '../lib/maintenance.js';
 import { TIME_ZONE } from '../lib/time.js';
 import { NO_DATA } from '../lib/labels.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { DocNames } from '../components/DocNames.js';
 
 const dim = { color: 'var(--text-dim)' };
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
@@ -133,9 +134,10 @@ export function NewsPage() {
         width="max-w-7xl"
         intro={
           <>
-            Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita Federal sobre
-            NF-e, NFC-e, CT-e, MDF-e e os outros documentos fiscais eletrônicos, reunidos
-            automaticamente de hora em hora a partir das fontes públicas oficiais.
+            Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita Federal sobre{' '}
+            <DocNames names={['NF-e', 'NFC-e', 'CT-e', 'MDF-e']} last="," /> e os outros documentos
+            fiscais eletrônicos, reunidos automaticamente de hora em hora a partir das fontes
+            públicas oficiais.
           </>
         }
       />

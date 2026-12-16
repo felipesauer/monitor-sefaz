@@ -1,7 +1,7 @@
 import type { Incident } from '../lib/incidents.js';
 import { authorizerLabel, DOC_LABEL, UF_NAME } from '../lib/labels.js';
 import { INCIDENTS, pageHref } from '../lib/pages.js';
-import { formatDay, formatDuration, formatTime } from '../lib/time.js';
+import { dayKey, formatDate, formatDay, formatDuration, formatTime } from '../lib/time.js';
 import { STATE_META, STATE_PHRASE } from './serviceState.js';
 import { SkeletonLines } from './Skeleton.js';
 
@@ -73,7 +73,12 @@ export function RecentIncidents({
                     {doc} {STATE_PHRASE[i.state]} · {authorizerLabel(i.authorizer)}
                   </span>
                   <span className="text-[13px]" style={{ color: 'var(--text-dim)' }}>
-                    {where}. {ongoing ? 'Ainda em andamento.' : `Voltou às ${formatTime(i.end!)}.`}
+                    {where}.{' '}
+                    {ongoing
+                      ? 'Ainda em andamento.'
+                      : dayKey(i.end!) === dayKey(i.start)
+                        ? `Voltou às ${formatTime(i.end!)}.`
+                        : `Voltou em ${formatDate(i.end!)} às ${formatTime(i.end!)}.`}
                   </span>
                 </div>
                 <span

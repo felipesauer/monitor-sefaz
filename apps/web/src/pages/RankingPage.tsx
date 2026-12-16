@@ -12,7 +12,7 @@ import { DOC_LABEL, UF_NAME, NO_DATA } from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
 import { formatMonth, formatUptime, uptimeColor } from '../lib/monthlyReport.js';
-import { buildRanking, type RankingRow, type UptimeCell } from '../lib/ranking.js';
+import { buildRanking, uptimeBarFloor, type RankingRow, type UptimeCell } from '../lib/ranking.js';
 import { incidentsFromArchive, incidentStatsByUf, type UfIncidentStats } from '../lib/incidents.js';
 import { INCIDENTS } from '../lib/pages.js';
 import { formatDuration } from '../lib/time.js';
@@ -142,6 +142,15 @@ export function RankingPage() {
   const outages: Map<string, UfIncidentStats> =
     covered && ranking?.month ? incidentStatsByUf(incidents, ranking.month, DOCUMENTS) : new Map();
 
+  const barFloor = uptimeBarFloor(
+    ranking
+      ? DOCUMENTS.flatMap((d) => {
+          const v = ranking.byDocument[d];
+          return v ? [v.percent] : [];
+        })
+      : []
+  );
+
   // O contexto dos números: dias medidos, a média dia a dia e o mês anterior.
   const measuredDays = ranking
     ? Math.max(0, ...ranking.rows.map((r) => r.perDay.filter((d) => d.ratio !== null).length))
@@ -243,6 +252,7 @@ export function RankingPage() {
           <Kpi
             label="Mais disponível"
             small
+            text
             loading={rankingLoading}
             context={best && <span>{ufContext(best)}</span>}
           >
@@ -251,6 +261,7 @@ export function RankingPage() {
           <Kpi
             label="Menos disponível"
             small
+            text
             loading={rankingLoading}
             context={worst && <span>{ufContext(worst)}</span>}
           >
@@ -312,14 +323,14 @@ export function RankingPage() {
                     <th scope="col" className="pb-2 pr-4">
                       Estado
                     </th>
-                    <th scope="col" className="hidden pb-2 pr-4 md:table-cell">
+                    <th scope="col" className="hidden pb-2 pr-4 xl:table-cell">
                       Dias do mês
                     </th>
                     <th scope="col" className="pb-2 pr-4 text-right">
                       Geral
                     </th>
                     {COLUMNS.map((document) => (
-                      <th key={document} scope="col" className="pb-2 pr-4 text-right">
+                      <th key={document} scope="col" className="pb-2 pr-4 text-right normal-case">
                         {DOC_LABEL[document] ?? document}
                       </th>
                     ))}
@@ -362,7 +373,7 @@ export function RankingPage() {
                           </span>
                         </a>
                       </th>
-                      <td className="hidden py-2.5 pr-4 md:table-cell">
+                      <td className="hidden py-2.5 pr-4 xl:table-cell">
                         <MonthDays days={row.perDay} />
                       </td>
                       <td className="py-2.5 pr-4 text-right font-mono font-bold">
@@ -407,13 +418,18 @@ export function RankingPage() {
               <div>
                 <h2 className="text-xl font-semibold">Por documento</h2>
                 <p className="mt-1 text-xs" style={dim}>
-                  Todos os estados somados no mês. A barra vai de 98% a 100%.
+                  Todos os estados somados no mês. A barra vai de {barFloor}% a 100%.
                 </p>
               </div>
               <ul className="flex flex-col gap-3">
                 {DOCUMENTS.map((document) => {
                   const value = ranking.byDocument[document];
-                  const width = value ? Math.max(0, Math.min(100, (value.percent - 98) * 50)) : 0;
+                  const width = value
+                    ? Math.max(
+                        0,
+                        Math.min(100, ((value.percent - barFloor) / (100 - barFloor)) * 100)
+                      )
+                    : 0;
                   return (
                     <li key={document} className="flex flex-col gap-1.5">
                       <span className="flex justify-between text-sm">
