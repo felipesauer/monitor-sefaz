@@ -198,6 +198,34 @@ for (const [key, reports] of [...groups.entries()].sort()) {
     });
     console.log(`  ${key}: ${id}: ${parts.join(' · ')}`);
   }
+  // Quando o tempo de bloqueio acontece: as tarefas longas (início + duração,
+  // em ms do carregamento simulado) ao lado de quando chegaram os JSONs de
+  // dados. Separa a hidratação do redesenho que vem com o status.
+  const tasks = (report.audits?.['long-tasks']?.details?.items ?? [])
+    .slice()
+    .sort((a, b) => (a.startTime ?? 0) - (b.startTime ?? 0))
+    .slice(0, 10)
+    .map((t) => {
+      const name = String(t.url ?? '')
+        .replace(/^https?:\/\/[^/]+/, '')
+        .slice(-40);
+      return `${Math.round(t.startTime ?? 0)}+${Math.round(t.duration ?? 0)} ${name}`.trimEnd();
+    });
+  if (tasks.length) console.log(`  ${key}: long-tasks: ${tasks.join(' · ')}`);
+  const data = (report.audits?.['network-requests']?.details?.items ?? [])
+    .filter((r) => /\/data\/|\.json(\?|$)/.test(String(r.url ?? '')))
+    .slice(0, 8)
+    .map((r) => {
+      const name = String(r.url)
+        .replace(/^https?:\/\/[^/]+/, '')
+        .replace(/\?.*$/, '')
+        .slice(-32);
+      return `${name} ${Math.round(r.networkEndTime ?? r.endTime ?? 0)} ms`;
+    });
+  if (data.length) console.log(`  ${key}: dados: ${data.join(' · ')}`);
+  const dom =
+    report.audits?.['dom-size']?.numericValue ?? report.audits?.['dom-size-insight']?.numericValue;
+  if (typeof dom === 'number') console.log(`  ${key}: elementos no DOM: ${Math.round(dom)}`);
 }
 
 if (failed) process.exit(1);
