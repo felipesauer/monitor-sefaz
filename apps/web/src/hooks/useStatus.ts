@@ -81,6 +81,15 @@ export function useBrazilLatency() {
   });
 }
 
+export function useNfse() {
+  return useQuery({
+    queryKey: ['nfse'],
+    queryFn: () => dataSource.getNfse(),
+    refetchInterval: POLL_INTERVAL_MS * 5,
+    staleTime: POLL_INTERVAL_MS,
+  });
+}
+
 export function useUptimeDaily() {
   return useQuery({
     queryKey: ['uptime-daily'],

@@ -98,3 +98,20 @@ test.describe('Integrações', () => {
     }
   });
 });
+
+test.describe('NFS-e Nacional', () => {
+  test('mostra a Sefin fora do ar e o ADN no ar, sem rolagem lateral', async ({ page }) => {
+    await page.goto('nfse-nacional/');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'A NFS-e Nacional está no ar?' })
+    ).toBeVisible();
+    await expect(page.getByText('Sefin Nacional não respondeu na última medição.')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Produção restrita (testes)' })
+    ).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(0);
+  });
+});

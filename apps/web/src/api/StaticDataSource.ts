@@ -10,6 +10,7 @@ import type {
   SummaryDTO,
   TechnicalNotesFileDTO,
   BrazilLatencyDTO,
+  NfseFileDTO,
 } from '@monitor-sefaz/contracts';
 import {
   expandAllSeries,
@@ -148,6 +149,17 @@ export class StaticDataSource implements DataSource {
     try {
       return (await loadSchemas()).brazilLatencySchema.parse(
         await fetchJson(`${this.base}data/brazil-latency.json`)
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  public async getNfse(): Promise<NfseFileDTO | null> {
+    // Tolerante: o arquivo só existe depois da primeira coleta que mediu a NFS-e.
+    try {
+      return (await loadSchemas()).nfseFileSchema.parse(
+        await fetchJson(`${this.base}data/nfse.json`)
       );
     } catch {
       return null;

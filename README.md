@@ -33,6 +33,7 @@ Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felip
 | [Disponibilidade](https://felipesauer.github.io/monitor-sefaz/disponibilidade/) | Ranking mensal das 27 UFs, no geral e por documento.                                                         |
 | [Notícias](https://felipesauer.github.io/monitor-sefaz/noticias/)               | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e comunicados da Receita.                                  |
 | [Integrações](https://felipesauer.github.io/monitor-sefaz/integracoes/)         | Selo, quadro para iframe, RSS, CLI, servidor MCP e API, com o código pronto para copiar.                     |
+| [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/)    | Se a emissão (Sefin Nacional) e a consulta (ADN) da NFS-e Nacional respondem, com as últimas 24 horas.       |
 
 Mais detalhes de cada página em [O site](#o-site).
 
@@ -80,6 +81,15 @@ Na consulta SOAP, os estados correspondem ao cStat 107, 108 e 109. Nas fontes p�
 estado vem do indicador da página (a cor do ícone de cada webservice no SVRS, a "bola" de
 cada serviço na Receita); o `cStat` que a API devolve depende da fonte (veja
 [Limitações](#limitações)).
+
+Fora dos oito documentos, acompanha também a **NFS-e Nacional**, que não passa pela SEFAZ
+dos estados: a cada coleta, abre a página pública de documentação da Sefin Nacional (emissão)
+e do ADN (consulta e distribuição), em produção e em produção restrita, e mede a conexão, o
+TLS e a resposta. Resposta abaixo de HTTP 500 conta como no ar, acima de 5 s como lenta, e
+erro 5xx, recusa ou 15 s sem resposta como fora do ar. Nenhuma nota é emitida (a API pede
+certificado A1). O resultado vai para `nfse.json`, com as últimas 24 horas em faixas de 15
+minutos e o uptime de 24 horas e 7 dias, e aparece na página
+[NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/).
 
 Também acompanha as **Notas Técnicas** de cada documento, exibidas no dashboard com filtro por
 documento: as da NF-e/NFC-e, do NF3e e da NFCom saem do portal da NF-e; as do CT-e e do BP-e, do
@@ -421,6 +431,10 @@ código.
   exemplos mudam juntos: o selo SVG ao vivo em Markdown e HTML, o quadro para iframe com a
   prévia e o tema escuro, o RSS do estado e o geral, os comandos do CLI, o servidor MCP remoto
   e local, os caminhos da API e os pacotes no npm.
+- **NFS-e Nacional** (`/nfse-nacional/`): a emissão (Sefin Nacional) e a consulta (ADN) do
+  Sistema Nacional da NFS-e, cada uma num cartão com o estado, o tempo de resposta, a conexão
+  com TLS, o uptime de 24 horas e de 7 dias e as últimas 24 horas em faixas de 15 minutos; o
+  ambiente de testes (produção restrita) vem embaixo. O link fica no rodapé de todas as páginas.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e do CT-e e os estados que dividem o
   autorizador. No topo, o caminho "Painel / Estados / São Paulo", a bandeira do estado com um

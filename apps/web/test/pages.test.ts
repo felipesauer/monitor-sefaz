@@ -7,6 +7,7 @@ import {
   RANKING,
   INCIDENTS,
   INTEGRATIONS,
+  NFSE,
   pageFromId,
   pageFromPath,
   pageHref,
@@ -16,8 +17,8 @@ import {
 
 describe('páginas', () => {
   it('são a home, as abas de contingência, notícias e disponibilidade e uma por UF', () => {
-    expect(ALL_PAGES).toHaveLength(33);
-    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(33);
+    expect(ALL_PAGES).toHaveLength(34);
+    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(34);
   });
 
   it('dá às abas caminhos em português', () => {
@@ -32,6 +33,9 @@ describe('páginas', () => {
     expect(pageFromPath('/noticias/index.html', '/')).toEqual(NEWS);
     expect(pagePath(INTEGRATIONS)).toBe('integracoes/');
     expect(pageFromPath('/integracoes/', '/')).toEqual(INTEGRATIONS);
+    expect(pagePath(NFSE)).toBe('nfse-nacional/');
+    expect(pageFromPath('/nfse-nacional/', '/')).toEqual(NFSE);
+    expect(pageFromId('nfse-nacional')).toEqual(NFSE);
   });
 
   it('usa URLs limpas no formato /sefaz-uf/', () => {

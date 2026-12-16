@@ -8,6 +8,7 @@ import {
   rankingMeta,
   incidentsMeta,
   integrationsMeta,
+  nfseMeta,
   renderHead,
   resolveSiteUrl,
   ufMeta,
@@ -69,6 +70,7 @@ describe('metadados das abas', () => {
       rankingMeta(siteUrl, lastmod),
       incidentsMeta(siteUrl, lastmod),
       integrationsMeta(siteUrl, lastmod),
+      nfseMeta(siteUrl, lastmod),
     ];
     expect(tabs.map((m) => m.url)).toEqual([
       'https://exemplo.com.br/contingencia/',
@@ -76,6 +78,7 @@ describe('metadados das abas', () => {
       'https://exemplo.com.br/disponibilidade/',
       'https://exemplo.com.br/ocorrencias/',
       'https://exemplo.com.br/integracoes/',
+      'https://exemplo.com.br/nfse-nacional/',
     ]);
     for (const meta of tabs) {
       expect(meta.title.length, meta.title).toBeLessThanOrEqual(60);

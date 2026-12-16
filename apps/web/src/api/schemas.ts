@@ -11,5 +11,6 @@ export {
   historyResponseSchema,
   incidentArchiveSchema,
   newsFileSchema,
+  nfseFileSchema,
   uptimeDailySchema,
 } from '@monitor-sefaz/contracts';

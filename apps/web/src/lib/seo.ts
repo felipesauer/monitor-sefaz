@@ -215,6 +215,17 @@ export function integrationsMeta(siteUrl: string, lastmod: string): PageMeta {
   });
 }
 
+/** Página da NFS-e Nacional: mira "nfse nacional fora do ar", "sefin nacional instável". */
+export function nfseMeta(siteUrl: string, lastmod: string): PageMeta {
+  return tabMeta({ kind: 'nfse' }, siteUrl, lastmod, {
+    title: 'NFS-e Nacional fora do ar? Status da Sefin e do ADN',
+    description:
+      'Se a emissão (Sefin Nacional) e a consulta (ADN) da NFS-e Nacional estão no ar agora, com o tempo de resposta, as últimas 24 horas e 7 dias.',
+    ogTitle: 'NFS-e Nacional | Monitor SEFAZ',
+    crumb: 'NFS-e Nacional',
+  });
+}
+
 export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta {
   switch (page.kind) {
     case 'home':
@@ -229,6 +240,8 @@ export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta
       return incidentsMeta(siteUrl, lastmod);
     case 'integrations':
       return integrationsMeta(siteUrl, lastmod);
+    case 'nfse':
+      return nfseMeta(siteUrl, lastmod);
     default:
       return ufMeta(page.uf, siteUrl, lastmod);
   }

@@ -9,6 +9,7 @@ import type {
   UptimeDailyDTO,
   IncidentArchiveDTO,
   BrazilLatencyDTO,
+  NfseFileDTO,
 } from '@monitor-sefaz/contracts';
 import type { HistoryPointDTO } from '@monitor-sefaz/contracts';
 import type { DataSource, HistorySeries, StatusFilters } from './DataSource.js';
@@ -127,5 +128,10 @@ export class HybridDataSource implements DataSource {
   public getBrazilLatency(): Promise<BrazilLatencyDTO | null> {
     // A medida de São Paulo também só sai do Actions.
     return this.history.getBrazilLatency();
+  }
+
+  public getNfse(): Promise<NfseFileDTO | null> {
+    // A NFS-e Nacional também só sai do Actions.
+    return this.history.getNfse();
   }
 }
