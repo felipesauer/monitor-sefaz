@@ -119,7 +119,8 @@ function mergeDocuments(...lists: readonly (readonly DocumentType[])[]): Documen
  * - Quem já estava no feed guarda o `firstSeenAt`; a data de publicação é
  *   preenchida se a fonte passou a informá-la.
  * - O feed sai ordenado da publicação mais recente para a mais antiga e
- *   limitado a `maxItems`: as mais antigas saem primeiro.
+ *   limitado a `maxItems`: as mais antigas saem primeiro, mas cada categoria
+ *   guarda as suas mais recentes (`capFeed`).
  */
 export function reconcileNews(
   known: NewsFileDTO,
@@ -163,8 +164,37 @@ export function reconcileNews(
     });
   }
 
-  const items = [...byId.values()].sort(compareNewsItems).slice(0, maxItems);
-  return { updatedAt: now, items };
+  return { updatedAt: now, items: capFeed([...byId.values()].sort(compareNewsItems), maxItems) };
+}
+
+/**
+ * Quantas publicações de cada categoria ficam no feed mesmo quando o limite
+ * já foi preenchido por outras mais novas.
+ */
+export const NEWS_MIN_PER_CATEGORY = 10;
+
+/**
+ * Corta o feed (já em ordem, da mais recente para a mais antiga) em `maxItems`
+ * sem deixar uma categoria sumir: as Notas Técnicas saem às dezenas por ano e,
+ * só pela data, ocupavam o feed inteiro, e os Ajustes SINIEF (datados pelo ano
+ * do ato) nunca apareciam. Cada categoria guarda as suas
+ * `NEWS_MIN_PER_CATEGORY` mais recentes; o que sobra do limite vai para as mais
+ * novas do feed todo, e quem sai é a mais antiga de uma categoria com sobra.
+ */
+export function capFeed(sorted: readonly NewsItemDTO[], maxItems: number): NewsItemDTO[] {
+  const items = [...sorted];
+  const perCategory = new Map<NewsCategory, number>();
+  for (const item of items)
+    perCategory.set(item.category, (perCategory.get(item.category) ?? 0) + 1);
+  for (let i = items.length - 1; i >= 0 && items.length > maxItems; i -= 1) {
+    const category = items[i]!.category;
+    const count = perCategory.get(category) ?? 0;
+    if (count > NEWS_MIN_PER_CATEGORY) {
+      perCategory.set(category, count - 1);
+      items.splice(i, 1);
+    }
+  }
+  return items.slice(0, maxItems);
 }
 
 /** Intervalo padrão entre duas atualizações do feed. */

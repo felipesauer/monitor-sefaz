@@ -6,6 +6,7 @@ import {
   isAboutDfe,
   newsId,
   normalizeLink,
+  NEWS_MIN_PER_CATEGORY,
   reconcileNews,
   shouldRefreshNews,
   technicalNotesToNews,
@@ -157,6 +158,50 @@ describe('reconcileNews', () => {
       AT
     );
     expect(file.items.map((i) => i.title)).toEqual(['Informe novo', 'Ajuste SINIEF 01/20']);
+  });
+
+  it('no limite, os Ajustes SINIEF não somem atrás de Notas Técnicas mais novas', () => {
+    const notes = Array.from({ length: 30 }, (_, i) =>
+      candidate({
+        title: `Nota Técnica 2026.${String(i).padStart(3, '0')}`,
+        link: `https://e.org/nt${i}`,
+        category: 'technical-note',
+        publishedAt: `2026-${String((i % 12) + 1).padStart(2, '0')}-10`,
+      })
+    );
+    const acts = Array.from({ length: 12 }, (_, i) =>
+      candidate({
+        title: `Ajuste SINIEF ${i + 1}/24`,
+        link: `https://e.org/aj${i}`,
+        category: 'legislation',
+      })
+    );
+    const file = reconcileNews(EMPTY, [...notes, ...acts], AT, 20);
+    const byCategory = (c: string) => file.items.filter((i) => i.category === c).length;
+    expect(file.items).toHaveLength(20);
+    expect(byCategory('legislation')).toBe(NEWS_MIN_PER_CATEGORY);
+    expect(byCategory('technical-note')).toBe(20 - NEWS_MIN_PER_CATEGORY);
+    // Os atos continuam no fim, pela data (o ano do ato).
+    expect(file.items.at(-1)?.category).toBe('legislation');
+    // Das notas, ficam as mais novas.
+    expect(file.items.find((i) => i.category === 'technical-note')?.publishedAt).toBe('2026-12-10');
+  });
+
+  it('abaixo do limite, nada sai do feed', () => {
+    const file = reconcileNews(
+      EMPTY,
+      [
+        candidate({ title: 'A', link: 'https://e.org/a', publishedAt: '2026-01-01' }),
+        candidate({
+          title: 'Ajuste SINIEF 1/24',
+          link: 'https://e.org/b',
+          category: 'legislation',
+        }),
+      ],
+      AT,
+      5
+    );
+    expect(file.items).toHaveLength(2);
   });
 
   it('mantém o firstSeenAt de quem já estava e preenche a data quando a fonte passa a dar', () => {
