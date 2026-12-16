@@ -59,6 +59,13 @@ describe('Worker /push', () => {
     expect(kv.put).not.toHaveBeenCalled();
   });
 
+  it('aceita a NFS-e Nacional junto com as UFs, pela chave NFSE', async () => {
+    const { env, store } = kvEnv();
+    const res = await post('/push/subscribe', { subscription, ufs: ['SP', 'NFSE'] }, env);
+    expect(res.status).toBe(201);
+    expect(JSON.parse(store.get(await pushKeyFor(endpoint))!).ufs).toEqual(['NFSE', 'SP']);
+  });
+
   it('recusa corpo grande demais', async () => {
     const { env } = kvEnv();
     const res = await post(

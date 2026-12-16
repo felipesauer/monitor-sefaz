@@ -74,4 +74,17 @@ describe('PushToggle', () => {
     expect(await screen.findByText('Indisponível')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Ativar avisos/ })).toBeDisabled();
   });
+
+  it('também serve à NFS-e Nacional, com a chave NFSE e o texto dela', async () => {
+    setPermission('default');
+    render(<PushToggle topic="NFSE" name="NFS-e Nacional" events="cair ou voltar" />);
+    fireEvent.click(await screen.findByRole('button', { name: /Ativar avisos/ }));
+    await waitFor(() => expect(push.enablePush).toHaveBeenCalledWith(expect.anything(), 'NFSE'));
+    expect(
+      await screen.findByText(/Quando a NFS-e Nacional cair ou voltar, você recebe um aviso/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Avisos da NFS-e Nacional no navegador' })
+    ).toBeTruthy();
+  });
 });

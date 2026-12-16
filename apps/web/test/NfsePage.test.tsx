@@ -161,4 +161,36 @@ describe('NfsePage', () => {
     expect(document.querySelector('main p[role="status"]')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Como medimos' })).toBeInTheDocument();
   });
+
+  it('lista as quedas da semana, com a que segue aberta, e o RSS delas', () => {
+    const now = Date.now();
+    const iso = (agoMin: number) => new Date(now - agoMin * 60_000).toISOString();
+    renderPage({
+      ...file([api('sefin', 'Sefin Nacional', { status: 'offline', responseMs: null })]),
+      incidents: [
+        { id: 'sefin', name: 'Sefin Nacional', start: iso(20), end: null },
+        { id: 'adn', name: 'ADN (Ambiente de Dados Nacional)', start: iso(300), end: iso(265) },
+      ],
+    });
+    const section = screen.getByRole('region', { name: 'Quedas nos últimos 7 dias' });
+    const rows = within(section).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(/Sefin Nacional fora do ar desde .*, ainda sem voltar/);
+    expect(rows[0]).toHaveTextContent('20 min');
+    expect(rows[1]).toHaveTextContent(/^ADN fora do ar de .* às .*35 min$/);
+    expect(within(section).getByRole('link', { name: /RSS das quedas da NFS-e/ })).toHaveAttribute(
+      'href',
+      '/nfse-nacional/feed.xml'
+    );
+    expect(
+      screen.getByRole('region', { name: 'Avisos da NFS-e Nacional no navegador' })
+    ).toBeInTheDocument();
+  });
+
+  it('sem queda na semana, diz isso', () => {
+    renderPage({ ...file([api('sefin', 'Sefin Nacional')]), incidents: [] });
+    expect(
+      screen.getByText('Nenhuma queda da Sefin Nacional ou do ADN nos últimos 7 dias.')
+    ).toBeInTheDocument();
+  });
 });

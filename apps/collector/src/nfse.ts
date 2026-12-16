@@ -1,6 +1,12 @@
 import https from 'node:https';
 import { performance } from 'node:perf_hooks';
-import type { NfseFileDTO, NfseServiceDTO, NfseStatus } from '@monitor-sefaz/contracts';
+import type {
+  NfseFileDTO,
+  NfseIncidentDTO,
+  NfseServiceDTO,
+  NfseStatus,
+  NotificationEventDTO,
+} from '@monitor-sefaz/contracts';
 
 /**
  * As APIs do Sistema Nacional da NFS-e. A coleta não emite nota (a API pede
@@ -216,7 +222,13 @@ export async function checkNfse(
 export interface NfseWindowFile {
   /** v2: o alerta de certificado passou a contar como no ar (o ADN pede mTLS). */
   v: 2;
-  rounds: { at: string; s: Record<string, string>; ms: Record<string, number | null> }[];
+  rounds: {
+    at: string;
+    s: Record<string, string>;
+    ms: Record<string, number | null>;
+    /** O motivo, só das APIs fora do ar na rodada (arquivos antigos não têm). */
+    d?: Record<string, string>;
+  }[];
 }
 
 const CODE: Record<NfseStatus, string> = { online: 'o', slow: 's', offline: 'x' };
@@ -248,12 +260,14 @@ export function recordNfse(
 ): NfseWindowFile {
   const cutoff = Date.parse(at) - windowMs;
   const rounds = file.rounds.filter((r) => Date.parse(r.at) >= cutoff && r.at !== at);
+  const down = samples.filter((x) => x.status === 'offline' && x.detail);
   rounds.push({
     at,
     s: Object.fromEntries(samples.map((x) => [x.id, CODE[x.status]])),
     ms: Object.fromEntries(
       samples.map((x) => [x.id, x.status === 'offline' ? null : x.responseMs])
     ),
+    ...(down.length ? { d: Object.fromEntries(down.map((x) => [x.id, x.detail!])) } : {}),
   });
   rounds.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return { v: 2, rounds };
@@ -291,6 +305,112 @@ function since(rounds: NfseWindowFile['rounds'], id: string): string | null {
     first = own[i]!;
   }
   return first.at;
+}
+
+/**
+ * Quantas rodadas seguidas fora do ar fazem uma queda. Uma rodada só costuma ser
+ * a rede de quem mede (já vimos as quatro APIs "fora" juntas numa rodada e no ar
+ * na seguinte); duas, com a coleta a cada 5 min, são uns 10 minutos fora.
+ */
+export const NFSE_CONFIRM_ROUNDS = 2;
+
+/** As APIs que contam para alerta e feed: as de produção. A restrita é de testes. */
+function productionApis(apis: readonly NfseApi[]): NfseApi[] {
+  return apis.filter((a) => a.environment === 'producao');
+}
+
+/**
+ * As quedas das APIs de produção na janela: trechos de `confirmRounds` rodadas
+ * seguidas ou mais fora do ar. O fim é a primeira rodada de volta; `null`, se
+ * a última rodada ainda está fora. Da mais nova à mais antiga.
+ */
+export function nfseIncidents(
+  window: NfseWindowFile,
+  apis: readonly NfseApi[] = NFSE_APIS,
+  confirmRounds = NFSE_CONFIRM_ROUNDS
+): NfseIncidentDTO[] {
+  const out: NfseIncidentDTO[] = [];
+  for (const api of productionApis(apis)) {
+    const own = window.rounds.filter((r) => r.s[api.id]);
+    let i = 0;
+    while (i < own.length) {
+      if (own[i]!.s[api.id] !== 'x') {
+        i += 1;
+        continue;
+      }
+      let j = i;
+      while (j < own.length && own[j]!.s[api.id] === 'x') j += 1;
+      if (j - i >= confirmRounds) {
+        const detail = own[i]!.d?.[api.id];
+        out.push({
+          id: api.id,
+          name: api.name,
+          start: own[i]!.at,
+          end: j < own.length ? own[j]!.at : null,
+          ...(detail ? { detail } : {}),
+        });
+      }
+      i = j;
+    }
+  }
+  return out.sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
+}
+
+/**
+ * Os avisos da rodada, comparando a janela de antes com a de agora: uma queda
+ * que passou a valer (NFSE_DOWN) e uma que terminou (NFSE_RECOVERED). Como a
+ * queda só vale na segunda rodada fora, o aviso chega uns 5 minutos depois do
+ * começo, e diz desde quando.
+ */
+export function nfseEvents(
+  previous: NfseWindowFile,
+  next: NfseWindowFile,
+  occurredAt: string,
+  apis: readonly NfseApi[] = NFSE_APIS
+): NotificationEventDTO[] {
+  const ongoing = (w: NfseWindowFile): Map<string, NfseIncidentDTO> =>
+    new Map(
+      nfseIncidents(w, apis)
+        .filter((x) => x.end === null)
+        .map((x) => [x.id, x])
+    );
+  const before = ongoing(previous);
+  const now = ongoing(next);
+  const all = nfseIncidents(next, apis);
+  const events: NotificationEventDTO[] = [];
+  for (const api of productionApis(apis)) {
+    const was = before.get(api.id);
+    const is = now.get(api.id);
+    if (is && !was) {
+      events.push({
+        type: 'NFSE_DOWN',
+        serviceId: `NFSe:${api.id}`,
+        occurredAt,
+        payload: {
+          api: api.id,
+          name: api.name,
+          since: is.start,
+          ...(is.detail ? { detail: is.detail } : {}),
+        },
+      });
+    } else if (was && !is) {
+      const ended = all.find((x) => x.id === api.id && x.start === was.start);
+      const until = ended?.end ?? occurredAt;
+      events.push({
+        type: 'NFSE_RECOVERED',
+        serviceId: `NFSe:${api.id}`,
+        occurredAt,
+        payload: {
+          api: api.id,
+          name: api.name,
+          since: was.start,
+          until,
+          minutes: Math.max(0, Math.round((Date.parse(until) - Date.parse(was.start)) / 60_000)),
+        },
+      });
+    }
+  }
+  return events;
 }
 
 /** O arquivo publicado: a rodada de agora e o resumo das últimas 24 h e 7 dias. */
@@ -350,6 +470,7 @@ export function nfseFile(
     start: new Date(start).toISOString(),
     stepMinutes,
     services,
+    incidents: nfseIncidents(window, apis),
   };
 }
 

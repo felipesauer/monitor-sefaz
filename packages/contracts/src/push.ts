@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Avisos no navegador (Web Push), por UF.
+ * Avisos no navegador (Web Push), por UF e da NFS-e Nacional.
  *
  * O navegador assina no serviço de push dele (Google, Mozilla, Apple, Microsoft)
  * e manda a assinatura ao Worker, que a guarda no KV numa chave por assinatura.
@@ -41,6 +41,13 @@ export const PUSH_UFS = [
   'TO',
 ] as const;
 
+/**
+ * O que uma assinatura pode acompanhar: as 27 UFs e a NFS-e Nacional (`NFSE`),
+ * que não é de UF nenhuma.
+ */
+export const PUSH_TOPICS = [...PUSH_UFS, 'NFSE'] as const;
+export type PushTopic = (typeof PUSH_TOPICS)[number];
+
 /** Prefixo das chaves de assinatura no KV: `push:sub:<sha-256 do endpoint>`. */
 export const PUSH_KEY_PREFIX = 'push:sub:';
 
@@ -76,12 +83,15 @@ export const pushSubscriptionSchema = z.object({
 });
 export type PushSubscriptionDTO = z.infer<typeof pushSubscriptionSchema>;
 
-const pushUfSchema = z.enum(PUSH_UFS);
+const pushTopicSchema = z.enum(PUSH_TOPICS);
 
-/** Corpo de `POST /push/subscribe`: a assinatura e as UFs que ela acompanha. */
+/**
+ * Corpo de `POST /push/subscribe`: a assinatura e o que ela acompanha. O campo
+ * segue com o nome `ufs`, das assinaturas antigas, e aceita também `NFSE`.
+ */
 export const pushSubscribeRequestSchema = z.object({
   subscription: pushSubscriptionSchema,
-  ufs: z.array(pushUfSchema).min(1).max(PUSH_UFS.length),
+  ufs: z.array(pushTopicSchema).min(1).max(PUSH_TOPICS.length),
 });
 export type PushSubscribeRequestDTO = z.infer<typeof pushSubscribeRequestSchema>;
 
@@ -94,7 +104,7 @@ export const pushUnsubscribeRequestSchema = z.object({
 export const pushRecordSchema = z.object({
   v: z.literal(1),
   subscription: pushSubscriptionSchema,
-  ufs: z.array(pushUfSchema).min(1),
+  ufs: z.array(pushTopicSchema).min(1),
   updatedAt: z.string(),
 });
 export type PushRecordDTO = z.infer<typeof pushRecordSchema>;

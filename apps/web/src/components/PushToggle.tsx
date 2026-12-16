@@ -28,18 +28,27 @@ const BADGE: Record<Exclude<State, 'mounting'>, { label: string; color: string }
 };
 
 /**
+ * De uma UF (`uf`), ou de outro assunto que a coleta avisa, como a NFS-e
+ * Nacional: `topic` é a chave da assinatura, `name` o nome no texto e `events`
+ * o que dispara o aviso ("cair ou voltar").
+ */
+export type PushToggleProps = { uf: string } | { topic: string; name: string; events: string };
+
+/**
  * "Receber avisos da SEFAZ-XX neste navegador". O bloco fica sempre na página
  * depois de montar e mostra em que pé os avisos estão: ligados, desligados ou
  * bloqueados. Recusar o pedido do navegador não some com o botão: dá para
  * pedir de novo ou, se o navegador bloqueou, conferir depois de liberar.
  */
-export function PushToggle({ uf }: { uf: string }) {
+export function PushToggle(props: PushToggleProps) {
   const [state, setState] = useState<State>('mounting');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [config, setConfig] = useState<PushConfig | null>(null);
 
-  const sefaz = `SEFAZ-${uf}`;
+  const uf = 'uf' in props ? props.uf : props.topic;
+  const sefaz = 'uf' in props ? `SEFAZ-${props.uf}` : props.name;
+  const events = 'uf' in props ? 'cair, voltar ou entrar em contingência' : props.events;
 
   /** Lê a permissão e a assinatura atuais e devolve o estado certo. */
   const refresh = useCallback(
@@ -104,9 +113,7 @@ export function PushToggle({ uf }: { uf: string }) {
     try {
       await enablePush(config, uf);
       setState('on');
-      setMessage(
-        `Pronto. Quando a ${sefaz} cair, voltar ou entrar em contingência, você recebe um aviso.`
-      );
+      setMessage(`Pronto. Quando a ${sefaz} ${events}, você recebe um aviso.`);
     } catch {
       if (Notification.permission === 'denied') {
         setState('denied');
@@ -163,7 +170,7 @@ export function PushToggle({ uf }: { uf: string }) {
     {
       checking: `Verificando os avisos da ${sefaz} neste navegador…`,
       unavailable: `Este navegador não recebe avisos. No iPhone, adicione o site à Tela de Início e abra por lá para ativar os da ${sefaz}.`,
-      off: `Receba um aviso no navegador quando a ${sefaz} cair, voltar ou entrar em contingência.`,
+      off: `Receba um aviso no navegador quando a ${sefaz} ${events}.`,
       on: `Avisos da ${sefaz} ligados neste navegador.`,
       denied: `As notificações deste site estão bloqueadas no navegador. Libere no cadeado ao lado do endereço e clique em Verificar de novo.`,
     }[state];

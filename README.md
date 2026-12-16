@@ -242,8 +242,8 @@ opcional e desativada por padrão.
   compacta dele, `history-compact.json`, com as mesmas 72h e o mesmo formato do Worker.
 - **Homologação só da Receita.** O detalhe de homologação existe para NF-e e CT-e, lido
   das páginas `hom.*` da Receita; o monitor não lê homologação no SVRS.
-- **NFS-e fora.** O padrão nacional da NFS-e não tem consulta de status nem página de
-  disponibilidade.
+- **NFS-e sem status oficial.** O padrão nacional da NFS-e não tem consulta de status nem
+  página de disponibilidade: o monitor mede se as APIs respondem, não o que elas dizem.
 
 ## Notificações
 
@@ -263,6 +263,7 @@ Eventos:
 | `DAILY_DIGEST`                               | Resumo diário de saúde (opcional, por hora configurável).  |
 | `COLLECTION_STALE`                           | A coleta parou: nenhuma rodada nova há 30 min ou mais.     |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou há 30 min ou mais. |
+| `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN da NFS-e caiu / voltou.          |
 
 Canais: **Discord**, **Slack**, **Telegram**, **Microsoft Teams**, **Google Chat** e
 **webhook genérico** (recebe o evento como JSON cru; com `NOTIFY_WEBHOOK_SECRET`, cada envio
@@ -293,6 +294,14 @@ os mesmos canais, grave as variáveis dele como secrets:
     pnpm --filter @monitor-sefaz/worker exec wrangler secret put NOTIFY_DISCORD_WEBHOOK_URL
 
 Sem nenhum `NOTIFY_*` no Worker, o aviso fica só no log dele.
+
+Os avisos da NFS-e Nacional (`NFSE_DOWN` e `NFSE_RECOVERED`) valem para as duas APIs de
+produção, a Sefin Nacional e o ADN; a produção restrita é de testes e fica de fora. A queda
+só conta depois de duas rodadas seguidas fora do ar (uns 10 minutos), porque uma rodada
+sozinha costuma ser a rede de quem mede. O aviso diz desde quando está fora, e a volta diz
+quanto tempo durou. As mesmas quedas entram no RSS de ocorrências (`feed.xml`) e num RSS só
+delas (`nfse-nacional/feed.xml`), e a página da NFS-e Nacional tem o botão de aviso no
+navegador.
 
 ### Canal público no Telegram
 
@@ -355,6 +364,8 @@ Cada coleta publica, junto com o site:
   `sefaz-sp/feed.xml` e assim por diante.
 - **`relatorios/feed.xml`**: um item por relatório mensal, no dia 1º de cada mês. O feed
   geral também anuncia o relatório nos 7 dias depois que ele sai.
+- **`nfse-nacional/feed.xml`**: as quedas da Sefin Nacional e do ADN da NFS-e Nacional nos
+  últimos 7 dias, para quem emite NFS-e. As mesmas quedas também entram no `feed.xml` geral.
 - **Selos de status** no formato _endpoint_ do [shields.io](https://shields.io/badges/endpoint-badge):
   `badges/<uf>.json` com o pior estado da UF e `badges/<documento>-<uf>.json` por serviço.
   Para pôr no README do seu projeto:
@@ -452,7 +463,9 @@ código.
 - **NFS-e Nacional** (`/nfse-nacional/`): a emissão (Sefin Nacional) e a consulta (ADN) do
   Sistema Nacional da NFS-e, cada uma num cartão com o estado, o tempo de resposta, a conexão
   com TLS, o uptime de 24 horas e de 7 dias e as últimas 24 horas em faixas de 15 minutos; o
-  ambiente de testes (produção restrita) vem embaixo. O link fica no rodapé de todas as páginas.
+  ambiente de testes (produção restrita) vem embaixo. Abaixo da produção ficam o botão de
+  aviso no navegador, que avisa quando a Sefin ou o ADN cair ou voltar, e as quedas dos
+  últimos 7 dias, com o RSS delas. O link fica no rodapé de todas as páginas.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e do CT-e e os estados que dividem o
   autorizador. No topo, o caminho "Painel / Estados / São Paulo", a bandeira do estado com um

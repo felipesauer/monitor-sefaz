@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { HistoryFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
-import { feedPath, feedTitle, renderIncidentFeed } from '../src/lib/feed.js';
+import type { HistoryFileDTO, NfseFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import {
+  feedPath,
+  feedTitle,
+  NFSE_FEED_PATH,
+  renderIncidentFeed,
+  renderNfseFeed,
+} from '../src/lib/feed.js';
 import { renderBadges } from '../src/lib/badges.js';
 import { reportFixture } from './reportsFixture.js';
 
@@ -98,6 +104,57 @@ describe('renderIncidentFeed por UF', () => {
     expect(feedPath()).toBe('feed.xml');
     expect(feedPath('MT')).toBe('sefaz-mt/feed.xml');
     expect(feedTitle()).toBe('Monitor SEFAZ: ocorrências');
+  });
+});
+
+describe('quedas da NFS-e Nacional no RSS', () => {
+  const nfse: NfseFileDTO = {
+    v: 1,
+    measuredAt: NOW,
+    start: at(24),
+    stepMinutes: 15,
+    services: [],
+    incidents: [
+      { id: 'sefin', name: 'Sefin Nacional', start: at(1.5), end: null, detail: 'ECONNREFUSED' },
+      { id: 'adn', name: 'ADN (Ambiente de Dados Nacional)', start: at(6), end: at(5.5) },
+      // Começou há mais de 7 dias: fica de fora.
+      { id: 'adn', name: 'ADN (Ambiente de Dados Nacional)', start: at(200), end: at(199) },
+    ],
+  };
+
+  it('entram no feed geral na ordem de quando começaram, junto com as da SEFAZ', () => {
+    const xml = renderIncidentFeed(history, status, SITE, undefined, undefined, nfse);
+    const titles = [...xml.matchAll(/<item>\s*<title>([^<]+)<\/title>/g)].map((m) => m[1]);
+    expect(titles).toEqual([
+      '[CT-e] SEFAZ-SP: indisponível',
+      '[NFS-e] Sefin Nacional: fora do ar',
+      '[NF-e] SEFAZ-SP: indisponível, já normalizado',
+      '[NFS-e] ADN (Ambiente de Dados Nacional): fora do ar, já normalizado',
+    ]);
+    expect(xml).toContain(`<link>${SITE}nfse-nacional/</link>`);
+    expect(xml).toContain('<guid isPermaLink="false">NFSe:sefin:' + at(1.5) + '</guid>');
+    expect(xml).toContain('ainda sem normalizar. Erro na primeira rodada fora: ECONNREFUSED.');
+  });
+
+  it('ficam fora do feed de cada UF', () => {
+    const xml = renderIncidentFeed(history, status, SITE, 'SP', undefined, nfse);
+    expect(xml).not.toContain('NFS-e');
+  });
+
+  it('têm um feed só delas, em nfse-nacional/feed.xml', () => {
+    expect(NFSE_FEED_PATH).toBe('nfse-nacional/feed.xml');
+    const xml = renderNfseFeed(nfse, SITE);
+    expect(xml).toContain(
+      `<atom:link href="${SITE}nfse-nacional/feed.xml" rel="self" type="application/rss+xml" />`
+    );
+    expect(xml).toContain('<title>Monitor SEFAZ: quedas da NFS-e Nacional</title>');
+    expect(xml.match(/<item>/g)).toHaveLength(2);
+    expect(xml).toContain('normalizado às');
+  });
+
+  it('sem o campo incidents (arquivo antigo), o feed sai vazio', () => {
+    const { incidents: _, ...old } = nfse;
+    expect(renderNfseFeed(old, SITE)).not.toContain('<item>');
   });
 });
 

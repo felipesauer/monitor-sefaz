@@ -176,6 +176,11 @@ export type SummaryDTO = z.infer<typeof summarySchema>;
  * - BRAZIL_PROBE_STALE: a medida de latência feita de São Paulo parou de chegar.
  *   `payload.lastMeasuredAt`, `payload.minutesSince` e `payload.reason` dizem
  *   desde quando e o último erro.
+ * - NFSE_DOWN/NFSE_RECOVERED: uma API de produção do Sistema Nacional da NFS-e
+ *   (Sefin Nacional ou ADN) caiu ou voltou. A queda só vale depois de duas
+ *   rodadas seguidas fora do ar. `serviceId` é `NFSe:{api}` e `payload.api`,
+ *   `payload.name`, `payload.since` (início da queda), `payload.until` (só na
+ *   volta) e `payload.detail` (o motivo, na queda) dizem o resto.
  */
 export const notificationEventTypeSchema = z.enum([
   'SERVICE_DOWN',
@@ -188,6 +193,8 @@ export const notificationEventTypeSchema = z.enum([
   'DAILY_DIGEST',
   'COLLECTION_STALE',
   'BRAZIL_PROBE_STALE',
+  'NFSE_DOWN',
+  'NFSE_RECOVERED',
 ]);
 export type NotificationEventType = z.infer<typeof notificationEventTypeSchema>;
 

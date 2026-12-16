@@ -8,7 +8,9 @@ import {
   describeNfse,
   NFSE_APIS,
   NFSE_SLOW_MS,
+  nfseEvents,
   nfseFile,
+  nfseIncidents,
   parseNfseWindow,
   recordNfse,
   type NfseSample,
@@ -140,5 +142,81 @@ describe('janela e arquivo', () => {
     expect(sefin.latency.slice(-4)).toEqual([null, 300, 250, 260]);
     expect(file.services[1]?.since).toBe(at(0));
     expect(file.services[1]?.uptime7d).toBe(1);
+  });
+});
+
+describe('quedas e avisos da NFS-e Nacional', () => {
+  const t0 = Date.parse('2026-12-16T10:00:00.000Z');
+  const at = (min: number) => new Date(t0 + min * 60_000).toISOString();
+  const rounds = (states: string[]): ReturnType<typeof parseNfseWindow>[] => {
+    // Uma rodada a cada 5 min; `x` fora, `o` no ar, para a Sefin. O ADN fica no ar.
+    const out = [parseNfseWindow(null)];
+    states.forEach((st, i) => {
+      out.push(
+        recordNfse(out[out.length - 1]!, at(i * 5), [
+          st === 'x' ? down('sefin') : ok('sefin'),
+          ok('adn'),
+        ])
+      );
+    });
+    return out;
+  };
+
+  it('uma rodada fora sozinha não é queda; duas seguidas são', () => {
+    const w = rounds(['o', 'x', 'o', 'x', 'x', 'x', 'o', 'o']);
+    expect(nfseIncidents(w[w.length - 1]!)).toEqual([
+      { id: 'sefin', name: 'Sefin Nacional', start: at(15), end: at(30), detail: 'ECONNREFUSED' },
+    ]);
+  });
+
+  it('a queda ainda aberta tem fim nulo, e a produção restrita fica de fora', () => {
+    let w = parseNfseWindow(null);
+    for (const m of [0, 5]) {
+      w = recordNfse(w, at(m), [down('sefin'), down('sefin-restrita'), ok('adn')]);
+    }
+    expect(nfseIncidents(w).map((x) => [x.id, x.end])).toEqual([['sefin', null]]);
+  });
+
+  it('avisa a queda na segunda rodada fora, e uma vez só', () => {
+    const w = rounds(['o', 'x', 'x', 'x']);
+    expect(nfseEvents(w[1]!, w[2]!, at(5))).toEqual([]);
+    const events = nfseEvents(w[2]!, w[3]!, at(10));
+    expect(events).toEqual([
+      {
+        type: 'NFSE_DOWN',
+        serviceId: 'NFSe:sefin',
+        occurredAt: at(10),
+        payload: { api: 'sefin', name: 'Sefin Nacional', since: at(5), detail: 'ECONNREFUSED' },
+      },
+    ]);
+    expect(nfseEvents(w[3]!, w[4]!, at(15))).toEqual([]);
+  });
+
+  it('avisa a volta com quanto tempo durou', () => {
+    const w = rounds(['o', 'x', 'x', 'x', 'o']);
+    expect(nfseEvents(w[4]!, w[5]!, at(20))).toEqual([
+      {
+        type: 'NFSE_RECOVERED',
+        serviceId: 'NFSe:sefin',
+        occurredAt: at(20),
+        payload: { api: 'sefin', name: 'Sefin Nacional', since: at(5), until: at(20), minutes: 15 },
+      },
+    ]);
+  });
+
+  it('a rodada fora sozinha não avisa nem a queda nem a volta', () => {
+    const w = rounds(['o', 'x', 'o']);
+    expect(nfseEvents(w[1]!, w[2]!, at(5))).toEqual([]);
+    expect(nfseEvents(w[2]!, w[3]!, at(10))).toEqual([]);
+  });
+
+  it('o arquivo publicado leva as quedas da semana', () => {
+    const w = rounds(['o', 'x', 'x', 'o']);
+    const last = w[w.length - 1]!;
+    const file = nfseFile(last, [ok('sefin'), ok('adn')], at(15));
+    expect(() => nfseFileSchema.parse(file)).not.toThrow();
+    expect(file.incidents).toEqual([
+      { id: 'sefin', name: 'Sefin Nacional', start: at(5), end: at(15), detail: 'ECONNREFUSED' },
+    ]);
   });
 });

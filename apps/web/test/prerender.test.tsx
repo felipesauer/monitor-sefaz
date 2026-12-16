@@ -197,6 +197,33 @@ describe('prerender', () => {
     );
   });
 
+  it('anuncia o RSS da NFS-e na página dela e só gera o feed com o nfse.json', () => {
+    expect(file(files, 'nfse-nacional/index.html')).toContain(
+      '<link rel="alternate" type="application/rss+xml" title="Monitor SEFAZ: quedas da NFS-e Nacional" href="https://exemplo.com.br/monitor/nfse-nacional/feed.xml" />'
+    );
+    expect(files.some((f) => f.path === 'nfse-nacional/feed.xml')).toBe(false);
+    const withNfse = prerender({
+      template: TEMPLATE,
+      siteUrl: 'https://exemplo.com.br/monitor',
+      lastmod: LASTMOD,
+      nfse: {
+        v: 1,
+        measuredAt: '2026-12-15T12:00:00.000Z',
+        start: '2026-12-14T12:15:00.000Z',
+        stepMinutes: 15,
+        services: [],
+        incidents: [
+          { id: 'sefin', name: 'Sefin Nacional', start: '2026-12-15T11:00:00.000Z', end: null },
+        ],
+      },
+    });
+    expect(file(withNfse, 'nfse-nacional/feed.xml')).toContain(
+      '<title>[NFS-e] Sefin Nacional: fora do ar</title>'
+    );
+    const invalid = prerender({ template: TEMPLATE, lastmod: LASTMOD, nfse: { v: 9 } });
+    expect(invalid.some((f) => f.path === 'nfse-nacional/feed.xml')).toBe(false);
+  });
+
   it('sem relatórios, gera só o índice deles, sem feed', () => {
     const html = file(files, 'relatorios/index.html');
     expect(html).toContain('data-page="relatorios"');
