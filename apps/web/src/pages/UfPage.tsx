@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { DocumentType, type UF } from '@monitor-sefaz/catalog';
-import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import { ALL_UFS, DocumentType, type UF } from '@monitor-sefaz/catalog';
+import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import {
   POLL_INTERVAL_MS,
   useHistorySeries,
@@ -13,13 +13,11 @@ import {
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { UfHero } from '../components/UfHero.js';
-import { StatusLegend } from '../components/StatusLegend.js';
 import { PushToggle } from '../components/PushToggle.js';
 import { UfDocCards } from '../components/UfDocCards.js';
 import { CopyLinkButton } from '../components/CopyLinkButton.js';
 import { ServiceDetailPanel } from '../components/ServiceDetailPanel.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
-import { UfDirectory } from '../components/UfDirectory.js';
 import { Footer } from '../components/Footer.js';
 import { MonthlyUptimeTable } from '../components/MonthlyUptimeTable.js';
 import { IncidentList } from '../components/IncidentList.js';
@@ -29,10 +27,12 @@ import { filterIncidents } from '../lib/incidentArchive.js';
 import { feedPath } from '../lib/feed.js';
 import { ButtonLink } from '../components/ButtonLink.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
+import { STATE_SEVERITY } from '../components/serviceState.js';
 import {
   AUTHORIZER_NAME,
   DOC_DESCRIPTION,
   DOC_LABEL,
+  UF_NAME,
   authorizerLabel,
   inUf,
   ofUf,
@@ -121,6 +121,15 @@ export function UfPage({ uf }: { uf: UF }) {
         .sort((a, b) => DOCUMENTS.indexOf(a.document) - DOCUMENTS.indexOf(b.document)),
     [status.data, uf]
   );
+  // O pior estado de cada UF agora, para a bolinha dos "outros estados".
+  const worstByUf = useMemo(() => {
+    const worst = new Map<string, ServiceStateValue>();
+    for (const s of status.data?.services ?? []) {
+      const cur = worst.get(s.uf);
+      if (!cur || STATE_SEVERITY[s.state] > STATE_SEVERITY[cur]) worst.set(s.uf, s.state);
+    }
+    return worst;
+  }, [status.data]);
   const selectedLive = selected ? (services.find((s) => s.id === selected.id) ?? selected) : null;
 
   // Só depois de o snapshot chegar: no HTML pré-renderizado ele ainda não existe,
@@ -157,16 +166,20 @@ export function UfPage({ uf }: { uf: UF }) {
       <UfHero
         uf={uf}
         breadcrumb={
-          <nav
-            aria-label="Trilha de navegação"
-            className="text-xs"
-            style={{ color: 'var(--text-dim)' }}
-          >
+          <nav aria-label="Caminho" className="text-[13px]" style={{ color: 'var(--text-dim)' }}>
             <a href={homeHref} className="hover:underline" style={{ color: 'var(--link)' }}>
-              Monitor SEFAZ
+              Painel
             </a>
             <span aria-hidden="true"> / </span>
-            <span aria-current="page">{sefaz}</span>
+            <a
+              href={`${homeHref}#todos-os-estados`}
+              className="hover:underline"
+              style={{ color: 'var(--link)' }}
+            >
+              Estados
+            </a>
+            <span aria-hidden="true"> / </span>
+            <span aria-current="page">{UF_NAME[uf] ?? uf}</span>
           </nav>
         }
         intro={
@@ -188,16 +201,12 @@ export function UfPage({ uf }: { uf: UF }) {
         actions={
           <>
             <CopyLinkButton label="Copiar link do estado" />
-            <ButtonLink href="#o-que-fazer">O que fazer se cair</ButtonLink>
+            <ButtonLink href="#avisos">Alertar quando o {uf} cair</ButtonLink>
           </>
         }
       />
 
       <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
-        <PushToggle uf={uf} />
-
-        <StatusLegend />
-
         <section aria-labelledby="docs-title" className="flex flex-col gap-3.5">
           <h2 id="docs-title" className="text-xl font-semibold">
             Documentos
@@ -227,11 +236,9 @@ export function UfPage({ uf }: { uf: UF }) {
             ))}
         </section>
 
-        {status.data && <BrazilLatencyCard uf={uf} services={services} file={brazilLatency.data} />}
-
-        {uptimeDaily.data && (
-          <MonthlyUptimeTable uf={uf} daily={uptimeDaily.data} documents={DOCUMENTS} />
-        )}
+        <div id="avisos" className="scroll-mt-20">
+          <PushToggle uf={uf} />
+        </div>
 
         <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
           {archive.data && archiveNow > 0 && (
@@ -314,6 +321,12 @@ export function UfPage({ uf }: { uf: UF }) {
           </section>
         </div>
 
+        {status.data && <BrazilLatencyCard uf={uf} services={services} file={brazilLatency.data} />}
+
+        {uptimeDaily.data && (
+          <MonthlyUptimeTable uf={uf} daily={uptimeDaily.data} documents={DOCUMENTS} />
+        )}
+
         <section
           className="rounded-2xl border p-5 sm:p-6"
           style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
@@ -368,16 +381,21 @@ export function UfPage({ uf }: { uf: UF }) {
           className="rounded-2xl border p-5 sm:p-6"
           style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
         >
-          <h2 className="text-lg font-semibold">A SEFAZ nos outros estados</h2>
-          <div className="mb-4 mt-1 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-              Cada UF tem a sua página, com o status ao vivo e o que fazer quando a SEFAZ cai.
-            </p>
-            <ButtonLink href={homeHref} variant="primary">
-              Abrir o painel completo
-            </ButtonLink>
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+            <h2 className="text-xl font-semibold">A SEFAZ nos outros estados</h2>
+            <a
+              href={`${homeHref}#todos-os-estados`}
+              className="text-sm font-semibold hover:underline"
+              style={{ color: 'var(--link)' }}
+            >
+              Ver o painel completo
+            </a>
           </div>
-          <UfDirectory current={uf} />
+          <UfChipLinks
+            ufs={ALL_UFS.filter((u) => u !== uf)}
+            label="Status da SEFAZ nos outros estados"
+            stateOf={(u) => worstByUf.get(u)}
+          />
         </section>
       </main>
 
