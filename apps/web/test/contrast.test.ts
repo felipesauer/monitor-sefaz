@@ -53,12 +53,23 @@ function ratio(fg: Rgb, bg: Rgb): number {
 
 const contrast = (fg: Oklch, bg: Oklch) => ratio(linear(fg), linear(bg));
 
-/** `color-mix(in oklch, a t, b)`: matiz pelo arco mais curto. */
-function mixOklch(a: Oklch, b: Oklch, t: number): Oklch {
-  let dh = b[2] - a[2];
-  if (dh > 180) dh -= 360;
-  if (dh < -180) dh += 360;
-  return [a[0] * t + b[0] * (1 - t), a[1] * t + b[1] * (1 - t), (a[2] + dh * (1 - t) + 360) % 360];
+/**
+ * `color-mix(in oklab, a t, b)`: mistura em linha reta no Oklab, sem passar
+ * pela matiz. No oklch a matiz ia pelo arco mais curto e, com um branco de
+ * matiz 0, o verde virava âmbar no fundo escuro.
+ */
+function mixOklab(a: Oklch, b: Oklch, t: number): Oklch {
+  const lab = ([L, C, h]: Oklch) => [
+    L,
+    C * Math.cos((h * Math.PI) / 180),
+    C * Math.sin((h * Math.PI) / 180),
+  ];
+  const [la, aa, ba] = lab(a);
+  const [lb, ab, bb] = lab(b);
+  const L = la! * t + lb! * (1 - t);
+  const A = aa! * t + ab! * (1 - t);
+  const B = ba! * t + bb! * (1 - t);
+  return [L, Math.hypot(A, B), ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360];
 }
 
 /** `color-mix(in srgb, a t, b)`: mistura no sRGB com gama, como o navegador. */
@@ -93,9 +104,26 @@ describe('contraste do texto dos estados (selo do card, StatusBadge)', () => {
     for (const state of ['ok', 'slow', 'down', 'err', 'contingency']) {
       it(`--${state} como texto passa de 4,5:1 sobre o selo no tema ${name}`, () => {
         const color = t[state]!;
-        const fg = linear(mixOklch(color, t['text']!, 0.5));
+        const fg = linear(mixOklab(color, t['text']!, 0.5));
         const bg = mixSrgb(linear(color), linear(t['surface']!), 0.14);
         expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
+
+describe('texto dos estados na faixa escura do topo', () => {
+  // No topo escuro o --text vira o --hero-text (um branco de matiz 0). O "Nenhum"
+  // verde e o "abaixo de ontem" vermelho têm de seguir verde e vermelho, e legíveis.
+  for (const [name, t] of Object.entries(themes)) {
+    for (const state of ['ok', 'down']) {
+      it(`--${state} segue com a própria matiz e legível no topo, tema ${name}`, () => {
+        const color = t[state]!;
+        const mixed = mixOklab(color, t['hero-text']!, 0.5);
+        let dh = Math.abs(mixed[2] - color[2]);
+        if (dh > 180) dh = 360 - dh;
+        expect(dh).toBeLessThan(15);
+        expect(contrast(mixed, t['hero-bg']!)).toBeGreaterThanOrEqual(4.5);
       });
     }
   }

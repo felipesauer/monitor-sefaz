@@ -43,7 +43,7 @@ function CategoryChip({ category }: { category: NewsCategory }) {
       className="rounded-full px-2 py-0.5 text-[11px] font-bold"
       style={{
         background: `color-mix(in srgb, ${color} 14%, var(--surface))`,
-        color: `color-mix(in oklch, ${color} 55%, var(--text))`,
+        color: `color-mix(in oklab, ${color} 55%, var(--text))`,
       }}
     >
       {NEWS_CATEGORY_LABEL[category].one}

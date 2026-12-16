@@ -40,7 +40,7 @@ function NextMaintenance() {
           className="flex w-[60px] shrink-0 flex-col items-center rounded-[10px] py-1.5 font-mono text-[13px] font-bold"
           style={{
             background: 'color-mix(in srgb, var(--slow) 16%, var(--surface))',
-            color: 'color-mix(in oklch, var(--slow) 50%, var(--text))',
+            color: 'color-mix(in oklab, var(--slow) 50%, var(--text))',
           }}
         >
           <span>{date ?? NO_DATA}</span>

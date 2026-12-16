@@ -50,7 +50,7 @@ describe('HomeHero', () => {
       latencyMs,
     });
     const series = {
-      // Ontem (dia 14 em Brasília) caiu uma vez; hoje tudo no ar.
+      // Ontem (dia 14 em Brasília), 20 h atrás, caiu uma vez; hoje tudo no ar.
       'NFe:SP': [
         point(20, 'DOWN', 900),
         point(2, 'OPERATIONAL', 400),
@@ -67,7 +67,8 @@ describe('HomeHero', () => {
       />
     );
     const up = screen.getByText('Serviços no ar').parentElement!;
-    expect(up).toHaveTextContent('Nenhuma queda hoje');
+    // A queda de 20 h atrás entra na conta das 24 h, como na barra de horas.
+    expect(up).toHaveTextContent('1 caiu em 24 h');
     expect(
       screen.getByRole('img', { name: 'Pior estado de cada hora nas últimas 24 horas' })
     ).toBeInTheDocument();

@@ -95,7 +95,9 @@ export function Header({
             {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
           </button>
           {/* No celular a estrela sai: o rodapé já leva ao código. Em lg, quando as
-              abas dividem a linha, ela fica só com o ícone e o número. */}
+              abas dividem a linha, ela fica só com o ícone e o número; o texto volta a
+              partir de 1400px. Em 1280 a busca já voltou e, com o texto, a linha
+              passava da tela e abria uma rolagem para o lado. */}
           <span className="hidden sm:contents">
             <GitHubStarButton />
           </span>

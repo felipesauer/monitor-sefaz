@@ -16,7 +16,7 @@ import { UpdateInfo } from './UpdateInfo.js';
 import { HourStrip, Kpi, KpiStrip, KpiUnit, MiniLine } from './Kpi.js';
 import type { HistorySeries } from '../api/DataSource.js';
 import type { Incident } from '../lib/incidents.js';
-import { computeTrends } from '../lib/trends.js';
+import { brasiliaMidnight, computeTrends, fell24h } from '../lib/trends.js';
 import { formatDuration } from '../lib/time.js';
 
 interface UfHeroProps {
@@ -51,9 +51,18 @@ interface UfHeroProps {
 
 const flagSrc = (uf: string) => `${import.meta.env.BASE_URL}flags/${uf.toLowerCase()}.png`;
 
+/**
+ * Há quanto tempo foi a última queda, pelo dia de Brasília: "agora",
+ * "há 40 min", "há 5 h" no mesmo dia, "ontem" e "há 3 dias". Antes contava
+ * blocos de 24 horas e chamava de "hoje" uma queda da tarde anterior.
+ */
 function since(start: number, now: number): string {
-  const days = Math.floor((now - start) / 86_400_000);
-  if (days <= 0) return 'hoje';
+  const days = Math.round((brasiliaMidnight(now) - brasiliaMidnight(start)) / 86_400_000);
+  if (days <= 0) {
+    const min = Math.floor((now - start) / 60_000);
+    if (min < 1) return 'agora';
+    return min < 60 ? `há ${min} min` : `há ${Math.floor(min / 60)} h`;
+  }
   if (days === 1) return 'ontem';
   return `há ${days} dias`;
 }
@@ -190,13 +199,7 @@ export function UfHero({
                     states={trends.hourly}
                     label={`Pior estado de cada hora ${inUf(uf)} nas últimas 24 horas`}
                   />
-                  <span>
-                    {trends.failedToday === 0
-                      ? 'Nenhuma queda hoje'
-                      : trends.failedToday === 1
-                        ? '1 caiu hoje'
-                        : `${trends.failedToday} caíram hoje`}
-                  </span>
+                  <span>{fell24h(trends.failed24h)}</span>
                 </>
               ) : (
                 <span>Últimas 24 horas</span>

@@ -68,7 +68,32 @@ describe('UfHero', () => {
       'Há serviços com problema em Mato Grosso agora: 1 de 2 no ar'
     );
     expect(screen.getByText(/Com problema:/)).toHaveTextContent('NF-e');
-    expect(kpi('Última queda')).toHaveTextContent('hoje');
+    expect(kpi('Última queda')).toHaveTextContent('agora');
+  });
+
+  it('conta a última queda pelo dia de Brasília', () => {
+    // 00h30 em Brasília: uma queda às 15h do dia anterior é "ontem", não "hoje".
+    const now = Date.parse('2026-12-16T03:30:00Z');
+    const { rerender } = render(
+      <UfHero
+        {...base}
+        now={now}
+        loading={false}
+        services={[svc('NFe')]}
+        lastIncidentAt={Date.parse('2026-12-15T18:00:00Z')}
+      />
+    );
+    expect(kpi('Última queda')).toHaveTextContent('ontem');
+    rerender(
+      <UfHero
+        {...base}
+        now={now}
+        loading={false}
+        services={[svc('NFe')]}
+        lastIncidentAt={Date.parse('2026-12-16T03:05:00Z')}
+      />
+    );
+    expect(kpi('Última queda')).toHaveTextContent('há 25 min');
   });
 
   it('guarda o desenho com esqueletos enquanto carrega, sem "n/d"', () => {

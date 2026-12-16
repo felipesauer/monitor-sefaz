@@ -54,7 +54,7 @@ export const STATE_SEVERITY: Record<ServiceStateValue, number> = {
  * mistura passa de 5:1 nos dois temas e mantém o tom do estado.
  */
 export function stateTextColor(color: string): string {
-  return `color-mix(in oklch, ${color} 50%, var(--text))`;
+  return `color-mix(in oklab, ${color} 50%, var(--text))`;
 }
 
 /** O estado em minúsculas, para frases ("NF-e fora do ar", "CT-e instável"). */
