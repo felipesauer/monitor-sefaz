@@ -2,8 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 /**
  * Dentro da faixa escura, quem usa --text-dim e --border passa a usar os tons
- * da faixa, e cada `Kpi` ganha o fundo de caixa da faixa (--kpi-bg), como no
- * topo da home.
+ * da faixa, como no topo da home: o fio entre os números da faixa sai daí.
  */
 const DARK_SCOPE = {
   background: 'var(--hero-bg)',
@@ -11,14 +10,13 @@ const DARK_SCOPE = {
   '--text': 'var(--hero-text)',
   '--text-dim': 'var(--hero-dim)',
   '--border': 'var(--hero-surface)',
-  '--kpi-bg': 'var(--hero-surface)',
 } as CSSProperties;
 
 /**
  * O topo das abas (Contingência, Ocorrências, Disponibilidade e Notícias), como
  * no protótipo: uma faixa escura com o caminho ("Painel / Ocorrências"), o
- * título, o texto de apresentação e, quando a aba tem, os números do momento
- * em caixas.
+ * título, o texto de apresentação e, quando a aba tem, a faixa de números com
+ * o contexto de cada um.
  */
 export function PageHero({
   eyebrow,
@@ -33,7 +31,7 @@ export function PageHero({
   intro: ReactNode;
   /** A largura do conteúdo da página, para a faixa alinhar com ele. */
   width?: string;
-  /** Os números do momento, num `<dl>` de `Kpi`. */
+  /** Os números do momento, numa `KpiStrip`. */
   children?: ReactNode;
 }) {
   return (

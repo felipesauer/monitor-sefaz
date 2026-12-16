@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { UF } from '@monitor-sefaz/catalog';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { averageLatency, isUp } from '@monitor-sefaz/contracts/lite';
@@ -13,7 +13,11 @@ import {
 } from '../lib/labels.js';
 import { STATE_META, STATE_SEVERITY, stateTextColor } from './serviceState.js';
 import { UpdateInfo } from './UpdateInfo.js';
-import { Kpi, KpiUnit } from './Kpi.js';
+import { HourStrip, Kpi, KpiStrip, KpiUnit, MiniLine } from './Kpi.js';
+import type { HistorySeries } from '../api/DataSource.js';
+import type { Incident } from '../lib/incidents.js';
+import { computeTrends } from '../lib/trends.js';
+import { formatDuration } from '../lib/time.js';
 
 interface UfHeroProps {
   uf: UF;
@@ -33,6 +37,10 @@ interface UfHeroProps {
    * não houve nenhuma, `undefined` enquanto o arquivo de ocorrências carrega.
    */
   lastIncidentAt?: number | null;
+  /** A ocorrência mais recente da UF (documento e duração), quando houve. */
+  lastIncident?: Incident | null;
+  /** Histórico de 7 dias de todas as séries; a faixa usa só as da UF. */
+  series?: HistorySeries;
   /** Agora, pelo relógio do arquivo de ocorrências (para "há N dias"). */
   now: number;
   /** SVC para onde vai a NF-e da UF em contingência (código do catálogo). */
@@ -54,7 +62,7 @@ function since(start: number, now: number): string {
  * O topo da página do estado, como no protótipo: a bandeira com o ponto do
  * estado atual, o título, uma linha com o que está acontecendo e quatro
  * números (no ar, tempo de acesso, última queda e a contingência da NF-e).
- * Carregando, guarda o mesmo desenho com "n/d", para a página não pular.
+ * Carregando, esqueletos guardam o mesmo desenho, para a página não pular.
  */
 export function UfHero({
   uf,
@@ -66,10 +74,21 @@ export function UfHero({
   generatedAt,
   refreshIntervalMs,
   lastIncidentAt,
+  lastIncident,
+  series,
   now,
   nfeContingency,
   actions,
 }: UfHeroProps) {
+  const end = generatedAt ? Date.parse(generatedAt) : NaN;
+  const trends = useMemo(
+    () =>
+      series && Number.isFinite(end)
+        ? computeTrends(series, end, (id) => id.endsWith(`:${uf}`))
+        : null,
+    [series, end, uf]
+  );
+  const week = trends?.latency7d ? formatLatency(trends.latency7d) : null;
   const name = UF_NAME[uf] ?? uf;
   // Mesmo critério do banner da home: contingência está no ar, não é problema.
   const failing = services.filter((s) => !isUp(s.state));
@@ -88,6 +107,7 @@ export function UfHero({
     services.map((s) => s.latencyMs).filter((ms): ms is number => ms != null)
   );
   const latency = latencyMs != null && latencyMs > 0 ? formatLatency(latencyMs) : null;
+  const nfeInContingency = services.some((s) => s.document === 'NFe' && s.state === 'CONTINGENCY');
 
   return (
     <section
@@ -158,9 +178,32 @@ export function UfHero({
           {intro}
         </p>
 
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Serviços no ar" loading={loading}>
-            {loading || services.length === 0 ? (
+        <KpiStrip>
+          <Kpi
+            label="Serviços no ar"
+            loading={loading}
+            tone={!loading && services.length > 0 && failing.length > 0 ? 'bad' : undefined}
+            context={
+              trends ? (
+                <>
+                  <HourStrip
+                    states={trends.hourly}
+                    label={`Pior estado de cada hora ${inUf(uf)} nas últimas 24 horas`}
+                  />
+                  <span>
+                    {trends.failedToday === 0
+                      ? 'Nenhuma queda hoje'
+                      : trends.failedToday === 1
+                        ? '1 caiu hoje'
+                        : `${trends.failedToday} caíram hoje`}
+                  </span>
+                </>
+              ) : (
+                <span>Últimas 24 horas</span>
+              )
+            }
+          >
+            {services.length === 0 ? (
               NO_DATA
             ) : (
               <>
@@ -169,8 +212,28 @@ export function UfHero({
               </>
             )}
           </Kpi>
-          <Kpi label="Tempo médio de acesso" loading={loading}>
-            {latency && !loading ? (
+          <Kpi
+            label="Tempo médio de acesso"
+            loading={loading}
+            context={
+              trends ? (
+                <>
+                  <MiniLine
+                    values={trends.latencyHourly}
+                    label={`Tempo de acesso hora a hora ${inUf(uf)} nas últimas 24 horas`}
+                  />
+                  {week && (
+                    <span>
+                      7 dias: {week.value} {week.unit}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span>Média dos documentos</span>
+              )
+            }
+          >
+            {latency ? (
               <>
                 {latency.value}
                 <KpiUnit> {latency.unit}</KpiUnit>
@@ -179,17 +242,44 @@ export function UfHero({
               NO_DATA
             )}
           </Kpi>
-          <Kpi label="Última queda" small loading={lastIncidentAt === undefined}>
-            {lastIncidentAt === undefined
-              ? NO_DATA
-              : lastIncidentAt === null
-                ? 'Nenhuma em 90 dias'
-                : since(lastIncidentAt, now)}
+          <Kpi
+            label="Última queda"
+            small
+            loading={lastIncidentAt === undefined}
+            tone={lastIncidentAt === null ? 'ok' : undefined}
+            context={
+              lastIncident ? (
+                <span className="truncate">
+                  {DOC_LABEL[lastIncident.document] ?? lastIncident.document},{' '}
+                  {lastIncident.end === null
+                    ? 'ainda em andamento'
+                    : `durou ${formatDuration(lastIncident.end - lastIncident.start)}`}
+                </span>
+              ) : (
+                <span>Nos últimos 90 dias</span>
+              )
+            }
+          >
+            {lastIncidentAt == null ? 'Nenhuma em 90 dias' : since(lastIncidentAt, now)}
           </Kpi>
-          <Kpi label="Contingência da NF-e" small>
+          <Kpi
+            label="Contingência da NF-e"
+            small
+            context={
+              <span>
+                {loading
+                  ? 'Para onde a NF-e vai'
+                  : nfeInContingency
+                    ? 'Em uso agora'
+                    : nfeContingency
+                      ? 'Fora de uso agora'
+                      : 'O estado não usa SVC'}
+              </span>
+            }
+          >
             {nfeContingency ? authorizerLabel(nfeContingency) : 'Sem SVC'}
           </Kpi>
-        </dl>
+        </KpiStrip>
       </div>
     </section>
   );

@@ -147,6 +147,8 @@ export function UfPage({ uf }: { uf: UF }) {
     archive.data && archiveNow > 0
       ? ufIncidents.reduce<number | null>((m, i) => (m === null || i.start > m ? i.start : m), null)
       : undefined;
+  const lastIncident =
+    lastIncidentAt == null ? null : (ufIncidents.find((i) => i.start === lastIncidentAt) ?? null);
   const nfeAuth = ufAuthorizations(uf).find((a) => a.document === DocumentType.NFe);
   const nfeSharing = nfeAuth && !nfeAuth.own ? ufsSharingAuthorizer(DocumentType.NFe, uf) : [];
   const homeHref = pageHref(HOME);
@@ -196,6 +198,8 @@ export function UfPage({ uf }: { uf: UF }) {
         generatedAt={status.data?.generatedAt}
         refreshIntervalMs={POLL_INTERVAL_MS}
         lastIncidentAt={lastIncidentAt}
+        lastIncident={lastIncident}
+        series={series.data}
         now={archiveNow}
         nfeContingency={svc}
         actions={

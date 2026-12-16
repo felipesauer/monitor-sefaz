@@ -12,7 +12,8 @@ import { useTheme } from '../hooks/useTheme.js';
 import { Select } from '../components/Select.js';
 import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
-import { Kpi, KpiUnit } from '../components/Kpi.js';
+import { Kpi, KpiStrip, KpiUnit } from '../components/Kpi.js';
+import { shortList } from '../lib/trends.js';
 import { Footer } from '../components/Footer.js';
 import { UpdateInfo } from '../components/UpdateInfo.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
@@ -190,6 +191,21 @@ export function ContingencyPage() {
   const inContingency = (status.data?.services ?? []).filter(
     (s) => s.state === 'CONTINGENCY'
   ).length;
+  const contingencyUfs = [
+    ...new Set(
+      (status.data?.services ?? []).filter((s) => s.state === 'CONTINGENCY').map((s) => s.uf)
+    ),
+  ].sort();
+  // Quantos serviços passaram por contingência nos últimos 7 dias (o histórico guarda 7).
+  const recentContingency = useMemo(
+    () =>
+      series.data
+        ? Object.values(series.data).filter((points) =>
+            points.some((p) => p.state === 'CONTINGENCY')
+          ).length
+        : null,
+    [series.data]
+  );
 
   return (
     <div style={{ minHeight: '100vh' }}>
@@ -216,25 +232,50 @@ export function ContingencyPage() {
           </>
         }
       >
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Em contingência agora" loading={status.isLoading}>
+        <KpiStrip>
+          <Kpi
+            label="Em contingência agora"
+            loading={status.isLoading}
+            tone={status.data && inContingency === 0 ? 'ok' : undefined}
+            context={
+              <span>
+                {contingencyUfs.length > 0
+                  ? `Em ${shortList(contingencyUfs, 4)}`
+                  : recentContingency === null
+                    ? 'Todos no modo normal'
+                    : recentContingency === 0
+                      ? 'Nenhum nos últimos 7 dias'
+                      : `${recentContingency} ${recentContingency === 1 ? 'entrou' : 'entraram'} nos últimos 7 dias`}
+              </span>
+            }
+          >
             {status.data ? (
-              <>
-                {inContingency}
-                <KpiUnit> {inContingency === 1 ? 'serviço' : 'serviços'}</KpiUnit>
-              </>
+              inContingency === 0 ? (
+                'Nenhum'
+              ) : (
+                <>
+                  {inContingency}
+                  <KpiUnit> {inContingency === 1 ? 'serviço' : 'serviços'}</KpiUnit>
+                </>
+              )
             ) : (
               NO_DATA
             )}
           </Kpi>
           {nfeSvcUfs().map(({ svc, ufs }) => (
-            <Kpi key={svc} label={`NF-e na ${authorizerLabel(svc)}`}>
+            <Kpi
+              key={svc}
+              label={`NF-e na ${authorizerLabel(svc)}`}
+              context={<span className="truncate">{shortList(ufs, 4)}</span>}
+            >
               {ufs.length}
               <KpiUnit> estados</KpiUnit>
             </Kpi>
           ))}
-          <Kpi label="Documentos acompanhados">{DOCUMENTS.length}</Kpi>
-        </dl>
+          <Kpi label="Documentos acompanhados" context={<span>Nos 27 estados</span>}>
+            {DOCUMENTS.length}
+          </Kpi>
+        </KpiStrip>
       </PageHero>
 
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">

@@ -149,6 +149,7 @@ export function DashboardPage() {
         generatedAt={status.data?.generatedAt}
         refreshIntervalMs={POLL_INTERVAL_MS}
         tv={tv}
+        series={seriesData}
       />
 
       <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">

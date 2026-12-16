@@ -35,7 +35,61 @@ describe('HomeHero', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Serviços no ar').nextSibling).toHaveTextContent('216 / 216');
     expect(screen.getByText('Tempo médio de acesso').nextSibling).toHaveTextContent('850 ms');
-    expect(screen.getByText('Com problema agora').nextSibling).toHaveTextContent('0');
+    const problem = screen.getByText('Com problema agora').nextSibling;
+    expect(problem).toHaveTextContent('Nenhum');
+    expect(problem?.nextSibling).toHaveTextContent('Todos os estados operando');
+  });
+
+  it('dá a cada número o seu contexto a partir do histórico', () => {
+    const end = Date.parse('2026-12-15T15:00:00Z');
+    const at = (h: number) => new Date(end - h * 3_600_000).toISOString();
+    const point = (h: number, state: string, latencyMs: number) => ({
+      timestamp: at(h),
+      state,
+      cStat: null,
+      latencyMs,
+    });
+    const series = {
+      // Ontem (dia 14 em Brasília) caiu uma vez; hoje tudo no ar.
+      'NFe:SP': [
+        point(20, 'DOWN', 900),
+        point(2, 'OPERATIONAL', 400),
+        point(1, 'OPERATIONAL', 600),
+      ],
+      'CTe:MT': [point(20, 'OPERATIONAL', 300), point(1, 'OPERATIONAL', 200)],
+    } as never;
+    render(
+      <HomeHero
+        summary={summary({})}
+        series={series}
+        generatedAt={new Date(end).toISOString()}
+        refreshIntervalMs={300_000}
+      />
+    );
+    const up = screen.getByText('Serviços no ar').parentElement!;
+    expect(up).toHaveTextContent('Nenhuma queda hoje');
+    expect(
+      screen.getByRole('img', { name: 'Pior estado de cada hora nas últimas 24 horas' })
+    ).toBeInTheDocument();
+    const availability = screen.getByText('Disponibilidade agora').parentElement!;
+    expect(availability).toHaveTextContent('Hoje 100%, 50 pp acima de ontem');
+    const latency = screen.getByText('Tempo médio de acesso').parentElement!;
+    expect(latency).toHaveTextContent('7 dias: 480 ms');
+  });
+
+  it('liga os estados com problema agora às páginas deles', () => {
+    render(
+      <HomeHero
+        summary={summary({ operational: 215, failing: 1, availability: 99.5 })}
+        services={[down]}
+        refreshIntervalMs={300_000}
+      />
+    );
+    const problem = screen.getByText('Com problema agora').parentElement!;
+    expect(problem.querySelector('a')).toHaveAttribute(
+      'href',
+      expect.stringContaining('sefaz-am/')
+    );
   });
 
   it('conta os serviços com problema e diz quais são', () => {

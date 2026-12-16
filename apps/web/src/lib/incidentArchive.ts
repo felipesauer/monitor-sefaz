@@ -44,6 +44,55 @@ export function summarizeIncidents(incidents: readonly Incident[], now: number):
   };
 }
 
+/** Metade das ocorrências que voltaram voltou em até este tempo (ms); null se nenhuma voltou. */
+export function medianRecoveryMs(incidents: readonly Incident[]): number | null {
+  const spans = incidents
+    .filter((i) => i.end !== null)
+    .map((i) => i.end! - i.start)
+    .sort((a, b) => a - b);
+  if (spans.length === 0) return null;
+  const mid = Math.floor(spans.length / 2);
+  return spans.length % 2 === 0 ? (spans[mid - 1]! + spans[mid]!) / 2 : spans[mid]!;
+}
+
+/** A ocorrência mais longa (a em andamento conta até `now`); null sem nenhuma. */
+export function longestIncident(incidents: readonly Incident[], now: number): Incident | null {
+  let best: Incident | null = null;
+  let bestMs = -1;
+  for (const i of incidents) {
+    const ms = (i.end ?? now) - i.start;
+    if (ms > bestMs) {
+      best = i;
+      bestMs = ms;
+    }
+  }
+  return best;
+}
+
+/**
+ * Quantas ocorrências começaram nos `days` dias anteriores à janela atual, com
+ * os mesmos filtros. `null` quando o arquivo ainda não cobre esse período
+ * inteiro (a comparação sairia errada).
+ */
+export function previousPeriodCount(
+  incidents: readonly Incident[],
+  filter: Omit<IncidentFilter, 'since'>,
+  now: number,
+  days: number,
+  archiveSince: number
+): number | null {
+  const to = now - days * 86_400_000;
+  const from = to - days * 86_400_000;
+  if (!(archiveSince > 0) || archiveSince > from) return null;
+  return incidents.filter(
+    (i) =>
+      i.start >= from &&
+      i.start < to &&
+      (!filter.document || i.document === filter.document) &&
+      (!filter.uf || i.ufs.includes(filter.uf))
+  ).length;
+}
+
 /** Quantas ocorrências começaram num dia, por tipo. */
 export interface IncidentDay {
   /** "2026-12-15", no horário de Brasília. */

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { PageHero } from '../src/components/PageHero.js';
-import { Kpi, KpiUnit } from '../src/components/Kpi.js';
+import { Kpi, KpiStrip, KpiUnit } from '../src/components/Kpi.js';
 
 describe('PageHero', () => {
   it('mostra o nome da aba, o título, o texto e os números', () => {
@@ -42,18 +42,22 @@ describe('PageHero', () => {
     expect(screen.getByText('Ocorrências', { selector: '[aria-current="page"]' })).toBeVisible();
   });
 
-  it('pinta a faixa escura e dá às caixas de número o fundo da faixa', () => {
+  it('pinta a faixa escura e põe os números numa faixa sem caixas, com contexto', () => {
     render(
       <PageHero eyebrow="Ocorrências" title="Ocorrências da SEFAZ" intro="Texto">
-        <dl>
-          <Kpi label="Ocorrências no período">41</Kpi>
-        </dl>
+        <KpiStrip>
+          <Kpi label="Ocorrências no período" context="3 a menos que nos 30 dias anteriores">
+            41
+          </Kpi>
+        </KpiStrip>
       </PageHero>
     );
     const faixa = screen.getByRole('region', { name: 'Ocorrências da SEFAZ' });
     expect(faixa.style.background).toBe('var(--hero-bg)');
-    expect(faixa.style.getPropertyValue('--kpi-bg')).toBe('var(--hero-surface)');
-    const caixa = screen.getByText('Ocorrências no período').parentElement;
-    expect(caixa?.style.background).toBe('var(--kpi-bg, transparent)');
+    expect(faixa.style.getPropertyValue('--border')).toBe('var(--hero-surface)');
+    const numero = screen.getByText('Ocorrências no período').parentElement!;
+    expect(numero.parentElement).toHaveClass('kpi-strip');
+    expect(numero.style.background).toBe('');
+    expect(numero).toHaveTextContent('3 a menos que nos 30 dias anteriores');
   });
 });

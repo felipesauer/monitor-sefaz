@@ -1,8 +1,10 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import type { ServiceStatusDTO, SummaryDTO } from '@monitor-sefaz/contracts';
 import { isUp } from '@monitor-sefaz/contracts/lite';
-import { Skeleton } from './Skeleton.js';
+import type { HistorySeries } from '../api/DataSource.js';
 import { DOC_LABEL, formatLatency, formatPercent, NO_DATA } from '../lib/labels.js';
+import { compareWithYesterday, computeTrends } from '../lib/trends.js';
+import { HourStrip, Kpi, KpiStrip, KpiUnit, MiniLine, toneColor } from './Kpi.js';
 import { UpdateInfo } from './UpdateInfo.js';
 
 interface HomeHeroProps {
@@ -14,6 +16,8 @@ interface HomeHeroProps {
   refreshIntervalMs: number;
   /** No modo TV o texto de apresentação sai: a tela é de quem já conhece o painel. */
   tv?: boolean;
+  /** Histórico de 7 dias, para o contexto dos números; ausente enquanto carrega. */
+  series?: HistorySeries;
 }
 
 type Tone = 'ok' | 'warn' | 'bad' | 'loading';
@@ -36,7 +40,16 @@ const HERO_SCOPE = {
   '--text-dim': 'var(--hero-dim)',
   '--border': 'var(--hero-surface)',
   '--slow': 'var(--hero-warn)',
+  '--text': 'var(--hero-text)',
 } as CSSProperties;
+
+const round1 = (n: number): number => Math.round(n * 10) / 10;
+
+/** "Nenhuma queda hoje", "1 caiu hoje", "3 caíram hoje". */
+function fellToday(n: number): string {
+  if (n === 0) return 'Nenhuma queda hoje';
+  return n === 1 ? '1 caiu hoje' : `${n} caíram hoje`;
+}
 
 function headline(summary: SummaryDTO | undefined): { tone: Tone; chip: string; title: string } {
   if (!summary) {
@@ -67,6 +80,7 @@ export function HomeHero({
   generatedAt,
   refreshIntervalMs,
   tv,
+  series,
 }: HomeHeroProps) {
   const { tone, chip, title } = headline(summary);
   const color = TONE_COLOR[tone];
@@ -79,6 +93,19 @@ export function HomeHero({
     affected.length > 0
       ? affected.slice(0, 8).join(', ') + (affected.length > 8 ? ` +${affected.length - 8}` : '')
       : null;
+
+  // O contexto dos números: a janela fecha na última coleta.
+  const end = generatedAt ? Date.parse(generatedAt) : NaN;
+  const trends = useMemo(
+    () => (series && Number.isFinite(end) ? computeTrends(series, end) : null),
+    [series, end]
+  );
+  const comparison = trends
+    ? compareWithYesterday(trends.availabilityToday, trends.availabilityYesterday)
+    : null;
+  const week = trends?.latency7d ? formatLatency(trends.latency7d) : null;
+  // Os estados com algum serviço fora do ar ou instável agora, em ordem alfabética.
+  const failingUfs = [...new Set(services.filter((s) => !isUp(s.state)).map((s) => s.uf))].sort();
 
   const latency =
     summary?.avgLatencyMs != null && summary.avgLatencyMs > 0
@@ -133,64 +160,120 @@ export function HomeHero({
           <UpdateInfo generatedAt={generatedAt} refreshIntervalMs={refreshIntervalMs} />
         </div>
 
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Serviços no ar">
-            {summary ? (
+        <KpiStrip>
+          <Kpi
+            label="Serviços no ar"
+            loading={!summary}
+            context={
+              trends ? (
+                <>
+                  <HourStrip
+                    states={trends.hourly}
+                    label="Pior estado de cada hora nas últimas 24 horas"
+                  />
+                  <span>{fellToday(trends.failedToday)}</span>
+                </>
+              ) : (
+                <span>Últimas 24 horas</span>
+              )
+            }
+          >
+            {summary && (
               <>
                 {summary.operational}
-                <Unit> / {summary.total}</Unit>
+                <KpiUnit> / {summary.total}</KpiUnit>
               </>
-            ) : (
-              <KpiSkeleton />
             )}
           </Kpi>
-          <Kpi label="Disponibilidade agora">
-            {summary ? formatPercent(summary.availability) : <KpiSkeleton />}
+          <Kpi
+            label="Disponibilidade agora"
+            loading={!summary}
+            context={
+              trends?.availabilityToday != null ? (
+                <span>
+                  Hoje {formatPercent(round1(trends.availabilityToday))}
+                  {comparison && (
+                    <>
+                      ,{' '}
+                      <span
+                        style={
+                          comparison.tone === 'neutral'
+                            ? undefined
+                            : { color: toneColor(comparison.tone) }
+                        }
+                      >
+                        {comparison.text}
+                      </span>
+                    </>
+                  )}
+                </span>
+              ) : (
+                <span>Leitura mais recente</span>
+              )
+            }
+          >
+            {summary && formatPercent(summary.availability)}
           </Kpi>
-          <Kpi label="Tempo médio de acesso">
+          <Kpi
+            label="Tempo médio de acesso"
+            loading={!summary}
+            context={
+              trends ? (
+                <>
+                  <MiniLine
+                    values={trends.latencyHourly}
+                    label="Tempo de acesso hora a hora nas últimas 24 horas"
+                  />
+                  {week && (
+                    <span>
+                      7 dias: {week.value} {week.unit}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span>Média dos serviços</span>
+              )
+            }
+          >
             {latency ? (
               <>
                 {latency.value}
-                <Unit> {latency.unit}</Unit>
+                <KpiUnit> {latency.unit}</KpiUnit>
               </>
-            ) : summary ? (
-              NO_DATA
             ) : (
-              <KpiSkeleton />
+              NO_DATA
             )}
           </Kpi>
-          <Kpi label="Com problema agora">{summary ? summary.failing : <KpiSkeleton />}</Kpi>
-        </dl>
+          <Kpi
+            label="Com problema agora"
+            loading={!summary}
+            tone={summary ? (summary.failing === 0 ? 'ok' : 'bad') : undefined}
+            context={
+              failingUfs.length === 0 ? (
+                <span>Todos os estados operando</span>
+              ) : (
+                <span className="min-w-0">
+                  {failingUfs.slice(0, 5).map((uf, i) => (
+                    <span key={uf}>
+                      {i > 0 && ', '}
+                      <a
+                        href={`${import.meta.env.BASE_URL}sefaz-${uf.toLowerCase()}/`}
+                        className="underline underline-offset-2"
+                        style={{ color: 'var(--hero-text)' }}
+                      >
+                        {uf}
+                      </a>
+                    </span>
+                  ))}
+                  {failingUfs.length > 5 && ` e mais ${failingUfs.length - 5}`}
+                </span>
+              )
+            }
+          >
+            {summary && (summary.failing === 0 ? 'Nenhum' : summary.failing)}
+          </Kpi>
+        </KpiStrip>
       </div>
     </section>
-  );
-}
-
-/** No lugar do número enquanto o resumo não chega: mesma altura, sem "n/d". */
-function KpiSkeleton() {
-  return <Skeleton className="h-[0.85em] w-[3.2em]" />;
-}
-
-function Kpi({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div
-      className="flex flex-col gap-1.5 rounded-[14px] p-4 sm:p-[18px]"
-      style={{ background: 'var(--hero-surface)' }}
-    >
-      <dt className="text-[13px]" style={{ color: 'var(--hero-dim)' }}>
-        {label}
-      </dt>
-      <dd className="font-mono text-[26px] font-bold leading-none tabular-nums tracking-tight sm:text-[30px]">
-        {children}
-      </dd>
-    </div>
-  );
-}
-
-function Unit({ children }: { children: ReactNode }) {
-  return (
-    <span className="text-[15px] font-semibold" style={{ color: 'var(--hero-dim)' }}>
-      {children}
-    </span>
   );
 }
