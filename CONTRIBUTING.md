@@ -9,7 +9,7 @@ desenvolvimento, os padrões do projeto e como estender o monitor.
   [issue](https://github.com/felipesauer/monitor-sefaz/issues) descrevendo o
   problema ou a sugestão. Para bugs, inclua passos para reproduzir.
 - Mudanças grandes: abra uma issue para discutir antes de investir tempo num PR.
-- Falhas de segurança: não abra issue pública — veja o [SECURITY.md](SECURITY.md).
+- Falhas de segurança: não abra issue pública: veja o [SECURITY.md](SECURITY.md).
 - Participar do projeto implica seguir o [Código de Conduta](CODE_OF_CONDUCT.md).
 
 ## Ambiente
@@ -55,7 +55,7 @@ Requer Node 22.12 ou superior e pnpm.
 
 ## Padrões de código
 
-- TypeScript estrito — sem `any` desnecessário; os tipos compartilhados vêm de
+- TypeScript estrito: sem `any` desnecessário; os tipos compartilhados vêm de
   `@monitor-sefaz/contracts`.
 - Classes seguindo SOLID e Clean Code. Dependa de interfaces, não de
   implementações.
@@ -69,7 +69,7 @@ Requer Node 22.12 ou superior e pnpm.
 
 - Idioma: código, nomes, contratos e rotas em inglês; textos de interface e
   documentação em português.
-- Nunca bata na SEFAZ real nos testes — use as fixtures em
+- Nunca bata na SEFAZ real nos testes: use as fixtures em
   `packages/core/test/fixtures/`.
 - O Prettier (2 espaços, aspas simples, 100 colunas) e o ESLint definem o estilo; rode
   `pnpm format` antes de commitar.
@@ -112,9 +112,9 @@ O BP-e (#32), a NFCom e o NF3e foram feitos assim; use-os como molde.
 
 Tudo é data-only em `@monitor-sefaz/catalog`:
 
-- `src/endpoints.ts` — URLs dos webservices por documento, ambiente e
+- `src/endpoints.ts`: URLs dos webservices por documento, ambiente e
   autorizador.
-- `src/authorizers.ts` — mapa UF para autorizador (referência:
+- `src/authorizers.ts`: mapa UF para autorizador (referência:
   [nfephp-org/sped-nfe](https://github.com/nfephp-org/sped-nfe)).
 
 Os endpoints das SEFAZ mudam sem aviso; ao corrigir uma URL, confirme que o
@@ -129,7 +129,7 @@ Para conferir a lista inteira de uma vez:
 
     pnpm --filter @monitor-sefaz/collector endpoint-check
 
-O check é raso de propósito — só verifica se há algo servindo naquele caminho,
+O check é raso de propósito, só verifica se há algo servindo naquele caminho,
 já que validar o serviço exigiria certificado A1. Ele distingue "o caminho
 mudou" (404/410 ou DNS que não resolve, e aí falha) de "não deu para saber"
 (timeout, ou TLS exigindo certificado de cliente, que não falha). Roda semanal
@@ -145,7 +145,7 @@ seu PR mudar algum deles, gere um changeset:
 Escolha os pacotes, o tipo de bump e escreva o resumo pensando em quem
 **consome** o pacote. Detalhes em [.changeset/README.md](.changeset/README.md).
 
-Note que `main`, `types` e `exports` dos pacotes apontam para `src/` — é o que
+Note que `main`, `types` e `exports` dos pacotes apontam para `src/`, é o que
 faz o monorepo funcionar sem build intermediário. O `publishConfig` os troca
 para `dist/` só no momento do publish; não mexa nesses campos sem entender essa
 distinção.

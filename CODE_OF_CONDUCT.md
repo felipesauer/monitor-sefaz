@@ -10,7 +10,7 @@ aparência, raça, religião ou orientação sexual.
 ## Esperado
 
 - Linguagem acolhedora e respeitosa.
-- Crítica ao código, não à pessoa — e crítica recebida sem defensividade.
+- Crítica ao código, não à pessoa: e crítica recebida sem defensividade.
 - Foco no que é melhor para quem usa o projeto.
 
 ## Inaceitável
@@ -22,7 +22,7 @@ aparência, raça, religião ou orientação sexual.
 
 ## Escopo
 
-Vale nos espaços do projeto — issues, pull requests, discussions, commits — e
+Vale nos espaços do projeto, issues, pull requests, discussions, commits, e
 quando alguém o representa publicamente.
 
 ## Aplicação
