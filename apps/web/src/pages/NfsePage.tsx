@@ -98,7 +98,7 @@ function ServiceCard({
         </div>
         <StatusBadge state={NFSE_STATE[service.status]} />
       </div>
-      {service.status !== 'online' && service.detail && (
+      {service.detail && (
         <p className="text-sm">
           {NFSE_LABEL[service.status]}: {service.detail}.
         </p>
@@ -283,9 +283,11 @@ export function NfsePage() {
               A cada coleta, um servidor do GitHub Actions (fora do Brasil) abre a página pública de
               documentação de cada API, no mesmo servidor que recebe as notas, e mede a conexão, o
               TLS e a resposta. Resposta abaixo de HTTP 500 conta como no ar; acima de 5 segundos,
-              como lenta; erro 5xx, recusa ou 15 segundos sem resposta, como fora do ar. Nenhuma
-              nota é emitida: as chamadas da API exigem certificado digital, então uma falha só na
-              emissão com certificado não aparece aqui.
+              como lenta; erro 5xx, recusa ou 15 segundos sem resposta, como fora do ar. O ADN pede
+              certificado digital já na conexão: quando ele responde ao handshake recusando a
+              conexão sem certificado, o servidor está de pé e conta como no ar. Nenhuma nota é
+              emitida: as chamadas da API exigem certificado digital, então uma falha só na emissão
+              com certificado não aparece aqui.
             </p>
             <p style={dim}>
               Os emissores dos municípios que não aderiram ao padrão nacional não estão nesta

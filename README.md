@@ -86,8 +86,9 @@ Fora dos oito documentos, acompanha também a **NFS-e Nacional**, que não passa
 dos estados: a cada coleta, abre a página pública de documentação da Sefin Nacional (emissão)
 e do ADN (consulta e distribuição), em produção e em produção restrita, e mede a conexão, o
 TLS e a resposta. Resposta abaixo de HTTP 500 conta como no ar, acima de 5 s como lenta, e
-erro 5xx, recusa ou 15 s sem resposta como fora do ar. Nenhuma nota é emitida (a API pede
-certificado A1). O resultado vai para `nfse.json`, com as últimas 24 horas em faixas de 15
+erro 5xx, recusa ou 15 s sem resposta como fora do ar. O ADN pede certificado digital já
+no handshake: a recusa por falta de certificado mostra que o servidor respondeu e conta como
+no ar. Nenhuma nota é emitida (a API pede certificado A1). O resultado vai para `nfse.json`, com as últimas 24 horas em faixas de 15
 minutos e o uptime de 24 horas e 7 dias, e aparece na página
 [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/).
 
