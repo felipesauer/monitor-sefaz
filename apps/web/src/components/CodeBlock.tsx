@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 
 /**
- * Um trecho de código para copiar: o texto em fonte mono, com rolagem lateral
- * quando a linha é longa, e um botão "Copiar" no canto. Sem a API da área de
+ * Um trecho de código para copiar: o texto em fonte mono, quebrado em várias
+ * linhas quando é longo (sem rolagem lateral, que deixava o fim do texto
+ * por baixo do botão), e um botão "Copiar" no canto. A cópia leva o texto
+ * original, sem as quebras visuais. Sem a API da área de
  * transferência (página fora de HTTPS, navegador antigo), o botão não aparece.
  */
 export function CodeBlock({ code, label }: { code: string; label: string }) {
@@ -26,7 +28,7 @@ export function CodeBlock({ code, label }: { code: string; label: string }) {
     >
       <pre
         aria-label={label}
-        className="overflow-x-auto px-4 py-3 pr-24 font-mono text-[13px] leading-relaxed"
+        className="whitespace-pre-wrap px-4 py-3 pr-28 font-mono text-[13px] leading-relaxed [overflow-wrap:anywhere]"
         style={{ color: 'var(--text)' }}
       >
         <code>{code}</code>

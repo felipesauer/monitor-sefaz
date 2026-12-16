@@ -143,10 +143,7 @@ export function IntegrationsPage() {
       />
 
       <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6">
-        <div
-          className="flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6"
-          style={card}
-        >
+        <div className="flex flex-col gap-4 rounded-2xl border p-5 sm:p-6" style={card}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <Select
               label="Estado dos exemplos"
