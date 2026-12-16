@@ -7,6 +7,21 @@ import {
   summarySchema,
 } from '@monitor-sefaz/contracts';
 
+/** A UF do selo, no caminho. */
+const badgeUf = {
+  name: 'uf',
+  in: 'path',
+  required: true,
+  description: 'Sigla da UF (MT, SP...).',
+  schema: { type: 'string', pattern: '^[A-Za-z]{2}$', examples: ['MT'] },
+} as const;
+
+/** Resposta do selo: uma imagem SVG. */
+const svg = {
+  description: 'O selo, em SVG.',
+  content: { 'image/svg+xml': { schema: { type: 'string' } } },
+} as const;
+
 /**
  * Descrição OpenAPI 3.1 da API pública que o Cloudflare Worker serve. Os
  * schemas saem dos mesmos zod de `contracts` que o Worker e o painel usam,
@@ -115,6 +130,35 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
               },
             },
           },
+        },
+      },
+      '/badge/{uf}.svg': {
+        get: {
+          summary: 'Selo SVG do estado',
+          description:
+            'Selo para README ou página interna: "SEFAZ-MT | no ar", com a cor do pior estado ' +
+            'entre os documentos da UF na última leitura. Fica em cache por 5 minutos.',
+          parameters: [badgeUf],
+          responses: { '200': svg, '404': failure('UF desconhecida.') },
+        },
+      },
+      '/badge/{documento}/{uf}.svg': {
+        get: {
+          summary: 'Selo SVG de um documento no estado',
+          description:
+            'O mesmo selo, só de um documento: `/badge/nfe/MT.svg`, `/badge/cte/SP.svg`.',
+          parameters: [
+            {
+              name: 'documento',
+              in: 'path',
+              required: true,
+              description:
+                'O documento, sem diferenciar maiúsculas nem hífen (nfe, NF-e, nfce, cte...).',
+              schema: { type: 'string', examples: ['nfe', 'nfce', 'cte', 'mdfe'] },
+            },
+            badgeUf,
+          ],
+          responses: { '200': svg, '404': failure('UF ou documento desconhecido.') },
         },
       },
       '/mcp': {

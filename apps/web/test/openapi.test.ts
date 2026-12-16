@@ -16,6 +16,8 @@ describe('renderOpenApi', () => {
   it('descreve as rotas que o Worker serve', () => {
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths).sort()).toEqual([
+      '/badge/{documento}/{uf}.svg',
+      '/badge/{uf}.svg',
       '/health',
       '/history',
       '/mcp',
