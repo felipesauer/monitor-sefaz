@@ -24,6 +24,7 @@ import { pageHref } from '../lib/pages.js';
 import { isBrazilLatencyStale } from '../lib/brazilLatency.js';
 import { formatTime } from '../lib/time.js';
 import { useNearViewport } from '../hooks/useNearViewport.js';
+import { Skeleton } from './Skeleton.js';
 
 interface UfSectionsProps {
   /** Serviços já filtrados (documento e UFs). Vazio enquanto carrega. */
@@ -99,7 +100,7 @@ interface CompactCardProps {
   chip: string;
   /** Cor do ponto, da faixa lateral e do texto do estado. */
   color: string;
-  status: string;
+  status: ReactNode;
   /** Horário da aferição, ao lado do estado. */
   detail?: string;
   latency: ReactNode;
@@ -264,17 +265,10 @@ function PlaceholderCompactCard({
       chip={authorizerLabel(authorizer)}
       color="var(--border)"
       textColor="var(--text-dim)"
-      status={loading ? 'Carregando…' : 'Sem leitura'}
+      status={loading ? <Skeleton className="h-3 w-14" /> : 'Sem leitura'}
       detail={loading ? undefined : 'sem fonte'}
-      latency={NO_DATA}
-      spark={
-        loading ? (
-          <div
-            className="h-full w-full animate-pulse rounded"
-            style={{ background: 'var(--surface-2)' }}
-          />
-        ) : null
-      }
+      latency={loading ? <Skeleton className="h-4 w-10" label="" /> : NO_DATA}
+      spark={loading ? <div aria-hidden className="skeleton h-full w-full rounded" /> : null}
       busy={loading}
       hint={loading ? undefined : 'A fonte pública não traz este documento no estado.'}
     />
@@ -379,13 +373,15 @@ function UfSectionsImpl({
         ].join(', ');
         const summaryState: ServiceStateValue =
           g.failing > 0 ? (g.worst ?? 'ERROR') : 'OPERATIONAL';
-        const summary = loading
-          ? 'Carregando…'
-          : g.failing > 0
-            ? `${g.failing} com problema`
-            : g.services.length > 0
-              ? 'Tudo no ar'
-              : 'Sem leitura';
+        const summary = loading ? (
+          <Skeleton className="h-3 w-16" />
+        ) : g.failing > 0 ? (
+          `${g.failing} com problema`
+        ) : g.services.length > 0 ? (
+          'Tudo no ar'
+        ) : (
+          'Sem leitura'
+        );
         const color = loading ? 'var(--text-dim)' : STATE_META[summaryState].color;
         const deferred = deferOffscreen && index >= EAGER_SECTIONS;
         const cards = loading

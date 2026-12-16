@@ -17,6 +17,7 @@ import { incidentsFromArchive, incidentStatsByUf, type UfIncidentStats } from '.
 import { INCIDENTS } from '../lib/pages.js';
 import { formatDuration } from '../lib/time.js';
 import { uptimeDay } from '@monitor-sefaz/contracts/lite';
+import { SkeletonLines } from '../components/Skeleton.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const dim = { color: 'var(--text-dim)' };
@@ -120,6 +121,7 @@ export function RankingPage() {
   const [paused, setPaused] = useState(false);
   const [month, setMonth] = useState<string | undefined>(undefined);
   const daily = useUptimeDaily();
+  const rankingLoading = !daily.data && !daily.isError;
   const ranking = daily.data ? buildRanking(daily.data, DOCUMENTS, month) : null;
   // As linhas vêm da mais para a menos disponível.
   const best = ranking?.rows[0];
@@ -163,16 +165,18 @@ export function RankingPage() {
         }
       >
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Mês" small>
+          <Kpi label="Mês" small loading={rankingLoading}>
             {ranking?.month ? formatMonth(ranking.month) : NO_DATA}
           </Kpi>
-          <Kpi label="Média dos estados">{best ? formatUptime(average) : NO_DATA}</Kpi>
-          <Kpi label="Mais disponível" small>
+          <Kpi label="Média dos estados" loading={rankingLoading}>
+            {best ? formatUptime(average) : NO_DATA}
+          </Kpi>
+          <Kpi label="Mais disponível" small loading={rankingLoading}>
             {best
               ? `${UF_NAME[best.uf] ?? best.uf} (${formatUptime(best.overall.percent)})`
               : NO_DATA}
           </Kpi>
-          <Kpi label="Menos disponível" small>
+          <Kpi label="Menos disponível" small loading={rankingLoading}>
             {worst
               ? `${UF_NAME[worst.uf] ?? worst.uf} (${formatUptime(worst.overall.percent)})`
               : NO_DATA}
@@ -216,11 +220,7 @@ export function RankingPage() {
               </div>
             )}
           </div>
-          {daily.isLoading && (
-            <p className="text-sm" style={dim} aria-busy="true">
-              Carregando a disponibilidade…
-            </p>
-          )}
+          {daily.isLoading && <SkeletonLines lines={4} label="Carregando a disponibilidade…" />}
           {ranking && ranking.rows.length === 0 && (
             <p className="text-sm" style={dim}>
               Ainda não há leituras suficientes. O ranking aparece depois das primeiras coletas.

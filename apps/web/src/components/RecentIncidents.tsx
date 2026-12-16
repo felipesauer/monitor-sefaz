@@ -3,6 +3,7 @@ import { authorizerLabel, DOC_LABEL, UF_NAME } from '../lib/labels.js';
 import { INCIDENTS, pageHref } from '../lib/pages.js';
 import { formatDay, formatDuration, formatTime } from '../lib/time.js';
 import { STATE_META, STATE_PHRASE } from './serviceState.js';
+import { SkeletonLines } from './Skeleton.js';
 
 /**
  * As três ocorrências mais recentes da home, como no protótipo: a bolinha na
@@ -41,9 +42,7 @@ export function RecentIncidents({
         </a>
       </div>
       {loading ? (
-        <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
-          Carregando o histórico…
-        </p>
+        <SkeletonLines lines={3} label="Carregando o histórico…" />
       ) : shown.length === 0 ? (
         <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
           Nenhuma queda ou instabilidade nas últimas 72 horas.

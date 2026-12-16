@@ -161,6 +161,32 @@ h2 {
   animation: fade-in 0.3s ease both;
 }
 
+/* Esqueleto de carregamento: a cor vem do texto em volta, então serve no topo
+   escuro e nos cartões claros. Sem animação para quem pede menos movimento. */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, currentColor 9%, transparent) 25%,
+    color-mix(in srgb, currentColor 17%, transparent) 37%,
+    color-mix(in srgb, currentColor 9%, transparent) 63%
+  );
+  background-size: 400% 100%;
+  animation: skeleton-shimmer 1.4s ease infinite;
+}
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0 50%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
 /* Ocorrências e o gráfico de 72 h ficam abaixo da dobra: altura reservada enquanto
    não são desenhados. */
 .overview-deferred {

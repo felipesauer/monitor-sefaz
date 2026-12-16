@@ -5,6 +5,7 @@ import { DOC_LABEL, authorizerLabel, formatLatency, NO_DATA } from '../lib/label
 import { pageHref } from '../lib/pages.js';
 import { ufAuthorizations } from '../lib/ufFacts.js';
 import { STATE_META, STATE_SEVERITY, stateTextColor } from './serviceState.js';
+import { Skeleton } from './Skeleton.js';
 
 interface UfGridProps {
   /** Serviços da última leitura (já no recorte de documento); vazio enquanto carrega. */
@@ -93,7 +94,13 @@ function Card({
   const color = worst ? STATE_META[worst].color : 'var(--border)';
   const nfe = ufAuthorizations(uf).find((a) => a.document === DocumentType.NFe);
   const latency = latencyMs != null && latencyMs > 0 ? formatLatency(latencyMs) : null;
-  const chip = loading ? 'Carregando…' : worst ? STATE_META[worst].label : 'Sem leitura';
+  const chip = loading ? (
+    <Skeleton className="h-3 w-14" />
+  ) : worst ? (
+    STATE_META[worst].label
+  ) : (
+    'Sem leitura'
+  );
 
   return (
     <a
@@ -156,7 +163,13 @@ function Card({
       >
         <span>NF-e: {nfe ? authorizerLabel(nfe.authorizer) : NO_DATA}</span>
         <span className="font-mono">
-          {latency && !loading ? `${latency.value} ${latency.unit}` : NO_DATA}
+          {loading ? (
+            <Skeleton className="h-3 w-10" label="" />
+          ) : latency ? (
+            `${latency.value} ${latency.unit}`
+          ) : (
+            NO_DATA
+          )}
         </span>
       </span>
     </a>

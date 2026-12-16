@@ -23,6 +23,7 @@ import {
 } from '../lib/incidentArchive.js';
 import { IncidentDayChart, IncidentDayLegend } from '../components/IncidentDayChart.js';
 import { formatDuration } from '../lib/time.js';
+import { SkeletonLines } from '../components/Skeleton.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const dim = { color: 'var(--text-dim)' };
@@ -75,6 +76,7 @@ export function IncidentsPage() {
   const [days, setDays] = useState<number>(30);
   const [kind, setKind] = useState<Kind>('ALL');
   const archive = useIncidentArchive();
+  const archiveLoading = !archive.data && !archive.isError;
   // O "agora" da página: o fim da janela e a duração das ocorrências em andamento.
   const now = archive.data ? Math.max(Date.parse(archive.data.updatedAt), 0) || Date.now() : 0;
 
@@ -118,18 +120,20 @@ export function IncidentsPage() {
         }
       >
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Ocorrências no período">{archive.data ? summary.count : NO_DATA}</Kpi>
-          <Kpi label="Tempo médio até voltar" small>
+          <Kpi label="Ocorrências no período" loading={archiveLoading}>
+            {archive.data ? summary.count : NO_DATA}
+          </Kpi>
+          <Kpi label="Tempo médio até voltar" small loading={archiveLoading}>
             {archive.data && summary.meanRecoveryMs !== null
               ? formatDuration(summary.meanRecoveryMs)
               : NO_DATA}
           </Kpi>
-          <Kpi label="A mais longa" small>
+          <Kpi label="A mais longa" small loading={archiveLoading}>
             {archive.data && summary.longestMs !== null
               ? formatDuration(summary.longestMs)
               : NO_DATA}
           </Kpi>
-          <Kpi label="Estado com mais" small>
+          <Kpi label="Estado com mais" small loading={archiveLoading}>
             {!archive.data ? NO_DATA : top ? `${top.uf} · ${top.count}` : 'Nenhum'}
           </Kpi>
         </dl>
@@ -222,11 +226,7 @@ export function IncidentsPage() {
               ? `${summary.count} ${summary.count === 1 ? 'ocorrência' : 'ocorrências'} no período`
               : 'Ocorrências no período'}
           </h2>
-          {archive.isLoading && (
-            <p className="text-sm" style={dim} aria-busy="true">
-              Carregando as ocorrências…
-            </p>
-          )}
+          {archive.isLoading && <SkeletonLines lines={4} label="Carregando as ocorrências…" />}
           {archive.data && (
             <IncidentList
               incidents={shown}

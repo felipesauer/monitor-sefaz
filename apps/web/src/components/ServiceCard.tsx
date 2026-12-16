@@ -3,6 +3,7 @@ import type { HistoryPointDTO, ServiceStatusDTO } from '@monitor-sefaz/contracts
 import { Sparkline } from './Sparkline.js';
 import { STATE_META, stateTextColor } from './serviceState.js';
 import { DOC_LABEL, UF_NAME, formatLatency, latencyText, NO_DATA } from '../lib/labels.js';
+import { Skeleton } from './Skeleton.js';
 
 interface ServiceCardProps {
   service: ServiceStatusDTO;
@@ -212,7 +213,7 @@ export function ServiceCardPlaceholder({
           className="flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium"
           style={{ background: 'var(--surface-2)', color: 'var(--text-dim)' }}
         >
-          {loading ? 'Carregando…' : 'Sem leitura pública'}
+          {loading ? <Skeleton className="h-3 w-14" /> : 'Sem leitura pública'}
         </span>
       </header>
 
@@ -221,7 +222,9 @@ export function ServiceCardPlaceholder({
           <p className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--text-dim)' }}>
             Tempo de acesso
           </p>
-          <div className="font-mono text-3xl font-bold tracking-tighter">{NO_DATA}</div>
+          <div className="font-mono text-3xl font-bold tracking-tighter">
+            {loading ? <Skeleton className="h-[0.8em] w-[2.6em]" label="" /> : NO_DATA}
+          </div>
           <p className={LINE_CLASS} style={{ color: 'var(--text-dim)' }}>
             {loading ? '\u00a0' : 'Sem fonte pública neste estado'}
           </p>
@@ -234,10 +237,7 @@ export function ServiceCardPlaceholder({
 
       <div className={SPARK_CLASS}>
         {loading ? (
-          <div
-            className="h-full w-full animate-pulse rounded"
-            style={{ background: 'var(--surface-2)' }}
-          />
+          <div aria-hidden className="skeleton h-full w-full rounded" />
         ) : (
           <div
             className="flex h-full items-center justify-center text-[10px]"
