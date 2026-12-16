@@ -92,6 +92,9 @@ describe('AuthorizerPage', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'SVSP fora do ar? Status da Sefaz Virtual de São Paulo'
     );
+    expect(
+      screen.getByText(/de 3 estados que não têm autorizador próprio nesse documento/)
+    ).toHaveTextContent('todos esses estados ficam sem o documento ao mesmo tempo');
     const agora = screen.getByRole('region', { name: 'Agora, por documento' });
     expect(within(agora).getByText('CT-e')).toBeInTheDocument();
     expect(within(agora).getByText('Instável')).toBeInTheDocument();
@@ -137,6 +140,9 @@ describe('AuthorizerPage', () => {
     expect(within(quedas).getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByText('O único serviço está no ar')).toBeInTheDocument();
     expect(screen.getByText(/NF-e de MA:/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/de 1 estado que não tem autorizador próprio nesse documento/)
+    ).toHaveTextContent('Quando ele cai, esse estado fica sem o documento.');
     const outros = screen.getByRole('heading', {
       name: 'Os outros ambientes virtuais',
     }).parentElement!;

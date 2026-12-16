@@ -129,9 +129,9 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
         intro={
           <>
             O {label} é um ambiente virtual {KEEPER[code]}. Ele autoriza {joinList(docNames)} de{' '}
-            {allUfs.size} {allUfs.size === 1 ? 'estado' : 'estados'} que não têm autorizador próprio
-            nesses documentos. Quando ele cai, todos esses estados ficam sem o documento ao mesmo
-            tempo.
+            {allUfs.size === 1
+              ? `1 estado que não tem autorizador próprio ${docNames.length === 1 ? 'nesse documento' : 'nesses documentos'}. Quando ele cai, esse estado fica sem ${docNames.length === 1 ? 'o documento' : 'os documentos'}.`
+              : `${allUfs.size} estados que não têm autorizador próprio ${docNames.length === 1 ? 'nesse documento' : 'nesses documentos'}. Quando ele cai, todos esses estados ficam sem o documento ao mesmo tempo.`}
           </>
         }
       >
