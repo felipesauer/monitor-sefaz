@@ -239,6 +239,12 @@ export async function whereAmI(
 
 /** Hosts medidos ao mesmo tempo: abaixo do limite de conexões de saída do runtime. */
 export const PROBE_CONCURRENCY = 5;
+/**
+ * Subrequisições que o plano gratuito deixa uma invocação fazer: cada conexão
+ * conta uma, e o trace do datacenter mais uma. Passando disso, a conexão falha
+ * na hora com "Too many subrequests".
+ */
+export const SUBREQUEST_LIMIT = 50;
 const HOST_TIMEOUT_MS = 8_000;
 /** Prazo para a conexão TCP abrir; quem não abre nisso não abriria nos 8 s. */
 export const CONNECT_TIMEOUT_MS = 3_000;
@@ -266,6 +272,10 @@ async function measurePass(
  * uma vez, os que esgotaram o prazo. Na primeira passada, de 8 a 20 dos 40 hosts
  * variavam entre responder e não responder de uma coleta para a outra; a segunda
  * tentativa fica com a medida que respondeu.
+ *
+ * A segunda passada cabe no que sobra de `SUBREQUEST_LIMIT`: com 40 hosts, são
+ * 9 tentativas. Antes, as que passavam do limite voltavam com o erro "Too many
+ * subrequests" no lugar do tempo esgotado da primeira passada.
  */
 export async function measureAll(
   connectFn: ConnectFn,
@@ -275,11 +285,12 @@ export async function measureAll(
 ): Promise<ProbeReport> {
   const where = await whereAmI(fetchImpl);
   const results = await measurePass(keys, connectFn, now);
-  const retry = keys.filter((key) => results.get(key)?.outcome === 'timeout');
+  const budget = Math.max(0, SUBREQUEST_LIMIT - 1 - keys.length);
+  const retry = keys.filter((key) => results.get(key)?.outcome === 'timeout').slice(0, budget);
   if (retry.length > 0) {
     const second = await measurePass(retry, connectFn, now);
     for (const [key, measure] of second) {
-      if (measure.outcome !== 'timeout') results.set(key, measure);
+      if (measure.outcome === 'ok') results.set(key, measure);
     }
   }
   return {

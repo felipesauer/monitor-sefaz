@@ -55,7 +55,13 @@ import {
   lastBrazilMeasuredAt,
   probeUrlFrom,
 } from './brazilLatency.js';
-import { measureFromBrazil } from './globalping.js';
+import {
+  measureFromBrazil,
+  parseGlobalpingMemory,
+  pickGlobalpingHosts,
+  recentGlobalping,
+  rememberGlobalping,
+} from './globalping.js';
 import { checkNfse, describeNfse, nfseFile, parseNfseWindow, recordNfse } from './nfse.js';
 import { hostKey, probeHosts } from './latencyProbe.js';
 import { applyBrazilLatency, applyServerLatency } from './serverLatency.js';
@@ -421,16 +427,25 @@ async function main(): Promise<void> {
     let withGlobalping = fetched.report;
     const missing = withGlobalping ? hostsWithoutFirstByte(withGlobalping) : [];
     if (withGlobalping && missing.length && process.env.GLOBALPING !== 'off') {
-      const gp = await measureFromBrazil(missing, { token: process.env.GLOBALPING_TOKEN });
+      // Um pedaço por rodada, em rodízio; o resto usa a medida das rodadas
+      // anteriores, se ainda vale (globalping-memory.json).
+      const memoryPath = join(outDir, 'globalping-memory.json');
+      let memory = parseGlobalpingMemory(readJsonOrNull(memoryPath));
+      const chosen = pickGlobalpingHosts(missing, memory);
+      const gp = await measureFromBrazil(chosen, { token: process.env.GLOBALPING_TOKEN });
+      memory = rememberGlobalping(memory, gp.measures, new Date().toISOString());
+      writeFileSync(memoryPath, JSON.stringify(memory));
+      const usable = recentGlobalping(memory, missing, Date.now());
       const ok = gp.measures.filter((m) => m.outcome === 'ok').length;
       console.log(
-        `Globalping: ${ok} de ${missing.length} servidores medidos por sonda no Brasil` +
+        `Globalping: ${ok} de ${chosen.length} servidores medidos agora por sonda no Brasil, ` +
+          `${usable.length} de ${missing.length} com medida válida (até 30 min)` +
           (gp.reason ? ` (${gp.reason})` : '')
       );
       for (const m of gp.measures.filter((x) => x.outcome !== 'ok')) {
         console.log(`  ${m.host}: ${m.detail}`);
       }
-      withGlobalping = applyGlobalping(withGlobalping, gp.measures);
+      withGlobalping = applyGlobalping(withGlobalping, usable);
     }
     const result = withGlobalping ? { report: estimateFromConnect(withGlobalping) } : fetched;
     if (result.report) {
