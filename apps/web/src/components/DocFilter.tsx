@@ -1,4 +1,5 @@
 import { DocumentType } from '@monitor-sefaz/contracts/lite';
+import { Select } from './Select.js';
 
 export type DocumentFilter = DocumentType | 'ALL';
 
@@ -55,20 +56,16 @@ export function DocFilterGroup({
           {d.label}
         </button>
       ))}
-      <select
-        aria-label="Outros documentos"
+      <Select
+        compact
+        hideLabel
+        label="Outros documentos"
+        placeholder="Mais"
         value={inMore ? value : ''}
-        onChange={(e) => onChange((e.target.value || 'ALL') as DocumentFilter)}
-        className="rounded-[7px] bg-transparent px-1.5 py-1.5 font-semibold outline-none"
-        style={inMore ? ON : { color: 'var(--text-dim)' }}
-      >
-        <option value="">Mais</option>
-        {MORE.map((d) => (
-          <option key={d.value} value={d.value}>
-            {d.label}
-          </option>
-        ))}
-      </select>
+        options={MORE}
+        onChange={(v) => onChange(v as DocumentFilter)}
+        activeStyle={ON}
+      />
     </div>
   );
 }

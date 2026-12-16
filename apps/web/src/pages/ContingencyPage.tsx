@@ -9,6 +9,7 @@ import {
   useStatusSnapshot,
 } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
+import { Select } from '../components/Select.js';
 import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
 import { Kpi, KpiUnit } from '../components/Kpi.js';
@@ -183,7 +184,6 @@ export function ContingencyPage() {
   }));
   const showSvc = (docFilter === 'ALL' || docFilter === 'NFe') && svcs.some((s) => s.ufs.length);
 
-  const select = 'rounded-md border px-2 py-1.5 text-sm';
   // No país todo, sem os filtros: é o número do topo.
   const inContingency = (status.data?.services ?? []).filter(
     (s) => s.state === 'CONTINGENCY'
@@ -241,38 +241,24 @@ export function ContingencyPage() {
           style={card}
           aria-label="Filtros"
         >
-          <label className="flex flex-col gap-1 text-xs font-semibold" style={dim}>
-            Documento
-            <select
-              className={select}
-              style={{ background: 'var(--surface-2)', color: 'var(--text)' }}
-              value={docFilter}
-              onChange={(e) => setDocFilter(e.target.value)}
-            >
-              <option value="ALL">Todos</option>
-              {DOCUMENTS.map((d) => (
-                <option key={d} value={d}>
-                  {DOC_LABEL[d]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold" style={dim}>
-            Estado
-            <select
-              className={select}
-              style={{ background: 'var(--surface-2)', color: 'var(--text)' }}
-              value={ufFilter}
-              onChange={(e) => setUfFilter(e.target.value)}
-            >
-              <option value="ALL">Todos</option>
-              {UFS_BY_NAME.map((uf) => (
-                <option key={uf} value={uf}>
-                  {UF_NAME[uf]} ({uf})
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Documento"
+            value={docFilter}
+            options={[
+              { value: 'ALL', label: 'Todos' },
+              ...DOCUMENTS.map((d) => ({ value: d, label: DOC_LABEL[d] ?? d })),
+            ]}
+            onChange={(v) => setDocFilter(v)}
+          />
+          <Select
+            label="Estado"
+            value={ufFilter}
+            options={[
+              { value: 'ALL', label: 'Todos' },
+              ...UFS_BY_NAME.map((uf) => ({ value: uf, label: `${UF_NAME[uf]} (${uf})` })),
+            ]}
+            onChange={(v) => setUfFilter(v)}
+          />
           {status.data && (
             <div className="sm:ml-auto">
               <UpdateInfo

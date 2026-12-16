@@ -31,7 +31,8 @@ test.describe('Ocorrências', () => {
     await expect(
       page.getByRole('heading', { level: 2, name: '2 ocorrências no período' })
     ).toBeVisible();
-    await page.getByRole('combobox', { name: /^Estado/ }).selectOption('MT');
+    await page.getByRole('combobox', { name: /^Estado/ }).click();
+    await page.getByRole('option', { name: 'Mato Grosso (MT)' }).click();
     await expect(
       page.getByRole('heading', { level: 2, name: '1 ocorrência no período' })
     ).toBeVisible();
