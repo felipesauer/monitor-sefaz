@@ -58,7 +58,7 @@ describe('prerender', () => {
 
   it('gera a home, as abas e uma página por UF', () => {
     const pages = files.filter((f) => f.path.endsWith('index.html')).map((f) => f.path);
-    expect(pages).toHaveLength(32);
+    expect(pages).toHaveLength(33);
     expect(pages).toContain('contingencia/index.html');
     expect(pages).toContain('noticias/index.html');
     expect(pages).toContain('disponibilidade/index.html');
@@ -143,11 +143,11 @@ describe('prerender', () => {
 
   it('gera o sitemap com todas as páginas e lastmod', () => {
     const sitemap = file(files, 'sitemap.xml');
-    expect(sitemap.match(/<url>/g)).toHaveLength(32);
+    expect(sitemap.match(/<url>/g)).toHaveLength(33);
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/contingencia/</loc>');
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/</loc>');
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/sefaz-sp/</loc>');
-    expect(sitemap.match(new RegExp(`<lastmod>${LASTMOD}</lastmod>`, 'g'))).toHaveLength(32);
+    expect(sitemap.match(new RegExp(`<lastmod>${LASTMOD}</lastmod>`, 'g'))).toHaveLength(33);
   });
 
   it('entrega a aba de contingência no HTML, com a referência que não depende de JS', () => {
@@ -176,6 +176,22 @@ describe('prerender', () => {
     expect(html).toContain('Carregando as publicações…');
   });
 
+  it('entrega a aba de integrações no HTML, e não o painel', () => {
+    const html = file(files, 'integracoes/index.html');
+    expect(html).toContain('data-page="integracoes"');
+    expect(html).toContain('Leve o status da SEFAZ para o seu sistema');
+    expect(html).not.toMatch(/<h1 class="[^"]*">\s*Monitor SEFAZ\s*<\/h1>/);
+  });
+
+  it('não cai no painel em nenhuma página além da home', () => {
+    const home = /<h1 class="[^"]*">\s*Monitor SEFAZ\s*<\/h1>/;
+    const others = files
+      .map((f) => f.path)
+      .filter((name) => name.endsWith('index.html') && name !== 'index.html');
+    expect(others.length).toBeGreaterThan(30);
+    for (const name of others) expect(file(files, name), name).not.toMatch(home);
+  });
+
   it('marca a aba atual no menu do cabeçalho', () => {
     expect(file(files, 'index.html')).toMatch(/href="\/" aria-current="page"[^>]*>Painel</);
     expect(file(files, 'noticias/index.html')).toMatch(
@@ -197,7 +213,7 @@ describe('prerender', () => {
       verification: { google: '<meta name="google-site-verification" content="g-123" />' },
     });
     const pages = verified.filter((f) => f.path.endsWith('index.html'));
-    expect(pages).toHaveLength(32);
+    expect(pages).toHaveLength(33);
     for (const page of pages) {
       expect(page.content).toContain('<meta name="google-site-verification" content="g-123" />');
     }

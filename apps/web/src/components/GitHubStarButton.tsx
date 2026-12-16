@@ -29,7 +29,7 @@ export function GitHubStarButton() {
         style={{ color: 'var(--star)', fill: 'var(--star)' }}
         aria-hidden="true"
       />
-      <span className="sr-only sm:not-sr-only lg:sr-only min-[1400px]:not-sr-only">
+      <span className="sr-only sm:not-sr-only xl:sr-only min-[1400px]:not-sr-only">
         Star no GitHub
       </span>
       {/* O nome acessível sai do próprio conteúdo ("Star no GitHub 42 estrelas"),

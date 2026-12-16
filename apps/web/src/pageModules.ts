@@ -12,4 +12,5 @@ export const PAGE_MODULES: Record<Page['kind'], string> = {
   news: 'src/pages/NewsPage.tsx',
   ranking: 'src/pages/RankingPage.tsx',
   incidents: 'src/pages/IncidentsPage.tsx',
+  integrations: 'src/pages/IntegrationsPage.tsx',
 };

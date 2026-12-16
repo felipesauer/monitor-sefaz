@@ -1,0 +1,370 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { ExternalLink } from 'lucide-react';
+import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
+import { useTheme } from '../hooks/useTheme.js';
+import { Header } from '../components/Header.js';
+import { PageHero } from '../components/PageHero.js';
+import { Footer } from '../components/Footer.js';
+import { Select } from '../components/Select.js';
+import { CodeBlock } from '../components/CodeBlock.js';
+import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
+import { HOME, pageHref } from '../lib/pages.js';
+import { DOCUMENTS } from '../lib/ufFacts.js';
+import {
+  API_ROUTES,
+  MCP_LOCAL_CONFIG,
+  NPM_PACKAGES,
+  badgeHtml,
+  badgeMarkdown,
+  badgeUrl,
+  cliSnippet,
+  embedSnippet,
+  embedUrl,
+  feedUrl,
+  mcpUrl,
+  workerBase,
+} from '../lib/integrations.js';
+
+const dim = { color: 'var(--text-dim)' };
+const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
+const link = 'font-semibold underline underline-offset-2';
+
+const UF_OPTIONS = [...ALL_UFS]
+  .sort((a, b) => UF_NAME[a]!.localeCompare(UF_NAME[b]!, 'pt-BR'))
+  .map((uf) => ({ value: uf, label: `${UF_NAME[uf]} (${uf})` }));
+
+const DOC_OPTIONS = [
+  { value: '', label: 'Todos os documentos' },
+  ...DOCUMENTS.map((d) => ({ value: d, label: DOC_LABEL[d] ?? d })),
+];
+
+const SECTIONS = [
+  { id: 'selo', label: 'Selo' },
+  { id: 'quadro', label: 'Quadro' },
+  { id: 'rss', label: 'RSS' },
+  { id: 'terminal', label: 'Terminal' },
+  { id: 'ia', label: 'IA (MCP)' },
+  { id: 'api', label: 'API' },
+  { id: 'npm', label: 'npm' },
+] as const;
+
+/**
+ * O endereço absoluto do site. No HTML pronto ele sai relativo (o pré-render
+ * não sabe onde a página vai ser aberta); depois de carregar, vira o endereço
+ * completo, que é o que precisa ir para o README ou o ERP de quem copia.
+ */
+function useSiteUrl(): string {
+  const base = import.meta.env.BASE_URL;
+  const [site, setSite] = useState(base);
+  useEffect(() => setSite(new URL(base, window.location.origin).href), [base]);
+  return site;
+}
+
+function Section({
+  id,
+  title,
+  intro,
+  children,
+}: {
+  id: string;
+  title: string;
+  intro: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-titulo`}
+      className="flex scroll-mt-32 flex-col gap-4 rounded-2xl border p-5 sm:p-6"
+      style={card}
+    >
+      <div className="flex flex-col gap-1.5">
+        <h2 id={`${id}-titulo`} className="text-xl font-semibold">
+          {title}
+        </h2>
+        <p className="text-sm leading-relaxed" style={dim}>
+          {intro}
+        </p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function NoApi() {
+  return (
+    <p className="text-sm leading-relaxed" style={dim}>
+      Esta cópia do site foi publicada sem a API ao vivo, então este recurso não está disponível
+      aqui.
+    </p>
+  );
+}
+
+/**
+ * Aba de integrações: tudo o que leva o status da SEFAZ para fora do site, com
+ * o trecho pronto para copiar. O estado escolhido no topo vale para o selo, o
+ * quadro, o RSS e os comandos do terminal.
+ */
+export function IntegrationsPage() {
+  const { toggle } = useTheme();
+  const queryClient = useQueryClient();
+  const [paused, setPaused] = useState(false);
+  const [uf, setUf] = useState<UF>('SP');
+  const [document, setDocument] = useState('');
+  const [dark, setDark] = useState(false);
+  const site = useSiteUrl();
+  const api = workerBase(import.meta.env.VITE_API_BASE_URL as string | undefined);
+  const doc = document || undefined;
+
+  return (
+    <div style={{ minHeight: '100vh' }}>
+      <Header
+        homeHref={pageHref(HOME)}
+        currentTab="integrations"
+        onToggleTheme={toggle}
+        refreshLabel={paused ? 'Atualização pausada' : 'Atualização automática'}
+        paused={paused}
+        onTogglePause={() => setPaused((v) => !v)}
+        onRefresh={() => void queryClient.invalidateQueries()}
+      />
+
+      <PageHero
+        eyebrow="Integrações"
+        title="Leve o status da SEFAZ para o seu sistema"
+        width="max-w-5xl"
+        intro={
+          <>
+            Selo para o README, quadro para o ERP, RSS, linha de comando, servidor MCP para
+            assistentes de IA e API pública. Tudo sem chave e sem cadastro, com os mesmos dados do
+            painel, atualizados a cada 5 minutos.
+          </>
+        }
+      />
+
+      <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6">
+        <div
+          className="flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6"
+          style={card}
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <Select
+              label="Estado dos exemplos"
+              value={uf}
+              options={UF_OPTIONS}
+              onChange={(v) => setUf(v as UF)}
+              className="sm:w-64"
+            />
+            <Select
+              label="Documento do selo"
+              value={document}
+              options={DOC_OPTIONS}
+              onChange={setDocument}
+              className="sm:w-56"
+            />
+          </div>
+          <nav aria-label="Nesta página" className="flex flex-wrap gap-1.5">
+            {SECTIONS.map((s) => (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                className="rounded-full border px-3 py-1 text-xs font-semibold hover:brightness-95"
+                style={{ borderColor: 'var(--border)', color: 'var(--text)' }}
+              >
+                {s.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+
+        <Section
+          id="selo"
+          title="Selo para o README"
+          intro="Uma imagem que mostra se a SEFAZ do estado está no ar e muda sozinha. Serve para o README do projeto, a wiki da equipe ou a página de status do seu sistema."
+        >
+          {api ? (
+            <>
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-semibold uppercase tracking-wider" style={dim}>
+                  Agora
+                </span>
+                {/* Imagem ao vivo do Worker: muda com o estado. */}
+                <img
+                  src={badgeUrl(api, uf, doc)}
+                  alt={`Selo da SEFAZ-${uf}`}
+                  height={20}
+                  className="h-5 w-auto"
+                />
+              </div>
+              <CodeBlock label="Selo em Markdown" code={badgeMarkdown(api, site, uf, doc)} />
+              <CodeBlock label="Selo em HTML" code={badgeHtml(api, site, uf, doc)} />
+            </>
+          ) : (
+            <NoApi />
+          )}
+        </Section>
+
+        <Section
+          id="quadro"
+          title="Quadro para o seu sistema"
+          intro="O estado de cada documento do estado num quadro pequeno, para pôr num iframe no ERP, no sistema de notas ou na intranet. Ele se atualiza sozinho a cada 5 minutos."
+        >
+          <div className="grid gap-4 md:grid-cols-[320px_minmax(0,1fr)] md:items-start">
+            <iframe
+              src={embedUrl(import.meta.env.BASE_URL, uf, dark)}
+              width={320}
+              height={260}
+              loading="lazy"
+              title={`Prévia do quadro da SEFAZ-${uf}`}
+              className="max-w-full rounded-xl border"
+              style={{ borderColor: 'var(--border)' }}
+            />
+            <div className="flex min-w-0 flex-col gap-3">
+              <label className="inline-flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={dark}
+                  onChange={(e) => setDark(e.target.checked)}
+                  className="h-4 w-4"
+                />
+                Tema escuro
+              </label>
+              <CodeBlock label="Quadro em HTML" code={embedSnippet(site, uf, dark)} />
+            </div>
+          </div>
+        </Section>
+
+        <Section
+          id="rss"
+          title="RSS das ocorrências"
+          intro="Quedas, instabilidades e normalizações dos últimos 7 dias, em qualquer leitor de RSS, no Slack (app RSS), no Teams (conector RSS) ou num robô de e-mail."
+        >
+          <CodeBlock label={`RSS da SEFAZ-${uf}`} code={feedUrl(site, uf)} />
+          <CodeBlock label="RSS de todos os estados" code={feedUrl(site)} />
+        </Section>
+
+        <Section
+          id="terminal"
+          title="No terminal e em scripts"
+          intro={
+            <>
+              O CLI mostra o status e espera a SEFAZ voltar antes de emitir um lote. Não precisa
+              instalar: o npx baixa na hora. Requer Node 20 ou mais novo.{' '}
+              <a
+                className={link}
+                href="https://github.com/felipesauer/monitor-sefaz/tree/main/packages/cli#readme"
+                target="_blank"
+                rel="noopener"
+              >
+                Todas as opções
+              </a>
+            </>
+          }
+        >
+          <CodeBlock label="Comandos do CLI" code={cliSnippet(uf)} />
+          <p className="text-sm leading-relaxed" style={dim}>
+            O código de saída é 0 com tudo no ar, 2 com algum serviço fora do normal e 1 quando o
+            site não responde.
+          </p>
+        </Section>
+
+        <Section
+          id="ia"
+          title="Assistentes de IA (MCP)"
+          intro="Com o servidor MCP, o Claude, o ChatGPT, o Cursor e outros respondem se a SEFAZ está no ar, listam as quedas recentes, as Notas Técnicas e a próxima manutenção do SVRS, com os dados do monitor."
+        >
+          {api ? (
+            <>
+              <p className="text-sm leading-relaxed">
+                <strong>Remoto</strong>, para o Claude na web e o ChatGPT: adicione um conector
+                personalizado com este endereço, sem autenticação.
+              </p>
+              <CodeBlock label="Endereço do servidor MCP" code={mcpUrl(api)} />
+              <CodeBlock
+                label="Comando do Claude Code"
+                code={`claude mcp add --transport http monitor-sefaz ${mcpUrl(api)}`}
+              />
+            </>
+          ) : null}
+          <p className="text-sm leading-relaxed">
+            <strong>Local</strong>, para o Claude Desktop, o Cursor e afins, no arquivo de
+            configuração de servidores MCP:
+          </p>
+          <CodeBlock label="Configuração do servidor MCP local" code={MCP_LOCAL_CONFIG} />
+        </Section>
+
+        <Section
+          id="api"
+          title="API pública"
+          intro="JSON sem chave, com CORS aberto. Cada resposta pode estar até 1 minuto atrás da última coleta. Use com moderação: para consultar a cada minuto, o CLI e o RSS já resolvem."
+        >
+          {api ? (
+            <>
+              <CodeBlock label="Exemplo com curl" code={`curl ${api}/api/v1/status`} />
+              <ul
+                className="flex flex-col divide-y text-sm"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                {API_ROUTES.map((r) => (
+                  <li
+                    key={r.path}
+                    className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-baseline sm:gap-4"
+                    style={{ borderColor: 'var(--border)' }}
+                  >
+                    <code className="font-mono text-[13px] sm:w-72 sm:shrink-0">{r.path}</code>
+                    <span style={dim}>{r.description}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <NoApi />
+          )}
+          <p className="text-sm leading-relaxed" style={dim}>
+            A descrição completa está no{' '}
+            <a
+              className={link}
+              href={`${import.meta.env.BASE_URL}openapi.json`}
+              type="application/json"
+            >
+              openapi.json
+            </a>
+            . Os mesmos dados também ficam em arquivos estáticos no site, como{' '}
+            <code className="font-mono text-[13px]">{site}data/status.json</code>.
+          </p>
+        </Section>
+
+        <Section
+          id="npm"
+          title="Pacotes no npm"
+          intro="O código do monitor em pacotes, todos com licença MIT."
+        >
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {NPM_PACKAGES.map((p) => (
+              <li
+                key={p.name}
+                className="flex flex-col gap-1 rounded-xl border p-4"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <a
+                  className="inline-flex items-center gap-1.5 font-mono text-[13px] font-semibold hover:underline"
+                  href={`https://www.npmjs.com/package/${p.name}`}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {p.name}
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+                <span className="text-sm leading-relaxed" style={dim}>
+                  {p.description}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}

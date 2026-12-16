@@ -76,3 +76,25 @@ test.describe('Feeds', () => {
     expect(await res.text()).toContain('<rss');
   });
 });
+
+test.describe('Integrações', () => {
+  test('mostra os trechos do estado escolhido e o cabeçalho cabe na tela', async ({ page }) => {
+    await page.goto('integracoes/');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Leve o status da SEFAZ para o seu sistema' })
+    ).toBeVisible();
+    await expect(page.getByLabel('RSS da SEFAZ-SP', { exact: true })).toContainText(
+      'sefaz-sp/feed.xml'
+    );
+    await expect(page.getByLabel('Comandos do CLI', { exact: true })).toContainText('status SP');
+    for (const width of [1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect(overflow, `rolagem lateral em ${width}px`).toBe(0);
+      const nav = page.getByRole('navigation', { name: 'Seções do site' });
+      await expect(nav.getByRole('link', { name: 'Integrações' })).toBeInViewport();
+    }
+  });
+});

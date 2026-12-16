@@ -119,6 +119,11 @@ export function Footer() {
           </h2>
           <ul className="flex flex-col">
             <li>
+              <a className={footerLink} href={`${base}integracoes/`} style={link}>
+                Integrações: selo, quadro, CLI e mais
+              </a>
+            </li>
+            <li>
               <a
                 className={footerLink}
                 href={`${base}openapi.json`}
