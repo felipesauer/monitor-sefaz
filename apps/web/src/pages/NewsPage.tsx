@@ -1,6 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Newspaper } from 'lucide-react';
 import { useNews } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
@@ -9,8 +8,47 @@ import { Footer } from '../components/Footer.js';
 import { NewsList } from '../components/NewsList.js';
 import { HOME, pageHref } from '../lib/pages.js';
 import { formatNewsDate } from '../lib/news.js';
+import { SVRS_MAINTENANCE, nextSvrsMaintenance } from '../lib/maintenance.js';
+import { TIME_ZONE } from '../lib/time.js';
 
 const dim = { color: 'var(--text-dim)' };
+const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
+
+const dateFmt = new Intl.DateTimeFormat('pt-BR', {
+  weekday: 'short',
+  day: '2-digit',
+  month: '2-digit',
+  timeZone: TIME_ZONE,
+});
+
+/** A próxima janela do SVRS. Só depois de carregar: no HTML pronto, a data envelheceria. */
+function NextMaintenance() {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => setNow(Date.now()), []);
+  const start = now === null ? null : nextSvrsMaintenance(now);
+  const [weekday, date] = start === null ? [] : dateFmt.format(start).split(', ');
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6" style={card}>
+      <h2 className="text-xl font-semibold">Próxima manutenção do SVRS</h2>
+      <div className="flex items-center gap-3">
+        <span
+          className="flex w-[60px] shrink-0 flex-col items-center rounded-[10px] py-1.5 font-mono text-[13px] font-bold"
+          style={{
+            background: 'color-mix(in srgb, var(--slow) 16%, var(--surface))',
+            color: 'color-mix(in oklch, var(--slow) 50%, var(--text))',
+          }}
+        >
+          <span>{date ?? '—'}</span>
+          <span className="text-[11px] uppercase">{weekday?.replace('.', '') ?? ''}</span>
+        </span>
+        <p className="text-sm leading-snug">
+          Toda semana, aos domingos, das {SVRS_MAINTENANCE.startHour}h às {SVRS_MAINTENANCE.endHour}
+          h (Brasília). Os estados que usam o SVRS podem ficar fora do ar nesse intervalo.
+        </p>
+      </div>
+    </section>
+  );
+}
 
 /**
  * Aba de notícias: o feed que o GitHub Actions monta de hora em hora com o que
@@ -24,6 +62,11 @@ export function NewsPage() {
   const [paused, setPaused] = useState(false);
   const news = useNews();
   const items = news.data?.items ?? [];
+  const sources = useMemo(() => {
+    const bySource = new Map<string, number>();
+    for (const item of items) bySource.set(item.source, (bySource.get(item.source) ?? 0) + 1);
+    return [...bySource.entries()].sort((a, b) => b[1] - a[1]);
+  }, [items]);
   const updatedAt = news.data && Date.parse(news.data.updatedAt) > 0 ? news.data.updatedAt : null;
 
   return (
@@ -41,7 +84,7 @@ export function NewsPage() {
       <PageHero
         eyebrow="Notícias"
         title="Notícias da SEFAZ e dos DF-e"
-        width="max-w-4xl"
+        width="max-w-7xl"
         intro={
           <>
             Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita Federal sobre
@@ -51,15 +94,8 @@ export function NewsPage() {
         }
       />
 
-      <main className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6">
-        <section
-          className="rounded-2xl border p-5 sm:p-6"
-          style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
-        >
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
-            <Newspaper className="h-4 w-4" style={{ color: 'var(--link)' }} />
-            Publicações recentes
-          </h2>
+      <main className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
+        <section aria-label="Publicações recentes" className="flex min-w-0 flex-col gap-4">
           {news.isLoading && (
             <p className="text-sm" style={dim} aria-busy="true">
               Carregando as publicações…
@@ -74,12 +110,34 @@ export function NewsPage() {
                 primeira rodada.
               </p>
             ))}
-          {updatedAt && (
-            <p className="mt-4 text-xs" style={dim}>
-              Feed atualizado em {formatNewsDate(updatedAt)}. Os links levam às fontes oficiais.
-            </p>
-          )}
         </section>
+
+        <aside className="flex flex-col gap-6">
+          <NextMaintenance />
+          <section className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6" style={card}>
+            <h2 className="text-xl font-semibold">Fontes</h2>
+            {sources.length > 0 ? (
+              <ul className="flex flex-col gap-1.5 text-sm">
+                {sources.map(([source, n]) => (
+                  <li key={source} className="flex justify-between gap-3">
+                    <span>{source}</span>
+                    <span className="font-mono" style={dim}>
+                      {n}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm" style={dim}>
+                Portais da NF-e e do CT-e e notícias da Receita Federal.
+              </p>
+            )}
+            <p className="text-xs leading-relaxed" style={dim}>
+              {updatedAt ? <>Feed atualizado em {formatNewsDate(updatedAt)}. </> : null}Os links
+              levam às fontes oficiais; o monitor não guarda nem altera o conteúdo.
+            </p>
+          </section>
+        </aside>
       </main>
 
       <Footer />

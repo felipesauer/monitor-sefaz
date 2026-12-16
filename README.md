@@ -384,7 +384,10 @@ pela sigla (a tecla `/` põe o cursor nela).
   como a medida é feita. Sai do mesmo `uptime-daily.json` do relatório de cada estado e do
   `incidents.json`.
 - **Aba Notícias** (`/noticias/`): Notas Técnicas, Informes Técnicos, Ajustes SINIEF e
-  notícias da Receita, com filtro por tipo e por documento.
+  notícias da Receita, com filtro por tipo e por documento (cada filtro mostra quantas
+  publicações tem). A mais recente do filtro aparece em destaque; as outras vêm com o dia e o
+  mês num quadro, o tipo e os documentos em selos. Ao lado, a próxima manutenção do SVRS e as
+  fontes do feed.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e os estados que dividem o
   autorizador. No topo, a bandeira do estado com um ponto da cor do momento, quatro números

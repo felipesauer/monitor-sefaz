@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
-import type { NewsItemDTO } from '@monitor-sefaz/contracts';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowUpRight } from 'lucide-react';
+import type { NewsCategory, NewsItemDTO } from '@monitor-sefaz/contracts';
 import { DOC_LABEL } from '../lib/labels.js';
 import {
   NEWS_CATEGORIES,
@@ -8,6 +8,7 @@ import {
   NO_NEWS_FILTER,
   filterNews,
   newsDateLabel,
+  newsDay,
   safeNewsLink,
   type NewsFilter,
 } from '../lib/news.js';
@@ -21,8 +22,144 @@ interface Props {
 
 const chipStyle = (active: boolean) =>
   active
-    ? { background: 'var(--accent)', color: '#fff' }
-    : { background: 'var(--surface-2)', color: 'var(--text-dim)' };
+    ? { background: 'var(--text)', color: 'var(--surface)', borderColor: 'var(--text)' }
+    : { background: 'var(--surface)', color: 'var(--text)', borderColor: 'var(--border)' };
+
+/** Cor de cada tipo de publicação, nos selos. */
+const CATEGORY_COLOR: Record<NewsCategory, string> = {
+  'technical-note': 'var(--link)',
+  'technical-report': 'var(--ok)',
+  legislation: 'var(--contingency)',
+  news: 'var(--slow)',
+};
+
+function CategoryChip({ category }: { category: NewsCategory }) {
+  const color = CATEGORY_COLOR[category];
+  return (
+    <span
+      className="rounded-full px-2 py-0.5 text-[11px] font-bold"
+      style={{
+        background: `color-mix(in srgb, ${color} 14%, var(--surface))`,
+        color: `color-mix(in oklch, ${color} 55%, var(--text))`,
+      }}
+    >
+      {NEWS_CATEGORY_LABEL[category].one}
+    </span>
+  );
+}
+
+/** O link da publicação, ou só o conteúdo quando o link não é http(s). */
+function MaybeLink({
+  href,
+  className,
+  style,
+  children,
+}: {
+  href: string | null;
+  className: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  return href ? (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={className} style={style}>
+      {children}
+    </a>
+  ) : (
+    <div className={className} style={style}>
+      {children}
+    </div>
+  );
+}
+
+/** A publicação mais recente do filtro, em destaque. */
+function Featured({ item }: { item: NewsItemDTO }) {
+  return (
+    <MaybeLink
+      href={safeNewsLink(item.link)}
+      className="flex flex-col gap-2.5 rounded-2xl p-6 transition-shadow hover:shadow-[var(--shadow-lift)]"
+      style={{ background: 'linear-gradient(135deg, #1E1B4B, #0E1525)', color: '#fff' }}
+    >
+      <span className="flex flex-wrap gap-2">
+        <span
+          className="rounded-full px-2.5 py-0.5 text-xs font-bold"
+          style={{ background: 'rgba(165,180,252,.2)', color: '#C7D2FE' }}
+        >
+          {NEWS_CATEGORY_LABEL[item.category].one}
+        </span>
+        <span
+          className="rounded-full px-2.5 py-0.5 text-xs font-bold"
+          style={{ background: 'rgba(255,255,255,.1)', color: '#E2E8F0' }}
+        >
+          Em destaque
+        </span>
+        {item.documents.map((d) => (
+          <span
+            key={d}
+            className="rounded-full px-2.5 py-0.5 font-mono text-xs font-bold"
+            style={{ background: 'rgba(255,255,255,.1)', color: '#E2E8F0' }}
+          >
+            {DOC_LABEL[d] ?? d}
+          </span>
+        ))}
+      </span>
+      <span className="font-display text-xl font-bold leading-snug sm:text-2xl">{item.title}</span>
+      <span className="flex flex-wrap gap-x-2 text-[13px]" style={{ color: '#AEB6C6' }}>
+        <span>{item.source}</span>
+        <span aria-hidden="true">·</span>
+        <span>{newsDateLabel(item)}</span>
+      </span>
+    </MaybeLink>
+  );
+}
+
+function Row({ item }: { item: NewsItemDTO }) {
+  const href = safeNewsLink(item.link);
+  const { day, month } = newsDay(item);
+  return (
+    <li className="border-t first:border-t-0">
+      <MaybeLink
+        href={href}
+        className="grid grid-cols-[52px_minmax(0,1fr)_auto] items-start gap-4 py-4 sm:grid-cols-[64px_minmax(0,1fr)_auto] sm:gap-[18px]"
+        style={{ color: 'var(--text)' }}
+      >
+        <span
+          className="flex flex-col items-center rounded-[10px] py-1.5"
+          style={{ background: 'var(--surface-2)' }}
+          title={newsDateLabel(item)}
+        >
+          <span className="font-mono text-lg font-bold leading-tight sm:text-xl">{day}</span>
+          <span className="text-[11px] font-bold uppercase" style={{ color: 'var(--text-dim)' }}>
+            {month}
+          </span>
+        </span>
+        <span className="flex min-w-0 flex-col gap-1.5">
+          <span className="flex flex-wrap gap-1.5">
+            <CategoryChip category={item.category} />
+            {item.documents.map((d) => (
+              <span
+                key={d}
+                className="rounded-full px-2 py-0.5 font-mono text-[11px] font-bold"
+                style={{ background: 'var(--surface-2)', color: 'var(--text-dim)' }}
+              >
+                {DOC_LABEL[d] ?? d}
+              </span>
+            ))}
+          </span>
+          <span className="text-[15px] font-semibold leading-snug sm:text-base">{item.title}</span>
+          <span className="text-[13px]" style={{ color: 'var(--text-dim)' }}>
+            {item.source}
+            {!item.publishedAt && <> · {newsDateLabel(item)}</>}
+          </span>
+        </span>
+        {href ? (
+          <ArrowUpRight className="mt-1.5 h-[18px] w-[18px]" style={{ color: 'var(--text-dim)' }} />
+        ) : (
+          <span />
+        )}
+      </MaybeLink>
+    </li>
+  );
+}
 
 /**
  * Lista do feed de notícias, com filtro por categoria e por documento.
@@ -48,99 +185,88 @@ export function NewsList({ items, pageSize = 30 }: Props) {
     setShown(pageSize);
   };
 
-  const chip = (key: string, label: string, active: boolean, onClick: () => void) => (
+  const count = (category: NewsCategory | 'ALL', document: string | 'ALL') =>
+    filterNews(items, { category, document }).length;
+
+  const chip = (key: string, label: string, n: number, active: boolean, onClick: () => void) => (
     <button
       key={key}
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="rounded-md px-3 py-1.5 text-xs font-semibold transition-colors"
+      className="inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold transition-colors"
       style={chipStyle(active)}
     >
       {label}
+      <span className="font-mono text-[11px] opacity-70" aria-hidden="true">
+        {n}
+      </span>
     </button>
   );
+
+  const [first, ...rest] = filtered.slice(0, shown);
 
   return (
     <div className="flex flex-col gap-4">
       {categories.length > 1 && (
-        <div role="group" aria-label="Filtrar por tipo" className="flex flex-wrap gap-1.5">
-          {chip('ALL', 'Tudo', filter.category === 'ALL', () => update({ category: 'ALL' }))}
+        <div role="group" aria-label="Filtrar por tipo" className="flex flex-wrap gap-2">
+          {chip('ALL', 'Tudo', count('ALL', filter.document), filter.category === 'ALL', () =>
+            update({ category: 'ALL' })
+          )}
           {categories.map((c) =>
-            chip(c, NEWS_CATEGORY_LABEL[c].many, filter.category === c, () =>
-              update({ category: c })
+            chip(
+              c,
+              NEWS_CATEGORY_LABEL[c].many,
+              count(c, filter.document),
+              filter.category === c,
+              () => update({ category: c })
             )
           )}
         </div>
       )}
       {documents.length > 1 && (
-        <div role="group" aria-label="Filtrar por documento" className="flex flex-wrap gap-1.5">
-          {chip('ALL', 'Todos os documentos', filter.document === 'ALL', () =>
-            update({ document: 'ALL' })
+        <div role="group" aria-label="Filtrar por documento" className="flex flex-wrap gap-2">
+          {chip(
+            'ALL',
+            'Todos os documentos',
+            count(filter.category, 'ALL'),
+            filter.document === 'ALL',
+            () => update({ document: 'ALL' })
           )}
           {documents.map((d) =>
-            chip(d, DOC_LABEL[d] ?? d, filter.document === d, () => update({ document: d }))
+            chip(d, DOC_LABEL[d] ?? d, count(filter.category, d), filter.document === d, () =>
+              update({ document: d })
+            )
           )}
         </div>
       )}
 
-      {filtered.length === 0 ? (
+      {!first ? (
         <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
           Nenhuma publicação com esse filtro.
         </p>
       ) : (
-        <ul className="flex flex-col">
-          {filtered.slice(0, shown).map((item) => {
-            const href = safeNewsLink(item.link);
-            return (
-              <li key={item.id} className="border-t py-3 text-sm leading-relaxed">
-                <div
-                  className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
-                  style={{ color: 'var(--text-dim)' }}
-                >
-                  <span
-                    className="rounded px-1.5 py-0.5 font-semibold"
-                    style={{ background: 'var(--surface-2)' }}
-                  >
-                    {NEWS_CATEGORY_LABEL[item.category].one}
-                  </span>
-                  <span>{newsDateLabel(item)}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{item.source}</span>
-                  {item.documents.length > 0 && (
-                    <span className="font-mono">
-                      {item.documents.map((d) => DOC_LABEL[d] ?? d).join(' · ')}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 font-medium">
-                  {href ? (
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:underline"
-                      style={{ color: 'var(--link)' }}
-                    >
-                      {item.title}
-                      <ExternalLink className="ml-1 inline h-3 w-3" aria-hidden="true" />
-                    </a>
-                  ) : (
-                    item.title
-                  )}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <Featured item={first} />
+          {rest.length > 0 && (
+            <ul
+              className="flex flex-col rounded-2xl border px-5 sm:px-6"
+              style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
+            >
+              {rest.map((item) => (
+                <Row key={item.id} item={item} />
+              ))}
+            </ul>
+          )}
+        </>
       )}
 
       {filtered.length > shown && (
         <button
           type="button"
           onClick={() => setShown((n) => n + pageSize)}
-          className="self-start rounded-md border px-3 py-1.5 text-xs font-semibold"
-          style={{ background: 'var(--surface)' }}
+          className="self-start rounded-full border px-4 py-2 text-[13px] font-semibold"
+          style={{ background: 'var(--surface)', color: 'var(--text)' }}
         >
           Mostrar mais ({filtered.length - shown})
         </button>
