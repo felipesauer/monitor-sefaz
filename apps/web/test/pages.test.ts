@@ -8,6 +8,8 @@ import {
   INCIDENTS,
   INTEGRATIONS,
   NFSE,
+  REPORTS,
+  reportPage,
   pageFromId,
   pageFromPath,
   pageHref,
@@ -17,8 +19,8 @@ import {
 
 describe('páginas', () => {
   it('são a home, as abas de contingência, notícias e disponibilidade e uma por UF', () => {
-    expect(ALL_PAGES).toHaveLength(34);
-    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(34);
+    expect(ALL_PAGES).toHaveLength(35);
+    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(35);
   });
 
   it('dá às abas caminhos em português', () => {
@@ -36,6 +38,20 @@ describe('páginas', () => {
     expect(pagePath(NFSE)).toBe('nfse-nacional/');
     expect(pageFromPath('/nfse-nacional/', '/')).toEqual(NFSE);
     expect(pageFromId('nfse-nacional')).toEqual(NFSE);
+    expect(pagePath(REPORTS)).toBe('relatorios/');
+    expect(pageFromPath('/relatorios/', '/')).toEqual(REPORTS);
+  });
+
+  it('dá a cada mês de relatório uma página fixa fora da lista das abas', () => {
+    const november = reportPage('2026-11');
+    expect(pagePath(november)).toBe('relatorios/2026-11/');
+    expect(pageId(november)).toBe('relatorio-2026-11');
+    expect(pageFromId('relatorio-2026-11')).toEqual(november);
+    expect(pageFromPath('/monitor-sefaz/relatorios/2026-11/', '/monitor-sefaz/')).toEqual(november);
+    expect(pageFromPath('/relatorios/2026-11/index.html', '/')).toEqual(november);
+    expect(pageFromPath('/relatorios/2026-13/', '/')).not.toEqual(reportPage('2026-13'));
+    expect(pageFromId('relatorio-2026-1')).toBeNull();
+    expect(ALL_PAGES).not.toContainEqual(november);
   });
 
   it('usa URLs limpas no formato /sefaz-uf/', () => {

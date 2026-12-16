@@ -9,6 +9,8 @@ import {
   incidentsMeta,
   integrationsMeta,
   nfseMeta,
+  reportsMeta,
+  reportMeta,
   renderHead,
   resolveSiteUrl,
   ufMeta,
@@ -71,6 +73,7 @@ describe('metadados das abas', () => {
       incidentsMeta(siteUrl, lastmod),
       integrationsMeta(siteUrl, lastmod),
       nfseMeta(siteUrl, lastmod),
+      reportsMeta(siteUrl, lastmod),
     ];
     expect(tabs.map((m) => m.url)).toEqual([
       'https://exemplo.com.br/contingencia/',
@@ -79,12 +82,28 @@ describe('metadados das abas', () => {
       'https://exemplo.com.br/ocorrencias/',
       'https://exemplo.com.br/integracoes/',
       'https://exemplo.com.br/nfse-nacional/',
+      'https://exemplo.com.br/relatorios/',
     ]);
     for (const meta of tabs) {
       expect(meta.title.length, meta.title).toBeLessThanOrEqual(60);
       expect(meta.description.length, meta.description).toBeLessThanOrEqual(160);
       expect(JSON.stringify(meta.jsonLd)).toContain('"@type":"BreadcrumbList"');
     }
+  });
+});
+
+describe('metadados do relatório de cada mês', () => {
+  it('nomeia o mês por extenso e cabe no que o Google exibe, no mês de nome mais longo', () => {
+    for (const month of ['2026-11', '2027-09', '2027-02']) {
+      const meta = reportMeta(month, 'https://exemplo.com.br/', '2026-12-01T00:00:00Z');
+      expect(meta.url).toBe(`https://exemplo.com.br/relatorios/${month}/`);
+      expect(meta.title.length, meta.title).toBeLessThanOrEqual(60);
+      expect(meta.description.length, meta.description).toBeLessThanOrEqual(160);
+      expect(JSON.stringify(meta.jsonLd)).toContain('"@type":"BreadcrumbList"');
+    }
+    expect(reportMeta('2027-09', 'https://exemplo.com.br/', '').title).toContain(
+      'setembro de 2027'
+    );
   });
 });
 

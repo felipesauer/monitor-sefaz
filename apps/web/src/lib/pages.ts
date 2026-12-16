@@ -3,7 +3,9 @@ import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 /**
  * As páginas do site: o painel com todas as UFs, a aba de contingência, a aba
  * de notícias, o arquivo de ocorrências, o ranking de disponibilidade, a aba
- * de integrações, a NFS-e Nacional e uma página por UF.
+ * de integrações, a NFS-e Nacional, os relatórios mensais (o índice e uma
+ * página fixa por mês) e uma página por UF. As páginas dos meses não estão em
+ * `ALL_PAGES`: dependem dos dados, e o pré-render as acrescenta.
  */
 export type Page =
   | { kind: 'home' }
@@ -13,6 +15,8 @@ export type Page =
   | { kind: 'incidents' }
   | { kind: 'integrations' }
   | { kind: 'nfse' }
+  | { kind: 'reports' }
+  | { kind: 'report'; month: string }
   | { kind: 'uf'; uf: UF };
 
 export const HOME: Page = { kind: 'home' };
@@ -22,6 +26,17 @@ export const RANKING: Page = { kind: 'ranking' };
 export const INCIDENTS: Page = { kind: 'incidents' };
 export const INTEGRATIONS: Page = { kind: 'integrations' };
 export const NFSE: Page = { kind: 'nfse' };
+export const REPORTS: Page = { kind: 'reports' };
+
+/** Página fixa do relatório de um mês (`AAAA-MM`). */
+export function reportPage(month: string): Page {
+  return { kind: 'report', month };
+}
+
+/** Mês `AAAA-MM` válido (de 2000 a 2099, mês de 01 a 12). */
+export function isReportMonth(month: string): boolean {
+  return /^20\d{2}-(0[1-9]|1[0-2])$/.test(month);
+}
 
 /** Slug das abas fixas: é ao mesmo tempo o caminho e o `data-page`. */
 const TAB_SLUG = {
@@ -31,6 +46,7 @@ const TAB_SLUG = {
   incidents: 'ocorrencias',
   integrations: 'integracoes',
   nfse: 'nfse-nacional',
+  reports: 'relatorios',
 } as const;
 
 export const ALL_PAGES: readonly Page[] = [
@@ -41,6 +57,7 @@ export const ALL_PAGES: readonly Page[] = [
   INCIDENTS,
   INTEGRATIONS,
   NFSE,
+  REPORTS,
   ...ALL_UFS.map((uf): Page => ({ kind: 'uf', uf })),
 ];
 
@@ -61,6 +78,8 @@ export function pagePath(page: Page): string {
       return '';
     case 'uf':
       return `${ufSlug(page.uf)}/`;
+    case 'report':
+      return `${TAB_SLUG.reports}/${page.month}/`;
     default:
       return `${TAB_SLUG[page.kind]}/`;
   }
@@ -81,6 +100,8 @@ export function pageId(page: Page): string {
       return 'home';
     case 'uf':
       return ufSlug(page.uf);
+    case 'report':
+      return `relatorio-${page.month}`;
     default:
       return TAB_SLUG[page.kind];
   }
@@ -93,6 +114,7 @@ function tabFromSlug(slug: string): Page | null {
   if (slug === TAB_SLUG.incidents) return INCIDENTS;
   if (slug === TAB_SLUG.integrations) return INTEGRATIONS;
   if (slug === TAB_SLUG.nfse) return NFSE;
+  if (slug === TAB_SLUG.reports) return REPORTS;
   return null;
 }
 
@@ -101,8 +123,16 @@ function ufFromSlug(slug: string): UF | null {
   return code && (ALL_UFS as readonly string[]).includes(code) ? (code as UF) : null;
 }
 
+/** "relatorios/2026-11" → a página do mês; qualquer outra coisa, `null`. */
+function reportFromSlug(slug: string): Page | null {
+  const month = /^relatorios\/(\d{4}-\d{2})$/.exec(slug)?.[1];
+  return month && isReportMonth(month) ? reportPage(month) : null;
+}
+
 export function pageFromId(id: string): Page | null {
   if (id === 'home') return HOME;
+  const month = /^relatorio-(\d{4}-\d{2})$/.exec(id)?.[1];
+  if (month) return isReportMonth(month) ? reportPage(month) : null;
   const tab = tabFromSlug(id);
   if (tab) return tab;
   const uf = ufFromSlug(id);
@@ -119,6 +149,8 @@ export function pageFromKnownPath(pathname: string, base: string): Page | null {
   if (!pathname.startsWith(base)) return null;
   const rest = pathname.slice(base.length);
   if (rest === '' || rest === 'index.html') return HOME;
+  const report = /^(relatorios\/[0-9-]+)\/(index\.html)?$/.exec(rest);
+  if (report) return reportFromSlug(report[1]!);
   const m = /^([a-z0-9-]+)\/(index\.html)?$/.exec(rest);
   if (!m) return null;
   return tabFromSlug(m[1]!) ?? (ufFromSlug(m[1]!) ? { kind: 'uf', uf: ufFromSlug(m[1]!)! } : null);
@@ -128,6 +160,8 @@ export function pageFromKnownPath(pathname: string, base: string): Page | null {
 export function pageFromPath(pathname: string, base: string): Page {
   const rest = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.slice(1);
   const slug = rest.replace(/\/(index\.html)?$/, '');
+  const report = reportFromSlug(slug);
+  if (report) return report;
   const tab = tabFromSlug(slug);
   if (tab) return tab;
   const uf = ufFromSlug(slug);

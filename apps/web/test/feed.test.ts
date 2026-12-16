@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { HistoryFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
 import { feedPath, feedTitle, renderIncidentFeed } from '../src/lib/feed.js';
 import { renderBadges } from '../src/lib/badges.js';
+import { reportFixture } from './reportsFixture.js';
 
 const NOW = '2026-12-15T12:00:00.000Z';
 const SITE = 'https://exemplo.com.br/monitor/';
@@ -130,5 +131,23 @@ describe('renderBadges', () => {
 
   it('UF sem nenhum serviço na coleta fica sem selo', () => {
     expect(files.some((f) => f.path === 'badges/rr.json')).toBe(false);
+  });
+});
+
+describe('anúncio do relatório mensal no feed geral', () => {
+  const recent = reportFixture('2026-11', { generatedAt: at(24) });
+  const old = reportFixture('2026-10', { generatedAt: at(24 * 40) });
+  const file = { v: 1 as const, months: [old, recent] };
+
+  it('anuncia só o relatório gravado nos últimos 7 dias, com o link da página do mês', () => {
+    const xml = renderIncidentFeed(history, status, SITE, undefined, file);
+    expect(xml).toContain('<title>Relatório de novembro de 2026</title>');
+    expect(xml).toContain('<link>https://exemplo.com.br/monitor/relatorios/2026-11/</link>');
+    expect(xml).not.toContain('outubro de 2026');
+  });
+
+  it('não entra no feed de uma UF', () => {
+    const xml = renderIncidentFeed(history, status, SITE, 'SP', file);
+    expect(xml).not.toContain('Relatório de');
   });
 });

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './App.js';
 import { StaticPageView } from './staticPageView.js';
 import { PAGE_MODULES } from './pageModules.js';
-import { ALL_PAGES, pagePath, type Page } from './lib/pages.js';
+import { ALL_PAGES, pagePath, reportPage, type Page } from './lib/pages.js';
 import {
   googleVerificationFile,
   pageMeta,
@@ -15,7 +15,13 @@ import {
 import { renderRobots, renderSitemap } from './lib/sitemap.js';
 import { renderBadges } from './lib/badges.js';
 import { feedPath, renderIncidentFeed } from './lib/feed.js';
-import type { HistoryFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import {
+  monthlyReportsFileSchema,
+  type HistoryFileDTO,
+  type MonthlyReportsFileDTO,
+  type StatusSnapshotDTO,
+} from '@monitor-sefaz/contracts';
+import { REPORTS_FEED_PATH, REPORTS_SEED_ID, renderReportsFeed } from './lib/reports.js';
 import { ALL_UFS } from '@monitor-sefaz/catalog';
 import { renderOpenApi } from './lib/openapi.js';
 import { EMBED_PATH, renderEmbed } from './lib/embed.js';
@@ -46,6 +52,13 @@ export interface PrerenderOptions {
    * JSONs dos selos; sem eles (build sem dados), só as páginas.
    */
   data?: { status: StatusSnapshotDTO; history: HistoryFileDTO };
+  /**
+   * Os relatórios mensais gravados pela coleta (`monthly-reports.json`). Com
+   * eles sai uma página fixa por mês, já com o conteúdo no HTML, e o feed dos
+   * relatórios. Ficam à parte de `data` porque o arquivo só existe depois do
+   * primeiro mês fechado.
+   */
+  reports?: unknown;
   /**
    * O manifesto do `vite build` (`.vite/manifest.json`). Com ele, cada página
    * pede com `<link rel="modulepreload">` o código dela, que o navegador baixa
@@ -88,9 +101,24 @@ const HEAD_START = '<!--app-head-->';
 const HEAD_END = '<!--/app-head-->';
 const BODY_SLOT = '<!--app-html-->';
 
-function renderApp(page: Page): string {
+/**
+ * Os relatórios dentro de um `<script type="application/json">`. Com `<`
+ * escapado, nenhum texto do JSON fecha a tag antes da hora.
+ */
+function reportsSeed(reports: MonthlyReportsFileDTO): string {
+  const json = JSON.stringify(reports).replace(/</g, '\\u003c');
+  return `<script type="application/json" id="${REPORTS_SEED_ID}">${json}</script>`;
+}
+
+function isReportPage(page: Page): boolean {
+  return page.kind === 'reports' || page.kind === 'report';
+}
+
+function renderApp(page: Page, reports?: MonthlyReportsFileDTO): string {
   // Um QueryClient por render: nada do cache de uma página vaza para outra.
   const queryClient = new QueryClient();
+  // As páginas de relatório saem com o conteúdo: o mês não muda depois de gravado.
+  if (reports && isReportPage(page)) queryClient.setQueryData(['monthly-reports'], reports);
   return renderToString(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
@@ -131,13 +159,16 @@ export function prerender({
   verification,
   apiBaseUrl,
   data,
+  reports: rawReports,
   manifest,
 }: PrerenderOptions): PrerenderedFile[] {
   const siteUrl = resolveSiteUrl(rawSiteUrl);
   const base = assetBase(template);
   // O arquivo principal já vem no index.html; os da página entram depois dele.
   const entryFiles = new Set(entryAssets(template));
-  const pages = ALL_PAGES.map((page) => ({
+  const reports = parseReports(rawReports);
+  const allPages = [...ALL_PAGES, ...(reports?.months ?? []).map((r) => reportPage(r.month))];
+  const pages = allPages.map((page) => ({
     path: `${pagePath(page)}index.html`,
     content: fillTemplate(
       template,
@@ -145,11 +176,12 @@ export function prerender({
         preloadTags(
           pagePreloads(manifest, page).filter((f) => !entryFiles.has(f)),
           base
-        ),
-      renderApp(page)
+        ) +
+        (reports && isReportPage(page) ? reportsSeed(reports) : ''),
+      renderApp(page, reports)
     ),
   }));
-  const urls = ALL_PAGES.map((page) => `${siteUrl}${pagePath(page)}`);
+  const urls = allPages.map((page) => `${siteUrl}${pagePath(page)}`);
   // Método "Arquivo HTML" do Search Console: o arquivo na raiz da propriedade,
   // com a linha exata que o Google procura.
   const googleFile = googleVerificationFile(verification?.google);
@@ -164,7 +196,10 @@ export function prerender({
       : []),
     ...(data
       ? [
-          { path: feedPath(), content: renderIncidentFeed(data.history, data.status, siteUrl) },
+          {
+            path: feedPath(),
+            content: renderIncidentFeed(data.history, data.status, siteUrl, undefined, reports),
+          },
           ...ALL_UFS.map((uf) => ({
             path: feedPath(uf),
             content: renderIncidentFeed(data.history, data.status, siteUrl, uf),
@@ -172,5 +207,15 @@ export function prerender({
           ...renderBadges(data.status),
         ]
       : []),
+    ...(reports ? [{ path: REPORTS_FEED_PATH, content: renderReportsFeed(reports, siteUrl) }] : []),
   ];
+}
+
+/** Os relatórios lidos do disco, validados; inválidos, ficam de fora (com aviso). */
+function parseReports(raw: unknown): MonthlyReportsFileDTO | undefined {
+  if (raw === undefined) return undefined;
+  const parsed = monthlyReportsFileSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  console.warn('prerender: monthly-reports.json inválido; relatórios ficam de fora');
+  return undefined;
 }

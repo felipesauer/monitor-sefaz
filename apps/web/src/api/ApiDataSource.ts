@@ -14,6 +14,7 @@ import type {
   IncidentArchiveDTO,
   UptimeDailyDTO,
   NfseFileDTO,
+  MonthlyReportsFileDTO,
 } from '@monitor-sefaz/contracts';
 import {
   expandAllSeries,
@@ -176,6 +177,11 @@ export class ApiDataSource implements DataSource {
 
   /** A NFS-e Nacional idem (nfse.json no Pages). */
   public async getNfse(): Promise<NfseFileDTO | null> {
+    return null;
+  }
+
+  /** Os relatórios mensais idem (monthly-reports.json no Pages). */
+  public async getMonthlyReports(): Promise<MonthlyReportsFileDTO | null> {
     return null;
   }
 }

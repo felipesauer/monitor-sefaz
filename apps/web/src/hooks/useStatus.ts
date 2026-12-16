@@ -81,6 +81,15 @@ export function useBrazilLatency() {
   });
 }
 
+export function useMonthlyReports() {
+  return useQuery({
+    queryKey: ['monthly-reports'],
+    queryFn: () => dataSource.getMonthlyReports(),
+    // Muda uma vez por mês: sem polling.
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
 export function useNfse() {
   return useQuery({
     queryKey: ['nfse'],

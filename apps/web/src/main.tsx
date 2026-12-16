@@ -4,9 +4,21 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Root } from './Root.js';
 import { loadPageView } from './pageViews.js';
 import { pageFromId, pageFromPath } from './lib/pages.js';
+import { REPORTS_SEED_ID } from './lib/reports.js';
 import './styles.css';
 
 const queryClient = new QueryClient();
+
+// As páginas de relatório vêm com os relatórios embutidos (o mesmo JSON que o
+// pré-render usou), para a hidratação bater com o HTML sem esperar um fetch.
+const reportsSeed = document.getElementById(REPORTS_SEED_ID)?.textContent;
+if (reportsSeed) {
+  try {
+    queryClient.setQueryData(['monthly-reports'], JSON.parse(reportsSeed));
+  } catch {
+    // JSON ilegível: a página busca o arquivo como as outras.
+  }
+}
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
