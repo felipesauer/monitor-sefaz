@@ -41,11 +41,11 @@ describe('UfPage', () => {
         <UfPage uf="SP" />
       </QueryClientProvider>
     );
-    // 5 cards reais e um "sem leitura" para cada documento que a leitura não trouxe.
+    // 5 cards reais; os documentos que a leitura não trouxe vão juntos numa linha só.
     const sp = screen.getByRole('region', { name: 'Documentos' });
     expect(within(sp).getAllByRole('button')).toHaveLength(5);
-    expect(within(sp).getAllByRole('listitem')).toHaveLength(DOCUMENTS.length);
-    expect(within(sp).getAllByText('Sem leitura')).toHaveLength(DOCUMENTS.length - 5);
+    expect(within(sp).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(sp).getByText('Sem leitura neste estado:')).toBeInTheDocument();
     expect(screen.queryByText('Carregando…')).toBeNull();
   });
 

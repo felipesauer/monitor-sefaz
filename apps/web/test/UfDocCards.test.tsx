@@ -51,8 +51,10 @@ describe('UfDocCards', () => {
         onSelect={onSelect}
       />
     );
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    expect(screen.getByText('Sem leitura')).toBeInTheDocument();
+    // Só os documentos com leitura viram cartão; os outros vão numa linha só.
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByText('Sem leitura neste estado:')).toBeInTheDocument();
+    expect(screen.getByText('NFC-e')).toBeInTheDocument();
     expect(screen.getByText('Indisponível')).toBeInTheDocument();
     expect(screen.getAllByRole('img', { name: /Últimos 30 dias: 2 dias com queda/ })).toHaveLength(
       1
