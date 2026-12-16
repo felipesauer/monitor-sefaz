@@ -202,7 +202,9 @@ opcional e desativada por padrão.
   nenhuma: uma rodada pode atrasar ou falhar, e uma instabilidade mais curta que o
   intervalo pode não aparecer no histórico.
 - **Manutenção do SVRS.** O SVRS tem janela de manutenção programada aos domingos, das 7h
-  às 9h (horário de Brasília); o painel avisa, e quedas nesse intervalo são esperadas.
+  às 9h (horário de Brasília); o painel avisa, e quedas nesse intervalo são esperadas. Nem
+  todo domingo tem parada. A janela também sai como calendário para assinar (veja
+  [Feed RSS e selos](#feed-rss-e-selos)).
 - **Histórico.** O histórico de 72h vem do KV do Worker, com cada mudança de estado e a
   latência agregada por hora. Se o Worker cair, o painel usa o `history.json` estático: 7 dias, com um ponto por hora
   (o pior estado da hora) no que passou da última hora. Os minigráficos leem a versão
@@ -342,6 +344,12 @@ Cada coleta publica, junto com o site:
       <iframe src="https://felipesauer.github.io/monitor-sefaz/embed.html?uf=MT"
               width="320" height="300" style="border:0" title="Status da SEFAZ-MT"></iframe>
 
+- **Calendário da manutenção do SVRS** (`data/manutencao-svrs.ics`): um evento semanal,
+  domingo das 7h às 9h (Brasília), a janela em que o SVRS faz as paradas programadas. Não
+  marca o horário como ocupado. Para assinar, use o endereço
+  `https://felipesauer.github.io/monitor-sefaz/data/manutencao-svrs.ics`: no Google Agenda,
+  em Outras agendas, "Do URL"; no Outlook, em Adicionar calendário, "Assinar da Web"; no
+  Apple Calendário, em Arquivo, "Nova Assinatura de Calendário".
 - **No terminal** ([`@monitor-sefaz/cli`](packages/cli)): o estado de uma UF, ou a lista
   das UFs com algum serviço fora do normal. O código de saída (0 ok, 2 com problema)
   serve para scripts e rotinas de emissão. O `watch` repete a leitura sozinho e sai com 2

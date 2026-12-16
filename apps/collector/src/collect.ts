@@ -68,6 +68,7 @@ import {
   recordLatencies,
   type LatencyWindowFile,
 } from './latencyWindow.js';
+import { SVRS_CALENDAR_FILE, siteUrlFromRepository, svrsMaintenanceIcs } from './svrsCalendar.js';
 
 /** Retenção do histórico estático (ms). Padrão 7 dias. */
 const RETENTION_MS = Number(process.env.HISTORY_RETENTION_MS ?? 7 * 24 * 60 * 60 * 1000);
@@ -322,6 +323,12 @@ function appendHistory(
 async function main(): Promise<void> {
   const outDir = resolve(process.argv[2] ?? 'public/data');
   mkdirSync(outDir, { recursive: true });
+  // Calendário da manutenção do SVRS, para assinar (svrsCalendar.ts). Não
+  // depende da rodada: gravado sempre, o arquivo publicado nunca some.
+  writeFileSync(
+    join(outDir, SVRS_CALENDAR_FILE),
+    svrsMaintenanceIcs(siteUrlFromRepository(process.env.GITHUB_REPOSITORY))
+  );
 
   const generatedAt = new Date().toISOString();
   // Fonte multi-fonte com precedência oficial: SVRS e página oficial da Receita
