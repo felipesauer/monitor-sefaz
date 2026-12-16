@@ -204,6 +204,17 @@ export function incidentsMeta(siteUrl: string, lastmod: string): PageMeta {
   });
 }
 
+/** Aba de integrações: mira "api sefaz status", "badge sefaz", "mcp sefaz". */
+export function integrationsMeta(siteUrl: string, lastmod: string): PageMeta {
+  return tabMeta({ kind: 'integrations' }, siteUrl, lastmod, {
+    title: 'API, selo, widget, RSS, CLI e MCP do status da SEFAZ',
+    description:
+      'API pública sem chave, selo SVG, quadro para iframe, RSS por estado, linha de comando e servidor MCP para levar o status da SEFAZ ao seu sistema.',
+    ogTitle: 'Integrações do Monitor SEFAZ',
+    crumb: 'Integrações',
+  });
+}
+
 export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta {
   switch (page.kind) {
     case 'home':
@@ -216,6 +227,8 @@ export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta
       return rankingMeta(siteUrl, lastmod);
     case 'incidents':
       return incidentsMeta(siteUrl, lastmod);
+    case 'integrations':
+      return integrationsMeta(siteUrl, lastmod);
     default:
       return ufMeta(page.uf, siteUrl, lastmod);
   }

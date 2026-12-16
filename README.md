@@ -32,6 +32,7 @@ Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felip
 | [Ocorrências](https://felipesauer.github.io/monitor-sefaz/ocorrencias/)         | Cada queda ou lentidão dos últimos 90 dias, com início, fim e duração.                              |
 | [Disponibilidade](https://felipesauer.github.io/monitor-sefaz/disponibilidade/) | Ranking mensal das 27 UFs, no geral e por documento.                                                |
 | [Notícias](https://felipesauer.github.io/monitor-sefaz/noticias/)               | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e comunicados da Receita.                         |
+| [Integrações](https://felipesauer.github.io/monitor-sefaz/integracoes/)         | Selo, quadro para iframe, RSS, CLI, servidor MCP e API, com o código pronto para copiar.            |
 
 Mais detalhes de cada página em [O site](#o-site).
 
@@ -411,6 +412,11 @@ código.
   mês num quadro, o tipo e os documentos em selos. Ao lado, o quadro **Receba as ocorrências**
   (o RSS geral das quedas e o caminho para o RSS e os avisos de cada estado), a próxima
   manutenção do SVRS e as fontes do feed.
+- **Aba Integrações** (`/integracoes/`): tudo o que leva o status para fora do site, com o
+  trecho pronto para copiar. Escolhe-se o estado (e, para o selo, o documento) no topo, e os
+  exemplos mudam juntos: o selo SVG ao vivo em Markdown e HTML, o quadro para iframe com a
+  prévia e o tema escuro, o RSS do estado e o geral, os comandos do CLI, o servidor MCP remoto
+  e local, os caminhos da API e os pacotes no npm.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e os estados que dividem o
   autorizador. No topo, o caminho "Painel / Estados / São Paulo", a bandeira do estado com um

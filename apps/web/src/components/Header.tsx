@@ -57,7 +57,7 @@ export function Header({
       className="sticky top-0 z-20 border-b backdrop-blur"
       style={{ background: 'color-mix(in srgb, var(--surface) 88%, transparent)' }}
     >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 lg:flex-nowrap lg:gap-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 xl:flex-nowrap xl:gap-6">
         {homeHref ? (
           <a href={homeHref} className="flex min-w-0 shrink-0 items-center gap-3">
             {brand}
@@ -66,8 +66,9 @@ export function Header({
           <div className="flex min-w-0 shrink-0 items-center gap-3">{brand}</div>
         )}
 
-        {/* No desktop as abas ficam na mesma linha da marca; no celular a linha
-            quebra e elas descem para baixo de tudo (order-last). */}
+        {/* A partir de 1280px as abas ficam na mesma linha da marca; abaixo disso a
+            linha quebra e elas descem para baixo de tudo (order-last). Com seis abas,
+            em 1024 a linha única passava da tela. */}
         {searchOpen && (
           <div id="busca-celular" className="order-last w-full md:hidden">
             <UfSearch autoFocus />
@@ -76,13 +77,13 @@ export function Header({
 
         <SiteNav
           current={currentTab}
-          className="order-last -mx-1 w-[calc(100%+0.5rem)] lg:order-none lg:mx-0 lg:mr-auto lg:w-auto"
+          className="order-last -mx-1 w-[calc(100%+0.5rem)] xl:order-none xl:mx-0 xl:mr-auto xl:w-auto"
         />
 
         <div className="flex shrink-0 items-center gap-2">
-          {/* Entre md e lg as abas descem para a linha de baixo e sobra espaço;
-              em lg elas dividem a linha com tudo, e a busca só volta em xl. */}
-          <UfSearch className="hidden w-56 md:block lg:hidden xl:block xl:w-60" />
+          {/* Entre md e xl as abas descem para a linha de baixo e sobra espaço;
+              em xl elas dividem a linha com tudo, e a busca só volta em 1400px. */}
+          <UfSearch className="hidden w-56 md:block xl:hidden min-[1400px]:block min-[1400px]:w-60" />
           <button
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
@@ -94,10 +95,9 @@ export function Header({
           >
             {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
           </button>
-          {/* No celular a estrela sai: o rodapé já leva ao código. Em lg, quando as
+          {/* No celular a estrela sai: o rodapé já leva ao código. Em xl, quando as
               abas dividem a linha, ela fica só com o ícone e o número; o texto volta a
-              partir de 1400px. Em 1280 a busca já voltou e, com o texto, a linha
-              passava da tela e abria uma rolagem para o lado. */}
+              partir de 1400px, junto com a busca. */}
           <span className="hidden sm:contents">
             <GitHubStarButton />
           </span>
