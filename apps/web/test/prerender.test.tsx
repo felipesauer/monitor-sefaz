@@ -176,6 +176,22 @@ describe('prerender', () => {
     expect(html).toContain('Carregando as publicações…');
   });
 
+  it('entrega a aba de integrações no HTML, e não o painel', () => {
+    const html = file(files, 'integracoes/index.html');
+    expect(html).toContain('data-page="integracoes"');
+    expect(html).toContain('Leve o status da SEFAZ para o seu sistema');
+    expect(html).not.toMatch(/<h1 class="[^"]*">\s*Monitor SEFAZ\s*<\/h1>/);
+  });
+
+  it('não cai no painel em nenhuma página além da home', () => {
+    const home = /<h1 class="[^"]*">\s*Monitor SEFAZ\s*<\/h1>/;
+    const others = files
+      .map((f) => f.path)
+      .filter((name) => name.endsWith('index.html') && name !== 'index.html');
+    expect(others.length).toBeGreaterThan(30);
+    for (const name of others) expect(file(files, name), name).not.toMatch(home);
+  });
+
   it('marca a aba atual no menu do cabeçalho', () => {
     expect(file(files, 'index.html')).toMatch(/href="\/" aria-current="page"[^>]*>Painel</);
     expect(file(files, 'noticias/index.html')).toMatch(
