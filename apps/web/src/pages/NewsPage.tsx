@@ -48,10 +48,10 @@ export function NewsPage() {
         </div>
 
         <section
-          className="rounded-xl border p-4 sm:p-5"
+          className="rounded-2xl border p-5 sm:p-6"
           style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
         >
-          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
             <Newspaper className="h-4 w-4" style={{ color: 'var(--link)' }} />
             Publicações recentes
           </h2>

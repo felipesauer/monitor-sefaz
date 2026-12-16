@@ -209,12 +209,12 @@ export function DashboardPage() {
 
         <section
           ref={incidentsRef}
-          className="flex flex-col gap-3 rounded-xl border p-4 sm:p-5"
+          className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6"
           style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
           aria-labelledby="ocorrencias-title"
         >
           <div>
-            <h2 id="ocorrencias-title" className="text-sm font-semibold">
+            <h2 id="ocorrencias-title" className="text-lg font-semibold">
               Ocorrências recentes
             </h2>
             <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
@@ -278,7 +278,7 @@ export function DashboardPage() {
         )}
         {statusData && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Por estado</h2>
+            <h2 className="text-lg font-semibold">Por estado</h2>
             <div className="flex flex-wrap items-center gap-2">
               {!tv && (
                 <ButtonLink
@@ -338,10 +338,10 @@ export function DashboardPage() {
         {!tv && (
           <>
             <section
-              className="rounded-xl border p-4 sm:p-5"
+              className="rounded-2xl border p-5 sm:p-6"
               style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
             >
-              <h2 className="text-sm font-semibold">Status da SEFAZ por estado</h2>
+              <h2 className="text-lg font-semibold">Status da SEFAZ por estado</h2>
               <p className="mb-4 mt-1 text-xs leading-relaxed" style={{ color: 'var(--text-dim)' }}>
                 Cada estado tem uma página com o status ao vivo, quem autoriza cada documento e o
                 que fazer quando a SEFAZ cai.

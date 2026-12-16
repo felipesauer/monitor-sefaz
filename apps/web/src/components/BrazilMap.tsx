@@ -118,12 +118,12 @@ function BrazilMapImpl({
 
   return (
     <section
-      className="rounded-xl border p-4 sm:p-5"
+      className="rounded-2xl border p-5 sm:p-6"
       style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
       aria-label="Mapa de disponibilidade por estado"
     >
       <div className="mb-3">
-        <h2 className="text-sm font-semibold">Mapa por estado</h2>
+        <h2 className="text-lg font-semibold">Mapa por estado</h2>
         <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
           A cor é o pior estado dos documentos de cada UF. Clique num estado para filtrar os cards.
         </p>

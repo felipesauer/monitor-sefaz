@@ -281,10 +281,10 @@ export function UfPage({ uf }: { uf: UF }) {
 
         {archive.data && archiveNow > 0 && (
           <section
-            className="rounded-xl border p-4 sm:p-5"
+            className="rounded-2xl border p-5 sm:p-6"
             style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
           >
-            <h2 className="mb-3 text-base font-semibold">Últimas ocorrências {ofUf(uf)}</h2>
+            <h2 className="mb-3 text-lg font-semibold">Últimas ocorrências {ofUf(uf)}</h2>
             <IncidentList
               incidents={ufIncidents}
               showService
@@ -305,12 +305,10 @@ export function UfPage({ uf }: { uf: UF }) {
         )}
 
         <section
-          className="rounded-xl border p-4 sm:p-5"
+          className="rounded-2xl border p-5 sm:p-6"
           style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
         >
-          <h2 className="text-base font-semibold">
-            Quem autoriza os documentos fiscais {ofUf(uf)}
-          </h2>
+          <h2 className="text-lg font-semibold">Quem autoriza os documentos fiscais {ofUf(uf)}</h2>
           <table className="mt-3 w-full text-left text-sm">
             <thead className="hidden sm:table-header-group">
               <tr className="text-xs uppercase tracking-wide" style={{ color: 'var(--text-dim)' }}>
@@ -358,10 +356,10 @@ export function UfPage({ uf }: { uf: UF }) {
 
         <section
           id="o-que-fazer"
-          className="rounded-xl border p-4 sm:p-5"
+          className="rounded-2xl border p-5 sm:p-6"
           style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
         >
-          <h2 className="text-base font-semibold">O que fazer quando a {sefaz} cai</h2>
+          <h2 className="text-lg font-semibold">O que fazer quando a {sefaz} cai</h2>
           <ol className="mt-3 flex list-decimal flex-col gap-2 pl-5 text-sm leading-relaxed">
             <li>
               <strong>Confirme se o problema é da SEFAZ.</strong> Se o status acima está verde, a
@@ -407,10 +405,10 @@ export function UfPage({ uf }: { uf: UF }) {
         </section>
 
         <section
-          className="rounded-xl border p-4 sm:p-5"
+          className="rounded-2xl border p-5 sm:p-6"
           style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
         >
-          <h2 className="text-base font-semibold">A SEFAZ nos outros estados</h2>
+          <h2 className="text-lg font-semibold">A SEFAZ nos outros estados</h2>
           <div className="mb-4 mt-1 flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
               Cada UF tem a sua página, com o status ao vivo e o que fazer quando a SEFAZ cai.

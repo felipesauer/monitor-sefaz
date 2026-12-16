@@ -31,10 +31,10 @@ export function MonthlyUptimeTable({ uf, daily, documents }: MonthlyUptimeTableP
 
   return (
     <section
-      className="rounded-xl border p-4 sm:p-5"
+      className="rounded-2xl border p-5 sm:p-6"
       style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
     >
-      <h2 className="flex items-center gap-2 text-base font-semibold">
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
         <CalendarRange className="h-4 w-4" style={{ color: 'var(--link)' }} />
         Disponibilidade por mês {ofUf(uf)}
       </h2>

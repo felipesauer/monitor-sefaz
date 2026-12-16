@@ -86,7 +86,10 @@ export function IncidentsPage() {
           </p>
         </div>
 
-        <section className="flex flex-wrap items-end gap-3 rounded-xl border p-4" style={card}>
+        <section
+          className="flex flex-wrap items-end gap-3 rounded-2xl border p-4 sm:p-5"
+          style={card}
+        >
           <label className="flex flex-col gap-1 text-xs font-semibold" style={dim}>
             Estado
             <select
@@ -141,8 +144,8 @@ export function IncidentsPage() {
         {/* Altura mínima: a lista chega depois do HTML pronto, e sem essa reserva o
             rodapé (visível no celular enquanto carrega) pulava para baixo, com CLS
             de 0,25 no Lighthouse. Com ela o rodapé já nasce fora da tela. */}
-        <section className="min-h-[70vh] rounded-xl border p-4 sm:p-5" style={card}>
-          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
+        <section className="min-h-[70vh] rounded-2xl border p-5 sm:p-6" style={card}>
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
             <History className="h-4 w-4" style={{ color: 'var(--link)' }} />
             {archive.data
               ? `${summary.count} ${summary.count === 1 ? 'ocorrência' : 'ocorrências'} no período`
