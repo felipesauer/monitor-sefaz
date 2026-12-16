@@ -371,7 +371,7 @@ título e, quando a aba tem, uma faixa de números sem caixas, cada um com o seu
 em contingência agora (e quantos entraram nos últimos 7 dias), quantas ocorrências comparado com
 o mesmo período anterior, em quanto tempo a metade voltou, o estado mais e o menos disponível do
 mês com as quedas, e a média dos estados com a linha dia a dia e a comparação com o mês anterior.
-Na home, a faixa mostra as últimas 24 horas hora a hora, quantos serviços caíram hoje, a
+Na home, a faixa mostra as últimas 24 horas hora a hora, quantos serviços caíram nessas 24 horas, a
 disponibilidade de hoje contra a de ontem, o tempo de acesso hora a hora com a média de 7 dias e,
 em "Com problema agora", "Nenhum" em verde ou os estados com link. No
 cabeçalho, a busca leva direto à página de um estado pelo nome ou pela sigla (a tecla `/` põe o
