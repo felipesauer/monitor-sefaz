@@ -72,9 +72,31 @@ export interface NfseProbeResult {
   readonly handshakeMs: number | null;
   readonly responseMs: number | null;
   readonly error?: string;
+  /**
+   * O servidor respondeu ao handshake com um alerta de certificado: ele pede o
+   * certificado digital do cliente (mTLS), como o ADN. Está no ar.
+   */
+  readonly tlsAlert?: boolean;
 }
 
-/** Dá o estado: resposta abaixo de 500 está no ar (lenta acima de `NFSE_SLOW_MS`). */
+/** O que a página diz de uma API que pede certificado digital. */
+export const NFSE_MTLS_DETAIL =
+  'pede certificado digital; o servidor respondeu ao handshake e recusou a conexão sem ele';
+
+/** Alertas de TLS que querem dizer "mande um certificado": o servidor está respondendo. */
+const CERT_ALERT =
+  /ALERT_(HANDSHAKE_FAILURE|BAD_CERTIFICATE|CERTIFICATE_REQUIRED|CERTIFICATE_UNKNOWN)/;
+
+/** Se o erro da requisição é um alerta de certificado vindo do servidor. */
+export function isCertificateAlert(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && CERT_ALERT.test(code);
+}
+
+/**
+ * Dá o estado: resposta abaixo de 500 está no ar (lenta acima de `NFSE_SLOW_MS`),
+ * e um alerta de certificado também, porque o servidor respondeu.
+ */
 export function classifyNfse(id: string, r: NfseProbeResult): NfseSample {
   const base = {
     id,
@@ -82,6 +104,12 @@ export function classifyNfse(id: string, r: NfseProbeResult): NfseSample {
     handshakeMs: r.handshakeMs,
     responseMs: r.responseMs,
   };
+  if (r.httpStatus === null && r.tlsAlert) {
+    if (r.responseMs !== null && r.responseMs > NFSE_SLOW_MS) {
+      return { ...base, status: 'slow', detail: `handshake recusado em ${r.responseMs} ms` };
+    }
+    return { ...base, status: 'online', detail: NFSE_MTLS_DETAIL };
+  }
   if (r.httpStatus === null) {
     return { ...base, status: 'offline', detail: r.error ?? 'sem resposta' };
   }
@@ -143,7 +171,11 @@ export function probeNfseUrl(url: string, timeoutMs = NFSE_TIMEOUT_MS): Promise<
       });
     });
     req.on('error', (err) =>
-      done({ httpStatus: null, handshakeMs, responseMs: null, error: describe(err) })
+      done(
+        isCertificateAlert(err)
+          ? { httpStatus: null, handshakeMs, responseMs: elapsed(), tlsAlert: true }
+          : { httpStatus: null, handshakeMs, responseMs: null, error: describe(err) }
+      )
     );
     const timer = setTimeout(
       () =>
@@ -182,17 +214,18 @@ export async function checkNfse(
  * rodada, a hora e, por API, o estado (`o`, `s`, `x`) e o tempo de resposta.
  */
 export interface NfseWindowFile {
-  v: 1;
+  /** v2: o alerta de certificado passou a contar como no ar (o ADN pede mTLS). */
+  v: 2;
   rounds: { at: string; s: Record<string, string>; ms: Record<string, number | null> }[];
 }
 
 const CODE: Record<NfseStatus, string> = { online: 'o', slow: 's', offline: 'x' };
 
 export function parseNfseWindow(raw: unknown): NfseWindowFile {
-  const empty: NfseWindowFile = { v: 1, rounds: [] };
+  const empty: NfseWindowFile = { v: 2, rounds: [] };
   if (!raw || typeof raw !== 'object') return empty;
   const file = raw as Partial<NfseWindowFile>;
-  if (file.v !== 1 || !Array.isArray(file.rounds)) return empty;
+  if (file.v !== 2 || !Array.isArray(file.rounds)) return empty;
   const rounds = file.rounds.filter(
     (r) =>
       r &&
@@ -203,7 +236,7 @@ export function parseNfseWindow(raw: unknown): NfseWindowFile {
       r.ms &&
       typeof r.ms === 'object'
   );
-  return { v: 1, rounds };
+  return { v: 2, rounds };
 }
 
 /** Acrescenta a rodada e descarta o que passou de 7 dias. */
@@ -223,7 +256,7 @@ export function recordNfse(
     ),
   });
   rounds.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  return { v: 1, rounds };
+  return { v: 2, rounds };
 }
 
 function median(values: number[]): number | null {

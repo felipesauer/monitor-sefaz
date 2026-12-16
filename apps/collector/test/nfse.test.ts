@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   checkNfse,
   classifyNfse,
+  isCertificateAlert,
+  NFSE_MTLS_DETAIL,
   describeNfse,
   NFSE_APIS,
   NFSE_SLOW_MS,
@@ -79,11 +81,32 @@ describe('checkNfse', () => {
   });
 });
 
+describe('API que pede certificado digital', () => {
+  it('reconhece o alerta de certificado vindo do servidor', () => {
+    const err = (code: string) => Object.assign(new Error('x'), { code });
+    expect(isCertificateAlert(err('ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE'))).toBe(true);
+    expect(isCertificateAlert(err('ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE'))).toBe(true);
+    expect(isCertificateAlert(err('ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED'))).toBe(true);
+    expect(isCertificateAlert(err('ECONNREFUSED'))).toBe(false);
+    expect(isCertificateAlert(new Error('sem código'))).toBe(false);
+  });
+
+  it('conta o alerta como no ar, e lento acima do limite', () => {
+    const alert = { httpStatus: null, handshakeMs: null, responseMs: 120, tlsAlert: true };
+    expect(classifyNfse('adn', alert)).toMatchObject({
+      status: 'online',
+      detail: NFSE_MTLS_DETAIL,
+    });
+    expect(classifyNfse('adn', { ...alert, responseMs: NFSE_SLOW_MS + 1 }).status).toBe('slow');
+    expect(classifyNfse('adn', { ...alert, tlsAlert: false }).status).toBe('offline');
+  });
+});
+
 describe('janela e arquivo', () => {
   const apis = NFSE_APIS.slice(0, 2);
 
   it('ignora janela fora do formato e descarta o que passou de 7 dias', () => {
-    expect(parseNfseWindow({ v: 2 })).toEqual({ v: 1, rounds: [] });
+    expect(parseNfseWindow({ v: 1, rounds: [] })).toEqual({ v: 2, rounds: [] });
     let w = parseNfseWindow(null);
     w = recordNfse(w, '2026-12-01T00:00:00.000Z', [ok('sefin')]);
     w = recordNfse(w, '2026-12-09T00:00:00.000Z', [ok('sefin')]);
