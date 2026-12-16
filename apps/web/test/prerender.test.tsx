@@ -99,13 +99,13 @@ describe('prerender', () => {
     expect(html).toContain('>BP-e<');
   });
 
-  it('pré-renderiza os grupos por estado na home, com cards de espera só nos 3 primeiros', () => {
+  it('pré-renderiza a grade dos 27 estados na home, com link para a página de cada um', () => {
     const html = file(files, 'index.html');
-    // Os 27 estados aparecem; os cards de espera, só nos 3 de cima (os demais
-    // ficam com a altura reservada), e o banner.
-    expect(html.match(/<section[^>]*id="uf-/g)).toHaveLength(27);
-    expect(html.match(/aria-busy="true"/g)).toHaveLength(3 * DOCUMENTS.length + 1);
-    expect(html).toContain('alt="Bandeira de São Paulo"');
+    // Um cartão por estado, à espera do status; é também o caminho da home
+    // para as páginas por UF.
+    expect(new Set(html.match(/href="\/sefaz-[a-z]{2}\/"/g)).size).toBe(27);
+    expect(html).toContain('aria-label="São Paulo: Carregando…"');
+    expect(html.match(/aria-busy="true"/g)).toHaveLength(2);
   });
 
   it('diz quem cai junto quando o autorizador é compartilhado', () => {

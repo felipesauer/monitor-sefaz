@@ -28,7 +28,7 @@ import { BrazilMap } from '../components/BrazilMap.js';
 import { HelpSection } from '../components/HelpSection.js';
 import { TechnicalNotesCard } from '../components/TechnicalNotesCard.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
-import { UfDirectory } from '../components/UfDirectory.js';
+import { UfGrid } from '../components/UfGrid.js';
 import { STATE_SEVERITY } from '../components/serviceState.js';
 import { ufsWithoutStatus } from '../lib/coverage.js';
 import { DOC_LABEL } from '../lib/labels.js';
@@ -65,7 +65,8 @@ export function DashboardPage() {
   const [docFilter, setDocFilter] = useState<DocumentFilter>('ALL');
   const [selectedUfs, setSelectedUfs] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<ServiceStatusDTO | null>(null);
-  const [ufView, setUfView] = useState<'cards' | 'compact'>('cards');
+  const [ufView, setUfView] = useState<'grid' | 'cards' | 'compact'>('grid');
+  const [onlyProblems, setOnlyProblems] = useState(false);
 
   const refresh = paused ? false : POLL_INTERVAL_MS;
   const status = useStatusSnapshot(refresh);
@@ -256,10 +257,9 @@ export function DashboardPage() {
 
         <StatusLegend />
 
-        {statusLoading && (
-          // Os grupos por estado com cards de espera, do tamanho dos reais: é o
-          // que vai no HTML pré-renderizado, e a página não pula quando o status
-          // chega.
+        {statusLoading && tv && (
+          // Os grupos por estado com cards de espera, do tamanho dos reais: a
+          // página não pula quando o status chega.
           <UfSections
             loading
             deferOffscreen
@@ -276,18 +276,29 @@ export function DashboardPage() {
             Não foi possível carregar o status. Tente novamente.
           </p>
         )}
-        {statusData && (
+        {!tv && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">Por estado</h2>
+            <h2 className="text-lg font-semibold">Todos os estados</h2>
             <div className="flex flex-wrap items-center gap-2">
-              {!tv && (
-                <ButtonLink
-                  href="#tv"
-                  title="Visão para tela de NOC: só o essencial, atualizando sozinha"
-                >
-                  Modo TV
-                </ButtonLink>
-              )}
+              <button
+                type="button"
+                aria-pressed={onlyProblems}
+                onClick={() => setOnlyProblems((v) => !v)}
+                className="rounded-lg border px-3 py-1.5 text-xs font-semibold"
+                style={
+                  onlyProblems
+                    ? { borderColor: 'var(--accent)', color: 'var(--text)' }
+                    : { color: 'var(--text-dim)' }
+                }
+              >
+                Só com problema
+              </button>
+              <ButtonLink
+                href="#tv"
+                title="Visão para tela de NOC: só o essencial, atualizando sozinha"
+              >
+                Modo TV
+              </ButtonLink>
               <div
                 className="flex gap-1 rounded-lg p-0.5"
                 style={{ background: 'var(--surface-2)' }}
@@ -296,7 +307,8 @@ export function DashboardPage() {
               >
                 {(
                   [
-                    ['cards', 'Cards'],
+                    ['grid', 'Estados'],
+                    ['cards', 'Serviços'],
                     ['compact', 'Lista compacta'],
                   ] as const
                 ).map(([value, label]) => (
@@ -323,11 +335,22 @@ export function DashboardPage() {
             </div>
           </div>
         )}
-        {statusData && (
+        {!tv && ufView === 'grid' && !status.isError && (
+          <UfGrid
+            services={visible}
+            documents={shownDocuments}
+            ufs={shownUfs}
+            loading={statusLoading}
+            onlyProblems={onlyProblems}
+          />
+        )}
+        {statusData && (tv || ufView !== 'grid') && (
           <UfSections
             deferOffscreen
             compact={tv || ufView === 'compact'}
-            services={visible}
+            services={
+              onlyProblems && !tv ? visible.filter((s) => STATE_SEVERITY[s.state] > 0) : visible
+            }
             documents={shownDocuments}
             ufs={shownUfs}
             series={seriesData ?? NO_SERIES}
@@ -337,18 +360,6 @@ export function DashboardPage() {
 
         {!tv && (
           <>
-            <section
-              className="rounded-2xl border p-5 sm:p-6"
-              style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
-            >
-              <h2 className="text-lg font-semibold">Status da SEFAZ por estado</h2>
-              <p className="mb-4 mt-1 text-xs leading-relaxed" style={{ color: 'var(--text-dim)' }}>
-                Cada estado tem uma página com o status ao vivo, quem autoriza cada documento e o
-                que fazer quando a SEFAZ cai.
-              </p>
-              <UfDirectory />
-            </section>
-
             <TechnicalNotesCard notes={technicalNotes.data?.notes ?? []} />
             <HelpSection />
           </>
