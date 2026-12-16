@@ -164,21 +164,20 @@ h2 {
 /* Esqueleto de carregamento: a cor vem do texto em volta, então serve no topo
    escuro e nos cartões claros. Sem animação para quem pede menos movimento. */
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, currentColor 9%, transparent) 25%,
-    color-mix(in srgb, currentColor 17%, transparent) 37%,
-    color-mix(in srgb, currentColor 9%, transparent) 63%
-  );
-  background-size: 400% 100%;
-  animation: skeleton-shimmer 1.4s ease infinite;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
 }
-@keyframes skeleton-shimmer {
-  from {
-    background-position: 100% 50%;
+/* Só a opacidade anima: o navegador faz isso fora da thread principal. O brilho
+   que corria pelo fundo (background-position) repintava cada cartão de espera a
+   cada quadro, e a home tem mais de cem deles enquanto carrega; no celular isso
+   travava a página. */
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
   }
-  to {
-    background-position: 0 50%;
+  50% {
+    opacity: 0.45;
   }
 }
 @media (prefers-reduced-motion: reduce) {
