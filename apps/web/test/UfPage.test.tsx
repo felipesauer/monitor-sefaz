@@ -66,6 +66,11 @@ describe('UfPage', () => {
     expect(screen.getByRole('navigation', { name: 'Caminho' })).toHaveTextContent(
       'Painel / Estados / São Paulo'
     );
+    for (const link of within(screen.getByRole('navigation', { name: 'Caminho' })).getAllByRole(
+      'link'
+    )) {
+      expect(link).toHaveClass('underline');
+    }
     expect(screen.getByRole('link', { name: 'Alertar quando o SP cair' })).toHaveAttribute(
       'href',
       '#avisos'

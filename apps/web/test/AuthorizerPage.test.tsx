@@ -95,6 +95,9 @@ describe('AuthorizerPage', () => {
     expect(
       screen.getByText(/de 3 estados que não têm autorizador próprio nesse documento/)
     ).toHaveTextContent('todos esses estados ficam sem o documento ao mesmo tempo');
+    // O link do caminho fica sublinhado: no topo escuro a cor sozinha não o separa do texto.
+    const caminho = screen.getByRole('navigation', { name: 'Caminho' });
+    expect(within(caminho).getByRole('link', { name: 'Painel' })).toHaveClass('underline');
     const agora = screen.getByRole('region', { name: 'Agora, por documento' });
     expect(within(agora).getByText('CT-e')).toBeInTheDocument();
     expect(within(agora).getByText('Instável')).toBeInTheDocument();

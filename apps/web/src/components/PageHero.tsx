@@ -39,7 +39,7 @@ export function PageHero({
       <div className={`mx-auto flex ${width} flex-col gap-5 px-4 pb-7 pt-6 sm:pb-8 sm:pt-8`}>
         <nav aria-label="Caminho" className="text-[13px]" style={{ color: 'var(--hero-dim)' }}>
           <a
-            className="hover:underline"
+            className="underline decoration-1 underline-offset-2"
             href={import.meta.env.BASE_URL}
             style={{ color: 'var(--hero-text)' }}
           >
