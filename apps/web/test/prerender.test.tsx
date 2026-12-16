@@ -93,7 +93,7 @@ describe('prerender', () => {
 
   it('pré-renderiza um card de espera por documento da UF, para a grade não pular (CLS)', () => {
     const html = file(files, 'sefaz-sp/index.html');
-    // 6 cards de espera, um por documento do catálogo, e o banner de espera.
+    // 6 cards de espera, um por documento do catálogo, e a linha de status do topo.
     expect(html.match(/aria-busy="true"/g)).toHaveLength(DOCUMENTS.length + 1);
     expect(html).toContain('alt="Bandeira de São Paulo"');
     expect(html).toContain('>BP-e<');

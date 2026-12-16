@@ -347,7 +347,8 @@ Cada coleta publica, junto com o site:
   notícias da Receita, com filtro por tipo e por documento.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e os estados que dividem o
-  autorizador.
+  autorizador. No topo, a bandeira do estado com um ponto da cor do momento e quatro
+  números: serviços no ar, tempo médio de acesso, última queda e a contingência da NF-e.
 - **Disponibilidade por mês** em cada página de estado: a parcela das leituras em que cada
   documento estava no ar, nos últimos 6 meses. A coleta soma um par de contadores por
   serviço e por dia em `uptime-daily.json` (200 dias de retenção, uns 4 KB por dia); na

@@ -1,0 +1,87 @@
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import { UfHero } from '../src/components/UfHero.js';
+
+const NOW = Date.parse('2026-12-15T12:00:00.000Z');
+
+const svc = (
+  document: ServiceStatusDTO['document'],
+  over: Partial<ServiceStatusDTO> = {}
+): ServiceStatusDTO => ({
+  id: `${document}:MT`,
+  document,
+  uf: 'MT',
+  authorizer: 'MT',
+  environment: 'production',
+  state: 'OPERATIONAL',
+  cStat: 107,
+  xMotivo: null,
+  latencyMs: 400,
+  error: null,
+  checkedAt: '2026-12-15T12:00:00.000Z',
+  ...over,
+});
+
+const base = {
+  uf: 'MT' as const,
+  breadcrumb: <nav aria-label="Trilha de navegação">Monitor SEFAZ / SEFAZ-MT</nav>,
+  intro: 'Texto de apresentação',
+  refreshIntervalMs: 60_000,
+  now: NOW,
+  nfeContingency: 'SVCAN',
+};
+
+const kpi = (label: string) => screen.getByText(label).nextElementSibling;
+
+describe('UfHero', () => {
+  it('mostra a bandeira, o título e os quatro números com tudo no ar', () => {
+    render(
+      <UfHero
+        {...base}
+        loading={false}
+        services={[svc('NFe'), svc('NFCe', { latencyMs: 600 })]}
+        lastIncidentAt={NOW - 3 * 86_400_000}
+      />
+    );
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Status da SEFAZ-MT agora');
+    expect(screen.getByRole('img', { name: 'Bandeira de Mato Grosso' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Todos os 2 serviços de Mato Grosso estão no ar'
+    );
+    expect(kpi('Serviços no ar')).toHaveTextContent('2 / 2');
+    expect(kpi('Tempo médio de acesso')).toHaveTextContent('500 ms');
+    expect(kpi('Última queda')).toHaveTextContent('há 3 dias');
+    expect(kpi('Contingência da NF-e')).toHaveTextContent('SVC-AN');
+  });
+
+  it('lista os serviços com problema', () => {
+    render(
+      <UfHero
+        {...base}
+        loading={false}
+        services={[svc('NFe', { state: 'DOWN', cStat: 109, latencyMs: null }), svc('CTe')]}
+        lastIncidentAt={NOW}
+      />
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Há serviços com problema em Mato Grosso agora: 1 de 2 no ar'
+    );
+    expect(screen.getByText(/Com problema:/)).toHaveTextContent('NF-e');
+    expect(kpi('Última queda')).toHaveTextContent('hoje');
+  });
+
+  it('guarda o desenho com "—" enquanto carrega', () => {
+    render(<UfHero {...base} loading services={[]} nfeContingency={null} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando o status ao vivo…');
+    expect(kpi('Serviços no ar')).toHaveTextContent('—');
+    expect(kpi('Tempo médio de acesso')).toHaveTextContent('—');
+    expect(kpi('Última queda')).toHaveTextContent('—');
+    expect(kpi('Contingência da NF-e')).toHaveTextContent('Sem SVC');
+  });
+
+  it('diz quando não houve queda nos últimos 90 dias', () => {
+    render(<UfHero {...base} loading={false} services={[svc('NFe')]} lastIncidentAt={null} />);
+    expect(kpi('Última queda')).toHaveTextContent('Nenhuma em 90 dias');
+  });
+});
