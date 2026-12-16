@@ -165,13 +165,17 @@ export function UfPage({ uf }: { uf: UF }) {
         uf={uf}
         breadcrumb={
           <nav aria-label="Caminho" className="text-[13px]" style={{ color: 'var(--text-dim)' }}>
-            <a href={homeHref} className="hover:underline" style={{ color: 'var(--link)' }}>
+            <a
+              href={homeHref}
+              className="underline decoration-1 underline-offset-2"
+              style={{ color: 'var(--link)' }}
+            >
               Painel
             </a>
             <span aria-hidden="true"> / </span>
             <a
               href={`${homeHref}#todos-os-estados`}
-              className="hover:underline"
+              className="underline decoration-1 underline-offset-2"
               style={{ color: 'var(--link)' }}
             >
               Estados
