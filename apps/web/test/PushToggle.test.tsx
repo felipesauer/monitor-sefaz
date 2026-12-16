@@ -1,0 +1,77 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+const push = vi.hoisted(() => ({
+  pushSupported: vi.fn(() => true),
+  loadPushConfig: vi.fn(() =>
+    Promise.resolve({ apiBase: 'https://api', publicKey: 'k', base: '/' })
+  ),
+  currentSubscription: vi.fn(() => Promise.resolve(null)),
+  storedUfs: vi.fn(() => [] as string[]),
+  enablePush: vi.fn(() => Promise.resolve(['MT'])),
+  disablePush: vi.fn(() => Promise.resolve([] as string[])),
+}));
+vi.mock('../src/lib/push.js', () => push);
+
+import { PushToggle } from '../src/components/PushToggle.js';
+
+function setPermission(value: NotificationPermission) {
+  vi.stubGlobal('Notification', { permission: value, requestPermission: vi.fn() });
+}
+
+describe('PushToggle', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    push.pushSupported.mockReturnValue(true);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('mostra o botão de ativar quando os avisos estão desligados', async () => {
+    setPermission('default');
+    render(<PushToggle uf="MT" />);
+    expect(await screen.findByRole('button', { name: /Ativar avisos/ })).toBeEnabled();
+    expect(screen.getByText('Desligado')).toBeInTheDocument();
+  });
+
+  it('mantém o botão quando a pessoa fecha o pedido do navegador sem responder', async () => {
+    setPermission('default');
+    push.enablePush.mockRejectedValueOnce(new Error('permissão negada'));
+    render(<PushToggle uf="MT" />);
+    fireEvent.click(await screen.findByRole('button', { name: /Ativar avisos/ }));
+    await waitFor(() => expect(screen.getByText(/não recebeu sua resposta/)).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /Ativar avisos/ })).toBeEnabled();
+  });
+
+  it('com as notificações bloqueadas, o botão continua e permite verificar de novo', async () => {
+    setPermission('default');
+    push.enablePush.mockImplementationOnce(() => {
+      setPermission('denied');
+      return Promise.reject(new Error('permissão negada'));
+    });
+    render(<PushToggle uf="MT" />);
+    fireEvent.click(await screen.findByRole('button', { name: /Ativar avisos/ }));
+    const recheck = await screen.findByRole('button', { name: /Verificar de novo/ });
+    expect(screen.getByText('Bloqueado')).toBeInTheDocument();
+
+    setPermission('granted');
+    fireEvent.click(recheck);
+    expect(await screen.findByRole('button', { name: /Ativar avisos/ })).toBeInTheDocument();
+  });
+
+  it('mostra Ligado e o botão de desligar quando a UF já tem aviso', async () => {
+    setPermission('granted');
+    push.currentSubscription.mockResolvedValueOnce({} as PushSubscription);
+    push.storedUfs.mockReturnValue(['MT']);
+    render(<PushToggle uf="MT" />);
+    expect(await screen.findByRole('button', { name: /Desligar avisos/ })).toBeInTheDocument();
+    expect(screen.getByText('Ligado')).toBeInTheDocument();
+    push.storedUfs.mockReturnValue([]);
+  });
+
+  it('sem Web Push no navegador, explica e deixa o botão desativado', async () => {
+    push.pushSupported.mockReturnValue(false);
+    render(<PushToggle uf="MT" />);
+    expect(await screen.findByText('Indisponível')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ativar avisos/ })).toBeDisabled();
+  });
+});

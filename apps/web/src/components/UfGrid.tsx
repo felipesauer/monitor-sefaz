@@ -112,9 +112,11 @@ function Card({
             className="h-[21px] w-[30px] shrink-0 rounded-[3px] object-cover"
             style={{ boxShadow: '0 0 0 1px var(--border)' }}
           />
-          <span className="font-mono text-xl font-bold">{uf}</span>
-          <span className="truncate text-[13px]" style={{ color: 'var(--text-dim)' }}>
-            {name}
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="font-mono text-xl font-bold">{uf}</span>
+            <span className="truncate text-xs" style={{ color: 'var(--text-dim)' }}>
+              {name}
+            </span>
           </span>
         </span>
         <span

@@ -172,7 +172,7 @@ function Kpi({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-[13px]" style={{ color: 'var(--hero-dim)' }}>
         {label}
       </dt>
-      <dd className="font-display text-[26px] font-bold leading-none tabular-nums sm:text-[30px]">
+      <dd className="font-mono text-[26px] font-bold leading-none tabular-nums tracking-tight sm:text-[30px]">
         {children}
       </dd>
     </div>
