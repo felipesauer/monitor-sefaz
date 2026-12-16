@@ -67,14 +67,25 @@ export async function fetchPdf(
   const url = allowedPdfUrl(raw);
   if (!url) return { status: 400, message: 'endereço fora dos portais aceitos' };
 
-  let upstream: Response;
-  try {
-    upstream = await fetchImpl(url.href, {
+  const get = (target: string) =>
+    fetchImpl(target, {
       redirect: 'follow',
       cf: { cacheTtl: PDF_CACHE_SECONDS, cacheEverything: true },
     } as RequestInit);
+  let upstream: Response;
+  try {
+    upstream = await get(url.href);
   } catch {
-    return { status: 502, message: 'o portal não respondeu' };
+    // O portal da NF-e passou a usar uma raiz (ISRG Root YR) que o fetch do
+    // Worker ainda não reconhece, e o https falha antes de qualquer resposta.
+    // Nesse caso tenta o mesmo arquivo por http; o %PDF continua conferido.
+    try {
+      const plain = new URL(url.href);
+      plain.protocol = 'http:';
+      upstream = await get(plain.href);
+    } catch {
+      return { status: 502, message: 'o portal não respondeu' };
+    }
   }
   if (!upstream.ok || !upstream.body) {
     return { status: 502, message: `o portal respondeu ${upstream.status}` };
