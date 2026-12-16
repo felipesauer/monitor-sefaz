@@ -1,0 +1,182 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type {
+  DetailSnapshotDTO,
+  HistoryPointDTO,
+  ServiceStatusDTO,
+  StatusSnapshotDTO,
+} from '@monitor-sefaz/contracts';
+import { ContingencyPage } from '../src/pages/ContingencyPage.js';
+
+const NEVER = () => vi.fn(() => new Promise<Response>(() => {}));
+vi.stubGlobal('fetch', NEVER());
+
+afterEach(() => {
+  vi.stubGlobal('fetch', NEVER());
+});
+
+function service(
+  document: ServiceStatusDTO['document'],
+  uf: string,
+  state: ServiceStatusDTO['state'] = 'OPERATIONAL'
+): ServiceStatusDTO {
+  return {
+    id: `${document}:${uf}`,
+    document,
+    uf,
+    authorizer: uf,
+    environment: 'production',
+    state,
+    cStat: 107,
+    xMotivo: null,
+    latencyMs: 240,
+    error: null,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+function point(minutesAgo: number, state: HistoryPointDTO['state']): HistoryPointDTO {
+  return {
+    timestamp: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+    state,
+    cStat: 107,
+    latencyMs: 200,
+  };
+}
+
+const details: DetailSnapshotDTO = {
+  generatedAt: new Date().toISOString(),
+  authorizers: [
+    {
+      document: 'NFe',
+      authorizer: 'SVCAN',
+      environment: 'production',
+      source: 'availability',
+      ufs: [],
+      operations: [
+        { operation: 'Autorização4', state: 'OPERATIONAL', cStat: null },
+        { operation: 'RetAutorização4', state: 'SLOWDOWN', cStat: null },
+      ],
+    },
+  ],
+};
+
+function renderPage(seed: {
+  status?: StatusSnapshotDTO;
+  series?: Record<string, HistoryPointDTO[]>;
+  details?: DetailSnapshotDTO;
+}) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
+  if (seed.status) client.setQueryData(['status'], seed.status);
+  if (seed.series) client.setQueryData(['history-series'], seed.series);
+  if (seed.details) client.setQueryData(['details'], seed.details);
+  return render(
+    <QueryClientProvider client={client}>
+      <ContingencyPage />
+    </QueryClientProvider>
+  );
+}
+
+const now = (services: ServiceStatusDTO[]): StatusSnapshotDTO => ({
+  environment: 'production',
+  generatedAt: new Date().toISOString(),
+  services,
+});
+
+const choose = (label: string, option: string) => {
+  fireEvent.click(screen.getByRole('combobox', { name: label }));
+  fireEvent.click(screen.getByRole('option', { name: option }));
+};
+
+const kpi = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement!;
+
+describe('ContingencyPage', () => {
+  it('junta num cartão os documentos de um estado em contingência, com o começo pelo histórico', () => {
+    renderPage({
+      status: now([
+        service('NFe', 'MT', 'CONTINGENCY'),
+        service('CTe', 'MT', 'CONTINGENCY'),
+        service('NFe', 'SP'),
+      ]),
+      series: {
+        'NFe:MT': [point(90, 'OPERATIONAL'), point(60, 'CONTINGENCY'), point(5, 'CONTINGENCY')],
+        'CTe:MT': [point(30, 'CONTINGENCY')],
+      },
+      details,
+    });
+
+    expect(kpi('Em contingência agora')).toHaveTextContent('2 serviços');
+    expect(kpi('Em contingência agora')).toHaveTextContent('Em MT');
+    const card = screen.getByRole('link', { name: /Mato Grosso · NF-e e CT-e/ });
+    expect(card).toHaveAttribute('href', '/sefaz-mt/');
+    expect(card).toHaveTextContent('Autorizando pela SEFAZ-MT desde');
+    // O mais antigo dos dois começos: a NF-e, há 1 hora.
+    expect(card).toHaveTextContent(/há 1\s?h/);
+  });
+
+  it('sem contingência, diz que nenhum serviço está nela e conta os últimos 7 dias', () => {
+    renderPage({
+      status: now([service('NFe', 'SP'), service('NFe', 'MT')]),
+      series: { 'NFe:MT': [point(3000, 'CONTINGENCY'), point(10, 'OPERATIONAL')] },
+    });
+    expect(kpi('Em contingência agora')).toHaveTextContent('Nenhum');
+    expect(kpi('Em contingência agora')).toHaveTextContent('1 entrou nos últimos 7 dias');
+    expect(
+      screen.getByText(/Nenhum serviço\s+está em contingência na última leitura/)
+    ).toBeInTheDocument();
+  });
+
+  it('mostra o estado de cada SVC pelo details.json e "Sem leitura agora" sem ele', () => {
+    renderPage({ status: now([service('NFe', 'SP')]), details });
+    const nfe = screen
+      .getByRole('heading', { name: 'Para qual SVC vai a NF-e de cada estado' })
+      .closest('section')!;
+    const an = within(nfe).getByRole('heading', { name: 'SVC-AN' }).parentElement!;
+    expect(an).toHaveTextContent('Instável');
+    const cte = screen
+      .getByRole('heading', { name: 'Para qual SVC vai o CT-e de cada estado' })
+      .closest('section')!;
+    for (const h of within(cte).getAllByRole('heading', { level: 3 })) {
+      expect(h.parentElement).toHaveTextContent('Sem leitura agora');
+    }
+  });
+
+  it('a matriz mostra o estado de cada célula e os filtros recortam tudo', () => {
+    renderPage({
+      status: now([service('NFe', 'SP', 'DOWN'), service('CTe', 'SP'), service('NFe', 'MT')]),
+    });
+    const table = screen.getByRole('table');
+    const sp = within(table).getByRole('row', { name: /São Paulo/ });
+    expect(sp).toHaveTextContent('Fora');
+    expect(sp).toHaveTextContent('Normal');
+    expect(within(table).getAllByRole('row')).toHaveLength(28);
+
+    choose('Estado', 'São Paulo (SP)');
+    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
+    expect(
+      screen.getByText(/Nenhum serviço do filtro\s+está em contingência na última leitura/)
+    ).toBeInTheDocument();
+
+    choose('Documento', 'MDF-e');
+    expect(screen.queryByRole('heading', { name: /Para qual SVC vai/ })).toBeNull();
+    const header = within(screen.getByRole('table')).getAllByRole('columnheader');
+    expect(header.map((h) => h.textContent)).toEqual(['Estado', 'MDF-e']);
+  });
+
+  it('avisa quando o status não carrega', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('rede')))
+    );
+    renderPage({});
+    await waitFor(() =>
+      expect(
+        screen.getByText('Não foi possível carregar o status. Tente novamente.')
+      ).toBeInTheDocument()
+    );
+    expect(kpi('Em contingência agora')).toHaveTextContent('n/d');
+  });
+});
