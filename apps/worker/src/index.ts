@@ -10,6 +10,7 @@ import {
   type HistoryResponseDTO,
   type KvRoundText,
 } from '@monitor-sefaz/contracts';
+import { badgeFor, parseBadgePath, renderBadgeSvg, type BadgeRequest } from './badge.js';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
 import { publicKey, subscribe, unsubscribe, type PushEnv, type PushResult } from './push.js';
 import { checkFreshness, type WatchdogEnv } from './watchdog.js';
@@ -167,6 +168,26 @@ async function handleServiceHistory(id: string, url: URL, env: Env): Promise<Res
   }
 }
 
+/**
+ * Quanto o selo fica guardado no navegador e nos proxies de imagem (o do
+ * GitHub, por exemplo). A coleta grava uma rodada a cada 5 minutos: guardar
+ * menos que isso só gastaria requisições do plano Free.
+ */
+export const BADGE_MAX_AGE_SECONDS = 300;
+
+/** `/badge/:uf.svg` e `/badge/:documento/:uf.svg`: o selo SVG da rodada atual. */
+async function handleBadge(request: BadgeRequest, env: Env): Promise<Response> {
+  if (!env.HISTORY) return noKv();
+  const { label, state } = badgeFor(request, await readRound(env.HISTORY));
+  return new Response(renderBadgeSvg(label, state), {
+    headers: {
+      'Content-Type': 'image/svg+xml; charset=utf-8',
+      'Cache-Control': `public, max-age=${BADGE_MAX_AGE_SECONDS}`,
+      ...CORS,
+    },
+  });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') {
@@ -197,6 +218,10 @@ export default {
           : await unsubscribe(request, env)
       );
     }
+
+    const badge = parseBadgePath(pathname);
+    if (typeof badge === 'string') return error(badge, 404);
+    if (badge) return handleBadge(badge, env);
 
     if (pathname.endsWith('/status')) return handleLatest('status', env);
     if (pathname.endsWith('/summary')) return handleLatest('summary', env);
