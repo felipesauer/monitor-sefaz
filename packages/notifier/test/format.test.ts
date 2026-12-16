@@ -3,6 +3,8 @@ import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
 import { toDiscordPayload } from '../src/format/discord.js';
 import { toSlackPayload } from '../src/format/slack.js';
 import { toTelegramPayload } from '../src/format/telegram.js';
+import { toTeamsPayload } from '../src/format/teams.js';
+import { toGoogleChatPayload } from '../src/format/googleChat.js';
 import { describeEvent } from '../src/format/labels.js';
 
 const AT = '2026-07-10T00:00:00.000Z';
@@ -48,6 +50,44 @@ describe('formatters', () => {
       expect(p.attachments[0]!.color).toBe('#e43f52');
       expect(p.attachments[0]!.text).toBe('NFe:SP: OPERATIONAL → DOWN');
       expect(p.attachments[0]!.ts).toBe(Math.floor(Date.parse(AT) / 1000));
+    });
+  });
+
+  describe('Teams', () => {
+    it('gera um Adaptive Card com título em destaque, descrição e hora de Brasília', () => {
+      const p = toTeamsPayload(down);
+      const card = p.attachments[0]!.content;
+      expect(card.type).toBe('AdaptiveCard');
+      expect(card.version).toBe('1.4');
+      expect(card.body[0]).toMatchObject({
+        text: '🔴 Serviço fora do ar',
+        weight: 'Bolder',
+        color: 'Attention',
+      });
+      expect(card.body[1]!.text).toBe('NFe:SP: OPERATIONAL → DOWN');
+      // 00:00 UTC de 10/07 são 21:00 de 09/07 em Brasília.
+      expect(card.body[2]!.text).toBe('09/07, 21:00 (Brasília)');
+    });
+
+    it('usa a cor do tema mais próxima de cada evento', () => {
+      const color = (type: NotificationEventDTO['type']) =>
+        toTeamsPayload({ ...down, type }).attachments[0]!.content.body[0]!.color;
+      expect(color('SERVICE_RECOVERED')).toBe('Good');
+      expect(color('CONTINGENCY_ENTERED')).toBe('Warning');
+      expect(color('TECHNICAL_NOTE')).toBe('Accent');
+    });
+
+    it('sem data válida, deixa a linha da hora de fora', () => {
+      const p = toTeamsPayload({ ...down, occurredAt: 'ontem' });
+      expect(p.attachments[0]!.content.body).toHaveLength(2);
+    });
+  });
+
+  describe('Google Chat', () => {
+    it('gera texto com o título em negrito e a descrição', () => {
+      expect(toGoogleChatPayload(down)).toEqual({
+        text: '*🔴 Serviço fora do ar*\nNFe:SP: OPERATIONAL → DOWN',
+      });
     });
   });
 

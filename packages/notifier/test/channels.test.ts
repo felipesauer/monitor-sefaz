@@ -4,6 +4,8 @@ import { postJson, type FetchLike } from '../src/channels/Channel.js';
 import { DiscordChannel } from '../src/channels/DiscordChannel.js';
 import { WebhookChannel } from '../src/channels/WebhookChannel.js';
 import { TelegramChannel } from '../src/channels/TelegramChannel.js';
+import { TeamsChannel } from '../src/channels/TeamsChannel.js';
+import { GoogleChatChannel } from '../src/channels/GoogleChatChannel.js';
 
 const AT = '2026-07-10T00:00:00.000Z';
 const event: NotificationEventDTO = {
@@ -93,5 +95,27 @@ describe('canais', () => {
     }).send(event);
     expect(calls[0]!.url).toBe('https://api.telegram.org/botBOT:TOKEN/sendMessage');
     expect(JSON.parse(calls[0]!.body).chat_id).toBe('999');
+  });
+
+  it('TeamsChannel envia um Adaptive Card para o webhook do fluxo', async () => {
+    const { fetch, calls } = recordingFetch([202]);
+    await new TeamsChannel('https://prod.westus.logic.azure.com/workflows/x', {
+      fetchImpl: fetch,
+      sleep: noSleep,
+    }).send(event);
+    expect(calls[0]!.url).toBe('https://prod.westus.logic.azure.com/workflows/x');
+    const body = JSON.parse(calls[0]!.body);
+    expect(body.type).toBe('message');
+    expect(body.attachments[0].contentType).toBe('application/vnd.microsoft.card.adaptive');
+  });
+
+  it('GoogleChatChannel envia o texto para o webhook do espaço', async () => {
+    const { fetch, calls } = recordingFetch([200]);
+    await new GoogleChatChannel('https://chat.googleapis.com/v1/spaces/X/messages?key=k', {
+      fetchImpl: fetch,
+      sleep: noSleep,
+    }).send(event);
+    expect(calls[0]!.url).toBe('https://chat.googleapis.com/v1/spaces/X/messages?key=k');
+    expect(JSON.parse(calls[0]!.body).text).toContain('NFe:SP: OPERATIONAL → DOWN');
   });
 });

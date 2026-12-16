@@ -1,7 +1,9 @@
 import type { NotificationEventType } from '@monitor-sefaz/contracts';
 import type { Channel, DeliveryOptions } from './channels/Channel.js';
 import { DiscordChannel } from './channels/DiscordChannel.js';
+import { GoogleChatChannel } from './channels/GoogleChatChannel.js';
 import { SlackChannel } from './channels/SlackChannel.js';
+import { TeamsChannel } from './channels/TeamsChannel.js';
 import { TelegramChannel } from './channels/TelegramChannel.js';
 import { WebhookChannel } from './channels/WebhookChannel.js';
 
@@ -26,6 +28,8 @@ export interface NotifierConfig {
  * - NOTIFY_DISCORD_WEBHOOK_URL
  * - NOTIFY_SLACK_WEBHOOK_URL
  * - NOTIFY_TELEGRAM_BOT_TOKEN + NOTIFY_TELEGRAM_CHAT_ID (ambos obrigatórios)
+ * - NOTIFY_TEAMS_WEBHOOK_URL (webhook de um fluxo do Workflows do Teams)
+ * - NOTIFY_GOOGLE_CHAT_WEBHOOK_URL (webhook de um espaço do Google Chat)
  * - NOTIFY_WEBHOOK_URL
  * - NOTIFY_EVENTS (ex.: "SERVICE_DOWN,SERVICE_RECOVERED")
  */
@@ -41,6 +45,12 @@ export function parseNotifierConfig(env: Env, opts: DeliveryOptions = {}): Notif
   const botToken = env.NOTIFY_TELEGRAM_BOT_TOKEN;
   const chatId = env.NOTIFY_TELEGRAM_CHAT_ID;
   if (botToken && chatId) channels.push(new TelegramChannel(botToken, chatId, opts));
+
+  const teams = env.NOTIFY_TEAMS_WEBHOOK_URL;
+  if (teams) channels.push(new TeamsChannel(teams, opts));
+
+  const googleChat = env.NOTIFY_GOOGLE_CHAT_WEBHOOK_URL;
+  if (googleChat) channels.push(new GoogleChatChannel(googleChat, opts));
 
   const webhook = env.NOTIFY_WEBHOOK_URL;
   if (webhook) channels.push(new WebhookChannel(webhook, opts));
