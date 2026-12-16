@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ServiceStatusDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
 import type { HistorySeries } from '../api/DataSource.js';
@@ -6,7 +6,6 @@ import {
   useHistorySeries,
   useStatusSnapshot,
   useSummary,
-  useTechnicalNotes,
   POLL_INTERVAL_MS,
 } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
@@ -15,25 +14,22 @@ import { HomeHero } from '../components/HomeHero.js';
 import { ButtonLink } from '../components/ButtonLink.js';
 import { useTvMode } from '../hooks/useTvMode.js';
 import { useNearViewport } from '../hooks/useNearViewport.js';
-import { FilterBar, type DocumentFilter } from '../components/FilterBar.js';
+import type { DocumentFilter } from '../components/DocFilter.js';
 import { UfSections } from '../components/UfSections.js';
-import { OverviewCharts } from '../components/OverviewCharts.js';
-import { IncidentList } from '../components/IncidentList.js';
+import { DocTimelineCard, ProblemsCard } from '../components/HomeCharts.js';
+import { RecentIncidents } from '../components/RecentIncidents.js';
 import { MaintenanceNotice } from '../components/MaintenanceNotice.js';
 import { deriveIncidents } from '../lib/incidents.js';
 import { ServiceDetailPanel } from '../components/ServiceDetailPanel.js';
 import { Footer } from '../components/Footer.js';
-import { StatusLegend } from '../components/StatusLegend.js';
 import { BrazilMap } from '../components/BrazilMap.js';
-import { HelpSection } from '../components/HelpSection.js';
-import { TechnicalNotesCard } from '../components/TechnicalNotesCard.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { UfGrid } from '../components/UfGrid.js';
 import { STATE_SEVERITY } from '../components/serviceState.js';
 import { ufsWithoutStatus } from '../lib/coverage.js';
 import { DOC_LABEL } from '../lib/labels.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
-import { ALL_UFS, type DocumentType, type UF } from '@monitor-sefaz/catalog';
+import { ALL_UFS, type DocumentType } from '@monitor-sefaz/catalog';
 
 const NO_SERVICES: ServiceStatusDTO[] = [];
 const NO_SERIES: HistorySeries = {};
@@ -63,7 +59,6 @@ export function DashboardPage() {
   const tv = useTvMode();
   const [paused, setPaused] = useState(false);
   const [docFilter, setDocFilter] = useState<DocumentFilter>('ALL');
-  const [selectedUfs, setSelectedUfs] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<ServiceStatusDTO | null>(null);
   const [ufView, setUfView] = useState<'grid' | 'cards' | 'compact'>('grid');
   const [onlyProblems, setOnlyProblems] = useState(false);
@@ -72,7 +67,6 @@ export function DashboardPage() {
   const status = useStatusSnapshot(refresh);
   const summary = useSummary(refresh);
   const series = useHistorySeries();
-  const technicalNotes = useTechnicalNotes();
 
   // O status e o histórico chegam juntos e redesenham ~5.000 elementos (mapa,
   // gráficos, 27 estados). Com o valor adiado, o React faz esse trabalho em
@@ -84,8 +78,8 @@ export function DashboardPage() {
   // Gráficos e ocorrências ficam abaixo da dobra no celular: só montam (e só
   // percorrem as 72h de todas as séries) quando a pessoa rola até perto deles.
   // No modo TV a tela inteira é a vitrine, então monta tudo de uma vez.
-  const [chartsRef, chartsNear] = useNearViewport<HTMLDivElement>(!tv);
-  const [incidentsRef, incidentsNear] = useNearViewport<HTMLElement>(!tv);
+  const [docsRef, docsNear] = useNearViewport<HTMLDivElement>(!tv);
+  const [lowerRef, lowerNear] = useNearViewport<HTMLDivElement>(!tv);
 
   const all = useMemo(() => statusData?.services ?? [], [statusData]);
 
@@ -103,56 +97,35 @@ export function DashboardPage() {
     [statusData, all, docFilter]
   );
 
-  // Aplica documento + UFs selecionadas, ordenando por severidade (pior primeiro).
+  // O filtro de documento, ordenado por severidade (pior primeiro).
   const visible = useMemo(() => {
-    const filtered = docScoped.filter((s) =>
-      selectedUfs.size === 0 ? true : selectedUfs.has(s.uf)
-    );
-    return [...filtered].sort(
+    return [...docScoped].sort(
       (a, b) =>
         STATE_SEVERITY[b.state] - STATE_SEVERITY[a.state] ||
         a.uf.localeCompare(b.uf) ||
         a.document.localeCompare(b.document)
     );
-  }, [docScoped, selectedUfs]);
+  }, [docScoped]);
 
   const selectedLive = selected ? (all.find((s) => s.id === selected.id) ?? selected) : null;
 
-  // Ocorrências das últimas 72h, nos documentos e estados que os filtros deixam ver.
+  // Ocorrências das últimas 72h, nos documentos que o filtro deixa ver.
   const incidents = useMemo(() => {
-    if (!seriesData || !statusData || !incidentsNear) return [];
+    if (!seriesData || !statusData || !lowerNear) return [];
     const end = Date.parse(statusData.generatedAt);
     const authorizer = new Map(all.map((s) => [s.id, s.authorizer]));
     const docs = new Set<string>(docFilter === 'ALL' ? DOCUMENTS : [docFilter]);
     return deriveIncidents(seriesData, (id) => authorizer.get(id), end - 72 * 3_600_000).filter(
-      (i) =>
-        docs.has(i.document) && (selectedUfs.size === 0 || i.ufs.some((uf) => selectedUfs.has(uf)))
+      (i) => docs.has(i.document)
     );
-  }, [seriesData, statusData, incidentsNear, all, docFilter, selectedUfs]);
+  }, [seriesData, statusData, lowerNear, all, docFilter]);
 
   // Agrupamento por estado (ADR-18): os documentos e os estados que os filtros deixam ver.
   const shownDocuments = useMemo<readonly DocumentType[]>(
     () => (docFilter === 'ALL' ? DOCUMENTS : [docFilter as DocumentType]),
     [docFilter]
   );
-  const shownUfs = useMemo<readonly UF[]>(
-    () => (selectedUfs.size === 0 ? ALL_UFS : ALL_UFS.filter((uf) => selectedUfs.has(uf))),
-    [selectedUfs]
-  );
-
-  const toggleUf = useCallback(
-    (uf: string): void =>
-      setSelectedUfs((prev) => {
-        const next = new Set(prev);
-        if (next.has(uf)) {
-          next.delete(uf);
-        } else {
-          next.add(uf);
-        }
-        return next;
-      }),
-    []
-  );
+  const shownUfs = ALL_UFS;
 
   const refetchAll = (): void => {
     void queryClient.invalidateQueries();
@@ -188,65 +161,41 @@ export function DashboardPage() {
 
         <MaintenanceNotice />
 
-        <BrazilMap
-          ufStates={ufStates}
-          selectedUfs={selectedUfs}
-          onToggleUf={toggleUf}
-          services={docScoped}
-          documents={shownDocuments}
-          loading={statusLoading}
-        />
-
-        {/* Fora da tela o panorama não é desenhado (content-visibility): o Chrome
-            contava como salto o gráfico "Serviços com problema" sendo montado lá
-            embaixo, e a nota de estabilidade (CLS) da home ficava em 0,08. */}
-        <div ref={chartsRef} className="overview-deferred [content-visibility:auto]">
-          <OverviewCharts
-            series={chartsNear ? seriesData : undefined}
-            documents={shownDocuments}
-            end={statusData ? Date.parse(statusData.generatedAt) : undefined}
-          />
-        </div>
-
-        <section
-          ref={incidentsRef}
-          className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6"
-          style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
-          aria-labelledby="ocorrencias-title"
-        >
-          <div>
-            <h2 id="ocorrencias-title" className="text-lg font-semibold">
-              Ocorrências recentes
-            </h2>
-            <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-              Quedas e instabilidades nas últimas 72 horas, tiradas do histórico. Serviços do mesmo
-              autorizador que caíram juntos aparecem como uma ocorrência só.
-            </p>
-          </div>
-          {seriesData && statusData && incidentsNear ? (
-            <IncidentList
-              incidents={incidents}
-              showService
-              now={Date.parse(statusData.generatedAt)}
-              emptyText="Nenhuma queda ou instabilidade nas últimas 72 horas."
-            />
-          ) : (
-            <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
-              Carregando o histórico…
-            </p>
-          )}
-        </section>
-
-        {!tv && (
-          <FilterBar
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <BrazilMap
             ufStates={ufStates}
             docFilter={docFilter}
             onDocFilter={setDocFilter}
-            selectedUfs={selectedUfs}
-            onToggleUf={toggleUf}
-            onClearUfs={() => setSelectedUfs(new Set())}
+            services={docScoped}
+            documents={shownDocuments}
+            loading={statusLoading}
           />
-        )}
+          <div ref={docsRef} className="flex min-w-0">
+            <DocTimelineCard
+              series={docsNear ? seriesData : undefined}
+              documents={shownDocuments}
+              end={statusData ? Date.parse(statusData.generatedAt) : undefined}
+            />
+          </div>
+        </div>
+
+        {/* Fora da tela, ocorrências e gráfico não são desenhados (content-visibility):
+            o Chrome contava como salto o gráfico sendo montado lá embaixo, e a nota de
+            estabilidade (CLS) da home subia. */}
+        <div
+          ref={lowerRef}
+          className="overview-deferred grid gap-6 [content-visibility:auto] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
+        >
+          <RecentIncidents
+            incidents={incidents}
+            now={statusData ? Date.parse(statusData.generatedAt) : Date.now()}
+            loading={!(seriesData && statusData && lowerNear)}
+          />
+          <ProblemsCard
+            series={lowerNear ? seriesData : undefined}
+            end={statusData ? Date.parse(statusData.generatedAt) : undefined}
+          />
+        </div>
 
         {uncovered.length > 0 && docFilter !== 'ALL' && (
           <p className="text-xs leading-relaxed" style={{ color: 'var(--text-dim)' }}>
@@ -254,8 +203,6 @@ export function DashboardPage() {
             aparecem na lista.
           </p>
         )}
-
-        <StatusLegend />
 
         {statusLoading && tv && (
           // Os grupos por estado com cards de espera, do tamanho dos reais: a
@@ -278,7 +225,9 @@ export function DashboardPage() {
         )}
         {!tv && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">Todos os estados</h2>
+            <h2 id="todos-os-estados" className="font-display text-xl font-semibold">
+              Todos os estados
+            </h2>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -356,13 +305,6 @@ export function DashboardPage() {
             series={seriesData ?? NO_SERIES}
             onSelect={setSelected}
           />
-        )}
-
-        {!tv && (
-          <>
-            <TechnicalNotesCard notes={technicalNotes.data?.notes ?? []} />
-            <HelpSection />
-          </>
         )}
       </main>
 

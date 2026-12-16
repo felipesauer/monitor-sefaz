@@ -12,6 +12,12 @@ const dayFmt = new Intl.DateTimeFormat('pt-BR', {
   month: '2-digit',
   timeZone: TIME_ZONE,
 });
+const weekdayFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: TIME_ZONE });
+const hourFmt = new Intl.DateTimeFormat('pt-BR', {
+  hour: 'numeric',
+  hourCycle: 'h23',
+  timeZone: TIME_ZONE,
+});
 const keyFmt = new Intl.DateTimeFormat('en-CA', {
   year: 'numeric',
   month: '2-digit',
@@ -24,6 +30,10 @@ export const formatTime = (ms: number): string => timeFmt.format(ms);
 
 /** "ter., 11/11" no horário de Brasília. */
 export const formatDay = (ms: number): string => dayFmt.format(ms);
+
+/** "sáb 12h" no horário de Brasília: as marcas do gráfico de 72 horas. */
+export const formatWeekdayHour = (ms: number): string =>
+  `${weekdayFmt.format(ms).replace('.', '')} ${Number(hourFmt.format(ms))}h`;
 
 /** "2026-11-11": o dia no horário de Brasília, para agrupar. */
 export const dayKey = (ms: number): string => keyFmt.format(ms);

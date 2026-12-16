@@ -1,17 +1,21 @@
 import { type CSSProperties, memo, useState } from 'react';
 import type { DocumentType, UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import { isUp } from '@monitor-sefaz/contracts/lite';
 import { MapDetail } from './MapDetail.js';
-import { STATE_META } from './serviceState.js';
-import { UF_NAME } from '../lib/labels.js';
+import { DocFilterGroup, type DocumentFilter } from './DocFilter.js';
+import { STATE_META, STATE_PHRASE, STATE_SEVERITY } from './serviceState.js';
+import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
+import { INCIDENTS, pageHref } from '../lib/pages.js';
 import { BR_PATHS, BR_VIEWBOX } from '../lib/brazilGeo.js';
 import { useHydrated } from '../hooks/useHydrated.js';
 
 interface BrazilMapProps {
   /** Estado agregado (pior) de cada UF. */
   ufStates: { uf: string; state: ServiceStateValue }[];
-  selectedUfs: Set<string>;
-  onToggleUf: (uf: string) => void;
+  /** O filtro de documento, no cabeçalho do mapa. */
+  docFilter: DocumentFilter;
+  onDocFilter: (value: DocumentFilter) => void;
   /** Serviços para o detalhe ao lado do mapa (já no filtro de documento). */
   services?: ServiceStatusDTO[];
   documents?: readonly DocumentType[];
@@ -84,28 +88,25 @@ const LABEL_STYLE = {
 
 /**
  * Mapa geográfico do Brasil (SVG real dos 27 estados), colorido pelo pior
- * status de cada UF e clicável para filtrar. Cada estado mostra um badge =
+ * status de cada UF; cada estado é um link para a página dele. Cada estado mostra um badge =
  * sigla + bolinha de status; os estados pequenos do Sudeste/Nordeste usam
  * leader lines para o rótulo ficar legível fora do polígono. Os paths vêm de
  * um GeoJSON de domínio público, simplificado para o tamanho do bundle.
  */
 function BrazilMapImpl({
   ufStates,
-  selectedUfs,
-  onToggleUf,
+  docFilter,
+  onDocFilter,
   services = [],
   documents = [],
   loading = false,
 }: BrazilMapProps) {
-  // Detalhe: o estado sob o mouse/foco; sem ele, o único estado escolhido no filtro.
+  // O estado sob o mouse ou o foco: no lugar do "Atenção agora", o detalhe dele.
   const [hovered, setHovered] = useState<string | null>(null);
-  const pinned = selectedUfs.size === 1 ? [...selectedUfs][0]! : null;
-  const detailUf = (hovered ?? pinned) as UF | null;
   // Os paths somam ~275 KB e o mapa só funciona com JS: o HTML pré-renderizado
   // leva só o <svg> vazio, que já reserva o espaço (sem salto de layout).
   const paths: Record<string, string> = useHydrated() ? BR_PATHS : {};
   const stateByUf = new Map(ufStates.map((u) => [u.uf, u.state]));
-  const hasSelection = selectedUfs.size > 0;
 
   const colorOf = (uf: string): string => {
     const state = stateByUf.get(uf);
@@ -118,57 +119,55 @@ function BrazilMapImpl({
 
   return (
     <section
-      className="rounded-2xl border p-5 sm:p-6"
+      className="flex min-w-0 flex-col gap-4 rounded-2xl border p-5 sm:p-6"
       style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
-      aria-label="Mapa de disponibilidade por estado"
+      aria-labelledby="mapa-title"
     >
-      <div className="mb-3">
-        <h2 className="text-lg font-semibold">Mapa por estado</h2>
-        <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-          A cor é o pior estado dos documentos de cada UF. Clique num estado para filtrar os cards.
-        </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <div className="min-w-0 flex-[1_1_240px]">
+          <h2 id="mapa-title" className="font-display text-xl font-semibold">
+            Mapa por estado
+          </h2>
+          <p className="mt-1 text-sm" style={{ color: 'var(--text-dim)' }}>
+            A cor é o pior estado entre os documentos de cada UF. Clique num estado para abrir a
+            página dele.
+          </p>
+        </div>
+        <DocFilterGroup value={docFilter} onChange={onDocFilter} />
       </div>
-      <div className="grid items-center gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-5 sm:grid-cols-[minmax(0,1fr)_220px]">
         <svg
           viewBox={BR_VIEWBOX}
-          className="mx-auto block h-auto w-full"
-          style={{ maxHeight: '60vh' }}
+          className="mx-auto block h-auto w-full max-w-[460px]"
           role="group"
+          aria-label="Mapa de disponibilidade por estado"
           onMouseLeave={() => setHovered(null)}
         >
-          {/* Camada 1: polígonos clicáveis dos estados. */}
+          {/* Camada 1: um link por estado, para a página dele. */}
           {Object.entries(paths).map(([uf, d]) => {
             const color = colorOf(uf);
-            const active = selectedUfs.has(uf);
-            const dimmed = hasSelection && !active;
             return (
-              <path
+              <a
                 key={uf}
-                d={d}
-                role="button"
-                tabIndex={0}
-                aria-pressed={active}
+                href={pageHref({ kind: 'uf', uf: uf as UF })}
                 aria-label={labelOf(uf)}
-                onClick={() => onToggleUf(uf)}
+                className="outline-none"
                 onMouseEnter={() => setHovered(uf)}
                 onFocus={() => setHovered(uf)}
                 onBlur={() => setHovered(null)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onToggleUf(uf);
-                  }
-                }}
-                className="cursor-pointer outline-none transition-opacity"
-                style={{
-                  fill: `color-mix(in srgb, ${color} ${active ? '85%' : '45%'}, transparent)`,
-                  stroke: active ? color : hovered === uf ? 'var(--text)' : 'var(--surface)',
-                  strokeWidth: active || hovered === uf ? 1.6 : 0.8,
-                  opacity: dimmed ? 0.3 : 1,
-                }}
               >
-                <title>{labelOf(uf)}</title>
-              </path>
+                <path
+                  d={d}
+                  className="cursor-pointer transition-opacity"
+                  style={{
+                    fill: `color-mix(in srgb, ${color} ${hovered === uf ? '80%' : '45%'}, transparent)`,
+                    stroke: hovered === uf ? 'var(--text)' : 'var(--surface)',
+                    strokeWidth: hovered === uf ? 1.6 : 0.8,
+                  }}
+                >
+                  <title>{labelOf(uf)}</title>
+                </path>
+              </a>
             );
           })}
 
@@ -247,15 +246,154 @@ function BrazilMapImpl({
             );
           })}
         </svg>
-        <aside
-          className="min-h-[320px] rounded-xl border p-4"
-          style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-          aria-label="Detalhes do estado"
-        >
-          <MapDetail uf={detailUf} services={services} documents={documents} loading={loading} />
-        </aside>
+        <div className="flex flex-col gap-3 text-sm">
+          <MapLegend />
+          {hovered ? (
+            <div
+              className="rounded-xl border p-3.5"
+              style={{ borderColor: 'var(--border)' }}
+              aria-label="Detalhes do estado"
+            >
+              <MapDetail
+                uf={hovered as UF}
+                services={services}
+                documents={documents}
+                loading={loading}
+              />
+            </div>
+          ) : (
+            <AttentionNow services={services} loading={loading} />
+          )}
+        </div>
       </div>
     </section>
+  );
+}
+
+const LEGEND: { state: ServiceStateValue; label: string }[] = [
+  { state: 'OPERATIONAL', label: 'Operacional' },
+  { state: 'SLOWDOWN', label: 'Lento ou instável' },
+  { state: 'DOWN', label: 'Fora do ar' },
+  { state: 'CONTINGENCY', label: 'Em contingência' },
+  { state: 'ERROR', label: 'Sem dados' },
+];
+
+/** A legenda das cores do mapa, numa caixa ao lado dele. */
+function MapLegend() {
+  return (
+    <div
+      className="flex flex-col gap-2 rounded-xl p-3.5"
+      style={{ background: 'var(--surface-2)' }}
+    >
+      <h3 className="font-semibold">Legenda</h3>
+      <ul className="flex flex-col gap-1.5">
+        {LEGEND.map(({ state, label }) => (
+          <li key={state} className="flex items-center gap-2">
+            <span
+              className="h-3 w-3 shrink-0 rounded-[3px]"
+              style={{ background: STATE_META[state].color }}
+              aria-hidden="true"
+            />
+            {label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * "Atenção agora": os estados com algum documento fora do normal, o pior
+ * primeiro, cada um com link para a página dele. Sem problema, diz que está
+ * tudo no ar.
+ */
+export function AttentionNow({
+  services,
+  loading,
+}: {
+  services: readonly ServiceStatusDTO[];
+  loading?: boolean;
+}) {
+  if (loading) {
+    return (
+      <div className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border)' }}>
+        <p style={{ color: 'var(--text-dim)' }}>Carregando o status dos estados…</p>
+      </div>
+    );
+  }
+  const byUf = new Map<string, ServiceStatusDTO[]>();
+  for (const s of services) {
+    if (isUp(s.state) && s.state !== 'CONTINGENCY') continue;
+    if (s.state === 'ERROR') continue;
+    byUf.set(s.uf, [...(byUf.get(s.uf) ?? []), s]);
+  }
+  const worst = (list: ServiceStatusDTO[]) => Math.max(...list.map((s) => STATE_SEVERITY[s.state]));
+  const ufs = [...byUf.entries()].sort(
+    ([a, la], [b, lb]) => worst(lb) - worst(la) || a.localeCompare(b)
+  );
+
+  if (ufs.length === 0) {
+    return (
+      <div
+        className="flex flex-col gap-1 rounded-xl border p-3.5"
+        style={{
+          borderColor: 'color-mix(in srgb, var(--ok) 35%, transparent)',
+          background: 'color-mix(in srgb, var(--ok) 7%, transparent)',
+        }}
+      >
+        <h3 className="font-semibold">Atenção agora</h3>
+        <p style={{ color: 'var(--text-dim)' }}>Nenhum estado com problema neste momento.</p>
+      </div>
+    );
+  }
+
+  const shown = ufs.slice(0, 4);
+  return (
+    <div
+      className="flex flex-col gap-1.5 rounded-xl border p-3.5"
+      style={{
+        borderColor: 'color-mix(in srgb, var(--slow) 40%, transparent)',
+        background: 'color-mix(in srgb, var(--slow) 8%, transparent)',
+      }}
+    >
+      <h3 className="font-semibold">Atenção agora</h3>
+      <ul className="flex flex-col gap-1" style={{ color: 'var(--text-dim)' }}>
+        {shown.map(([uf, list]) => {
+          const groups = new Map<ServiceStateValue, string[]>();
+          for (const s of list) {
+            groups.set(s.state, [
+              ...(groups.get(s.state) ?? []),
+              DOC_LABEL[s.document] ?? s.document,
+            ]);
+          }
+          const parts = [...groups.entries()]
+            .sort(([a], [b]) => STATE_SEVERITY[b] - STATE_SEVERITY[a])
+            .map(([state, docs]) => `${docs.join(', ')} ${STATE_PHRASE[state]}`);
+          return (
+            <li key={uf}>
+              <a
+                className="font-semibold hover:underline"
+                href={pageHref({ kind: 'uf', uf: uf as UF })}
+                style={{ color: 'var(--link)' }}
+              >
+                {uf}
+              </a>{' '}
+              com {parts.join('; ')}.
+            </li>
+          );
+        })}
+      </ul>
+      {ufs.length > shown.length && (
+        <p style={{ color: 'var(--text-dim)' }}>E mais {ufs.length - shown.length} estados.</p>
+      )}
+      <a
+        className="font-semibold hover:underline"
+        href={pageHref(INCIDENTS)}
+        style={{ color: 'var(--link)' }}
+      >
+        Ver ocorrências
+      </a>
+    </div>
   );
 }
 
