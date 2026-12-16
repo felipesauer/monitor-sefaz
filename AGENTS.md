@@ -61,9 +61,10 @@ onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além
 ## Onde as coisas vivem
 
 - `packages/contracts`: tipos compartilhados. `packages/catalog`: endpoints e autorizadores (só dados). `packages/core`: motor de
-  coleta (consenso, parsers, envelopes SOAP, checkers). `packages/notifier`: notificações. `packages/cli`: o status no terminal
-  (`npx @monitor-sefaz/cli status MT`). `packages/mcp`: servidor MCP para assistentes de IA (stdio pelo npm; HTTP no Worker, em `/mcp`).
-- `apps/collector`: coleta e `endpoint-check`; `apps/web`: dashboard (Vite, pré-render); `apps/api`; `apps/worker`: Cloudflare Worker.
+  coleta (consenso, parsers, envelopes SOAP, checkers). `packages/notifier`: notificações (Discord, Slack,
+  Telegram, Teams, Google Chat e webhook assinado). `packages/cli`: o status e a vigia no terminal
+  (`npx @monitor-sefaz/cli status MT`, `watch MT --doc NFe`). `packages/mcp`: servidor MCP para assistentes de IA (stdio pelo npm; HTTP no Worker, em `/mcp`).
+- `apps/collector`: coleta e `endpoint-check`; `apps/web`: dashboard (Vite, pré-render); `apps/api`; `apps/worker`: Cloudflare Worker (API, selo SVG em `/badge`, MCP e vigia da coleta).
 - `.github/workflows/`: `ci.yml` (o portão), `collect.yml` (disparado a cada 5 minutos pelo Cron Trigger do Worker; o `collect-schedule.yml`, de hora em hora, é a rede de segurança), `deploy-pages.yml`, `deploy-worker.yml`, `drift-check.yml`, `e2e.yml` (testes no navegador), `endpoint-check.yml`, `lighthouse.yml`, `release.yml`, `study-sampling.yml` e `study-lighthouse.yml` (estudos, manuais).
 - Guia humano: `CONTRIBUTING.md`.
 
