@@ -14,6 +14,7 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   CONTINGENCY_ENTERED: { title: '🟠 Entrou em contingência', color: 0xf1_74_25 },
   CONTINGENCY_EXITED: { title: '🟢 Saiu de contingência', color: 0x2e_ca_8b },
   TECHNICAL_NOTE: { title: '📄 Nova Nota Técnica', color: 0x00_99_ff },
+  OFFICIAL_PUBLICATION: { title: '📰 Nova publicação no Portal da NF-e', color: 0x00_99_ff },
   SOURCE_DEGRADED: { title: '⚠️ Fonte oficial degradada', color: 0xf1_74_25 },
   DAILY_DIGEST: { title: '📊 Resumo diário', color: 0x00_99_ff },
   COLLECTION_STALE: { title: '⏸️ Coleta parada', color: 0xf1_74_25 },
@@ -30,6 +31,12 @@ const DOC_LABEL: Record<string, string> = {
   BPe: 'BP-e',
   NFCom: 'NFCom',
   NF3e: 'NF3e',
+};
+
+/** Nome de cada categoria de publicação, como o portal as chama. */
+const PUBLICATION_LABEL: Record<string, string> = {
+  legislation: 'Ajuste SINIEF',
+  'technical-report': 'Informe Técnico',
 };
 
 export function labelFor(type: NotificationEventType): EventLabel {
@@ -52,6 +59,18 @@ export function describeEvent(event: NotificationEventDTO): string {
     const document = event.payload?.document;
     // O título nem sempre diz o documento ("Nota Técnica 2026.004" do NF3e).
     return typeof document === 'string' ? `[${DOC_LABEL[document] ?? document}] ${title}` : title;
+  }
+  if (event.type === 'OFFICIAL_PUBLICATION') {
+    const p = event.payload ?? {};
+    const title = typeof p.title === 'string' ? p.title : 'Publicação';
+    const kind = typeof p.category === 'string' ? PUBLICATION_LABEL[p.category] : undefined;
+    const docs = Array.isArray(p.documents)
+      ? p.documents.filter((d): d is string => typeof d === 'string').map((d) => DOC_LABEL[d] ?? d)
+      : [];
+    const prefix = [kind, docs.length > 0 ? docs.join(', ') : undefined]
+      .filter(Boolean)
+      .join(' · ');
+    return prefix ? `[${prefix}] ${title}` : title;
   }
   if (event.type === 'DAILY_DIGEST') {
     const p = event.payload ?? {};

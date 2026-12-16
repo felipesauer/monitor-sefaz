@@ -10,10 +10,12 @@ import {
 import {
   DEFAULT_NEWS_REFRESH_MS,
   reconcileNews,
+  publicationEvents,
   shouldRefreshNews,
   technicalNotesToNews,
 } from './news.js';
 import { fetchNewsSources } from './newsSources.js';
+import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 
 /** Minutos entre duas atualizações do feed; ajustável por env. */
 const REFRESH_MS =
@@ -73,6 +75,25 @@ async function main(): Promise<void> {
   writeFileSync(path, JSON.stringify(file, null, 2));
   const fresh = file.items.filter((item) => item.firstSeenAt === file.updatedAt).length;
   console.log(`Notícias: ${file.items.length} publicações no feed (${fresh} novas) → ${path}`);
+  await notifyPublications(known, file);
+}
+
+/**
+ * Avisa os Ajustes SINIEF e Informes Técnicos novos pelos canais do notifier
+ * (as mesmas variáveis NOTIFY_* da coleta). Sem nenhum canal, é no-op. Roda
+ * depois de gravar o feed: uma falha de entrega não segura nada.
+ */
+async function notifyPublications(known: NewsFileDTO, file: NewsFileDTO): Promise<void> {
+  const { events, skipped } = publicationEvents(known, file);
+  for (const s of skipped) console.log(`Notícias: aviso de ${s.category} pulado (${s.reason}).`);
+  const notifier = new Notifier(parseNotifierConfig(process.env));
+  if (!notifier.enabled || events.length === 0) return;
+  try {
+    const { sent, failed } = await notifier.notify(events);
+    console.log(`Notícias: ${events.length} avisos, ${sent} entregues, ${failed} falharam`);
+  } catch (err) {
+    console.warn(`Notícias: avisos falharam (${err instanceof Error ? err.message : String(err)})`);
+  }
 }
 
 main().catch((err: unknown) => {

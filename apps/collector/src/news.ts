@@ -1,6 +1,7 @@
 import {
   compareNewsItems,
   NEWS_MAX_ITEMS,
+  type NotificationEventDTO,
   type NewsCategory,
   type NewsFileDTO,
   type NewsItemDTO,
@@ -173,4 +174,68 @@ export function shouldRefreshNews(updatedAt: string, now: number, refreshMs: num
   const last = Date.parse(updatedAt);
   if (!Number.isFinite(last) || last > now) return true;
   return now - last >= refreshMs;
+}
+
+/**
+ * Categorias do feed que viram aviso: os Ajustes SINIEF e os Informes Técnicos
+ * do Portal da NF-e. As Notas Técnicas já têm o próprio aviso (`TECHNICAL_NOTE`,
+ * na coleta de status), e as notícias da Receita são gerais demais para avisar.
+ */
+export const NOTIFIED_CATEGORIES: readonly NewsCategory[] = ['legislation', 'technical-report'];
+
+/**
+ * Mais publicações novas que isto de uma categoria numa leitura não é o portal
+ * publicando: é a fonte que mudou de formato ou de link, e tudo parece novo. O
+ * aviso dessa categoria é pulado nessa rodada (e o feed segue igual).
+ */
+export const MAX_PUBLICATIONS_PER_READ = 5;
+
+export interface PublicationEvents {
+  readonly events: NotificationEventDTO[];
+  /** Categorias puladas e por quê, para o log. */
+  readonly skipped: { readonly category: NewsCategory; readonly reason: string }[];
+}
+
+/**
+ * Eventos `OFFICIAL_PUBLICATION` das publicações que entraram no feed nesta
+ * leitura (`firstSeenAt` igual ao `updatedAt` do arquivo novo). Função pura.
+ *
+ * A primeira leitura de uma categoria (nenhuma publicação dela no feed anterior)
+ * só semeia, como nas Notas Técnicas: senão a lista inteira do portal viraria
+ * uma rajada de avisos.
+ */
+export function publicationEvents(known: NewsFileDTO, next: NewsFileDTO): PublicationEvents {
+  const events: NotificationEventDTO[] = [];
+  const skipped: { category: NewsCategory; reason: string }[] = [];
+  for (const category of NOTIFIED_CATEGORIES) {
+    const fresh = next.items.filter(
+      (item) => item.category === category && item.firstSeenAt === next.updatedAt
+    );
+    if (fresh.length === 0) continue;
+    if (!known.items.some((item) => item.category === category)) {
+      skipped.push({ category, reason: 'primeira leitura, só semeia' });
+      continue;
+    }
+    if (fresh.length > MAX_PUBLICATIONS_PER_READ) {
+      skipped.push({
+        category,
+        reason: `${fresh.length} novas de uma vez, provável mudança na fonte`,
+      });
+      continue;
+    }
+    for (const item of fresh) {
+      events.push({
+        type: 'OFFICIAL_PUBLICATION',
+        occurredAt: next.updatedAt,
+        payload: {
+          category,
+          title: item.title,
+          link: item.link,
+          documents: item.documents,
+          publishedAt: item.publishedAt,
+        },
+      });
+    }
+  }
+  return { events, skipped };
 }
