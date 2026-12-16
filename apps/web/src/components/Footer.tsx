@@ -96,6 +96,9 @@ export function Footer() {
           <a className={footerLink} href={`${base}nfse-nacional/`} style={link}>
             NFS-e Nacional: Sefin e ADN no ar?
           </a>
+          <a className={footerLink} href={`${base}relatorios/`} style={link}>
+            Relatórios mensais
+          </a>
         </div>
 
         <section aria-labelledby="rodape-fontes" className="flex flex-col gap-3">

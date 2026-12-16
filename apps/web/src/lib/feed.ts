@@ -1,9 +1,14 @@
-import type { HistoryFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import type {
+  HistoryFileDTO,
+  MonthlyReportsFileDTO,
+  StatusSnapshotDTO,
+} from '@monitor-sefaz/contracts';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { STATE_META } from '../components/serviceState.js';
 import { deriveIncidents, type Incident } from './incidents.js';
 import { authorizerLabel, DOC_LABEL } from './labels.js';
 import { pagePath } from './pages.js';
+import { reportFeedItem } from './reports.js';
 
 /** O feed cobre o mesmo período do history.json publicado. */
 export const FEED_WINDOW_MS = 7 * 24 * 3_600_000;
@@ -75,12 +80,16 @@ export function feedTitle(uf?: UF): string {
  * Com `uf`, o feed só traz as ocorrências que atingiram aquela UF (uma queda do
  * SVRS entra no feed de cada UF que ele atende) e cada item aponta para a
  * página dela.
+ *
+ * Sem `uf`, o feed também anuncia o relatório mensal gravado nos últimos 7
+ * dias (`reports`), no dia 1 de cada mês.
  */
 export function renderIncidentFeed(
   history: HistoryFileDTO,
   status: StatusSnapshotDTO,
   siteUrl: string,
-  uf?: UF
+  uf?: UF,
+  reports?: MonthlyReportsFileDTO
 ): string {
   const now = Date.parse(status.generatedAt);
   const authorizer = new Map(status.services.map((s) => [s.id, s.authorizer]));
@@ -105,6 +114,15 @@ export function renderIncidentFeed(
     ].join('\n');
   });
 
+  const announced = uf
+    ? []
+    : (reports?.months ?? [])
+        .filter((r) => {
+          const at = Date.parse(r.generatedAt);
+          return at <= now && at > now - FEED_WINDOW_MS;
+        })
+        .map((r) => reportFeedItem(r, siteUrl));
+
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
@@ -116,6 +134,7 @@ export function renderIncidentFeed(
     '    <language>pt-BR</language>',
     `    <lastBuildDate>${new Date(now).toUTCString()}</lastBuildDate>`,
     '    <ttl>5</ttl>',
+    ...announced,
     ...items,
     '  </channel>',
     '</rss>',

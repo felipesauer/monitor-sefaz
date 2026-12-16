@@ -71,6 +71,20 @@ function collectedData() {
   }
 }
 
+/**
+ * Os relatórios mensais (monthly-reports.json). Ficam à parte do status e do
+ * histórico: o arquivo só existe depois do primeiro mês fechado, e a falta
+ * dele não tira o feed nem os selos.
+ */
+function monthlyReports() {
+  try {
+    return JSON.parse(readFileSync(join(distDir, 'data', 'monthly-reports.json'), 'utf8'));
+  } catch {
+    console.warn('prerender: sem monthly-reports.json em dist/data; relatórios ficam de fora');
+    return undefined;
+  }
+}
+
 /** O manifesto do vite build, para os modulepreload de cada página. */
 function viteManifest() {
   const path = join(distDir, '.vite', 'manifest.json');
@@ -88,6 +102,7 @@ function viteManifest() {
 const lastmod = contentLastModified();
 const manifest = viteManifest();
 const data = collectedData();
+const reports = monthlyReports();
 let files;
 try {
   const { prerender } = await import(pathToFileURL(join(ssrDir, 'entry-server.js')).href);
@@ -101,6 +116,7 @@ try {
     },
     apiBaseUrl: process.env.VITE_API_BASE_URL,
     data,
+    reports,
     manifest,
   });
 } finally {

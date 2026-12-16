@@ -34,6 +34,7 @@ Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felip
 | [Notícias](https://felipesauer.github.io/monitor-sefaz/noticias/)               | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e comunicados da Receita.                                  |
 | [Integrações](https://felipesauer.github.io/monitor-sefaz/integracoes/)         | Selo, quadro para iframe, RSS, CLI, servidor MCP e API, com o código pronto para copiar.                     |
 | [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/)    | Se a emissão (Sefin Nacional) e a consulta (ADN) da NFS-e Nacional respondem, com as últimas 24 horas.       |
+| [Relatórios mensais](https://felipesauer.github.io/monitor-sefaz/relatorios/)   | Um relatório fixo por mês: disponibilidade de cada estado e documento e as ocorrências mais longas.          |
 
 Mais detalhes de cada página em [O site](#o-site).
 
@@ -348,6 +349,8 @@ Cada coleta publica, junto com o site:
   Cada UF tem também o seu, só com as ocorrências que a atingiram, no caminho da página
   dela: [sefaz-mt/feed.xml](https://felipesauer.github.io/monitor-sefaz/sefaz-mt/feed.xml),
   `sefaz-sp/feed.xml` e assim por diante.
+- **`relatorios/feed.xml`**: um item por relatório mensal, no dia 1º de cada mês. O feed
+  geral também anuncia o relatório nos 7 dias depois que ele sai.
 - **Selos de status** no formato _endpoint_ do [shields.io](https://shields.io/badges/endpoint-badge):
   `badges/<uf>.json` com o pior estado da UF e `badges/<documento>-<uf>.json` por serviço.
   Para pôr no README do seu projeto:
@@ -434,6 +437,13 @@ código.
   exemplos mudam juntos: o selo SVG ao vivo em Markdown e HTML, o quadro para iframe com a
   prévia e o tema escuro, o RSS do estado e o geral, os comandos do CLI, o servidor MCP remoto
   e local, os caminhos da API e os pacotes no npm.
+- **Relatórios mensais** (`/relatorios/`): um relatório por mês fechado, gravado pela coleta
+  no dia 1º do mês seguinte em `monthly-reports.json` e nunca recalculado (o
+  `uptime-daily.json` guarda 200 dias e o `incidents.json`, 90; o relatório fica). Cada mês
+  tem página própria (`/relatorios/2026-11/`, já com o conteúdo no HTML): a disponibilidade
+  geral e por documento, o ranking das UFs com a coluna de cada documento, as 10 ocorrências
+  mais longas e o link para o mês anterior e o seguinte. O índice lista os meses do mais recente
+  ao mais antigo, com o feed `relatorios/feed.xml`. O link fica no rodapé de todas as páginas.
 - **NFS-e Nacional** (`/nfse-nacional/`): a emissão (Sefin Nacional) e a consulta (ADN) do
   Sistema Nacional da NFS-e, cada uma num cartão com o estado, o tempo de resposta, a conexão
   com TLS, o uptime de 24 horas e de 7 dias e as últimas 24 horas em faixas de 15 minutos; o

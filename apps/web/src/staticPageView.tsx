@@ -6,6 +6,7 @@ import { RankingPage } from './pages/RankingPage.js';
 import { IncidentsPage } from './pages/IncidentsPage.js';
 import { IntegrationsPage } from './pages/IntegrationsPage.js';
 import { NfsePage } from './pages/NfsePage.js';
+import { ReportsPage } from './pages/ReportsPage.js';
 import type { Page } from './lib/pages.js';
 
 /**
@@ -28,6 +29,10 @@ export function StaticPageView({ page }: { page: Page }) {
       return <IntegrationsPage />;
     case 'nfse':
       return <NfsePage />;
+    case 'reports':
+      return <ReportsPage month={null} />;
+    case 'report':
+      return <ReportsPage month={page.month} />;
     default:
       return <DashboardPage />;
   }

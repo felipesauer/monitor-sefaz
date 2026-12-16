@@ -115,3 +115,28 @@ test.describe('NFS-e Nacional', () => {
     expect(overflow).toBe(0);
   });
 });
+
+test.describe('Relatórios mensais', () => {
+  test('lista os meses e abre o de um mês sem recarregar a página', async ({ page }) => {
+    await page.goto('relatorios/');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Relatórios mensais da SEFAZ' })
+    ).toBeVisible();
+    const months = page.getByRole('region', { name: 'Meses' }).getByRole('heading', { level: 3 });
+    await expect(months).toHaveText(['Novembro de 2026', 'Outubro de 2026']);
+    await page.evaluate(() => ((window as unknown as { marker: number }).marker = 1));
+    await page.getByRole('link', { name: /Outubro de 2026/ }).click();
+    await expect(page).toHaveURL(/\/relatorios\/2026-10\/$/);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Relatório de outubro de 2026' })
+    ).toBeVisible();
+    await expect(page.getByRole('table').getByRole('rowheader').first()).toHaveText('São Paulo');
+    await expect(page.getByText('1 h 45 min')).toBeVisible();
+    // Navegação de SPA: o marcador sobrevive porque a página não recarregou.
+    expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(0);
+  });
+});

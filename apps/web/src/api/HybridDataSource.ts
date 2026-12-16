@@ -10,6 +10,7 @@ import type {
   IncidentArchiveDTO,
   BrazilLatencyDTO,
   NfseFileDTO,
+  MonthlyReportsFileDTO,
 } from '@monitor-sefaz/contracts';
 import type { HistoryPointDTO } from '@monitor-sefaz/contracts';
 import type { DataSource, HistorySeries, StatusFilters } from './DataSource.js';
@@ -133,5 +134,10 @@ export class HybridDataSource implements DataSource {
   public getNfse(): Promise<NfseFileDTO | null> {
     // A NFS-e Nacional também só sai do Actions.
     return this.history.getNfse();
+  }
+
+  public getMonthlyReports(): Promise<MonthlyReportsFileDTO | null> {
+    // Os relatórios mensais também só saem do Actions.
+    return this.history.getMonthlyReports();
   }
 }

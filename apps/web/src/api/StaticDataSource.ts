@@ -11,6 +11,7 @@ import type {
   TechnicalNotesFileDTO,
   BrazilLatencyDTO,
   NfseFileDTO,
+  MonthlyReportsFileDTO,
 } from '@monitor-sefaz/contracts';
 import {
   expandAllSeries,
@@ -149,6 +150,17 @@ export class StaticDataSource implements DataSource {
     try {
       return (await loadSchemas()).brazilLatencySchema.parse(
         await fetchJson(`${this.base}data/brazil-latency.json`)
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  public async getMonthlyReports(): Promise<MonthlyReportsFileDTO | null> {
+    // Tolerante: o arquivo só existe depois do primeiro mês fechado com a coleta.
+    try {
+      return (await loadSchemas()).monthlyReportsFileSchema.parse(
+        await fetchJson(`${this.base}data/monthly-reports.json`)
       );
     } catch {
       return null;

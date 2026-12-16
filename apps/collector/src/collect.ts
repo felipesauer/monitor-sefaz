@@ -43,6 +43,7 @@ import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
 import { downsampleHistory } from './historyDownsample.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
 import { loadIncidentArchive, updateIncidentArchive } from './incidentArchive.js';
+import { loadMonthlyReports, updateMonthlyReports } from './monthlyReports.js';
 import {
   BRAZIL_STALE_AFTER_MS,
   brazilLatencyFile,
@@ -586,6 +587,20 @@ async function main(): Promise<void> {
     generatedAt
   );
   writeFileSync(incidentsPath, JSON.stringify(incidents));
+
+  // Relatório fixo de cada mês fechado, gravado no primeiro dia do mês seguinte
+  // e nunca recalculado: sustenta as páginas /relatorios/AAAA-MM/.
+  const reportsPath = join(outDir, 'monthly-reports.json');
+  const reports = updateMonthlyReports(
+    loadMonthlyReports(reportsPath),
+    uptimeDaily,
+    incidents,
+    generatedAt
+  );
+  writeFileSync(reportsPath, JSON.stringify(reports.file));
+  if (reports.added.length) {
+    console.log(`Relatório mensal gravado: ${reports.added.join(', ')}`);
+  }
 
   console.log(
     `Coletado: ${services.length} serviços (${summary.operational} operacionais) → ${outDir}`

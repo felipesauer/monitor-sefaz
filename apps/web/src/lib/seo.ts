@@ -1,7 +1,8 @@
 import { UF_INFO, type UF } from '@monitor-sefaz/catalog';
 import { feedPath, feedTitle } from './feed.js';
 import { inUf } from './labels.js';
-import { pagePath, type Page } from './pages.js';
+import { pagePath, reportPage, type Page } from './pages.js';
+import { monthName } from './reports.js';
 
 /**
  * Metadados de cada página: title, description, canonical, Open Graph e
@@ -226,6 +227,28 @@ export function nfseMeta(siteUrl: string, lastmod: string): PageMeta {
   });
 }
 
+/** Índice dos relatórios mensais: mira "relatório disponibilidade sefaz". */
+export function reportsMeta(siteUrl: string, lastmod: string): PageMeta {
+  return tabMeta({ kind: 'reports' }, siteUrl, lastmod, {
+    title: 'Relatórios mensais de disponibilidade da SEFAZ',
+    description:
+      'Um relatório fixo por mês: quanto tempo a SEFAZ de cada estado ficou no ar, por documento, e as ocorrências mais longas, medido de 5 em 5 minutos.',
+    ogTitle: 'Relatórios mensais | Monitor SEFAZ',
+    crumb: 'Relatórios mensais',
+  });
+}
+
+/** Relatório de um mês: mira "sefaz novembro 2026", "quedas da sefaz em novembro". */
+export function reportMeta(month: string, siteUrl: string, lastmod: string): PageMeta {
+  const name = monthName(month);
+  return tabMeta(reportPage(month), siteUrl, lastmod, {
+    title: `SEFAZ em ${name}: disponibilidade e quedas`,
+    description: `Relatório de ${name}: quanto tempo os webservices da SEFAZ de cada estado ficaram no ar, por documento, e as ocorrências mais longas do mês.`,
+    ogTitle: `Relatório de ${name} | Monitor SEFAZ`,
+    crumb: `Relatório de ${name}`,
+  });
+}
+
 export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta {
   switch (page.kind) {
     case 'home':
@@ -242,6 +265,10 @@ export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta
       return integrationsMeta(siteUrl, lastmod);
     case 'nfse':
       return nfseMeta(siteUrl, lastmod);
+    case 'reports':
+      return reportsMeta(siteUrl, lastmod);
+    case 'report':
+      return reportMeta(page.month, siteUrl, lastmod);
     default:
       return ufMeta(page.uf, siteUrl, lastmod);
   }

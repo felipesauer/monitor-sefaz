@@ -12,3 +12,4 @@ export * from './incident-archive.js';
 export * from './push.js';
 export * from './brazil-latency.js';
 export * from './nfse.js';
+export * from './monthly-report.js';

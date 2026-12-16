@@ -83,6 +83,50 @@ export function nfseFixture(now = new Date()) {
   };
 }
 
+/** Dois relatórios mensais fechados, com dois estados e uma ocorrência longa. */
+export function monthlyReportsFixture() {
+  const report = (month: string, ufs: [string, number][]) => ({
+    month,
+    generatedAt: `${month}-28T03:05:00.000Z`,
+    firstDay: `${month}-01`,
+    lastDay: `${month}-28`,
+    days: 28,
+    uptime: [9_990, 10_000],
+    documents: { NFe: [4_995, 5_000], CTe: [4_995, 5_000] },
+    ufs: ufs.map(([uf, up]) => ({
+      uf,
+      uptime: [up, 5_000],
+      documents: { NFe: [up / 2, 2_500], CTe: [up / 2, 2_500] },
+      incidents: up === 5_000 ? 0 : 1,
+    })),
+    incidentCount: 1,
+    longestIncidents: [
+      {
+        document: 'NFe',
+        authorizer: 'SVRS',
+        ufs: ['AC', 'AL'],
+        state: 'DOWN',
+        start: `${month}-10T13:00:00.000Z`,
+        end: `${month}-10T14:45:00.000Z`,
+      },
+    ],
+    incidentsSince: null,
+  });
+  return {
+    v: 1,
+    months: [
+      report('2026-10', [
+        ['SP', 5_000],
+        ['AC', 4_980],
+      ]),
+      report('2026-11', [
+        ['MT', 5_000],
+        ['AL', 4_990],
+      ]),
+    ],
+  };
+}
+
 /**
  * `page` com o status fixo e com a lista de erros de JavaScript não tratados da
  * página, que todo teste confere no fim: nenhuma tela pode quebrar.
@@ -97,6 +141,9 @@ export const test = base.extend<{ pageErrors: Error[] }>({
         route.fulfill({ json: incidentsFixture() })
       );
       await page.route('**/data/nfse.json', (route) => route.fulfill({ json: nfseFixture() }));
+      await page.route('**/data/monthly-reports.json', (route) =>
+        route.fulfill({ json: monthlyReportsFixture() })
+      );
       await use(errors);
       expect(errors.map((e) => e.message)).toEqual([]);
     },

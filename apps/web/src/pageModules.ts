@@ -14,4 +14,6 @@ export const PAGE_MODULES: Record<Page['kind'], string> = {
   incidents: 'src/pages/IncidentsPage.tsx',
   integrations: 'src/pages/IntegrationsPage.tsx',
   nfse: 'src/pages/NfsePage.tsx',
+  reports: 'src/pages/ReportsPage.tsx',
+  report: 'src/pages/ReportsPage.tsx',
 };

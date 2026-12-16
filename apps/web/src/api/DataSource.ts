@@ -8,6 +8,7 @@ import type {
   IncidentArchiveDTO,
   NewsFileDTO,
   NfseFileDTO,
+  MonthlyReportsFileDTO,
   StatusSnapshotDTO,
   SummaryDTO,
   TechnicalNotesFileDTO,
@@ -49,6 +50,8 @@ export interface DataSource {
   getBrazilLatency(): Promise<BrazilLatencyDTO | null>;
   /** As APIs da NFS-e Nacional (o nfse.json da coleta); null sem medida. */
   getNfse(): Promise<NfseFileDTO | null>;
+  /** Os relatórios fixos dos meses fechados (monthly-reports.json); null sem arquivo. */
+  getMonthlyReports(): Promise<MonthlyReportsFileDTO | null>;
 }
 
 /** Snapshot de detalhe vazio: a seção do painel simplesmente não aparece. */

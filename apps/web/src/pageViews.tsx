@@ -36,6 +36,11 @@ export async function loadPageView(page: Page): Promise<PageView> {
       const { IntegrationsPage } = await import('./pages/IntegrationsPage.js');
       return () => <IntegrationsPage />;
     }
+    case 'reports':
+    case 'report': {
+      const { ReportsPage } = await import('./pages/ReportsPage.js');
+      return ({ page: p }) => <ReportsPage month={p.kind === 'report' ? p.month : null} />;
+    }
     case 'nfse': {
       const { NfsePage } = await import('./pages/NfsePage.js');
       return () => <NfsePage />;

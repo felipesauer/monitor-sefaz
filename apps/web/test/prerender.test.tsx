@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { prerender } from '../src/entry-server.js';
 import { DOCUMENTS } from '../src/lib/ufFacts.js';
+import { reportsFileFixture } from './reportsFixture.js';
 
 const TEMPLATE = `<!doctype html>
 <html lang="pt-BR">
@@ -58,7 +59,7 @@ describe('prerender', () => {
 
   it('gera a home, as abas e uma página por UF', () => {
     const pages = files.filter((f) => f.path.endsWith('index.html')).map((f) => f.path);
-    expect(pages).toHaveLength(34);
+    expect(pages).toHaveLength(35);
     expect(pages).toContain('contingencia/index.html');
     expect(pages).toContain('noticias/index.html');
     expect(pages).toContain('disponibilidade/index.html');
@@ -145,11 +146,11 @@ describe('prerender', () => {
 
   it('gera o sitemap com todas as páginas e lastmod', () => {
     const sitemap = file(files, 'sitemap.xml');
-    expect(sitemap.match(/<url>/g)).toHaveLength(34);
+    expect(sitemap.match(/<url>/g)).toHaveLength(35);
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/contingencia/</loc>');
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/</loc>');
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/sefaz-sp/</loc>');
-    expect(sitemap.match(new RegExp(`<lastmod>${LASTMOD}</lastmod>`, 'g'))).toHaveLength(34);
+    expect(sitemap.match(new RegExp(`<lastmod>${LASTMOD}</lastmod>`, 'g'))).toHaveLength(35);
   });
 
   it('entrega a aba de contingência no HTML, com a referência que não depende de JS', () => {
@@ -196,6 +197,65 @@ describe('prerender', () => {
     );
   });
 
+  it('sem relatórios, gera só o índice deles, sem feed', () => {
+    const html = file(files, 'relatorios/index.html');
+    expect(html).toContain('data-page="relatorios"');
+    expect(html).toContain('Relatórios mensais da SEFAZ');
+    expect(files.some((f) => f.path === 'relatorios/feed.xml')).toBe(false);
+    expect(html).not.toContain('seed-monthly-reports');
+  });
+
+  describe('com relatórios mensais', () => {
+    const withReports = prerender({
+      template: TEMPLATE,
+      siteUrl: 'https://exemplo.com.br/monitor',
+      lastmod: LASTMOD,
+      reports: reportsFileFixture(['2026-11', '2026-12']),
+    });
+
+    it('gera uma página fixa por mês, com o conteúdo no HTML', () => {
+      const html = file(withReports, 'relatorios/2026-11/index.html');
+      expect(html).toContain('data-page="relatorio-2026-11"');
+      expect(html).toContain('<title>SEFAZ em novembro de 2026: disponibilidade e quedas');
+      expect(html).toContain('Relatório de novembro de 2026');
+      expect(html).toContain('Por estado');
+      expect(html).toContain('São Paulo');
+      expect(html).toContain('Ocorrências mais longas');
+      expect(html).not.toContain('Carregando o relatório');
+      // O mês seguinte e o índice ligam entre si.
+      expect(html).toContain('href="/relatorios/2026-12/"');
+      expect(file(withReports, 'relatorios/2026-12/index.html')).toContain(
+        'href="/relatorios/2026-11/"'
+      );
+    });
+
+    it('embute os relatórios no head para a hidratação bater com o HTML', () => {
+      const html = file(withReports, 'relatorios/index.html');
+      expect(html).toMatch(/<script type="application\/json" id="seed-monthly-reports">\{"v":1/);
+      expect(html).toContain('href="/relatorios/2026-11/"');
+      expect(file(withReports, 'index.html')).not.toContain('seed-monthly-reports');
+    });
+
+    it('põe os meses no sitemap e gera o feed dos relatórios', () => {
+      const sitemap = file(withReports, 'sitemap.xml');
+      expect(sitemap.match(/<url>/g)).toHaveLength(37);
+      expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/relatorios/2026-11/</loc>');
+      const feed = file(withReports, 'relatorios/feed.xml');
+      expect(feed).toContain('<title>Relatório de dezembro de 2026</title>');
+      expect(feed.indexOf('dezembro')).toBeLessThan(feed.indexOf('novembro'));
+    });
+
+    it('ignora um arquivo de relatórios inválido', () => {
+      const invalid = prerender({
+        template: TEMPLATE,
+        lastmod: LASTMOD,
+        reports: { v: 2, months: 'x' },
+      });
+      expect(invalid.some((f) => f.path.startsWith('relatorios/2026'))).toBe(false);
+      expect(invalid.some((f) => f.path === 'relatorios/feed.xml')).toBe(false);
+    });
+  });
+
   it('não cai no painel em nenhuma página além da home', () => {
     const home = /<h1 class="[^"]*">\s*Monitor SEFAZ\s*<\/h1>/;
     const others = files
@@ -226,7 +286,7 @@ describe('prerender', () => {
       verification: { google: '<meta name="google-site-verification" content="g-123" />' },
     });
     const pages = verified.filter((f) => f.path.endsWith('index.html'));
-    expect(pages).toHaveLength(34);
+    expect(pages).toHaveLength(35);
     for (const page of pages) {
       expect(page.content).toContain('<meta name="google-site-verification" content="g-123" />');
     }
