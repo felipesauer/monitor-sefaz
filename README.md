@@ -397,12 +397,14 @@ código.
   fontes do feed.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e os estados que dividem o
-  autorizador. No topo, a bandeira do estado com um ponto da cor do momento, quatro números
-  (serviços no ar, tempo médio de acesso, última queda e a contingência da NF-e) e os botões
-  **Copiar link do estado** e **O que fazer se cair**. Logo abaixo, um cartão por documento com
-  o estado, o tempo de acesso, a linha das últimas leituras e a barra dos últimos 30 dias (verde
-  com tudo no ar, amarelo acima de 99%, vermelho abaixo); as últimas ocorrências e o que fazer
-  quando a SEFAZ cai ficam lado a lado.
+  autorizador. No topo, o caminho "Painel / Estados / São Paulo", a bandeira do estado com um
+  ponto da cor do momento, quatro números (serviços no ar, tempo médio de acesso, última queda e
+  a contingência da NF-e) e os botões **Copiar link do estado** e **Alertar quando o SP cair**,
+  que leva aos avisos no navegador. Logo abaixo, um cartão por documento com o estado, o tempo de
+  acesso, a linha das últimas leituras e a barra dos últimos 30 dias (verde com tudo no ar,
+  amarelo acima de 99%, vermelho abaixo); as últimas ocorrências e o que fazer quando a SEFAZ cai
+  ficam lado a lado. No fim, os outros 26 estados em botões com a bandeira, a sigla e a cor do
+  momento.
 - **Disponibilidade por mês** em cada página de estado: a parcela das leituras em que cada
   documento estava no ar, nos últimos 6 meses. A coleta soma um par de contadores por
   serviço e por dia em `uptime-daily.json` (200 dias de retenção, uns 4 KB por dia); na

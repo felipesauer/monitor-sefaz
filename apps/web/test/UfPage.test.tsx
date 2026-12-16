@@ -48,4 +48,38 @@ describe('UfPage', () => {
     expect(within(sp).getAllByText('Sem leitura')).toHaveLength(DOCUMENTS.length - 5);
     expect(screen.queryByText('Carregando…')).toBeNull();
   });
+
+  it('abre com o caminho do protótipo, o botão de alerta e os outros estados em bandeiras', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    const down = { ...service('NFe'), id: 'NFe:AM', uf: 'AM', authorizer: 'AM', state: 'DOWN' };
+    client.setQueryData(['status'], {
+      environment: 'production',
+      generatedAt: new Date().toISOString(),
+      services: [service('NFe'), down],
+    } satisfies StatusSnapshotDTO);
+    render(
+      <QueryClientProvider client={client}>
+        <UfPage uf="SP" />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByRole('navigation', { name: 'Caminho' })).toHaveTextContent(
+      'Painel / Estados / São Paulo'
+    );
+    expect(screen.getByRole('link', { name: 'Alertar quando o SP cair' })).toHaveAttribute(
+      'href',
+      '#avisos'
+    );
+    expect(document.getElementById('avisos')).toContainElement(
+      screen.getByRole('region', { name: /Avisos da SEFAZ-SP/ })
+    );
+
+    const outros = screen.getByRole('list', { name: 'Status da SEFAZ nos outros estados' });
+    const chips = within(outros).getAllByRole('link');
+    expect(chips).toHaveLength(26);
+    expect(chips.map((a) => a.textContent)).not.toContain('SP');
+    const am = within(outros).getByRole('link', { name: /AM/ });
+    expect(am).toHaveAttribute('href', '/sefaz-am/');
+    expect(am).toHaveAttribute('title', 'Status da SEFAZ-AM (Amazonas): Indisponível');
+  });
 });
