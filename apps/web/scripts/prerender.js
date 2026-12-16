@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildLlmsFiles } from './llms.js';
 
 // Renderiza com o React de produção. O de desenvolvimento gera o mesmo HTML,
 // só que mais devagar e com avisos no log do build.
@@ -113,4 +114,12 @@ for (const file of files) {
   writeFileSync(target, file.content);
 }
 
-console.log(`prerender: ${files.length} arquivos em dist/ (lastmod ${lastmod})`);
+// llms.txt e llms-full.txt saem das páginas que acabaram de ser gravadas.
+// O repositório vem do Actions (GITHUB_REPOSITORY); fora dele, o oficial.
+const repoUrl = process.env.GITHUB_REPOSITORY
+  ? `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${process.env.GITHUB_REPOSITORY}`
+  : 'https://github.com/felipesauer/monitor-sefaz';
+const llmsFiles = buildLlmsFiles({ distDir, repoDir: join(webDir, '..', '..'), repoUrl });
+for (const file of llmsFiles) writeFileSync(join(distDir, file.path), file.content);
+
+console.log(`prerender: ${files.length + llmsFiles.length} arquivos em dist/ (lastmod ${lastmod})`);
