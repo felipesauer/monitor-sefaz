@@ -10,6 +10,11 @@ import {
   hostName,
   measureFromBrazil,
   measureFromJson,
+  parseGlobalpingMemory,
+  pickGlobalpingHosts,
+  recentGlobalping,
+  rememberGlobalping,
+  type GlobalpingMeasure,
 } from '../src/globalping.js';
 
 const finished = (tcp: number | null, tls: number | null) => ({
@@ -213,5 +218,93 @@ describe('applyGlobalping', () => {
     // A razão vem só dos hosts do Worker (2,0), não da sonda (80/35).
     expect(final.hosts['mt.gov.br:443']).toMatchObject({ firstByteMs: 20, estimated: true });
     expect(final.hosts['ms.gov.br:443']?.estimated).toBeUndefined();
+  });
+});
+
+describe('rodízio da Globalping', () => {
+  const ok = (host: string, firstByteMs: number): GlobalpingMeasure => ({
+    host,
+    connectMs: 10,
+    firstByteMs,
+    outcome: 'ok',
+    detail: 'Globalping, Sao Paulo (Oracle)',
+  });
+  const hosts = Array.from({ length: 25 }, (_, i) => `h${String(i).padStart(2, '0')}.gov.br:443`);
+
+  it('mede primeiro quem nunca foi medido, depois quem foi medido há mais tempo', () => {
+    let memory = parseGlobalpingMemory(null);
+    const first = pickGlobalpingHosts(hosts, memory);
+    expect(first).toEqual(hosts.slice(0, GLOBALPING_MAX_HOSTS));
+    memory = rememberGlobalping(
+      memory,
+      first.map((h) => ok(h, 50)),
+      '2026-12-16T10:00:00Z'
+    );
+    const second = pickGlobalpingHosts(hosts, memory);
+    expect(second).toEqual(hosts.slice(12, 24));
+    memory = rememberGlobalping(
+      memory,
+      second.map((h) => ok(h, 50)),
+      '2026-12-16T10:05:00Z'
+    );
+    // O que sobrou (h24) e depois os da primeira rodada.
+    expect(pickGlobalpingHosts(hosts, memory)).toEqual([hosts[24], ...hosts.slice(0, 11)]);
+  });
+
+  it('reaproveita a medida por meia hora e diz de quando ela é', () => {
+    const memory = rememberGlobalping(
+      parseGlobalpingMemory(null),
+      [ok('a.gov.br:443', 80)],
+      '2026-12-16T10:00:00Z'
+    );
+    const at = (iso: string) => recentGlobalping(memory, ['a.gov.br:443'], Date.parse(iso));
+    expect(at('2026-12-16T10:00:00Z')[0]?.detail).toBe('Globalping, Sao Paulo (Oracle)');
+    expect(at('2026-12-16T10:10:00Z')[0]).toMatchObject({
+      firstByteMs: 80,
+      detail: 'Globalping, Sao Paulo (Oracle), há 10 min',
+    });
+    expect(at('2026-12-16T10:31:00Z')).toEqual([]);
+  });
+
+  it('não reaproveita falha e esquece quem não é medido há um dia', () => {
+    let memory = rememberGlobalping(
+      parseGlobalpingMemory(null),
+      [
+        { ...ok('falha.gov.br:443', 0), firstByteMs: null, outcome: 'failed' },
+        ok('velho.gov.br:443', 9),
+      ],
+      '2026-12-15T09:00:00Z'
+    );
+    expect(
+      recentGlobalping(memory, ['falha.gov.br:443'], Date.parse('2026-12-15T09:01:00Z'))
+    ).toEqual([]);
+    memory = rememberGlobalping(memory, [ok('novo.gov.br:443', 9)], '2026-12-16T10:00:00Z');
+    expect(Object.keys(memory.hosts)).toEqual(['novo.gov.br:443']);
+  });
+
+  it('lê o arquivo sem confiar nele', () => {
+    expect(parseGlobalpingMemory({ v: 2, hosts: {} }).hosts).toEqual({});
+    const memory = parseGlobalpingMemory({
+      v: 1,
+      hosts: {
+        'a.gov.br:443': { at: 'ontem', outcome: 'ok', detail: 'x' },
+        'b.gov.br:443': {
+          at: '2026-12-16T10:00:00Z',
+          outcome: 'ok',
+          detail: 'x',
+          firstByteMs: 'rápido',
+          connectMs: 12.4,
+        },
+      },
+    });
+    expect(memory.hosts).toEqual({
+      'b.gov.br:443': {
+        at: '2026-12-16T10:00:00Z',
+        outcome: 'ok',
+        detail: 'x',
+        firstByteMs: null,
+        connectMs: 12,
+      },
+    });
   });
 });

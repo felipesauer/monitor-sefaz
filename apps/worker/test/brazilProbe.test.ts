@@ -5,6 +5,7 @@ import {
   measureAll,
   measureHost,
   PROBE_CONCURRENCY,
+  SUBREQUEST_LIMIT,
   type ConnectFn,
   type ProbeSocketLike,
 } from '../src/brazilProbe.js';
@@ -156,6 +157,29 @@ describe('segunda tentativa', () => {
     expect(calls.get('oscila.gov.br')).toBe(2);
     expect(calls.get('fora.gov.br')).toBe(2);
   }, 20_000);
+});
+
+describe('limite de subrequisições', () => {
+  it('só tenta de novo o que cabe no limite e não troca o tempo esgotado por erro', async () => {
+    let connections = 0;
+    const connect: ConnectFn = ({ hostname }) => {
+      connections++;
+      if (hostname.startsWith('fora'))
+        return { ...fakeSocket('never'), opened: new Promise(() => {}) };
+      return fakeSocket('ok');
+    };
+    const trace = (async () => new Response('colo=GRU\nloc=BR\n')) as typeof fetch;
+    const keys = [
+      ...Array.from({ length: 40 }, (_, i) => `ok${String(i).padStart(2, '0')}.gov.br:443`),
+      ...Array.from({ length: 5 }, (_, i) => `fora${i}.gov.br:443`),
+    ];
+    const report = await measureAll(connect, keys, trace);
+    // 1 trace + 45 conexões + 4 tentativas = 50.
+    expect(connections).toBe(SUBREQUEST_LIMIT - 1);
+    for (let i = 0; i < 5; i++) {
+      expect(report.hosts[`fora${i}.gov.br:443`]!.outcome).toBe('timeout');
+    }
+  }, 30_000);
 });
 
 describe('clientHello', () => {

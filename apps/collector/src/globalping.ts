@@ -185,3 +185,129 @@ export async function measureFromBrazil(
   }
   return reason ? { measures, reason } : { measures };
 }
+
+/**
+ * Memória das últimas medidas da Globalping, de uma coleta para a outra
+ * (`globalping-memory.json`). Com mais servidores sem resposta do que cabe numa
+ * rodada, a coleta mede um pedaço por vez, começando pelos que estão há mais
+ * tempo sem medida, e reaproveita por `GLOBALPING_REUSE_MS` o que mediu nas
+ * rodadas anteriores. Assim todos entram no rodízio e nenhum some do site entre
+ * uma medida e outra.
+ */
+export interface GlobalpingMemoryEntry {
+  /** Quando a sonda mediu (ISO 8601). */
+  readonly at: string;
+  readonly connectMs: number | null;
+  readonly firstByteMs: number | null;
+  readonly outcome: 'ok' | 'failed';
+  readonly detail: string;
+}
+
+export interface GlobalpingMemory {
+  readonly v: 1;
+  readonly hosts: Readonly<Record<string, GlobalpingMemoryEntry>>;
+}
+
+/** Quanto tempo uma medida da Globalping vale nas rodadas seguintes. */
+export const GLOBALPING_REUSE_MS = 30 * 60_000;
+/** Servidores que saíram da lista de sem resposta saem da memória depois disto. */
+const GLOBALPING_FORGET_MS = 24 * 3_600_000;
+
+export function emptyGlobalpingMemory(): GlobalpingMemory {
+  return { v: 1, hosts: {} };
+}
+
+/** Lê o arquivo sem confiar nele: entradas fora do formato são descartadas. */
+export function parseGlobalpingMemory(raw: unknown): GlobalpingMemory {
+  if (!raw || typeof raw !== 'object') return emptyGlobalpingMemory();
+  const file = raw as { v?: unknown; hosts?: unknown };
+  if (file.v !== 1 || !file.hosts || typeof file.hosts !== 'object') return emptyGlobalpingMemory();
+  const hosts: Record<string, GlobalpingMemoryEntry> = {};
+  for (const [host, value] of Object.entries(file.hosts as Record<string, unknown>)) {
+    const e = value as Partial<GlobalpingMemoryEntry> | null;
+    if (
+      !e ||
+      typeof e.at !== 'string' ||
+      Number.isNaN(Date.parse(e.at)) ||
+      (e.outcome !== 'ok' && e.outcome !== 'failed') ||
+      typeof e.detail !== 'string'
+    ) {
+      continue;
+    }
+    hosts[host] = {
+      at: e.at,
+      connectMs: ms(e.connectMs),
+      firstByteMs: ms(e.firstByteMs),
+      outcome: e.outcome,
+      detail: e.detail,
+    };
+  }
+  return { v: 1, hosts };
+}
+
+/**
+ * Os servidores desta rodada: primeiro os que a sonda nunca mediu, depois os
+ * medidos há mais tempo, no máximo `max`.
+ */
+export function pickGlobalpingHosts(
+  missing: readonly string[],
+  memory: GlobalpingMemory,
+  max: number = GLOBALPING_MAX_HOSTS
+): string[] {
+  const at = (host: string) => {
+    const entry = memory.hosts[host];
+    return entry ? Date.parse(entry.at) : Number.NEGATIVE_INFINITY;
+  };
+  return [...missing].sort((a, b) => at(a) - at(b) || a.localeCompare(b)).slice(0, max);
+}
+
+/** Guarda as medidas desta rodada e esquece quem não é medido há um dia. */
+export function rememberGlobalping(
+  memory: GlobalpingMemory,
+  measures: readonly GlobalpingMeasure[],
+  at: string
+): GlobalpingMemory {
+  const cutoff = Date.parse(at) - GLOBALPING_FORGET_MS;
+  const hosts: Record<string, GlobalpingMemoryEntry> = Object.fromEntries(
+    Object.entries(memory.hosts).filter(([, e]) => Date.parse(e.at) >= cutoff)
+  );
+  for (const m of measures) {
+    hosts[m.host] = {
+      at,
+      connectMs: m.connectMs,
+      firstByteMs: m.firstByteMs,
+      outcome: m.outcome,
+      detail: m.detail,
+    };
+  }
+  return { v: 1, hosts };
+}
+
+/**
+ * As medidas boas de `hosts` que ainda valem em `now`: as desta rodada e as das
+ * anteriores dentro de `reuseMs`. As de rodadas anteriores dizem no detalhe
+ * de quando são.
+ */
+export function recentGlobalping(
+  memory: GlobalpingMemory,
+  hosts: readonly string[],
+  now: number,
+  reuseMs: number = GLOBALPING_REUSE_MS
+): GlobalpingMeasure[] {
+  const out: GlobalpingMeasure[] = [];
+  for (const host of hosts) {
+    const e = memory.hosts[host];
+    if (!e || e.outcome !== 'ok' || e.firstByteMs === null) continue;
+    const age = now - Date.parse(e.at);
+    if (age < 0 || age > reuseMs) continue;
+    const minutes = Math.round(age / 60_000);
+    out.push({
+      host,
+      connectMs: e.connectMs,
+      firstByteMs: e.firstByteMs,
+      outcome: 'ok',
+      detail: minutes > 0 ? `${e.detail}, há ${minutes} min` : e.detail,
+    });
+  }
+  return out;
+}

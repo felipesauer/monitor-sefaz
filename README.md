@@ -220,6 +220,8 @@ opcional e desativada por padrão.
   rede aberta [Globalping](https://globalping.io) no Brasil: um HEAD em HTTPS, da conexão
   ao fim do handshake TLS, no máximo 12 servidores por rodada, dentro do limite gratuito
   sem conta (`GLOBALPING_TOKEN` é opcional e sobe o limite; `GLOBALPING=off` desliga).
+  Quando faltam mais de 12, a sonda mede em rodízio, começando pelos medidos há mais
+  tempo, e cada medida vale por 30 minutos (`globalping-memory.json`).
   Esses aparecem marcados como Globalping (`globalping` no `brazil-latency.json`).
 - **Cadência.** O Worker pede uma coleta a cada 5 minutos, mas o Actions não garante
   nenhuma: uma rodada pode atrasar ou falhar, e uma instabilidade mais curta que o
