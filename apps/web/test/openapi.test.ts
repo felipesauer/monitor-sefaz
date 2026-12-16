@@ -18,6 +18,7 @@ describe('renderOpenApi', () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       '/health',
       '/history',
+      '/mcp',
       '/services/{id}/history',
       '/status',
       '/summary',
@@ -26,6 +27,12 @@ describe('renderOpenApi', () => {
 
   it('aponta o servidor para /api/v1 do Worker, sem barra dobrada', () => {
     expect(doc.servers).toEqual([{ url: 'https://api.exemplo.workers.dev/api/v1' }]);
+  });
+
+  it('descreve o MCP na raiz do Worker, fora de /api/v1', () => {
+    const mcp = doc.paths['/mcp'] as unknown as { servers?: { url: string }[]; post?: unknown };
+    expect(mcp.servers).toEqual([{ url: 'https://api.exemplo.workers.dev' }]);
+    expect(mcp.post).toBeDefined();
   });
 
   it('sem a URL do Worker, sai sem servers', () => {

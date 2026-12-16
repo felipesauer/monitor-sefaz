@@ -365,6 +365,12 @@ momento (em contingência agora, quantas ocorrências e quanto demoraram para vo
 e o menos disponível do mês). No cabeçalho, a busca leva direto à página de um estado pelo nome ou
 pela sigla (a tecla `/` põe o cursor nela).
 
+No rodapé de todas as páginas ficam as fontes oficiais, uma por documento: as páginas de
+disponibilidade do SVRS (NF-e, NFC-e, CT-e, MDF-e e DC-e, BP-e, NFCom e NF3e) e os portais
+nacionais da Receita (NF-e e CT-e), com o IntegraNotas marcado como não oficial. Ao lado, os
+acessos para quem integra: a API pública (OpenAPI), o servidor MCP, o RSS das ocorrências e o
+código.
+
 - **Aba Contingência** (`/contingencia/`): um cartão por estado em contingência agora, com os
   documentos, o ambiente que está autorizando e desde quando; um cartão para o SVC-AN e outro
   para o SVC-RS, com o estado de cada um e as bandeiras dos estados que vão para ele; o passo a
