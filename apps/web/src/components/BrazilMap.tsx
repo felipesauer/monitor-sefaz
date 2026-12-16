@@ -196,7 +196,7 @@ function BrazilMapImpl({
       {/* A legenda só fica ao lado quando sobra espaço; senão vai para baixo e o
           mapa usa a largura toda do quadro. */}
       <div className="@container">
-        <div className="grid items-start gap-5 @min-[600px]:grid-cols-[minmax(0,1fr)_200px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 @min-[600px]:grid-cols-[minmax(0,1fr)_200px]">
           <div ref={boxRef} className="relative mx-auto w-full max-w-[460px]">
             <svg
               viewBox={BR_VIEWBOX}
@@ -339,7 +339,7 @@ function BrazilMapImpl({
               </div>
             )}
           </div>
-          <div className="grid gap-3 text-sm @min-[420px]:grid-cols-2 @min-[600px]:grid-cols-1">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm @min-[420px]:grid-cols-2 @min-[600px]:grid-cols-1">
             <MapLegend />
             <AttentionNow services={services} loading={loading} />
           </div>
