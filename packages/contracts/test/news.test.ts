@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { compareNewsItems, newsFileSchema, newsSortKey } from '../src/news.js';
+import {
+  actYear,
+  compareNewsItems,
+  isPortalFileLink,
+  newsFileSchema,
+  newsSortKey,
+  newsYear,
+} from '../src/news.js';
 
 const SEEN = '2026-12-12T15:00:00.000Z';
 
@@ -14,9 +21,44 @@ describe('newsSortKey', () => {
     expect(
       newsSortKey({ title: 'Nota Técnica 2019.001', publishedAt: null, firstSeenAt: SEEN })
     ).toBe('2019-01-01');
+    expect(newsSortKey({ title: 'Sem número', publishedAt: null, firstSeenAt: SEEN })).toBe(
+      '2026-12-12'
+    );
+  });
+
+  it('um ato antigo visto hoje vai para o ano dele, não para o topo', () => {
+    expect(
+      newsSortKey({ title: 'Ajuste SINIEF 01/20', publishedAt: null, firstSeenAt: SEEN })
+    ).toBe('2020-12-31');
+    // Do ano corrente: o dia em que a coleta viu (não pode ser depois disso).
     expect(
       newsSortKey({ title: 'Ajuste SINIEF 10/26', publishedAt: null, firstSeenAt: SEEN })
     ).toBe('2026-12-12');
+    expect(
+      newsSortKey({
+        title: 'Ajuste SINIEF',
+        link: 'https://www.confaz.fazenda.gov.br/legislacao/ajustes/2018/AJ_005_18',
+        publishedAt: null,
+        firstSeenAt: SEEN,
+      })
+    ).toBe('2018-12-31');
+  });
+});
+
+describe('actYear e newsYear', () => {
+  it('lê o ano do ato no título ou no link', () => {
+    expect(actYear({ title: 'Ajuste SINIEF 33/19' })).toBe(2019);
+    expect(actYear({ title: 'Convênio ICMS 12/2019' })).toBe(2019);
+    expect(actYear({ title: 'Publicada em 07/12/2026' })).toBeNull();
+    expect(actYear({ title: 'X', link: 'https://a.gov.br/ajustes/2020/x' })).toBe(2020);
+    expect(actYear({ title: 'Sped' })).toBeNull();
+  });
+
+  it('dá o ano que o site pode mostrar', () => {
+    expect(newsYear({ title: 'X', publishedAt: '2026-10-30' })).toBe(2026);
+    expect(newsYear({ title: 'Nota Técnica 2019.001', publishedAt: null })).toBe(2019);
+    expect(newsYear({ title: 'Ajuste SINIEF 01/20', publishedAt: null })).toBe(2020);
+    expect(newsYear({ title: 'Sped', publishedAt: null })).toBeNull();
   });
 });
 
@@ -25,6 +67,7 @@ describe('compareNewsItems', () => {
     const items = [
       { title: 'B', publishedAt: '2026-10-01', firstSeenAt: SEEN },
       { title: 'Nota Técnica 2018.001', publishedAt: null, firstSeenAt: SEEN },
+      { title: 'Ajuste SINIEF 05/18', publishedAt: null, firstSeenAt: SEEN },
       { title: 'A', publishedAt: '2026-10-01', firstSeenAt: SEEN },
       { title: 'C', publishedAt: '2026-12-01', firstSeenAt: SEEN },
     ];
@@ -32,6 +75,7 @@ describe('compareNewsItems', () => {
       'C',
       'A',
       'B',
+      'Ajuste SINIEF 05/18',
       'Nota Técnica 2018.001',
     ]);
   });
@@ -53,5 +97,23 @@ describe('newsFileSchema', () => {
     expect(
       newsFileSchema.safeParse({ updatedAt: SEEN, items: [{ ...item, category: 'blog' }] }).success
     ).toBe(false);
+  });
+});
+
+describe('isPortalFileLink', () => {
+  it('reconhece os arquivos dos portais, não as páginas nem outros sites', () => {
+    expect(
+      isPortalFileLink('https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=a')
+    ).toBe(true);
+    expect(
+      isPortalFileLink('https://dfe-portal.svrs.rs.gov.br/Nfcom/DownloadArquivoEstatico/?id=1')
+    ).toBe(true);
+    expect(isPortalFileLink('https://www.cte.fazenda.gov.br/portal/arquivos/nt.pdf')).toBe(true);
+    expect(
+      isPortalFileLink('https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipo=1')
+    ).toBe(false);
+    expect(isPortalFileLink('https://www.confaz.fazenda.gov.br/legislacao/a.pdf')).toBe(false);
+    expect(isPortalFileLink('javascript:alert(1)')).toBe(false);
+    expect(isPortalFileLink(null)).toBe(false);
   });
 });

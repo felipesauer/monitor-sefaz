@@ -1,5 +1,5 @@
 import { parseTechnicalNotes } from '@monitor-sefaz/core';
-import type { NewsCategory } from '@monitor-sefaz/contracts';
+import { actYear, type NewsCategory } from '@monitor-sefaz/contracts';
 import { parseFeed } from './newsFeed.js';
 import { isAboutDfe, type NewsCandidate } from './news.js';
 
@@ -29,6 +29,25 @@ export interface NewsSource {
   readonly take: number;
   /** Filtro de relevância, para fontes que falam de outros assuntos. */
   readonly relevant?: (entry: SourceEntry) => boolean;
+  /**
+   * Ordem da lista antes de pegar o topo, para fontes que não listam da mais
+   * recente para a mais antiga.
+   */
+  readonly order?: (a: SourceEntry, b: SourceEntry) => number;
+}
+
+/**
+ * Do ato mais novo para o mais velho, pelo "número/ano" do título: a lista de
+ * Ajustes SINIEF do portal não vem em ordem de data, e o topo dela trazia atos
+ * de 2018 a 2020 como se fossem novidade.
+ */
+export function newestActFirst(a: SourceEntry, b: SourceEntry): number {
+  const key = (entry: SourceEntry): number => {
+    const year = actYear(entry) ?? 0;
+    const number = Number(/(?<![\d/])(\d{1,3})\/(?:\d{4}|\d{2})\b/.exec(entry.title)?.[1] ?? 0);
+    return year * 1000 + number;
+  };
+  return key(b) - key(a);
 }
 
 const NFE_PORTAL_LIST = 'https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=';
@@ -59,6 +78,7 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     url: `${NFE_PORTAL_LIST}3GhDwJ/ZeSI=`,
     parse: (html) => parseTechnicalNotes(html),
     take: 10,
+    order: newestActFirst,
   },
   {
     name: 'receita-noticias',
@@ -90,7 +110,8 @@ export function sourceCandidates(source: NewsSource, body: string): NewsCandidat
   if (entries.length === 0) {
     throw new Error('nenhuma publicação reconhecida na resposta');
   }
-  return entries
+  const ordered = source.order ? [...entries].sort(source.order) : entries;
+  return ordered
     .slice(0, source.take)
     .filter((entry) => (source.relevant ? source.relevant(entry) : true))
     .map((entry) => ({

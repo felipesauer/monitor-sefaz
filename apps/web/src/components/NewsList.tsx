@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, FileText } from 'lucide-react';
 import type { NewsCategory, NewsItemDTO } from '@monitor-sefaz/contracts';
 import { DOC_LABEL } from '../lib/labels.js';
 import {
@@ -9,10 +9,13 @@ import {
   filterNews,
   newsDateLabel,
   newsDay,
+  featuredIndex,
   safeNewsLink,
   type NewsFilter,
 } from '../lib/news.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
+import { opensInViewer, pdfViewUrl } from '../lib/pdf.js';
+import { PdfViewer } from './PdfViewer.js';
 
 interface Props {
   items: NewsItemDTO[];
@@ -48,34 +51,61 @@ function CategoryChip({ category }: { category: NewsCategory }) {
   );
 }
 
-/** O link da publicação, ou só o conteúdo quando o link não é http(s). */
+/**
+ * O link da publicação, ou só o conteúdo quando o link não é http(s). Um PDF
+ * dos portais aponta para a leitura no navegador (nova aba) e, num clique
+ * comum, abre o visualizador na própria página.
+ */
 function MaybeLink({
   href,
+  pdf,
+  onView,
   className,
   style,
   children,
 }: {
   href: string | null;
+  pdf: string | null;
+  onView: () => void;
   className: string;
   style?: CSSProperties;
   children: ReactNode;
 }) {
-  return href ? (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={className} style={style}>
+  if (!href) {
+    return (
+      <div className={className} style={style}>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <a
+      href={pdf ?? href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={className}
+      style={style}
+      onClick={(event) => {
+        if (pdf && opensInViewer(event)) {
+          event.preventDefault();
+          onView();
+        }
+      }}
+    >
       {children}
     </a>
-  ) : (
-    <div className={className} style={style}>
-      {children}
-    </div>
   );
 }
 
 /** A publicação mais recente do filtro, em destaque. */
-function Featured({ item }: { item: NewsItemDTO }) {
+function Featured({ item, onView }: { item: NewsItemDTO; onView: (item: NewsItemDTO) => void }) {
+  const href = safeNewsLink(item.link);
+  const pdf = pdfViewUrl(href);
   return (
     <MaybeLink
-      href={safeNewsLink(item.link)}
+      href={href}
+      pdf={pdf}
+      onView={() => onView(item)}
       className="flex flex-col gap-2.5 rounded-2xl p-6 transition-shadow hover:shadow-[var(--shadow-lift)]"
       style={{ background: 'linear-gradient(135deg, #1E1B4B, #0E1525)', color: '#fff' }}
     >
@@ -107,18 +137,33 @@ function Featured({ item }: { item: NewsItemDTO }) {
         <span>{item.source}</span>
         <span aria-hidden="true">·</span>
         <span>{newsDateLabel(item)}</span>
+        {pdf && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span
+              className="inline-flex items-center gap-1 font-semibold"
+              style={{ color: '#C7D2FE' }}
+            >
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              Ler o PDF
+            </span>
+          </>
+        )}
       </span>
     </MaybeLink>
   );
 }
 
-function Row({ item }: { item: NewsItemDTO }) {
+function Row({ item, onView }: { item: NewsItemDTO; onView: (item: NewsItemDTO) => void }) {
   const href = safeNewsLink(item.link);
+  const pdf = pdfViewUrl(href);
   const { day, month } = newsDay(item);
   return (
     <li className="border-t first:border-t-0">
       <MaybeLink
         href={href}
+        pdf={pdf}
+        onView={() => onView(item)}
         className="grid grid-cols-[52px_minmax(0,1fr)_auto] items-start gap-4 py-4 sm:grid-cols-[64px_minmax(0,1fr)_auto] sm:gap-[18px]"
         style={{ color: 'var(--text)' }}
       >
@@ -151,7 +196,15 @@ function Row({ item }: { item: NewsItemDTO }) {
             {!item.publishedAt && <> · {newsDateLabel(item)}</>}
           </span>
         </span>
-        {href ? (
+        {pdf ? (
+          <span
+            className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase"
+            style={{ color: 'var(--link)' }}
+          >
+            <FileText className="h-[18px] w-[18px]" aria-hidden="true" />
+            <span className="hidden sm:inline">PDF</span>
+          </span>
+        ) : href ? (
           <ArrowUpRight className="mt-1.5 h-[18px] w-[18px]" style={{ color: 'var(--text-dim)' }} />
         ) : (
           <span />
@@ -169,6 +222,9 @@ function Row({ item }: { item: NewsItemDTO }) {
 export function NewsList({ items, pageSize = 30 }: Props) {
   const [filter, setFilter] = useState<NewsFilter>(NO_NEWS_FILTER);
   const [shown, setShown] = useState(pageSize);
+  const [viewing, setViewing] = useState<NewsItemDTO | null>(null);
+  const viewingHref = viewing ? safeNewsLink(viewing.link) : null;
+  const viewingPdf = pdfViewUrl(viewingHref);
 
   const categories = useMemo(
     () => NEWS_CATEGORIES.filter((c) => items.some((i) => i.category === c)),
@@ -204,7 +260,10 @@ export function NewsList({ items, pageSize = 30 }: Props) {
     </button>
   );
 
-  const [first, ...rest] = filtered.slice(0, shown);
+  const page = filtered.slice(0, shown);
+  const lead = featuredIndex(page);
+  const first = page[lead];
+  const rest = page.filter((_, i) => i !== lead);
 
   return (
     <div className="flex flex-col gap-4">
@@ -247,14 +306,14 @@ export function NewsList({ items, pageSize = 30 }: Props) {
         </p>
       ) : (
         <>
-          <Featured item={first} />
+          <Featured item={first} onView={setViewing} />
           {rest.length > 0 && (
             <ul
               className="flex flex-col rounded-2xl border px-5 sm:px-6"
               style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
             >
               {rest.map((item) => (
-                <Row key={item.id} item={item} />
+                <Row key={item.id} item={item} onView={setViewing} />
               ))}
             </ul>
           )}
@@ -270,6 +329,15 @@ export function NewsList({ items, pageSize = 30 }: Props) {
         >
           Mostrar mais ({filtered.length - shown})
         </button>
+      )}
+
+      {viewing && viewingHref && viewingPdf && (
+        <PdfViewer
+          title={viewing.title}
+          viewUrl={viewingPdf}
+          downloadUrl={viewingHref}
+          onClose={() => setViewing(null)}
+        />
       )}
     </div>
   );

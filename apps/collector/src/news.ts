@@ -128,7 +128,13 @@ export function reconcileNews(
   maxItems = NEWS_MAX_ITEMS
 ): NewsFileDTO {
   const byId = new Map<string, NewsItemDTO>(known.items.map((item) => [item.id, item]));
-  const titles = new Set(known.items.map((item) => normalizeTitle(item.title)));
+  // A mesma publicação vinda de duas fontes tem o mesmo título. Mas NTs de
+  // documentos diferentes também podem ter ("Nota Técnica 2026.004 v1.02" sai
+  // na lista da NF3e e na da NFCom): o documento entra na chave, senão uma
+  // delas sumia do feed.
+  const titleKey = (title: string, documents: readonly DocumentType[]) =>
+    `${normalizeTitle(title)}|${[...documents].sort().join(',')}`;
+  const titles = new Set(known.items.map((item) => titleKey(item.title, item.documents)));
 
   for (const candidate of candidates) {
     const id = newsId(candidate);
@@ -142,7 +148,7 @@ export function reconcileNews(
       });
       continue;
     }
-    const title = normalizeTitle(candidate.title);
+    const title = titleKey(candidate.title, documents);
     if (titles.has(title)) continue;
     titles.add(title);
     byId.set(id, {
