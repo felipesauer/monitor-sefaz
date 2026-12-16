@@ -11,6 +11,8 @@ import {
 } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
+import { PageHero } from '../components/PageHero.js';
+import { Kpi, KpiUnit } from '../components/Kpi.js';
 import { Footer } from '../components/Footer.js';
 import { UpdateInfo } from '../components/UpdateInfo.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
@@ -101,6 +103,10 @@ export function ContingencyPage() {
   const showSvc = (docFilter === 'ALL' || docFilter === 'NFe') && svcs.some((s) => s.ufs.length);
 
   const select = 'rounded-md border px-2 py-1.5 text-sm';
+  // No país todo, sem os filtros: é o número do topo.
+  const inContingency = (status.data?.services ?? []).filter(
+    (s) => s.state === 'CONTINGENCY'
+  ).length;
 
   return (
     <div style={{ minHeight: '100vh' }}>
@@ -115,18 +121,40 @@ export function ContingencyPage() {
         onRefresh={() => void queryClient.invalidateQueries()}
       />
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-bold leading-tight">
-            Contingência da SEFAZ por documento e estado
-          </h1>
-          <p className="text-sm leading-relaxed" style={dim}>
+      <PageHero
+        eyebrow="Contingência"
+        title="Contingência da SEFAZ por documento e estado"
+        width="max-w-7xl"
+        intro={
+          <>
             Veja quais serviços estão operando em contingência agora, como está cada documento em
             cada UF, para qual SVC a NF-e de cada estado vai e como emitir em contingência a NF-e,
             NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e.
-          </p>
-        </div>
+          </>
+        }
+      >
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi label="Em contingência agora">
+            {status.data ? (
+              <>
+                {inContingency}
+                <KpiUnit> {inContingency === 1 ? 'serviço' : 'serviços'}</KpiUnit>
+              </>
+            ) : (
+              '—'
+            )}
+          </Kpi>
+          {nfeSvcUfs().map(({ svc, ufs }) => (
+            <Kpi key={svc} label={`NF-e na ${authorizerLabel(svc)}`}>
+              {ufs.length}
+              <KpiUnit> estados</KpiUnit>
+            </Kpi>
+          ))}
+          <Kpi label="Documentos acompanhados">{DOCUMENTS.length}</Kpi>
+        </dl>
+      </PageHero>
 
+      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
         <section
           className="flex flex-wrap items-end gap-3 rounded-2xl border p-4 sm:p-5"
           style={card}

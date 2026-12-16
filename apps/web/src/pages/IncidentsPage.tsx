@@ -5,6 +5,8 @@ import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { useIncidentArchive } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
+import { PageHero } from '../components/PageHero.js';
+import { Kpi } from '../components/Kpi.js';
 import { Footer } from '../components/Footer.js';
 import { IncidentList } from '../components/IncidentList.js';
 import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
@@ -76,16 +78,33 @@ export function IncidentsPage() {
         onRefresh={() => void queryClient.invalidateQueries()}
       />
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-bold leading-tight">Ocorrências da SEFAZ</h1>
-          <p className="text-sm leading-relaxed" style={dim}>
+      <PageHero
+        eyebrow="Ocorrências"
+        title="Ocorrências da SEFAZ"
+        width="max-w-5xl"
+        intro={
+          <>
             Cada vez que um webservice da SEFAZ ficou fora do ar ou instável nos últimos 90 dias,
             com início, fim e duração, medido de 5 em 5 minutos. Serve para comprovar uma
             indisponibilidade depois que ela sai do painel.
-          </p>
-        </div>
+          </>
+        }
+      >
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi label="Ocorrências no período">{archive.data ? summary.count : '—'}</Kpi>
+          <Kpi label="Em andamento agora">{archive.data ? summary.ongoing : '—'}</Kpi>
+          <Kpi label="Tempo médio até voltar" small>
+            {archive.data && summary.meanRecoveryMs !== null
+              ? formatDuration(summary.meanRecoveryMs)
+              : '—'}
+          </Kpi>
+          <Kpi label="A mais longa" small>
+            {archive.data && summary.longestMs !== null ? formatDuration(summary.longestMs) : '—'}
+          </Kpi>
+        </dl>
+      </PageHero>
 
+      <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6">
         <section
           className="flex flex-wrap items-end gap-3 rounded-2xl border p-4 sm:p-5"
           style={card}
@@ -154,16 +173,6 @@ export function IncidentsPage() {
           {archive.isLoading && (
             <p className="text-sm" style={dim} aria-busy="true">
               Carregando as ocorrências…
-            </p>
-          )}
-          {archive.data && summary.count > 0 && (
-            <p className="mb-4 text-sm" style={dim}>
-              {summary.meanRecoveryMs !== null &&
-                `Em média, voltaram em ${formatDuration(summary.meanRecoveryMs)}. `}
-              {summary.longestMs !== null &&
-                `A mais longa durou ${formatDuration(summary.longestMs)}.`}
-              {summary.ongoing > 0 &&
-                ` ${summary.ongoing} ${summary.ongoing === 1 ? 'segue' : 'seguem'} em andamento.`}
             </p>
           )}
           {archive.data && (
