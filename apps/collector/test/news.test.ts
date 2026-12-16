@@ -134,6 +134,31 @@ describe('reconcileNews', () => {
     expect(file.items.map((i) => i.title).sort()).toEqual(['A', 'Ajuste SINIEF 10/26']);
   });
 
+  it('NTs de documentos diferentes com o mesmo título entram as duas', () => {
+    const title = 'Nota Técnica 2026.004 v1.02 - Publicada em 02/12/2026';
+    const file = reconcileNews(
+      EMPTY,
+      [
+        candidate({ title, link: 'https://e.org/nf3e', documents: [DocumentType.NF3e] }),
+        candidate({ title, link: 'https://e.org/nfcom', documents: [DocumentType.NFCom] }),
+      ],
+      AT
+    );
+    expect(file.items.map((i) => i.documents)).toEqual([[DocumentType.NF3e], [DocumentType.NFCom]]);
+  });
+
+  it('um ato antigo que a coleta vê hoje não vai para o topo', () => {
+    const file = reconcileNews(
+      EMPTY,
+      [
+        candidate({ title: 'Ajuste SINIEF 01/20', link: 'https://e.org/a' }),
+        candidate({ title: 'Informe novo', link: 'https://e.org/i', publishedAt: '2026-10-30' }),
+      ],
+      AT
+    );
+    expect(file.items.map((i) => i.title)).toEqual(['Informe novo', 'Ajuste SINIEF 01/20']);
+  });
+
   it('mantém o firstSeenAt de quem já estava e preenche a data quando a fonte passa a dar', () => {
     const first = reconcileNews(EMPTY, [candidate({ title: 'X', link: 'https://e.org/x' })], AT);
     const second = reconcileNews(

@@ -47,22 +47,80 @@ export type NewsFileDTO = z.infer<typeof newsFileSchema>;
 export const NEWS_MAX_ITEMS = 150;
 
 /**
- * Chave para ordenar o feed (ordem decrescente de string). A mesma regra das
- * Notas Técnicas: a data de publicação; sem ela, o ano do número da NT
- * ("Nota Técnica 2018.001" → 2018); e só sem nenhum dos dois, o dia em que a
- * coleta viu a publicação. Sem o ano, as NTs antigas sem data, vistas pela
- * primeira vez hoje, iriam para o topo do feed.
+ * Ano de um ato numerado como "número/ano": "Ajuste SINIEF 01/20" → 2020,
+ * "Convênio ICMS 12/2019" → 2019. Sem esse número no título, o ano no caminho
+ * do link ("/ajustes/2020/…"). Sem nenhum dos dois, `null`.
+ */
+export function actYear(item: { title: string; link?: string | null }): number | null {
+  const fromTitle = /(?<![\d/])\d{1,3}\/(\d{4}|\d{2})\b(?!\/)/.exec(item.title)?.[1];
+  if (fromTitle) {
+    const n = Number(fromTitle);
+    return fromTitle.length === 4 ? n : n >= 70 ? 1900 + n : 2000 + n;
+  }
+  const fromLink = item.link ? /\/((?:19|20)\d{2})\//.exec(item.link)?.[1] : undefined;
+  return fromLink ? Number(fromLink) : null;
+}
+
+/**
+ * Chave para ordenar o feed (ordem decrescente de string). A data de
+ * publicação; sem ela, o ano do número da NT ("Nota Técnica 2018.001" → 2018);
+ * sem ele, o ano do ato ("Ajuste SINIEF 01/20" → até o fim de 2020, ou o dia
+ * em que a coleta o viu, se for antes); e só sem nada disso, o dia em que a
+ * coleta viu a publicação. Sem o ano, um ato antigo visto pela primeira vez
+ * hoje iria para o topo do feed como se fosse novo.
  */
 export function newsSortKey(
-  item: Pick<NewsItemDTO, 'title' | 'publishedAt' | 'firstSeenAt'>
+  item: Pick<NewsItemDTO, 'title' | 'publishedAt' | 'firstSeenAt'> & { link?: string | null }
 ): string {
-  return technicalNoteSortKey(item);
+  const key = technicalNoteSortKey(item);
+  if (item.publishedAt || key !== item.firstSeenAt.slice(0, 10)) return key;
+  const year = actYear(item);
+  if (year === null) return key;
+  const endOfYear = `${year}-12-31`;
+  return endOfYear < key ? endOfYear : key;
+}
+
+/**
+ * Se a publicação tem uma data que dá para mostrar: a de publicação, ou ao
+ * menos o ano (do número da NT ou do ato). Sem isso, só sabemos quando a coleta
+ * a viu, o que não diz se ela é nova.
+ */
+export function newsYear(
+  item: Pick<NewsItemDTO, 'title' | 'publishedAt'> & { link?: string | null }
+): number | null {
+  if (item.publishedAt) return Number(item.publishedAt.slice(0, 4));
+  const nt = /\b((?:19|20)\d{2})\.\d{3}\b/.exec(item.title)?.[1];
+  return nt ? Number(nt) : actYear(item);
 }
 
 /** Compara duas publicações para `sort`: a mais recente primeiro. */
 export function compareNewsItems(
-  a: Pick<NewsItemDTO, 'publishedAt' | 'firstSeenAt' | 'title'>,
-  b: Pick<NewsItemDTO, 'publishedAt' | 'firstSeenAt' | 'title'>
+  a: Pick<NewsItemDTO, 'publishedAt' | 'firstSeenAt' | 'title'> & { link?: string | null },
+  b: Pick<NewsItemDTO, 'publishedAt' | 'firstSeenAt' | 'title'> & { link?: string | null }
 ): number {
   return newsSortKey(b).localeCompare(newsSortKey(a)) || a.title.localeCompare(b.title, 'pt-BR');
+}
+
+/**
+ * Portais de onde vêm os arquivos das Notas Técnicas e Informes. O Worker só
+ * repassa PDFs desses endereços (`GET /pdf`), e o site só oferece o
+ * visualizador para links deles.
+ */
+export const PORTAL_FILE_HOSTS: readonly string[] = [
+  'www.nfe.fazenda.gov.br',
+  'www.cte.fazenda.gov.br',
+  'dfe-portal.svrs.rs.gov.br',
+];
+
+/**
+ * Se o link é um arquivo de um dos portais (o "exibirArquivo" do Portal da
+ * NF-e e do CT-e, o download do Portal DF-e do SVRS, ou um `.pdf`), e não uma
+ * página. São esses que abrem no visualizador.
+ */
+export function isPortalFileLink(link: string | null | undefined): boolean {
+  // Sem `URL`: o pacote não depende das tipagens do DOM nem do Node.
+  const match = link ? /^https?:\/\/([^/?#:@]+)(\/[^?#]*)?/i.exec(link) : null;
+  if (!match) return false;
+  if (!PORTAL_FILE_HOSTS.includes(match[1]!.toLowerCase())) return false;
+  return /exibirArquivo\.aspx|Download|\.pdf$/i.test(match[2] ?? '');
 }

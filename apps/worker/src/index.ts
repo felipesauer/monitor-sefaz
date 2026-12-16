@@ -13,6 +13,7 @@ import {
 import { badgeFor, parseBadgePath, renderBadgeSvg, type BadgeRequest } from './badge.js';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
 import { handleMcp, type McpEnv } from './mcp.js';
+import { fetchPdf } from './pdf.js';
 import { publicKey, subscribe, unsubscribe, type PushEnv, type PushResult } from './push.js';
 import { checkFreshness, type WatchdogEnv } from './watchdog.js';
 
@@ -218,6 +219,13 @@ export default {
           ? await subscribe(request, env)
           : await unsubscribe(request, env)
       );
+    }
+
+    // PDF de Nota Técnica para abrir na página (ver pdf.ts).
+    if (pathname.endsWith('/pdf')) {
+      if (request.method !== 'GET') return error('use GET', 405);
+      const pdf = await fetchPdf(url.searchParams.get('url'), CORS);
+      return pdf instanceof Response ? pdf : error(pdf.message, pdf.status);
     }
 
     const badge = parseBadgePath(pathname);

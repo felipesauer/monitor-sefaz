@@ -1,4 +1,4 @@
-import type { NewsCategory, NewsItemDTO } from '@monitor-sefaz/contracts';
+import { newsYear, type NewsCategory, type NewsItemDTO } from '@monitor-sefaz/contracts';
 import { dayKey } from './time.js';
 import { NO_DATA } from './labels.js';
 
@@ -59,22 +59,36 @@ export function formatNewsDate(value: string): string {
   return y && m && d ? `${d}/${m}/${y}` : value;
 }
 
-/** A data que o item mostra: a de publicação, ou quando o monitor o viu primeiro. */
-export function newsDateLabel(item: Pick<NewsItemDTO, 'publishedAt' | 'firstSeenAt'>): string {
-  return item.publishedAt
-    ? formatNewsDate(item.publishedAt)
-    : `visto em ${formatNewsDate(item.firstSeenAt)}`;
+type DatedItem = Pick<NewsItemDTO, 'title' | 'publishedAt' | 'firstSeenAt' | 'link'>;
+
+/**
+ * A data que o item mostra: a de publicação; sem ela, o ano do número da NT ou
+ * do ato ("Ajuste SINIEF 01/20" → 2020); só sem nada disso, quando o monitor o
+ * viu. O dia em que o monitor viu um ato antigo não diz que ele é novo.
+ */
+export function newsDateLabel(item: DatedItem): string {
+  if (item.publishedAt) return formatNewsDate(item.publishedAt);
+  const year = newsYear(item);
+  return year ? `publicado em ${year}` : `visto em ${formatNewsDate(item.firstSeenAt)}`;
 }
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-/** Dia e mês abreviado da publicação (ou de quando o monitor a viu), para o quadro de data. */
-export function newsDay(item: Pick<NewsItemDTO, 'publishedAt' | 'firstSeenAt'>): {
-  day: string;
-  month: string;
-} {
+/** O que vai no quadro de data: dia e mês, ou o ano quando só ele é conhecido. */
+export function newsDay(item: DatedItem): { day: string; month: string } {
+  const year = item.publishedAt ? null : newsYear(item);
+  if (year) return { day: String(year), month: 'ano' };
   const [, m, d] = formatNewsDate(item.publishedAt ?? item.firstSeenAt)
     .split('/')
     .reverse();
   return { day: d ?? NO_DATA, month: MONTHS[Number(m) - 1] ?? '' };
+}
+
+/**
+ * Qual item vai em destaque: o primeiro com data de publicação. Um item sem
+ * data, por estar no topo, não é necessariamente o mais novo.
+ */
+export function featuredIndex(items: readonly Pick<NewsItemDTO, 'publishedAt'>[]): number {
+  const i = items.findIndex((item) => item.publishedAt);
+  return i === -1 ? 0 : i;
 }

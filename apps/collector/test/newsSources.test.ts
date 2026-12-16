@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { fetchNewsSources, sourceCandidates, type NewsSource } from '../src/newsSources.js';
+import {
+  fetchNewsSources,
+  newestActFirst,
+  sourceCandidates,
+  type NewsSource,
+} from '../src/newsSources.js';
 import { parseFeed } from '../src/newsFeed.js';
 import { isAboutDfe } from '../src/news.js';
 import { parseTechnicalNotes } from '@monitor-sefaz/core';
@@ -50,6 +55,18 @@ describe('sourceCandidates', () => {
   it('filtra o que não é do assunto, nas fontes generalistas', () => {
     expect(sourceCandidates(receita, RSS).map((i) => i.title)).toEqual([
       'Receita libera APIs da CBS',
+    ]);
+  });
+
+  it('na lista de Ajustes fora de ordem, pega os atos mais novos', () => {
+    const html = `<div>${['01/20', '04/19', '14/26', '05/18', '03/26', '21/25']
+      .map((n, i) => `<a href="x${i}"><span class="tituloConteudo">Ajuste SINIEF ${n}</span></a>`)
+      .join('')}</div>`;
+    const ajustes: NewsSource = { ...portal, take: 3, order: newestActFirst };
+    expect(sourceCandidates(ajustes, html).map((i) => i.title)).toEqual([
+      'Ajuste SINIEF 14/26',
+      'Ajuste SINIEF 03/26',
+      'Ajuste SINIEF 21/25',
     ]);
   });
 
