@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createHttpPdfFetcher, createHttpTechnicalNotesFetcher } from '@monitor-sefaz/core';
 import {
+  compareNewsItems,
   newsFileSchema,
   technicalNotesFileSchema,
   type NewsFileDTO,
@@ -83,7 +84,9 @@ async function main(): Promise<void> {
       `Notícias: cópias de PDF, ${copies.added} novas, ${copies.removed} apagadas, ${copies.failed} falharam`
     );
   }
-  file = copies.feed;
+  // Reordena também fora da busca de hora em hora: um feed gravado com uma
+  // regra de ordem antiga se corrige já na rodada seguinte.
+  file = { ...copies.feed, items: [...copies.feed.items].sort(compareNewsItems) };
 
   const before = JSON.stringify(known, null, 2);
   const after = JSON.stringify(file, null, 2);
