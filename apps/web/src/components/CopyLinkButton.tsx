@@ -2,15 +2,19 @@ import { useState } from 'react';
 import { Check, Link2 } from 'lucide-react';
 
 /**
- * Copia o endereço da página. Sem a API da área de transferência (página fora
+ * Copia o endereço da página (ou o de `href`, resolvido a partir dela). Sem a API da área de transferência (página fora
  * de HTTPS, navegador antigo), o botão não aparece depois de carregar.
  */
-export function CopyLinkButton({ label = 'Copiar link' }: { label?: string }) {
+export function CopyLinkButton({ label = 'Copiar link', href }: { label?: string; href?: string }) {
   const [copied, setCopied] = useState(false);
 
   const copy = () => {
     void navigator.clipboard
-      ?.writeText(window.location.href.split('#')[0] ?? window.location.href)
+      ?.writeText(
+        href
+          ? new URL(href, window.location.href).href
+          : (window.location.href.split('#')[0] ?? window.location.href)
+      )
       .then(() => {
         setCopied(true);
         window.setTimeout(() => setCopied(false), 2000);

@@ -6,8 +6,11 @@ import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
 import { Footer } from '../components/Footer.js';
 import { NewsList } from '../components/NewsList.js';
+import { CopyLinkButton } from '../components/CopyLinkButton.js';
+import { Rss } from 'lucide-react';
 import { HOME, pageHref } from '../lib/pages.js';
 import { formatNewsDate } from '../lib/news.js';
+import { feedPath } from '../lib/feed.js';
 import { SVRS_MAINTENANCE, nextSvrsMaintenance } from '../lib/maintenance.js';
 import { TIME_ZONE } from '../lib/time.js';
 import { NO_DATA } from '../lib/labels.js';
@@ -47,6 +50,47 @@ function NextMaintenance() {
           h (Brasília). Os estados que usam o SVRS podem ficar fora do ar nesse intervalo.
         </p>
       </div>
+    </section>
+  );
+}
+
+/**
+ * "Receba as ocorrências", como no protótipo: o RSS geral das quedas e
+ * instabilidades e o caminho para o RSS e os alertas de cada estado. O e-mail
+ * do protótipo fica para quando o site tiver como enviar.
+ */
+export function FeedCard() {
+  const href = `${import.meta.env.BASE_URL}${feedPath()}`;
+  return (
+    <section
+      aria-labelledby="receba"
+      className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6"
+      style={{
+        ...card,
+        background: 'color-mix(in srgb, var(--accent) 4%, var(--surface))',
+        borderColor: 'color-mix(in srgb, var(--accent) 18%, var(--border))',
+      }}
+    >
+      <h2 id="receba" className="text-xl font-semibold">
+        Receba as ocorrências
+      </h2>
+      <p className="text-sm leading-relaxed" style={dim}>
+        Quedas, instabilidades e normalizações dos últimos 7 dias, em qualquer leitor de RSS.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <a
+          href={href}
+          className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+          style={{ background: 'var(--accent)' }}
+        >
+          <Rss className="h-3.5 w-3.5" aria-hidden="true" />
+          Assinar o RSS
+        </a>
+        <CopyLinkButton label="Copiar endereço do RSS" href={href} />
+      </div>
+      <p className="text-xs leading-relaxed" style={dim}>
+        Cada estado tem o próprio RSS e alertas no navegador, na página dele.
+      </p>
     </section>
   );
 }
@@ -114,6 +158,7 @@ export function NewsPage() {
         </section>
 
         <aside className="flex flex-col gap-6">
+          <FeedCard />
           <NextMaintenance />
           <section className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6" style={card}>
             <h2 className="text-xl font-semibold">Fontes</h2>
