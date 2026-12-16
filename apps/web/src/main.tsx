@@ -14,7 +14,7 @@ if (!rootElement) {
 }
 
 // O build pré-renderiza o HTML (scripts/prerender.js), e aí o React só hidrata
-// o que chegou — a página é a que o data-page diz. No `vite dev` não há
+// o que chegou, a página é a que o data-page diz. No `vite dev` não há
 // pré-render: o #root vem vazio e a página sai do caminho da URL.
 const prerendered = rootElement.firstElementChild;
 const page =

@@ -83,7 +83,7 @@ export async function fetchJson(url: string): Promise<unknown> {
  * Valida um snapshot de status de forma resiliente em duas camadas:
  * 1. services inválidos individualmente são descartados (schema tolerante);
  * 2. se a estrutura toda for inválida (ex.: `services` não é array), em vez de
- *    lançar e apagar o dashboard, loga e devolve um snapshot vazio — a UI mostra
+ *    lançar e apagar o dashboard, loga e devolve um snapshot vazio: a UI mostra
  *    o estado "sem serviços" em vez de uma tela de erro.
  */
 export function parseStatusSnapshot(data: unknown, source: string): StatusSnapshotDTO {

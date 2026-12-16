@@ -2,7 +2,7 @@ import { ServiceState, type StatusResult } from '../domain/types.js';
 
 /**
  * "No ar" inclui operação normal e contingência (a SEFAZ responde em ambos).
- * Espelha o `isUp` de @monitor-sefaz/contracts — duplicado aqui de propósito
+ * Espelha o `isUp` de @monitor-sefaz/contracts: duplicado aqui de propósito
  * para não acoplar o core ao pacote de contratos. Mantenha os dois em sincronia.
  */
 function isUp(state: ServiceState): boolean {
@@ -14,7 +14,7 @@ export interface StatusSummary {
   readonly total: number;
   readonly operational: number;
   readonly failing: number;
-  /** Percentual de serviços no ar (operacional ou contingência) — 0–100, 1 casa. */
+  /** Percentual de serviços no ar (operacional ou contingência), 0–100, 1 casa. */
   readonly availability: number;
   /** Latência média (ms) considerando serviços no ar; inclui medições de 0ms. */
   readonly avgLatencyMs: number | null;

@@ -44,10 +44,10 @@ function colorToState(style: string): ServiceState {
     s.includes('orange') ||
     s.includes('#ec971f')
   ) {
-    return ServiceState.SlowDown; // âmbar/laranja — degradação
+    return ServiceState.SlowDown; // âmbar/laranja, degradação
   }
   if (s.includes('#a94442') || s.includes('#d9534f') || s.includes('red')) {
-    return ServiceState.Down; // vermelho — parada
+    return ServiceState.Down; // vermelho, parada
   }
   return ServiceState.Error;
 }
@@ -69,7 +69,7 @@ function aggregateState(webServices: SvrsWebService[]): ServiceState {
 
 const CSTAT_RE = /CStat:\s*(\d+)/i;
 const TIME_RE = /(\d{2}:\d{2}:\d{2})/;
-/** Nome da operação de status do serviço — usado para o cStat representativo. */
+/** Nome da operação de status do serviço, usado para o cStat representativo. */
 const STATUS_OP_RE = /\bWS\s+Status\b/i;
 
 /**
@@ -88,7 +88,7 @@ const STATUS_OP_RE = /\bWS\s+Status\b/i;
  *
  * O estado do autorizador é o PIOR entre os seus WS, também no BP-e, cuja página
  * lista as modalidades "BPe TA" e "BPe TM" ao lado do WS Status: se uma delas cai,
- * as UFs atendidas pelo SVRS ficam fora do ar juntas. É conservador de propósito —
+ * as UFs atendidas pelo SVRS ficam fora do ar juntas. É conservador de propósito,
  * a mesma regra dos outros documentos, em vez de uma exceção só para o BP-e.
  */
 export class SvrsParser {

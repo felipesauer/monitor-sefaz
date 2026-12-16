@@ -1,7 +1,7 @@
 import type { SourceHealth } from '@monitor-sefaz/core';
 
 /**
- * Fontes com indisponibilidade ESTRUTURAL conhecida no ambiente de coleta — não
+ * Fontes com indisponibilidade ESTRUTURAL conhecida no ambiente de coleta: não
  * são drift, então não devem gerar alerta nem falhar o guard. Hoje: `availability`
  * (página da Receita), que RECUSA conexões dos IPs do GitHub Actions (timeout de
  * conexão), enquanto SVRS e IntegraNotas respondem normalmente. Nos caminhos
@@ -25,7 +25,7 @@ export interface DriftReport {
 /**
  * Avalia o diagnóstico por fonte de uma coleta AO VIVO e decide se há drift.
  * Função PURA. Drift = alguma fonte OFICIAL veio degradada (cobertura abaixo do
- * piso) E não está na allowlist de indisponibilidade estrutural conhecida — o
+ * piso) E não está na allowlist de indisponibilidade estrutural conhecida: o
  * sinal de que o portal mudou o HTML e o parser parou de casar. Fontes
  * não-oficiais não contam (o consenso não depende delas para o estado).
  */
@@ -38,11 +38,11 @@ export function evaluateDrift(
     .map((s) => s.source);
 
   const lines = sources.map((s) => {
-    const ignored = s.degraded && ignore.has(s.source) ? ' (inalcançável — ignorada)' : '';
+    const ignored = s.degraded && ignore.has(s.source) ? ' (inalcançável, ignorada)' : '';
     return (
       `  ${s.official ? '[oficial]' : '[terceiro]'} ${s.source}: ` +
       `${s.collected}/${s.expected} (${Math.round(s.coverage * 100)}%)` +
-      `${s.degraded ? ' — DEGRADADA' : ''}${ignored}`
+      `${s.degraded ? ' (DEGRADADA)' : ''}${ignored}`
     );
   });
 

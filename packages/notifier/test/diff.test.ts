@@ -65,7 +65,7 @@ describe('detectTransitions', () => {
   });
 
   it('DOWN → CONTINGENCY gera DOIS eventos ortogonais (RECOVERED + ENTERED)', () => {
-    // Voltou a operar (via SVC) E entrou em contingência — sinais independentes.
+    // Voltou a operar (via SVC) E entrou em contingência, sinais independentes.
     expect(types([svc('SP', 'DOWN')], [svc('SP', 'CONTINGENCY')])).toEqual([
       'SERVICE_RECOVERED',
       'CONTINGENCY_ENTERED',

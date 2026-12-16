@@ -4,7 +4,7 @@ import { isUp, PERIOD_MS } from '@monitor-sefaz/contracts/lite';
 import type { HistorySeries } from '../api/DataSource.js';
 import { STATE_META } from './serviceState.js';
 import { bucketTimeline, computeUptime } from '../lib/uptime.js';
-import { DOC_LABEL, formatPercent } from '../lib/labels.js';
+import { DOC_LABEL, formatPercent, NO_DATA } from '../lib/labels.js';
 import { formatTime, formatWeekdayHour } from '../lib/time.js';
 
 const CARD = 'flex w-full min-w-0 flex-col gap-3.5 rounded-2xl border p-5 sm:p-6';
@@ -103,7 +103,7 @@ function DocTimelineCardImpl({
                   className="w-[62px] pl-3 text-right font-mono text-[13px] tabular-nums"
                   style={{ color: 'var(--text-dim)' }}
                 >
-                  {loading || uptime === null ? '—' : formatPercent(uptime)}
+                  {loading || uptime === null ? NO_DATA : formatPercent(uptime)}
                 </td>
               </tr>
             );

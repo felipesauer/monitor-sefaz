@@ -4,7 +4,7 @@ Schemas [Zod](https://zod.dev) e DTOs compartilhados do
 [Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz): status de
 serviço, resumo agregado, histórico, incidentes e eventos de notificação.
 
-É o contrato entre o coletor, a API, o Cloudflare Worker e o dashboard — quem
+É o contrato entre o coletor, a API, o Cloudflare Worker e o dashboard, quem
 consome a API pública do monitor pode validar as respostas com os mesmos
 schemas que o servidor usa para produzi-las.
 
@@ -58,7 +58,7 @@ const grosso = expandCompactHistory(history, 'NFe:SP', { stepMs: LATENCY_BUCKET_
 ```
 
 Como a grade de saída é regular, "operacionais / total de pontos" já é a fração
-de **tempo** no ar — o uptime sai correto por construção.
+de **tempo** no ar, o uptime sai correto por construção.
 
 Para acumular rodadas, `CompactHistoryStore` lê, acrescenta, poda a janela de 72h
 e grava o blob numa chave só (`COMPACT_HISTORY_KEY`), sobre qualquer armazenamento

@@ -71,12 +71,12 @@ describe('UfHero', () => {
     expect(kpi('Última queda')).toHaveTextContent('hoje');
   });
 
-  it('guarda o desenho com "—" enquanto carrega', () => {
+  it('guarda o desenho com "n/d" enquanto carrega', () => {
     render(<UfHero {...base} loading services={[]} nfeContingency={null} />);
     expect(screen.getByRole('status')).toHaveTextContent('Carregando o status ao vivo…');
-    expect(kpi('Serviços no ar')).toHaveTextContent('—');
-    expect(kpi('Tempo médio de acesso')).toHaveTextContent('—');
-    expect(kpi('Última queda')).toHaveTextContent('—');
+    expect(kpi('Serviços no ar')).toHaveTextContent('n/d');
+    expect(kpi('Tempo médio de acesso')).toHaveTextContent('n/d');
+    expect(kpi('Última queda')).toHaveTextContent('n/d');
     expect(kpi('Contingência da NF-e')).toHaveTextContent('Sem SVC');
   });
 

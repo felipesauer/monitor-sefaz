@@ -7,7 +7,7 @@ const CONTINGENCY = 'CONTINGENCY';
 
 /**
  * Detecta as transições de estado entre dois snapshots e as traduz em eventos de
- * notificação. Função PURA — é a fonte única de verdade da semântica de eventos,
+ * notificação. Função PURA: é a fonte única de verdade da semântica de eventos,
  * reusada tanto no Scheduler da API (que guarda `prev` num Map em memória) quanto
  * no collector (que reconstrói `prev` do history.json). Não faz I/O.
  *
@@ -22,7 +22,7 @@ const CONTINGENCY = 'CONTINGENCY';
  *     CONTINGENCY → ≠CONTINGENCY  ⇒ CONTINGENCY_EXITED
  *
  * Um mesmo serviço pode emitir DOIS eventos numa transição (ex.: DOWN→CONTINGENCY
- * gera SERVICE_RECOVERED **e** CONTINGENCY_ENTERED) — são sinais ortogonais.
+ * gera SERVICE_RECOVERED **e** CONTINGENCY_ENTERED): são sinais ortogonais.
  */
 export function detectTransitions(
   prev: readonly ServiceLike[],
@@ -32,11 +32,11 @@ export function detectTransitions(
   const prevById = new Map(prev.map((s) => [s.id, s]));
   const events: NotificationEventDTO[] = [];
 
-  // NOTA DE DESIGN — serviço que SOME de `next` (estava em `prev`, sumiu agora):
+  // NOTA DE DESIGN, serviço que SOME de `next` (estava em `prev`, sumiu agora):
   // deliberadamente NÃO gera evento. Tratá-lo como SERVICE_DOWN seria falso-alarme
   // em coleta parcial (uma fonte deixou de cobrir aquela UF). E o caso real de
   // "todas as fontes pararam de cobrir" já é sinalizado pelo SOURCE_DEGRADED do
-  // consenso (Fase 8). Iterar só `next` é, portanto, correto — não uma lacuna.
+  // consenso (Fase 8). Iterar só `next` é, portanto, correto, não uma lacuna.
   for (const cur of next) {
     const before = prevById.get(cur.id);
     if (!before) {

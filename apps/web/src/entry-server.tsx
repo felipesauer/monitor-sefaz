@@ -25,7 +25,7 @@ import { EMBED_PATH, renderEmbed } from './lib/embed.js';
  *
  * Recebe o index.html do build do cliente e devolve os arquivos do site com o
  * HTML de cada página já renderizado, para que buscador e leitor sem JS
- * recebam o conteúdo — no navegador, o React só hidrata o que chegou. O status
+ * recebam o conteúdo: no navegador, o React só hidrata o que chegou. O status
  * ao vivo continua vindo por fetch depois da hidratação. A E/S (ler o template,
  * gravar em dist/) fica em scripts/prerender.js; aqui é só transformação.
  */

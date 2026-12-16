@@ -3,7 +3,7 @@ name: Release (npm)
 # Publica os pacotes de packages/ no npm, sob o escopo @monitor-sefaz.
 #
 # Fluxo (changesets): um push na main com changesets pendentes faz este
-# workflow abrir/atualizar o PR "Version Packages" — que aplica os bumps de
+# workflow abrir/atualizar o PR "Version Packages", que aplica os bumps de
 # versão e escreve os CHANGELOGs. Fazer merge DESSE PR dispara a publicação.
 # Nada é publicado direto de um push comum.
 on:
@@ -51,7 +51,7 @@ jobs:
           pnpm test
 
       - name: Build dos pacotes publicáveis
-        # `files: ["dist", ...]` — sem este build o tarball sai vazio.
+        # `files: ["dist", ...]`, sem este build o tarball sai vazio.
         run: pnpm --filter "./packages/*" build
 
       - name: Criar PR de versão ou publicar

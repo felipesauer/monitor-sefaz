@@ -54,7 +54,7 @@ export { CheckerFactory, type CheckerFactoryDeps } from './registry/CheckerFacto
 // Relatório
 export { StatusReport, type StatusSummary } from './report/StatusReport.js';
 
-// Disponibilidade (scraping da página oficial — sem certificado A1)
+// Disponibilidade (scraping da página oficial, sem certificado A1)
 export {
   AvailabilityParser,
   DOCUMENT_COLUMNS,
@@ -87,7 +87,7 @@ export { IntegraNotasCollector } from './integranotas/IntegraNotasCollector.js';
 export { createHttpIntegraNotasFetcher } from './integranotas/httpFetcher.js';
 export { HybridCollector, type StatusCollectorLike } from './integranotas/HybridCollector.js';
 
-// Fonte SVRS (portal oficial de disponibilidade — sem certificado A1)
+// Fonte SVRS (portal oficial de disponibilidade, sem certificado A1)
 export {
   SvrsParser,
   type SvrsAuthorizer,

@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 // Base path da aplicação. No GitHub Pages de projeto, o site fica em
 // `usuario.github.io/<repo>/`, então passamos `BASE_PATH=/<repo>/` no build.
 // A URL pública absoluta (SITE_URL), que canonical e Open Graph exigem, é lida
-// pelo prerender — ver src/lib/seo.ts.
+// pelo prerender, ver src/lib/seo.ts.
 const base = process.env.BASE_PATH ?? '/';
 
 export default defineConfig({

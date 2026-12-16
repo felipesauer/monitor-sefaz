@@ -14,7 +14,7 @@ import type { AvailabilityRow } from './AvailabilityParser.js';
 /**
  * Mapeia um `ServiceState` para o `cStat` correspondente da SEFAZ.
  * Antes, estados não-operacionais recebiam `cStat=null`, fazendo SLOWDOWN/DOWN
- * perderem a identificação numérica (108/109) — o histórico só registrava 107.
+ * perderem a identificação numérica (108/109): o histórico só registrava 107.
  */
 function stateToCStat(state: ServiceState): number | null {
   switch (state) {
@@ -31,7 +31,7 @@ function stateToCStat(state: ServiceState): number | null {
 
 /**
  * De onde veio a medição. Em AMBAS, `latencyMs` é a latência de REDE real do
- * fetch (ms contínuos) — `integranotas` (API JSON) e `availability` (scraping da
+ * fetch (ms contínuos): `integranotas` (API JSON) e `availability` (scraping da
  * página oficial) só diferem na fonte, não na grandeza. Mantido para rastrear a
  * procedência do dado.
  */
@@ -44,12 +44,12 @@ export interface CollectedStatus {
   readonly authorizer: AuthorizerCode;
   readonly state: ServiceState;
   readonly cStat: number | null;
-  /** Latência (ms); a semântica depende de `source` — ver {@link StatusSource}. */
+  /** Latência (ms); a semântica depende de `source`, ver {@link StatusSource}. */
   readonly latencyMs: number;
   readonly source: StatusSource;
   /**
    * Horário "HH:MM:SS" em que a PRÓPRIA fonte verificou o serviço, quando ela o
-   * publica (hoje só o SVRS). É o frescor real do dado oficial — distinto do
+   * publica (hoje só o SVRS). É o frescor real do dado oficial: distinto do
    * `checkedAt` do snapshot (quando o monitor coletou). Ausente nas fontes que
    * não expõem essa informação.
    */
@@ -59,7 +59,7 @@ export interface CollectedStatus {
 /**
  * Contrato mínimo de um provider de disponibilidade. Implementado pelo
  * `HttpAvailabilityProvider` (Node, axios) e pelo provider do Cloudflare Worker
- * (fetch nativo) — por isso o collector recebe a abstração, não a implementação.
+ * (fetch nativo): por isso o collector recebe a abstração, não a implementação.
  */
 export interface AvailabilityProviderLike {
   supportedDocuments(): DocumentType[];
@@ -76,7 +76,7 @@ export interface AvailabilityProviderLike {
  *
  * Reúne a lógica que era específica da API para que API, Cloudflare Worker e
  * GitHub Actions usem exatamente o mesmo motor (sem duplicação). Não depende de
- * `@monitor-sefaz/contracts` — devolve um tipo próprio (`CollectedStatus`) que
+ * `@monitor-sefaz/contracts`: devolve um tipo próprio (`CollectedStatus`) que
  * cada consumidor adapta para o seu formato de saída.
  *
  * Cobertura: NF-e/NFC-e (página da NF-e), CT-e (página da CT-e) e MDF-e/DC-e
@@ -89,7 +89,7 @@ export class AvailabilityCollector {
   constructor(
     private readonly provider: AvailabilityProviderLike,
     private readonly catalog = new Catalog(),
-    /** Relógio injetável (ms) — usado para medir a latência do fetch e nos testes. */
+    /** Relógio injetável (ms), usado para medir a latência do fetch e nos testes. */
     private readonly now: () => number = () => Date.now()
   ) {}
 
@@ -105,7 +105,7 @@ export class AvailabilityCollector {
    * Uma falha pontual num documento não derruba os demais.
    *
    * A latência de cada documento é o tempo de resposta da SEFAZ ao buscar a
-   * página de disponibilidade — a fonte não publica "tempo médio" por serviço.
+   * página de disponibilidade: a fonte não publica "tempo médio" por serviço.
    */
   public async collect(): Promise<CollectedStatus[]> {
     const out: CollectedStatus[] = [];

@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Os endereços das SEFAZ mudam sem aviso, e o `@monitor-sefaz/catalog` é
-        publicado no npm — então esta correção ajuda mais gente do que parece.
+        publicado no npm, então esta correção ajuda mais gente do que parece.
 
   - type: input
     id: servico

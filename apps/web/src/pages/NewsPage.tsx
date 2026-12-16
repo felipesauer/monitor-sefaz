@@ -10,6 +10,7 @@ import { HOME, pageHref } from '../lib/pages.js';
 import { formatNewsDate } from '../lib/news.js';
 import { SVRS_MAINTENANCE, nextSvrsMaintenance } from '../lib/maintenance.js';
 import { TIME_ZONE } from '../lib/time.js';
+import { NO_DATA } from '../lib/labels.js';
 
 const dim = { color: 'var(--text-dim)' };
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
@@ -38,7 +39,7 @@ function NextMaintenance() {
             color: 'color-mix(in oklch, var(--slow) 50%, var(--text))',
           }}
         >
-          <span>{date ?? '—'}</span>
+          <span>{date ?? NO_DATA}</span>
           <span className="text-[11px] uppercase">{weekday?.replace('.', '') ?? ''}</span>
         </span>
         <p className="text-sm leading-snug">

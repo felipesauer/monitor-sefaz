@@ -25,6 +25,7 @@ import {
   formatPercent,
   ofUf,
   UF_NAME,
+  NO_DATA,
 } from '../lib/labels.js';
 import { computeUptime, maxGapMs } from '../lib/uptime.js';
 import { nfeContingency, ufsSharingAuthorizer } from '../lib/ufFacts.js';
@@ -257,7 +258,7 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
         <div className="grid grid-cols-3 gap-2 px-5 py-5 sm:px-6">
           <Stat
             label={`Disponível ${period}`}
-            value={stats.uptime !== null ? formatPercent(stats.uptime) : '—'}
+            value={stats.uptime !== null ? formatPercent(stats.uptime) : NO_DATA}
             hint={stats.points ? `${stats.points} leituras` : 'sem leituras'}
           />
           <Stat
@@ -272,7 +273,7 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
           />
           <Stat
             label="Aferido"
-            value={service.sourceCheckedAt ? service.sourceCheckedAt.slice(0, 5) : '—'}
+            value={service.sourceCheckedAt ? service.sourceCheckedAt.slice(0, 5) : NO_DATA}
             hint={SOURCE_LABEL[service.source ?? ''] ?? 'fonte pública'}
           />
         </div>

@@ -228,7 +228,7 @@ function loadNotifierState(path: string): NotifierStateDTO {
 /**
  * Coleta as Notas Técnicas e reconcilia com o arquivo versionado, devolvendo as
  * NTs novas para notificar. Tolerante a falha: se a coleta de NTs falhar, NÃO
- * derruba a coleta de status — apenas não há NT nova nesta rodada.
+ * derruba a coleta de status: apenas não há NT nova nesta rodada.
  */
 async function collectTechnicalNotes(outDir: string, now: string): Promise<TechnicalNoteDTO[]> {
   const path = join(outDir, 'technical-notes.json');
@@ -352,7 +352,7 @@ async function main(): Promise<void> {
 
   // Guarda de piso: se a coleta veio muito abaixo do catálogo, ambas as fontes
   // provavelmente falharam. Abortar com erro (sem escrever) faz o git não ver
-  // diff — o último snapshot bom permanece — e o GitHub Actions falha visível,
+  // diff, o último snapshot bom permanece, e o GitHub Actions falha visível,
   // em vez de publicar services:[] / availability:0 silenciosamente.
   if (!catalog.meetsCoverageFloor(collected.length, Environment.Production, MIN_COVERAGE_RATIO)) {
     const expected = catalog.listAll(Environment.Production).length;
@@ -572,12 +572,12 @@ async function main(): Promise<void> {
 
   // Notificação (opcional): compara com o estado anterior do histórico e dispara
   // os eventos aos canais configurados. Sem nenhuma var NOTIFY_*, é no-op. Roda
-  // DEPOIS de publicar os JSONs — uma falha de entrega não deve impedir a coleta.
+  // DEPOIS de publicar os JSONs, uma falha de entrega não deve impedir a coleta.
   const notifier = new Notifier(parseNotifierConfig(process.env));
   if (notifier.enabled) {
     // Envolto em try/catch: os JSONs já foram publicados acima. Uma falha aqui
     // (montagem de evento, entrega) NÃO deve marcar o job como vermelho nem
-    // impedir a coleta — apenas registra o aviso.
+    // impedir a coleta, apenas registra o aviso.
     try {
       const statePath = join(outDir, 'notifier-state.json');
       const state = loadNotifierState(statePath);
@@ -592,7 +592,7 @@ async function main(): Promise<void> {
 
       // Digest enviado SEPARADAMENTE para saber se ELE foi de fato entregue: só
       // então marcamos o dia como concluído. Isso evita "perder" o digest quando
-      // nenhum canal entregou (rede caiu) ou quando NOTIFY_EVENTS o filtra — nesses
+      // nenhum canal entregou (rede caiu) ou quando NOTIFY_EVENTS o filtra, nesses
       // casos `digestSent === 0` e o state não avança, então uma próxima rodada do
       // mesmo dia tenta de novo.
       const digest = buildDigestEvent(

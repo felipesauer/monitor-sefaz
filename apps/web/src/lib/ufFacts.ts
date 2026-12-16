@@ -43,7 +43,7 @@ export function ufAuthorizations(uf: UF): UfAuthorization[] {
 const byName = (a: UF, b: UF): number => UF_INFO[a].nome.localeCompare(UF_INFO[b].nome, 'pt-BR');
 
 /**
- * As outras UFs que o mesmo autorizador atende no documento — as que caem
+ * As outras UFs que o mesmo autorizador atende no documento: as que caem
  * junto quando ele cai.
  */
 export function ufsSharingAuthorizer(document: DocumentType, uf: UF): UF[] {

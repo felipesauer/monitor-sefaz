@@ -1,7 +1,7 @@
 # @monitor-sefaz/notifier
 
 Detecção de transições de estado e entrega de notificações para o
-[Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz) — Discord, Slack,
+[Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz), Discord, Slack,
 Telegram, Microsoft Teams, Google Chat ou webhook genérico.
 
 Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
@@ -37,7 +37,7 @@ import { detectTransitions, Notifier, parseNotifierConfig } from '@monitor-sefaz
 const events = detectTransitions(anterior, atual, new Date().toISOString());
 
 // 2. Os canais vêm do ambiente. Sem variáveis definidas, o notifier é no-op:
-//    nenhuma chamada de rede, nenhum erro — o pipeline segue idêntico.
+//    nenhuma chamada de rede, nenhum erro, o pipeline segue idêntico.
 const notifier = new Notifier(parseNotifierConfig(process.env));
 await notifier.notify(events);
 ```

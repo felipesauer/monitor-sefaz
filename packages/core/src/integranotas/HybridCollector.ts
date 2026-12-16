@@ -21,7 +21,7 @@ export interface StatusCollectorLike {
  * Fonte HÍBRIDA: tenta o IntegraNotas (JSON, 5 documentos por UF de verdade) e,
  * se ele falhar ou trouxer poucos dados, cai para o scraping da página oficial
  * da SEFAZ. Combina a fidelidade do IntegraNotas com a resiliência da fonte
- * oficial — se um terceiro mudar/cair, o monitor continua de pé.
+ * oficial: se um terceiro mudar/cair, o monitor continua de pé.
  */
 export class HybridCollector implements StatusCollectorLike {
   public readonly name = 'hybrid';
@@ -45,7 +45,7 @@ export class HybridCollector implements StatusCollectorLike {
     try {
       primary = await this.primary.collect();
     } catch {
-      // primário indisponível — primary fica []
+      // primário indisponível, primary fica []
     }
 
     // Primário completo: usa direto (caminho normal).

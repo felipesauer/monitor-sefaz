@@ -12,7 +12,7 @@ export interface SoapRequestOptions {
   readonly timeoutMs: number;
 }
 
-/** Abstração de transporte SOAP (permite mockar a rede nos testes — DIP). */
+/** Abstração de transporte SOAP (permite mockar a rede nos testes, DIP). */
 export interface SoapClient {
   post(url: string, body: string, options: SoapRequestOptions): Promise<SoapResponse>;
 }
@@ -25,7 +25,7 @@ export interface AxiosSoapClientOptions {
   readonly rejectUnauthorized?: boolean;
   /**
    * Certificado A1 do contribuinte para autenticação mTLS. Vários autorizadores
-   * exigem certificado de cliente — sem ele, o handshake TLS falha.
+   * exigem certificado de cliente: sem ele, o handshake TLS falha.
    */
   readonly certificate?: ClientCertificate;
   /** Função de tempo, injetável para testes determinísticos. */

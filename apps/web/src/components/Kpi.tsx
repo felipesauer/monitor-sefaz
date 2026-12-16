@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 /**
  * Um número de destaque no topo das páginas: rótulo em cima, valor grande
- * embaixo. Fica dentro de um `<dl>`; sem dado ainda, recebe "—" no mesmo
+ * embaixo. Fica dentro de um `<dl>`; sem dado ainda, recebe "n/d" no mesmo
  * lugar, para a página não pular quando o valor chega. Na faixa escura das
  * abas, --kpi-bg dá a caixa preenchida do protótipo.
  */

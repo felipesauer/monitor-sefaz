@@ -31,7 +31,7 @@ export const newsItemSchema = z.object({
   documents: z.array(documentTypeSchema),
   /** Data de publicação (`AAAA-MM-DD`) que a fonte informa; `null` quando não informa. */
   publishedAt: z.string().nullable(),
-  /** ISO 8601 — quando a coleta viu a publicação pela primeira vez. */
+  /** ISO 8601, quando a coleta viu a publicação pela primeira vez. */
   firstSeenAt: z.string(),
 });
 export type NewsItemDTO = z.infer<typeof newsItemSchema>;

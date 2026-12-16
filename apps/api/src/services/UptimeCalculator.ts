@@ -24,7 +24,7 @@ const STATE_SEVERITY: Record<ServiceStateValue, number> = {
 
 /**
  * Deriva métricas de disponibilidade e incidentes a partir da série temporal
- * de checagens. Lógica pura (sem I/O) — fácil de testar e reutilizar.
+ * de checagens. Lógica pura (sem I/O): fácil de testar e reutilizar.
  */
 export class UptimeCalculator {
   public computeUptime(points: readonly HistoryPointDTO[]): UptimeStats {

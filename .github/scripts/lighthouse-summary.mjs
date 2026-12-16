@@ -33,7 +33,7 @@ const div = (v, d) => (v === null ? null : v / d);
 
 const rows = [...groups.entries()].sort().map(([key, reports]) => {
   const m = (fn) => median(reports.map(fn));
-  const fmt = (v, digits = 0) => (v === null ? '—' : v.toFixed(digits));
+  const fmt = (v, digits = 0) => (v === null ? 'n/d' : v.toFixed(digits));
   return [
     key,
     reports.length,

@@ -114,7 +114,7 @@ function BrazilMapImpl({
   };
   const labelOf = (uf: string): string => {
     const state = stateByUf.get(uf);
-    return `${UF_NAME[uf] ?? uf}${state ? ` — ${STATE_META[state].label}` : ' — sem dados'}`;
+    return `${UF_NAME[uf] ?? uf}${state ? `, ${STATE_META[state].label}` : ', sem dados'}`;
   };
 
   return (

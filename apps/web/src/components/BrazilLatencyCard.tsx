@@ -9,7 +9,7 @@ import {
   type BrazilLatencyRow,
 } from '../lib/brazilLatency.js';
 import { LatencyChart } from './LatencyChart.js';
-import { DOC_LABEL, formatLatency, ofUf } from '../lib/labels.js';
+import { DOC_LABEL, formatLatency, ofUf, NO_DATA } from '../lib/labels.js';
 import { formatDay, formatTime } from '../lib/time.js';
 
 function Ms({ ms, empty }: { ms: number | null; empty: string }) {
@@ -164,7 +164,7 @@ export function BrazilLatencyCard({
                 )}
               </td>
               <td className="py-2 text-right">
-                <Ms ms={row.fromCollectorMs} empty="—" />
+                <Ms ms={row.fromCollectorMs} empty={NO_DATA} />
               </td>
             </tr>
           ))}

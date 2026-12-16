@@ -8,7 +8,7 @@ interface Covered {
 }
 
 /**
- * Documentos que o snapshot não traz para a UF — os que nenhuma fonte pública
+ * Documentos que o snapshot não traz para a UF: os que nenhuma fonte pública
  * cobre ali (ex.: o BP-e de SP, que só existe no modo `soap`, com certificado).
  * Sai dos dados, não de uma lista fixa: uma lacuna nova aparece sozinha.
  */

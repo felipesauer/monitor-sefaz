@@ -1,4 +1,4 @@
-/** Repositório do projeto — o destino do botão de estrela. */
+/** Repositório do projeto, o destino do botão de estrela. */
 export const REPO_URL = 'https://github.com/felipesauer/monitor-sefaz';
 
 const API_URL = 'https://api.github.com/repos/felipesauer/monitor-sefaz';
@@ -6,7 +6,7 @@ const CACHE_KEY = 'monitor-sefaz:github-stars';
 
 /**
  * Uma hora de cache. Estrelas mudam devagar, e sem token a API do GitHub
- * aceita só 60 chamadas por hora por IP — sem cache, quem navega entre as
+ * aceita só 60 chamadas por hora por IP: sem cache, quem navega entre as
  * páginas por UF gastaria uma a cada página.
  */
 export const STARS_CACHE_MS = 60 * 60 * 1000;

@@ -11,7 +11,7 @@ import type { ServiceStateValue } from '@monitor-sefaz/contracts';
 interface StateMeta {
   /** Rótulo em PT-BR. */
   label: string;
-  /** Cor (token CSS) — usada em estilos inline e SVG. */
+  /** Cor (token CSS), usada em estilos inline e SVG. */
   color: string;
   /** Ícone lucide representando o estado. */
   icon: LucideIcon;

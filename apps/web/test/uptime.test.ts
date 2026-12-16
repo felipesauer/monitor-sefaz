@@ -28,7 +28,7 @@ describe('computeUptime', () => {
 
   it('não reporta cobertura cheia com um único ponto numa janela longa', () => {
     const stats = computeUptime([pt('2026-06-28T00:00:00Z', 'OPERATIONAL')], '72h');
-    // com 1 ponto não dá para afirmar cobertura — deve sinalizar baixa cobertura
+    // com 1 ponto não dá para afirmar cobertura, deve sinalizar baixa cobertura
     expect(stats.lowCoverage).toBe(true);
   });
 

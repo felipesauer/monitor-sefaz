@@ -136,6 +136,6 @@ describe('formatSummary', () => {
     const bad = summarizePage('Nfgas', [toPageSample('Nfgas', at(0), ok, [])]);
     const md = formatSummary([good, bad]);
     expect(md).toContain('| Nf3e | 1 | 1 (100.0%) | 800 ms | 1 | 0 | 0 | 0 | ✅ |');
-    expect(md).toContain('| Nfgas | 1 | 0 (0.0%) | — | 0 | 0 | 0 | 0 | ❌ |');
+    expect(md).toContain('| Nfgas | 1 | 0 (0.0%) | n/d | 0 | 0 | 0 | 0 | ❌ |');
   });
 });

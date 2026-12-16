@@ -32,7 +32,7 @@ import {
 
 /**
  * Fonte estática: lê os JSONs versionados (gerados pelo GitHub Actions) sob
- * `${base}data/`. Não requer backend — viabiliza o deploy 100% estático no
+ * `${base}data/`. Não requer backend: viabiliza o deploy 100% estático no
  * GitHub Pages. O recorte por período do histórico é feito no cliente.
  */
 export class StaticDataSource implements DataSource {
@@ -87,7 +87,7 @@ export class StaticDataSource implements DataSource {
   public async getTechnicalNotes(): Promise<TechnicalNotesFileDTO> {
     // Tolerante: o technical-notes.json só existe depois que a coleta de NTs
     // roda com sucesso. Se faltar (404) ou vier inválido, devolve vazio em vez
-    // de derrubar o dashboard — a seção simplesmente não aparece.
+    // de derrubar o dashboard, a seção simplesmente não aparece.
     try {
       return asTechnicalNotes(await fetchJson(`${this.base}data/technical-notes.json`));
     } catch {

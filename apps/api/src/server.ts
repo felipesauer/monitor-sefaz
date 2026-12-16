@@ -24,7 +24,7 @@ import { HybridStatusSource } from './sources/HybridStatusSource.js';
  * dependência externa. Procura o `.env` na raiz do monorepo (dois níveis acima
  * de apps/api) e, como fallback, no diretório de trabalho atual. Variáveis já
  * definidas no ambiente têm precedência (o .env não sobrescreve). Se o arquivo
- * não existir, segue silenciosamente — em produção as vars vêm do ambiente.
+ * não existir, segue silenciosamente: em produção as vars vêm do ambiente.
  */
 function loadDotEnv(): void {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -62,8 +62,8 @@ async function main(): Promise<void> {
   }
 
   // Seleciona a fonte de status. Padrão: consenso multi-fonte (SVRS e página
-  // oficial — oficiais — com o IntegraNotas preenchendo lacunas), o MESMO motor
-  // do collector e do worker — assim os números batem entre as três pontas.
+  // oficial, as duas oficiais, com o IntegraNotas preenchendo lacunas), o MESMO motor
+  // do collector e do worker, assim os números batem entre as três pontas.
   // Opt-in: 'soap' (consulta direta, exige cert A1) ou 'availability' (só
   // scraping da página oficial).
   let source: StatusSource;

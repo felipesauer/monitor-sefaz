@@ -8,7 +8,7 @@ function stateToCStat(state: ServiceState): number | null {
   switch (state) {
     case ServiceState.Operational:
     case ServiceState.Contingency:
-      return CSTAT_OPERATIONAL; // 107 — operando (inclusive via contingência)
+      return CSTAT_OPERATIONAL; // 107, operando (inclusive via contingência)
     case ServiceState.SlowDown:
       return CSTAT_SLOWDOWN; // 108
     case ServiceState.Down:

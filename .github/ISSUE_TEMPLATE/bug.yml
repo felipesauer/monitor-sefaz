@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Antes de abrir: se o problema é **um serviço da SEFAZ fora do ar**, isso
-        não é um bug do monitor — é o que ele existe para mostrar. Abra uma issue
+        não é um bug do monitor, é o que ele existe para mostrar. Abra uma issue
         quando o monitor exibir algo **diferente** do que a SEFAZ está reportando.
 
   - type: textarea

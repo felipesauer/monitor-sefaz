@@ -38,8 +38,8 @@ const defaultFetch: FetchLike = async (url, init) => {
 /**
  * POST JSON com timeout e UMA retentativa. Robustez que falta a scrapers ingênuos:
  * uma falha transitória de rede não perde a notificação, mas também não trava (o
- * timeout aborta) nem repete infinitamente. Lança se ambas as tentativas falharem
- * — quem orquestra (Notifier) isola cada canal com allSettled. `bodyHeaders`, se
+ * timeout aborta) nem repete infinitamente. Lança se ambas as tentativas falharem,
+ * quem orquestra (Notifier) isola cada canal com allSettled. `bodyHeaders`, se
  * vier, é chamado uma vez com o corpo serializado e seus headers vão nas duas
  * tentativas (o webhook genérico usa isso para assinar).
  */

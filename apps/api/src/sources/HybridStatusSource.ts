@@ -14,7 +14,7 @@ import type { StatusSource } from './StatusSource.js';
 
 /**
  * Fonte de status padrão da API: o consenso multi-fonte com precedência oficial
- * (`ConsensusCollector` — SVRS e página da Receita decidem o estado, o
+ * (`ConsensusCollector`: SVRS e página da Receita decidem o estado, o
  * IntegraNotas preenche as lacunas), o MESMO motor usado pelo collector (GitHub
  * Actions) e pelo Cloudflare Worker, para que as três pontas produzam os mesmos
  * números para a mesma frota.

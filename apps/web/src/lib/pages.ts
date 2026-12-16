@@ -99,7 +99,7 @@ export function pageFromId(id: string): Page | null {
   return uf ? { kind: 'uf', uf } : null;
 }
 
-/** Página a partir do caminho da URL — para o `vite dev`, que não pré-renderiza. */
+/** Página a partir do caminho da URL, para o `vite dev`, que não pré-renderiza. */
 export function pageFromPath(pathname: string, base: string): Page {
   const rest = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.slice(1);
   const slug = rest.replace(/\/(index\.html)?$/, '');

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { serviceStateSchema, type HistoryPointDTO, type ServiceStateValue } from './schemas.js';
 
 /**
- * Histórico COMPACTO — o formato que o Worker acumula em KV e serve à SPA.
+ * Histórico COMPACTO: o formato que o Worker acumula em KV e serve à SPA.
  *
  * Por que não reusar `historyFileSchema` (um ponto por checagem)?
  * Com a coleta de 5 em 5 minutos, 72h de janela dariam 864 pontos × 135
@@ -14,7 +14,7 @@ import { serviceStateSchema, type HistoryPointDTO, type ServiceStateValue } from
  *
  * - `segments`: run-length do ESTADO. Um segmento novo só nasce quando o
  *   estado (ou o cStat) muda. Isso preserva o instante EXATO de cada queda
- *   com a precisão da coleta — que é justamente o dado que o uptime precisa.
+ *   com a precisão da coleta: que é justamente o dado que o uptime precisa.
  * - `latency`: média da latência por bucket de 1h. O gráfico não distingue
  *   resolução mais fina que isso, e agregar corta o volume em ~12×.
  *
@@ -32,7 +32,7 @@ export {
 } from './compact-history-expand.js';
 import { LATENCY_BUCKET_MS } from './compact-history-expand.js';
 
-/** `[inícioEpochMs, estado, cStat]` — vale até o próximo segmento. */
+/** `[inícioEpochMs, estado, cStat]`, vale até o próximo segmento. */
 export const historySegmentSchema = z.tuple([
   z.number(),
   serviceStateSchema,
@@ -50,7 +50,7 @@ export const compactHistorySchema = z.object({
   updatedAt: z.string(),
   /** Início da janela retida (tudo anterior já foi podado). */
   from: z.string(),
-  /** Cadência nominal da coleta (ms) — a grade usada ao expandir. */
+  /** Cadência nominal da coleta (ms), a grade usada ao expandir. */
   stepMs: z.number(),
   /** `{ "NFe:SP": [[ms, 'OPERATIONAL', 107], ...] }`, em ordem crescente. */
   segments: z.record(z.string(), z.array(historySegmentSchema)),
@@ -78,7 +78,7 @@ export function emptyCompactHistory(at: string, stepMs: number): CompactHistoryD
 /**
  * Incorpora uma rodada de coleta ao histórico compacto (função pura).
  *
- * O estado só vira segmento novo quando MUDA — é isso que mantém a estrutura
+ * O estado só vira segmento novo quando MUDA: é isso que mantém a estrutura
  * pequena mesmo com coleta a cada 5 minutos. A latência é acumulada como média
  * móvel dentro do bucket da hora corrente, sem guardar as amostras.
  */
@@ -94,7 +94,7 @@ export function appendObservations(
   for (const obs of observations) {
     const prior = segments[obs.id] ?? [];
     const last = prior[prior.length - 1];
-    // Segmento novo só quando o estado (ou o cStat) muda — senão o anterior
+    // Segmento novo só quando o estado (ou o cStat) muda, senão o anterior
     // continua valendo e nada é gravado.
     if (!last || last[1] !== obs.state || last[2] !== obs.cStat) {
       segments[obs.id] = [...prior, [atMs, obs.state, obs.cStat]];

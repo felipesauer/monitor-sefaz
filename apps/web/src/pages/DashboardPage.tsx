@@ -35,7 +35,7 @@ const NO_SERVICES: ServiceStatusDTO[] = [];
 const NO_SERIES: HistorySeries = {};
 const noop = (): void => {};
 
-/** Estado agregado (pior) de uma UF entre os serviços visíveis — colore o chip. */
+/** Estado agregado (pior) de uma UF entre os serviços visíveis, colore o chip. */
 function aggregateUfStates(
   services: ServiceStatusDTO[]
 ): { uf: string; state: ServiceStateValue }[] {

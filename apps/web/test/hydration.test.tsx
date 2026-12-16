@@ -21,7 +21,7 @@ function tree(page: Page, View: PageView) {
 
 /**
  * Renderiza como o prerender e hidrata como o navegador. Qualquer diferença
- * entre os dois markups vira erro de hidratação — e o React descartaria o HTML
+ * entre os dois markups vira erro de hidratação: e o React descartaria o HTML
  * pré-renderizado para renderizar tudo de novo no cliente.
  */
 async function hydrate(page: Page = HOME): Promise<{ container: HTMLElement; errors: unknown[] }> {

@@ -12,7 +12,7 @@ import { SvrsParser, type SvrsAuthorizerStatus } from './SvrsParser.js';
  * PR e SP autorizam o BP-e em ambiente próprio, sem página pública. O mesmo vale
  * para a NFCom (MG, MS e MT ficam de fora) e o NF3e (MG, MS, MT e PR).
  *
- * Diferente do `hom.` da Receita, o SVRS não separa o portal por ambiente aqui —
+ * Diferente do `hom.` da Receita, o SVRS não separa o portal por ambiente aqui,
  * estas páginas refletem a disponibilidade de produção.
  */
 export const SVRS_URLS: Partial<Record<DocumentType, string>> = {
@@ -28,7 +28,7 @@ export const SVRS_URLS: Partial<Record<DocumentType, string>> = {
 
 /**
  * Transporte HTTP injetável (axios no Node via `createHttpSvrsFetcher`, fetch
- * nativo no Worker). Devolve o HTML já decodificado. É injetado — e não default —
+ * nativo no Worker). Devolve o HTML já decodificado. É injetado: e não default,
  * de propósito: assim o bundle do Worker NÃO arrasta axios/tough-cookie (APIs de
  * Node), mesmo importação do `SvrsProvider`.
  */
@@ -37,7 +37,7 @@ export interface SvrsFetcher {
 }
 
 /**
- * Cliente da página pública de disponibilidade do SVRS — fonte OFICIAL que NÃO
+ * Cliente da página pública de disponibilidade do SVRS: fonte OFICIAL que NÃO
  * exige certificado A1. O transporte é injetado; o provider só cuida do retry com
  * backoff (o portal é ASP.NET e ocasionalmente recusa a conexão) e do parse.
  */
@@ -57,7 +57,7 @@ export class SvrsProvider {
 
   /**
    * Busca e parseia a disponibilidade de um documento. Tenta algumas vezes com
-   * backoff; se todas falharem ou não trouxerem autorizadores, LANÇA — assim o
+   * backoff; se todas falharem ou não trouxerem autorizadores, LANÇA: assim o
    * `SvrsCollector` omite o documento e o consenso cai na próxima fonte (parse
    * estrito, como nas demais fontes ao vivo).
    */

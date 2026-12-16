@@ -3,7 +3,7 @@ name: Sanidade dos endpoints (catálogo)
 # Verifica se os endpoints SOAP de packages/catalog ainda respondem no caminho
 # cadastrado. Existe porque esse pacote é PUBLICADO no npm: no modo padrão (sem
 # certificado) nada exercita essas URLs, então um webservice que muda de lugar
-# só apareceria para quem usa o pacote no modo SOAP — quando já é tarde.
+# só apareceria para quem usa o pacote no modo SOAP, quando já é tarde.
 #
 # NON-BLOCKING, como o guard de drift: não roda no push, não bloqueia deploy nem
 # release. Só sinaliza para o mantenedor investigar.

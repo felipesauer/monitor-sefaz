@@ -180,14 +180,14 @@ export function describeComparison(
         ? ` e ${estimated} ${estimated === 1 ? 'só aceitou' : 'só aceitaram'} a conexão (estimado por ela)`
         : '') +
       `; mediana até o 1º byte ` +
-      `${median(ok.map(([, m]) => m.firstByteMs!)) ?? '—'} ms. Nos ${both.length} hosts ` +
-      `medidos pelos dois: Brasil ${median(both.map(([, m]) => m.firstByteMs!)) ?? '—'} ms ` +
-      `até o 1º byte × Actions ${median(both.map(([h]) => actions.get(h)!)) ?? '—'} ms só de TLS`,
+      `${median(ok.map(([, m]) => m.firstByteMs!)) ?? 'n/d'} ms. Nos ${both.length} hosts ` +
+      `medidos pelos dois: Brasil ${median(both.map(([, m]) => m.firstByteMs!)) ?? 'n/d'} ms ` +
+      `até o 1º byte × Actions ${median(both.map(([h]) => actions.get(h)!)) ?? 'n/d'} ms só de TLS`,
   ];
   for (const [host, m] of entries.sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(
-      `  ${host}: BR ${m.firstByteMs ?? '—'} (${m.outcome}${m.detail ? `: ${m.detail}` : ''})` +
-        ` · Actions ${actions.get(host) ?? '—'}`
+      `  ${host}: BR ${m.firstByteMs ?? 'n/d'} (${m.outcome}${m.detail ? `: ${m.detail}` : ''})` +
+        ` · Actions ${actions.get(host) ?? 'n/d'}`
     );
   }
   return lines;

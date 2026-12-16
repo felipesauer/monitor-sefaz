@@ -3,7 +3,7 @@
 Catálogo dos documentos fiscais eletrônicos brasileiros: qual autorizador atende
 cada UF, o endpoint de cada webservice e a tabela de `cStat`.
 
-Sem dependências, sem I/O — são dados estáticos e a lógica de resolução em cima
+Sem dependências, sem I/O, são dados estáticos e a lógica de resolução em cima
 deles. Faz parte do [Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz),
 mas é útil sozinho para qualquer integração com NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom ou NF3e.
 
@@ -68,7 +68,7 @@ import {
 
 ## Ambientes
 
-`Environment.Production` (1) e `Environment.Homologation` (2) — os valores
+`Environment.Production` (1) e `Environment.Homologation` (2), os valores
 numéricos coincidem com o `tpAmb` da SEFAZ, então dá para usar o enum direto na
 montagem do envelope.
 
