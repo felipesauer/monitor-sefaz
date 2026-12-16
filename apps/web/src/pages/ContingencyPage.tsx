@@ -83,7 +83,8 @@ function ContingencyCard({
   const join = (list: string[]) =>
     list.length > 1 ? `${list.slice(0, -1).join(', ')} e ${list[list.length - 1]}` : list[0];
   return (
-    <li>
+    // Cresce até fechar a linha: um estado sozinho em contingência ocupa a largura toda.
+    <li className="min-w-0 grow basis-full md:basis-[calc((100%-0.75rem)/2)]">
       <a
         href={pageHref({ kind: 'uf', uf: uf as UF })}
         className="flex h-full items-center gap-3.5 rounded-xl border p-4 transition-shadow hover:shadow-[var(--shadow-lift)]"
@@ -301,7 +302,7 @@ export function ContingencyPage() {
           )}
           {status.data &&
             (activeByUf.length > 0 ? (
-              <ul className="grid gap-3 md:grid-cols-2">
+              <ul className="flex flex-wrap gap-3">
                 {activeByUf.map(([uf, list]) => {
                   // O começo mais antigo entre os documentos do estado.
                   const since = list

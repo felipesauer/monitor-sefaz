@@ -188,6 +188,10 @@ function PlaceholderCard({ document, loading }: { document: string; loading: boo
   );
 }
 
+/** Um terço da linha no desktop, metade no tablet, inteira no celular; cresce para fechar a última linha. */
+const CELL =
+  'min-w-0 grow basis-full sm:basis-[calc((100%-0.75rem)/2)] lg:basis-[calc((100%-1.5rem)/3)]';
+
 interface UfDocCardsProps {
   documents: readonly string[];
   services: readonly ServiceStatusDTO[];
@@ -200,8 +204,8 @@ interface UfDocCardsProps {
 /**
  * Um cartão por documento na página do estado: o estado agora, o tempo de
  * acesso com a linha das últimas leituras e a barra dos últimos 30 dias.
- * Documento sem leitura no estado ganha um cartão apagado, para a lista ter
- * sempre os mesmos documentos.
+ * Os documentos sem leitura no estado vão juntos numa linha só, embaixo da
+ * grade, em vez de um cartão vazio cada.
  */
 export function UfDocCards({
   documents,
@@ -212,25 +216,58 @@ export function UfDocCards({
   onSelect,
 }: UfDocCardsProps) {
   const byDoc = new Map<string, ServiceStatusDTO>(services.map((s) => [s.document, s]));
+  const read = loading ? [] : documents.filter((d) => byDoc.has(d));
+  const missing = loading ? [] : documents.filter((d) => !byDoc.has(d));
+  // Enquanto carrega, um cartão por documento guarda o espaço da grade.
+  const cards = loading ? documents : read;
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {documents.map((d) => {
-        const service = loading ? undefined : byDoc.get(d);
-        return (
-          <li key={d}>
-            {service ? (
-              <DocCard
-                service={service}
-                spark={series[service.id]}
-                daily={daily}
-                onSelect={onSelect}
-              />
-            ) : (
-              <PlaceholderCard document={d} loading={loading} />
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="flex flex-col gap-3">
+      {cards.length > 0 && (
+        <ul className="flex flex-wrap gap-3">
+          {cards.map((d) => {
+            const service = byDoc.get(d);
+            return (
+              // Os cartões da última linha crescem até fechar a linha, para
+              // nenhum ficar sozinho num terço da largura.
+              <li key={d} className={CELL}>
+                {service && !loading ? (
+                  <DocCard
+                    service={service}
+                    spark={series[service.id]}
+                    daily={daily}
+                    onSelect={onSelect}
+                  />
+                ) : (
+                  <PlaceholderCard document={d} loading={loading} />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {missing.length > 0 && (
+        <p
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border px-4 py-3 text-[13px]"
+          style={{ background: 'var(--surface)', ...dim }}
+        >
+          <span className="font-semibold" style={{ color: 'var(--text)' }}>
+            Sem leitura neste estado:
+          </span>
+          {missing.map((d) => (
+            <span
+              key={d}
+              className="rounded-md px-1.5 py-0.5 font-semibold"
+              style={{ background: 'var(--surface-2)', color: 'var(--text)' }}
+            >
+              {DOC_LABEL[d] ?? d}
+            </span>
+          ))}
+          <span>
+            A fonte pública não traz {missing.length > 1 ? 'esses documentos' : 'este documento'} no
+            estado.
+          </span>
+        </p>
+      )}
+    </div>
   );
 }
