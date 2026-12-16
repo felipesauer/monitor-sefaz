@@ -369,7 +369,11 @@ export function RankingPage() {
             </section>
           )}
 
-          <section className="flex items-start gap-4 rounded-2xl border p-5 sm:p-6" style={card}>
+          <section
+            id="como-medimos"
+            className="flex scroll-mt-20 items-start gap-4 rounded-2xl border p-5 sm:p-6"
+            style={card}
+          >
             <Info
               className="mt-0.5 h-5 w-5 shrink-0"
               style={{ color: 'var(--link)' }}

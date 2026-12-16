@@ -31,10 +31,16 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
       description:
         'Serve a última coleta (feita a cada ~5 min) e o histórico de 72 h. Sem autenticação ' +
         'e com CORS aberto. Cada resposta pode estar até 1 minuto atrás da última coleta. ' +
+        'O mesmo Worker serve, fora de /api/v1, o servidor MCP em POST /mcp, para ' +
+        'assistentes de IA (Claude, ChatGPT e outros). ' +
         `Painel: ${siteUrl}`,
       license: { name: 'MIT', identifier: 'MIT' },
     },
     ...(base ? { servers: [{ url: `${base}/api/v1` }] } : {}),
+    externalDocs: {
+      description: 'Servidor MCP e exemplos de uso',
+      url: 'https://github.com/felipesauer/monitor-sefaz/tree/main/packages/mcp#readme',
+    },
     paths: {
       '/status': {
         get: {
@@ -108,6 +114,44 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
                 },
               },
             },
+          },
+        },
+      },
+      '/mcp': {
+        // O MCP fica na raiz do Worker, não em /api/v1.
+        ...(base ? { servers: [{ url: base }] } : {}),
+        post: {
+          summary: 'Servidor MCP (Model Context Protocol)',
+          description:
+            'Endpoint MCP no transporte HTTP (Streamable HTTP, sem sessão e sem autenticação). ' +
+            'Recebe mensagens JSON-RPC 2.0 e oferece quatro ferramentas só de leitura: status ' +
+            'por UF e documento, ocorrências recentes, notícias e a manutenção do SVRS. ' +
+            'Para conectar no ' +
+            'Claude Code: `claude mcp add --transport http monitor-sefaz <URL do Worker>/mcp`.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  description: 'Mensagem JSON-RPC 2.0 do protocolo MCP.',
+                  properties: {
+                    jsonrpc: { const: '2.0' },
+                    id: { type: ['string', 'integer'] },
+                    method: {
+                      type: 'string',
+                      examples: ['initialize', 'tools/list', 'tools/call'],
+                    },
+                    params: { type: 'object' },
+                  },
+                  required: ['jsonrpc', 'method'],
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Resposta JSON-RPC 2.0 do servidor MCP.' },
+            '202': { description: 'Notificação recebida, sem resposta.' },
           },
         },
       },
