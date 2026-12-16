@@ -1,7 +1,14 @@
 import { UF_INFO, type UF } from '@monitor-sefaz/catalog';
 import { feedPath, feedTitle, NFSE_FEED_PATH, NFSE_FEED_TITLE } from './feed.js';
-import { inUf } from './labels.js';
-import { pagePath, reportPage, type Page } from './pages.js';
+import { AUTHORIZER_NAME, inUf } from './labels.js';
+import { authorizerCoverage } from './ufFacts.js';
+import {
+  authorizerPage,
+  pagePath,
+  reportPage,
+  type Page,
+  type VirtualAuthorizer,
+} from './pages.js';
 import { monthName } from './reports.js';
 
 /**
@@ -250,6 +257,29 @@ export function reportMeta(month: string, siteUrl: string, lastmod: string): Pag
   });
 }
 
+/** O nome curto de cada ambiente virtual, para caber no título da busca. */
+const AUTHORIZER_SHORT: Record<VirtualAuthorizer, string> = {
+  SVRS: 'Sefaz Virtual do RS',
+  SVAN: 'Sefaz Virtual Nacional',
+  SVSP: 'Sefaz Virtual de SP',
+};
+
+/** Página de um ambiente virtual: mira "svrs fora do ar", "sefaz virtual rs instável". */
+export function authorizerMeta(
+  code: VirtualAuthorizer,
+  siteUrl: string,
+  lastmod: string
+): PageMeta {
+  const ufs = new Set(authorizerCoverage(code).flatMap((c) => c.ufs)).size;
+  const states = ufs === 1 ? 'o estado que cai' : `os ${ufs} estados que caem`;
+  return tabMeta(authorizerPage(code), siteUrl, lastmod, {
+    title: `${code} fora do ar? Status da ${AUTHORIZER_SHORT[code]}`,
+    description: `Se o ${code} (${AUTHORIZER_NAME[code]}) está no ar agora, por documento, ${states} junto com ele e as quedas dos últimos 90 dias.`,
+    ogTitle: `${code}: ${AUTHORIZER_NAME[code]} | Monitor SEFAZ`,
+    crumb: code,
+  });
+}
+
 export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta {
   switch (page.kind) {
     case 'home':
@@ -270,6 +300,8 @@ export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta
       return reportsMeta(siteUrl, lastmod);
     case 'report':
       return reportMeta(page.month, siteUrl, lastmod);
+    case 'authorizer':
+      return authorizerMeta(page.code, siteUrl, lastmod);
     default:
       return ufMeta(page.uf, siteUrl, lastmod);
   }

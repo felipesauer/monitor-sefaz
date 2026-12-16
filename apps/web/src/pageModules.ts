@@ -16,4 +16,5 @@ export const PAGE_MODULES: Record<Page['kind'], string> = {
   nfse: 'src/pages/NfsePage.tsx',
   reports: 'src/pages/ReportsPage.tsx',
   report: 'src/pages/ReportsPage.tsx',
+  authorizer: 'src/pages/AuthorizerPage.tsx',
 };

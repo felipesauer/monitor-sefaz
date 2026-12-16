@@ -41,6 +41,10 @@ export async function loadPageView(page: Page): Promise<PageView> {
       const { ReportsPage } = await import('./pages/ReportsPage.js');
       return ({ page: p }) => <ReportsPage month={p.kind === 'report' ? p.month : null} />;
     }
+    case 'authorizer': {
+      const { AuthorizerPage } = await import('./pages/AuthorizerPage.js');
+      return ({ page: p }) => (p.kind === 'authorizer' ? <AuthorizerPage code={p.code} /> : null);
+    }
     case 'nfse': {
       const { NfsePage } = await import('./pages/NfsePage.js');
       return () => <NfsePage />;

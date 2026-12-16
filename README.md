@@ -35,6 +35,7 @@ Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felip
 | [Integrações](https://felipesauer.github.io/monitor-sefaz/integracoes/)         | Selo, quadro para iframe, RSS, CLI, servidor MCP e API, com o código pronto para copiar.                     |
 | [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/)    | Se a emissão (Sefin Nacional) e a consulta (ADN) da NFS-e Nacional respondem, com as últimas 24 horas.       |
 | [Relatórios mensais](https://felipesauer.github.io/monitor-sefaz/relatorios/)   | Um relatório fixo por mês: disponibilidade de cada estado e documento e as ocorrências mais longas.          |
+| [Ambiente virtual](https://felipesauer.github.io/monitor-sefaz/svrs/)           | SVRS, SVAN ou SVSP: os estados e documentos que ele autoriza, como está agora, as quedas e a contingência.   |
 
 Mais detalhes de cada página em [O site](#o-site).
 
@@ -466,6 +467,14 @@ código.
   das UFs com a coluna de cada documento, as 10 ocorrências mais longas e o link para o mês
   anterior e o seguinte. O índice lista os meses do mais recente ao mais antigo, com o feed
   `relatorios/feed.xml`. O link fica no rodapé de todas as páginas.
+- **Ambientes virtuais** ([SVRS](https://felipesauer.github.io/monitor-sefaz/svrs/),
+  [SVAN](https://felipesauer.github.io/monitor-sefaz/svan/) e
+  [SVSP](https://felipesauer.github.io/monitor-sefaz/svsp/)): uma página para cada autorizador que
+  atende vários estados de uma vez. Mostra quais documentos e estados ele autoriza (do catalog),
+  o estado de cada documento agora (o pior entre os estados dele, com quem está com problema),
+  os estados em selos que levam à página de cada um, as quedas dele nos últimos 90 dias (do
+  `incidents.json`) e para qual SVC vão a NF-e e o CT-e dos estados dele na contingência. Na
+  página de cada estado, o autorizador da tabela leva à página dele.
 - **NFS-e Nacional** (`/nfse-nacional/`): a emissão (Sefin Nacional) e a consulta (ADN) do
   Sistema Nacional da NFS-e, cada uma num cartão com o estado, o tempo de resposta, a conexão
   com TLS, o uptime de 24 horas e de 7 dias e as últimas 24 horas em faixas de 15 minutos; o

@@ -84,3 +84,39 @@ export const UFS_BY_REGION: readonly { region: Region; ufs: readonly UF[] }[] = 
     ufs: ALL_UFS.filter((uf) => UF_INFO[uf].regiao === region).sort(byName),
   })
 );
+
+/** Os estados que um autorizador atende num documento. */
+export interface AuthorizerCoverage {
+  document: DocumentType;
+  ufs: UF[];
+}
+
+/**
+ * O que um autorizador autoriza: cada documento em que ele atende pelo menos
+ * um estado, com os estados em ordem alfabética do nome.
+ */
+export function authorizerCoverage(code: AuthorizerCode): AuthorizerCoverage[] {
+  return DOCUMENTS.map((document) => ({
+    document,
+    ufs: ALL_UFS.filter((uf) => catalog.resolveAuthorizer(document, uf) === code).sort(byName),
+  })).filter((c) => c.ufs.length > 0);
+}
+
+/**
+ * Para qual SVC vão, num documento, os estados que o autorizador atende quando
+ * a SEFAZ ativa a contingência: um grupo por SVC. Vazio quando o documento não
+ * usa SVC.
+ */
+export function authorizerContingency(
+  code: AuthorizerCode,
+  document: DocumentType
+): { svc: AuthorizerCode; ufs: UF[] }[] {
+  const groups = new Map<AuthorizerCode, UF[]>();
+  for (const uf of ALL_UFS) {
+    if (catalog.resolveAuthorizer(document, uf) !== code) continue;
+    const svc = catalog.resolveContingency(document, uf);
+    if (!svc) continue;
+    groups.set(svc, [...(groups.get(svc) ?? []), uf]);
+  }
+  return [...groups].map(([svc, ufs]) => ({ svc, ufs: ufs.sort(byName) }));
+}

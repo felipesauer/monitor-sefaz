@@ -7,6 +7,7 @@ import { IncidentsPage } from './pages/IncidentsPage.js';
 import { IntegrationsPage } from './pages/IntegrationsPage.js';
 import { NfsePage } from './pages/NfsePage.js';
 import { ReportsPage } from './pages/ReportsPage.js';
+import { AuthorizerPage } from './pages/AuthorizerPage.js';
 import type { Page } from './lib/pages.js';
 
 /**
@@ -33,6 +34,8 @@ export function StaticPageView({ page }: { page: Page }) {
       return <ReportsPage month={null} />;
     case 'report':
       return <ReportsPage month={page.month} />;
+    case 'authorizer':
+      return <AuthorizerPage code={page.code} />;
     default:
       return <DashboardPage />;
   }

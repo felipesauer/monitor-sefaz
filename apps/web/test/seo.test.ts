@@ -11,6 +11,7 @@ import {
   nfseMeta,
   reportsMeta,
   reportMeta,
+  authorizerMeta,
   renderHead,
   resolveSiteUrl,
   ufMeta,
@@ -216,5 +217,21 @@ describe('googleVerificationFile', () => {
       google: 'google0123456789abcdef.html',
     });
     expect(head).not.toContain('google-site-verification');
+  });
+});
+
+describe('metadados dos ambientes virtuais', () => {
+  it('cada um tem título e descrição que cabem no Google e o caminho próprio', () => {
+    for (const code of ['SVRS', 'SVAN', 'SVSP'] as const) {
+      const meta = authorizerMeta(code, 'https://exemplo.com.br/', '2026-12-01T00:00:00Z');
+      expect(meta.url).toBe(`https://exemplo.com.br/${code.toLowerCase()}/`);
+      expect(meta.title).toMatch(new RegExp(`^${code} fora do ar\\?`));
+      expect(meta.title.length, meta.title).toBeLessThanOrEqual(60);
+      expect(meta.description.length, meta.description).toBeLessThanOrEqual(160);
+      expect(JSON.stringify(meta.jsonLd)).toContain('"@type":"BreadcrumbList"');
+    }
+    expect(authorizerMeta('SVAN', 'https://exemplo.com.br/', '').description).toContain(
+      'o estado que cai junto'
+    );
   });
 });
