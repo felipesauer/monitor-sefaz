@@ -1,10 +1,16 @@
 import { formatOverview, formatUf } from './format.js';
-import { DEFAULT_SITE_URL, UFS, fetchStatus, servicesOf } from './status.js';
+import { DEFAULT_SITE_URL, DOC_LABELS, UFS, docKey, fetchStatus, servicesOf } from './status.js';
+import type { ServiceStatus, StatusSnapshot } from './status.js';
+import { watch } from './watch.js';
 
 /** Saída de `0`: tudo operacional; `1`: erro de uso ou de leitura; `2`: algo fora do normal. */
 export const EXIT_OK = 0;
 export const EXIT_ERROR = 1;
 export const EXIT_PROBLEM = 2;
+
+/** Intervalo padrão e mínimo do `watch`, em segundos. O site muda a cada 5 minutos. */
+export const WATCH_DEFAULT_INTERVAL_S = 60;
+export const WATCH_MIN_INTERVAL_S = 30;
 
 export interface RunIO {
   fetch: typeof fetch;
@@ -13,53 +19,119 @@ export interface RunIO {
   /** Cores ANSI ligadas (terminal interativo, sem NO_COLOR). */
   color: boolean;
   version: string;
+  /** Espera do `watch` entre leituras. Padrão: `setTimeout`. */
+  sleep?: (ms: number) => Promise<void>;
+  /** Relógio do `watch` (para o `--max-wait`). Padrão: `Date.now`. */
+  now?: () => number;
 }
 
 export const HELP = `Monitor SEFAZ no terminal
 
 Uso:
-  monitor-sefaz status [UF] [--json] [--url <site>]
+  monitor-sefaz status [UF] [--doc <documento>] [--json] [--url <site>]
+  monitor-sefaz watch [UF] [--doc <documento>] [--interval <s>] [--until-ok]
+                      [--max-wait <min>] [--url <site>]
 
 Exemplos:
-  npx @monitor-sefaz/cli status MT    estado da NF-e, NFC-e, CT-e e MDF-e em MT
-  npx @monitor-sefaz/cli status       UFs com algum serviço fora do normal
+  npx @monitor-sefaz/cli status MT             estado dos documentos de MT
+  npx @monitor-sefaz/cli status                UFs com algum serviço fora do normal
+  npx @monitor-sefaz/cli watch MT --doc nfe    vigia a NF-e de MT e sai com 2 se cair
+  npx @monitor-sefaz/cli watch SP --until-ok   espera a SEFAZ-SP voltar e sai com 0
 
 Opções:
-  --json         imprime os serviços em JSON
-  --url <site>   lê de outra instância do Monitor SEFAZ
-  -h, --help     esta ajuda
-  -v, --version  versão do CLI
+  --doc <documento>  só um documento (nfe, nfce, cte, mdfe...)
+  --json             imprime os serviços em JSON (só no status)
+  --url <site>       lê de outra instância do Monitor SEFAZ
+  -h, --help         esta ajuda
+  -v, --version      versão do CLI
+
+Opções do watch:
+  --interval <s>     segundos entre leituras (padrão ${WATCH_DEFAULT_INTERVAL_S}, mínimo ${WATCH_MIN_INTERVAL_S})
+  --until-ok         em vez de esperar cair, espera tudo voltar ao normal
+  --max-wait <min>   desiste depois desse tempo (0 vigiando, 2 com --until-ok)
 
 Código de saída: 0 tudo operacional, 2 algum serviço fora do normal, 1 erro.`;
 
-interface Args {
+export interface Args {
   command?: string;
   uf?: string;
+  doc?: string;
   json: boolean;
   url: string;
   help: boolean;
   version: boolean;
+  intervalS: number;
+  untilOk: boolean;
+  /** Em minutos; ausente = sem limite. */
+  maxWaitMin?: number;
+}
+
+/** Opções que levam um valor, nas formas `--op valor` e `--op=valor`. */
+const VALUE_OPTIONS = ['--url', '--doc', '--interval', '--max-wait'] as const;
+type ValueOption = (typeof VALUE_OPTIONS)[number];
+
+const MISSING: Record<ValueOption, string> = {
+  '--url': 'faltou o endereço depois de --url',
+  '--doc': 'faltou o documento depois de --doc',
+  '--interval': 'faltou o número de segundos depois de --interval',
+  '--max-wait': 'faltou o número de minutos depois de --max-wait',
+};
+
+function isValueOption(name: string): name is ValueOption {
+  return (VALUE_OPTIONS as readonly string[]).includes(name);
+}
+
+function positiveNumber(raw: string): number | null {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 export function parseArgs(argv: readonly string[]): Args | string {
-  const args: Args = { json: false, url: DEFAULT_SITE_URL, help: false, version: false };
+  const args: Args = {
+    json: false,
+    url: DEFAULT_SITE_URL,
+    help: false,
+    version: false,
+    intervalS: WATCH_DEFAULT_INTERVAL_S,
+    untilOk: false,
+  };
   const positional: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
-    if (a === '--json') args.json = true;
+    const eq = a.startsWith('--') ? a.indexOf('=') : -1;
+    const name = eq > 0 ? a.slice(0, eq) : a;
+    if (isValueOption(name)) {
+      const value = eq > 0 ? a.slice(eq + 1) : argv[++i];
+      if (!value) return MISSING[name];
+      if (name === '--url') args.url = value;
+      else if (name === '--doc') args.doc = value;
+      else {
+        const n = positiveNumber(value);
+        if (n === null) return `${name} precisa de um número maior que zero`;
+        if (name === '--interval') args.intervalS = n;
+        else args.maxWaitMin = n;
+      }
+    } else if (a === '--json') args.json = true;
+    else if (a === '--until-ok') args.untilOk = true;
     else if (a === '-h' || a === '--help') args.help = true;
     else if (a === '-v' || a === '--version') args.version = true;
-    else if (a === '--url') {
-      const next = argv[++i];
-      if (!next) return 'faltou o endereço depois de --url';
-      args.url = next;
-    } else if (a.startsWith('--url=')) args.url = a.slice('--url='.length);
     else if (a.startsWith('-')) return `opção desconhecida: ${a}`;
     else positional.push(a);
   }
   [args.command, args.uf] = positional;
   if (positional.length > 2) return 'argumentos demais';
   return args;
+}
+
+/** Os serviços que o pedido cobre: a UF (ou todas) e, com `--doc`, só aquele documento. */
+export function scopeOf(snapshot: StatusSnapshot, uf?: string, doc?: string): ServiceStatus[] {
+  const services = uf ? servicesOf(snapshot, uf) : snapshot.services;
+  return doc ? services.filter((s) => s.document === doc) : services;
+}
+
+/** Algum serviço do escopo fora do normal (queda, contingência, instabilidade ou sem dados)? */
+export function hasProblem(scope: readonly ServiceStatus[]): boolean {
+  return scope.some((s) => s.state !== 'OPERATIONAL');
 }
 
 export async function run(argv: readonly string[], io: RunIO): Promise<number> {
@@ -76,7 +148,7 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     io.stdout(HELP);
     return EXIT_OK;
   }
-  if (args.command !== 'status') {
+  if (args.command !== 'status' && args.command !== 'watch') {
     io.stderr(`comando desconhecido: ${args.command}\n\n${HELP}`);
     return EXIT_ERROR;
   }
@@ -84,6 +156,37 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
   if (uf !== undefined && !(UFS as readonly string[]).includes(uf)) {
     io.stderr(`UF inválida: ${args.uf}. Use a sigla, por exemplo MT.`);
     return EXIT_ERROR;
+  }
+  let doc: string | undefined;
+  if (args.doc !== undefined) {
+    const key = docKey(args.doc);
+    if (!key) {
+      io.stderr(`Documento inválido: ${args.doc}. Use um destes: ${DOC_LABELS.join(', ')}.`);
+      return EXIT_ERROR;
+    }
+    doc = key;
+  }
+
+  if (args.command === 'watch') {
+    if (args.json) {
+      io.stderr('--json vale só no status.');
+      return EXIT_ERROR;
+    }
+    if (args.intervalS < WATCH_MIN_INTERVAL_S) {
+      io.stderr(`--interval mínimo é ${WATCH_MIN_INTERVAL_S} s: o site só muda a cada 5 minutos.`);
+      return EXIT_ERROR;
+    }
+    return watch(
+      {
+        url: args.url,
+        uf,
+        doc,
+        intervalS: args.intervalS,
+        untilOk: args.untilOk,
+        maxWaitMin: args.maxWaitMin,
+      },
+      io
+    );
   }
 
   let snapshot;
@@ -94,12 +197,13 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     return EXIT_ERROR;
   }
 
-  const scope = uf ? servicesOf(snapshot, uf) : snapshot.services;
+  const scope = scopeOf(snapshot, uf, doc);
   if (args.json) {
     io.stdout(JSON.stringify({ generatedAt: snapshot.generatedAt, services: scope }, null, 2));
   } else {
     const opts = { color: io.color };
-    io.stdout(uf ? formatUf(snapshot, uf, opts) : formatOverview(snapshot, opts));
+    const view = doc ? { ...snapshot, services: scope } : snapshot;
+    io.stdout(uf ? formatUf(view, uf, opts) : formatOverview(view, opts));
   }
-  return scope.some((s) => s.state !== 'OPERATIONAL') ? EXIT_PROBLEM : EXIT_OK;
+  return hasProblem(scope) ? EXIT_PROBLEM : EXIT_OK;
 }

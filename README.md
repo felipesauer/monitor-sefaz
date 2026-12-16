@@ -325,9 +325,11 @@ Cada coleta publica, junto com o site:
 
 - **No terminal** ([`@monitor-sefaz/cli`](packages/cli)): o estado de uma UF, ou a lista
   das UFs com algum serviço fora do normal. O código de saída (0 ok, 2 com problema)
-  serve para scripts e rotinas de emissão:
+  serve para scripts e rotinas de emissão. O `watch` repete a leitura sozinho e sai com 2
+  quando o documento cai, ou, com `--until-ok`, espera ele voltar:
 
       npx @monitor-sefaz/cli status MT
+      npx @monitor-sefaz/cli watch MT --doc nfe
 
 ## O site
 

@@ -70,6 +70,18 @@ const DOC_LABEL: Record<string, string> = {
 };
 const DOC_ORDER = Object.keys(DOC_LABEL);
 
+/**
+ * O código do documento (`NFe`, `CTe`...) a partir do que a pessoa digitou:
+ * `nfe`, `NF-e` e `NFE` valem. Desconhecido → `null`.
+ */
+export function docKey(input: string): string | null {
+  const wanted = input.replace(/-/g, '').toLowerCase();
+  return DOC_ORDER.find((d) => d.toLowerCase() === wanted) ?? null;
+}
+
+/** As siglas aceitas, para a mensagem de erro. */
+export const DOC_LABELS: readonly string[] = Object.values(DOC_LABEL);
+
 export function docLabel(document: string): string {
   return DOC_LABEL[document] ?? document;
 }
