@@ -5,6 +5,7 @@ import { averageLatency, isUp } from '@monitor-sefaz/contracts/lite';
 import { DOC_LABEL, UF_NAME, authorizerLabel, formatLatency, inUf, ofUf } from '../lib/labels.js';
 import { STATE_META, STATE_SEVERITY, stateTextColor } from './serviceState.js';
 import { UpdateInfo } from './UpdateInfo.js';
+import { Kpi, KpiUnit } from './Kpi.js';
 
 interface UfHeroProps {
   uf: UF;
@@ -150,7 +151,7 @@ export function UfHero({
             ) : (
               <>
                 {services.length - failing.length}
-                <Unit> / {services.length}</Unit>
+                <KpiUnit> / {services.length}</KpiUnit>
               </>
             )}
           </Kpi>
@@ -158,7 +159,7 @@ export function UfHero({
             {latency && !loading ? (
               <>
                 {latency.value}
-                <Unit> {latency.unit}</Unit>
+                <KpiUnit> {latency.unit}</KpiUnit>
               </>
             ) : (
               '—'
@@ -177,28 +178,5 @@ export function UfHero({
         </dl>
       </div>
     </section>
-  );
-}
-
-function Kpi({ label, small, children }: { label: string; small?: boolean; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5 rounded-xl border p-3.5">
-      <dt className="text-[13px]" style={{ color: 'var(--text-dim)' }}>
-        {label}
-      </dt>
-      <dd
-        className={`flex min-h-[30px] items-end font-display font-bold leading-none tabular-nums ${small ? 'text-lg sm:text-xl' : 'text-[22px] sm:text-[26px]'}`}
-      >
-        <span>{children}</span>
-      </dd>
-    </div>
-  );
-}
-
-function Unit({ children }: { children: ReactNode }) {
-  return (
-    <span className="text-sm font-semibold" style={{ color: 'var(--text-dim)' }}>
-      {children}
-    </span>
   );
 }

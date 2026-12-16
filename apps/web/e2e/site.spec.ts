@@ -35,7 +35,7 @@ test.describe('Ocorrências', () => {
     await expect(
       page.getByRole('heading', { level: 2, name: '1 ocorrência no período' })
     ).toBeVisible();
-    await expect(page.getByText('Em média, voltaram em 40 min.')).toBeVisible();
+    await expect(page.getByText('Tempo médio até voltar').locator('..')).toContainText('40 min');
   });
 });
 

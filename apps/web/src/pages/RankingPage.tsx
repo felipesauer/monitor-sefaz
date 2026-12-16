@@ -5,6 +5,8 @@ import { DocumentType } from '@monitor-sefaz/catalog';
 import { useIncidentArchive, useUptimeDaily } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
+import { PageHero } from '../components/PageHero.js';
+import { Kpi } from '../components/Kpi.js';
 import { Footer } from '../components/Footer.js';
 import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
@@ -61,6 +63,12 @@ export function RankingPage() {
   const [month, setMonth] = useState<string | undefined>(undefined);
   const daily = useUptimeDaily();
   const ranking = daily.data ? buildRanking(daily.data, DOCUMENTS, month) : null;
+  // As linhas vêm da mais para a menos disponível.
+  const best = ranking?.rows[0];
+  const worst = ranking && ranking.rows.length > 1 ? ranking.rows.at(-1) : undefined;
+  const average = ranking?.rows.length
+    ? ranking.rows.reduce((sum, r) => sum + r.overall.percent, 0) / ranking.rows.length
+    : 0;
   const archive = useIncidentArchive();
   const incidents = useMemo(
     () => (archive.data ? incidentsFromArchive(archive.data) : []),
@@ -85,15 +93,34 @@ export function RankingPage() {
         onRefresh={() => void queryClient.invalidateQueries()}
       />
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-bold leading-tight">Disponibilidade da SEFAZ por estado</h1>
-          <p className="text-sm leading-relaxed" style={dim}>
+      <PageHero
+        eyebrow="Disponibilidade"
+        title="Disponibilidade da SEFAZ por estado"
+        width="max-w-5xl"
+        intro={
+          <>
             Quanto tempo os webservices de cada UF ficaram no ar no mês, medido de 5 em 5 minutos. A
             UF mais disponível vem primeiro.
-          </p>
-        </div>
+          </>
+        }
+      >
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi label="Mês" small>
+            {ranking?.month ? formatMonth(ranking.month) : '—'}
+          </Kpi>
+          <Kpi label="Média dos estados">{best ? formatUptime(average) : '—'}</Kpi>
+          <Kpi label="Mais disponível" small>
+            {best ? `${UF_NAME[best.uf] ?? best.uf} (${formatUptime(best.overall.percent)})` : '—'}
+          </Kpi>
+          <Kpi label="Menos disponível" small>
+            {worst
+              ? `${UF_NAME[worst.uf] ?? worst.uf} (${formatUptime(worst.overall.percent)})`
+              : '—'}
+          </Kpi>
+        </dl>
+      </PageHero>
 
+      <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6">
         <section className="rounded-2xl border p-5 sm:p-6" style={card}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-lg font-semibold">

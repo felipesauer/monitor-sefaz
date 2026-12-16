@@ -4,6 +4,7 @@ import { Newspaper } from 'lucide-react';
 import { useNews } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
+import { PageHero } from '../components/PageHero.js';
 import { Footer } from '../components/Footer.js';
 import { NewsList } from '../components/NewsList.js';
 import { HOME, pageHref } from '../lib/pages.js';
@@ -37,16 +38,20 @@ export function NewsPage() {
         onRefresh={() => void queryClient.invalidateQueries()}
       />
 
-      <main className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-bold leading-tight">Notícias da SEFAZ e dos DF-e</h1>
-          <p className="text-sm leading-relaxed" style={dim}>
+      <PageHero
+        eyebrow="Notícias"
+        title="Notícias da SEFAZ e dos DF-e"
+        width="max-w-4xl"
+        intro={
+          <>
             Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita Federal sobre
             NF-e, NFC-e, CT-e, MDF-e e os outros documentos fiscais eletrônicos, reunidos
             automaticamente de hora em hora a partir das fontes públicas oficiais.
-          </p>
-        </div>
+          </>
+        }
+      />
 
+      <main className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6">
         <section
           className="rounded-2xl border p-5 sm:p-6"
           style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
