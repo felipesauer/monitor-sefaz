@@ -389,7 +389,7 @@ código.
   passo antes de entrar em contingência; a tabela do estado de cada documento em cada UF; e um
   cartão por documento com as modalidades de contingência. Filtra por documento e por estado.
 - **Aba Ocorrências** (`/ocorrencias/`): cada queda ou instabilidade dos últimos 90 dias, com
-  início, fim e duração, filtrável por estado, documento, tipo (fora do ar ou instável) e
+  início, fim e duração (com a data quando começou em outro dia), filtrável por estado, documento, tipo (fora do ar ou instável) e
   período (7, 30 ou 90 dias), com a média de tempo até voltar, o estado com mais ocorrências,
   um gráfico por dia e o botão **Baixar CSV** com o que o filtro mostra. Sai do
   `incidents.json`, que a coleta mantém a cada rodada; a página de cada estado mostra as 10
@@ -399,13 +399,15 @@ código.
   UF teve e o tempo médio até voltar, e os últimos 6 meses para escolher. Cada linha traz a
   bandeira, a posição (ouro, prata e bronze para as três primeiras) e um quadradinho por dia do
   mês na cor do dia. Ao lado, a disponibilidade de cada documento somando todos os estados e
-  como a medida é feita. Sai do mesmo `uptime-daily.json` do relatório de cada estado e do
+  como a medida é feita; a barra de cada documento começa um ponto abaixo do pior valor, e a
+  escala fica escrita embaixo. Sai do mesmo `uptime-daily.json` do relatório de cada estado e do
   `incidents.json`.
 - **Aba Notícias** (`/noticias/`): Notas Técnicas, Informes Técnicos, Ajustes SINIEF e
   notícias da Receita, com filtro por tipo e por documento (cada filtro mostra quantas
   publicações tem). A mais recente do filtro aparece em destaque; as outras vêm com o dia e o
-  mês num quadro, o tipo e os documentos em selos. Ao lado, a próxima manutenção do SVRS e as
-  fontes do feed.
+  mês num quadro, o tipo e os documentos em selos. Ao lado, o quadro **Receba as ocorrências**
+  (o RSS geral das quedas e o caminho para o RSS e os avisos de cada estado), a próxima
+  manutenção do SVRS e as fontes do feed.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e os estados que dividem o
   autorizador. No topo, o caminho "Painel / Estados / São Paulo", a bandeira do estado com um
@@ -441,6 +443,9 @@ código.
   Brasília.
 - **Faixa do topo** da home com o estado do país numa frase, a hora da última leitura e quatro
   números: serviços no ar, disponibilidade, tempo médio de acesso e quantos estão com problema.
+- **Navegação sem recarregar**: os links entre as abas trocam só o conteúdo, sem piscar a página,
+  e enquanto os dados chegam cada bloco mostra um esqueleto no formato do que vai aparecer, em vez
+  de "Carregando…". Cada página continua tendo o seu HTML pronto para quem abre o link direto.
 - **Modo TV** (`/#tv`): a visão para tela de NOC, só o essencial e atualizando sozinha; e
   **tema claro/escuro**.
 
