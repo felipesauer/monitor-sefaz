@@ -373,8 +373,11 @@ e o menos disponível do mês).
   tempo de acesso e quantos serviços tiveram problema.
 - **Ocorrências recentes** (72h), tiradas do histórico: serviços do mesmo autorizador que
   caíram juntos viram uma ocorrência só, com início, fim e duração.
-- **Cards agrupados por estado**, com a bandeira, a disponibilidade de 24h e um card por
-  documento (estado, tempo de acesso, _sparkline_); ou a **lista compacta**, uma linha por estado.
+- **Todos os estados** em uma grade de cartões, um por UF, com a bandeira, o pior estado, um chip
+  por documento, o autorizador da NF-e e o tempo médio de acesso; cada cartão abre a página do
+  estado, e "Só com problema" deixa só os que precisam de atenção. Dá para trocar para os
+  **cards por serviço** (a disponibilidade de 24h e um card por documento, com estado, tempo de
+  acesso e _sparkline_) ou para a **lista compacta**, uma linha por estado.
 - **Painel do serviço**: o estado e o que ele quer dizer, os números da janela, o histórico
   em faixas de tempo, as operações do autorizador, a contingência e quem cai junto.
 - **Manutenção programada do SVRS** (domingos, 7h–9h) avisada na tela; horários no fuso de
