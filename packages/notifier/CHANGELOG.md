@@ -1,5 +1,16 @@
 # @monitor-sefaz/notifier
 
+## 0.5.0
+
+### Minor Changes
+
+- af54724: Mensagens para os eventos `NFSE_DOWN` e `NFSE_RECOVERED` da NFS-e Nacional em todos os canais: qual API caiu, desde quando (horário de Brasília) e o motivo, e na volta quanto tempo durou.
+
+### Patch Changes
+
+- Updated dependencies [af54724]
+  - @monitor-sefaz/contracts@0.19.0
+
 ## 0.4.1
 
 ### Patch Changes

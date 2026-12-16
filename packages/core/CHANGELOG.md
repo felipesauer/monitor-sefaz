@@ -1,5 +1,11 @@
 # @monitor-sefaz/core
 
+## 0.8.2
+
+### Patch Changes
+
+- 6c763e7: O parser das listas de Notas Técnicas devolve o "+" que os portais da NF-e e do CT-e escrevem como espaço no código do arquivo (`conteudo=...`). Antes o espaço saía e o link ficava com um caractere a menos, sem abrir a NT.
+
 ## 0.8.1
 
 ### Patch Changes
