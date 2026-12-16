@@ -8,6 +8,7 @@ import {
   incidentDurationMs,
   monthName,
   monthTitle,
+  nextReport,
   renderReportsFeed,
   reportHeadline,
   reportNeighbors,
@@ -45,6 +46,18 @@ describe('lib/reports', () => {
     expect(daysInMonth('2028-02')).toBe(29);
     expect(coversWholeMonth(reportFixture('2026-11'))).toBe(false);
     expect(coversWholeMonth(reportFixture('2026-12', { days: 31 }))).toBe(true);
+  });
+
+  it('diz o próximo relatório pelo mês de Brasília', () => {
+    expect(nextReport(Date.parse('2026-12-16T15:00:00Z'))).toEqual({
+      month: '2026-12',
+      publishOn: '01/01/2027',
+    });
+    // 1º de março às 01:00 UTC ainda é fevereiro em Brasília.
+    expect(nextReport(Date.parse('2027-03-01T01:00:00Z'))).toEqual({
+      month: '2027-02',
+      publishOn: '01/03/2027',
+    });
   });
 
   it('calcula a parcela no ar e deixa sem valor o que não teve leitura', () => {
@@ -110,9 +123,18 @@ describe('ReportsPage', () => {
     );
   });
 
-  it('sem relatório ainda, diz quando sai o primeiro', () => {
-    renderPage(null, { v: 1, months: [] });
-    expect(screen.getByText(/O primeiro sai no dia 1º do próximo mês/)).toBeInTheDocument();
+  it('sem relatório ainda, diz qual é o primeiro e quando sai, sem a faixa de n/d', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-16T15:00:00.000Z'));
+    try {
+      renderPage(null, { v: 1, months: [] });
+      expect(
+        screen.getByText(/O primeiro, de dezembro de 2026, sai em\s+01\/01\/2027/)
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Meses publicados')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('mostra o mês: geral, por documento, por estado e as ocorrências mais longas', () => {

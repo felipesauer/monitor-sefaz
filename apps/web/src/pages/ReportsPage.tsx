@@ -26,6 +26,7 @@ import {
   incidentDurationMs,
   monthName,
   monthTitle,
+  nextReport,
   REPORTS_FEED_PATH,
   reportHeadline,
   reportNeighbors,
@@ -108,6 +109,7 @@ function ReportIndex({ file, loading }: { file: MonthlyReportsFileDTO | null; lo
   const months = file ? [...file.months].sort((a, b) => b.month.localeCompare(a.month)) : [];
   const latest = months[0];
   const latestPercent = latest ? uptimePercent(latest.uptime) : null;
+  const next = nextReport(Date.now());
   return (
     <>
       <PageHero
@@ -120,24 +122,27 @@ function ReportIndex({ file, loading }: { file: MonthlyReportsFileDTO | null; lo
           </>
         }
       >
-        <KpiStrip>
-          <Kpi label="Último relatório" small text loading={loading}>
-            {latest ? monthTitle(latest.month) : NO_DATA}
-          </Kpi>
-          <Kpi
-            label="No ar no último mês"
-            loading={loading}
-            context={latest && <span>média de todas as leituras</span>}
-          >
-            {latestPercent !== null ? formatUptime(latestPercent) : NO_DATA}
-          </Kpi>
-          <Kpi label="Ocorrências no último mês" loading={loading}>
-            {latest ? COUNT.format(latest.incidentCount) : NO_DATA}
-          </Kpi>
-          <Kpi label="Meses publicados" loading={loading}>
-            {file ? COUNT.format(months.length) : NO_DATA}
-          </Kpi>
-        </KpiStrip>
+        {/* Sem relatório ainda, a faixa só teria "n/d": o aviso abaixo diz quando sai o primeiro. */}
+        {(loading || months.length > 0) && (
+          <KpiStrip>
+            <Kpi label="Último relatório" small text loading={loading}>
+              {latest ? monthTitle(latest.month) : NO_DATA}
+            </Kpi>
+            <Kpi
+              label="No ar no último mês"
+              loading={loading}
+              context={latest && <span>média de todas as leituras</span>}
+            >
+              {latestPercent !== null ? formatUptime(latestPercent) : NO_DATA}
+            </Kpi>
+            <Kpi label="Ocorrências no último mês" loading={loading}>
+              {latest ? COUNT.format(latest.incidentCount) : NO_DATA}
+            </Kpi>
+            <Kpi label="Meses publicados" loading={loading}>
+              {file ? COUNT.format(months.length) : NO_DATA}
+            </Kpi>
+          </KpiStrip>
+        )}
       </PageHero>
 
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
@@ -145,8 +150,8 @@ function ReportIndex({ file, loading }: { file: MonthlyReportsFileDTO | null; lo
         {!loading && months.length === 0 && (
           <section className="rounded-2xl border p-5 sm:p-6" style={card}>
             <p className="text-sm" style={dim}>
-              Ainda não há relatório publicado. O primeiro sai no dia 1º do próximo mês, com o mês
-              que fechou. Enquanto isso, a{' '}
+              Ainda não há relatório publicado. O primeiro, de {monthName(next.month)}, sai em{' '}
+              {next.publishOn}, assim que o mês fechar. Enquanto isso, a{' '}
               <a href={pageHref(RANKING)} className="font-semibold hover:underline" style={link}>
                 disponibilidade do mês em andamento
               </a>{' '}

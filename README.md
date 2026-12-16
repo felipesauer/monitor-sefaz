@@ -440,10 +440,11 @@ código.
 - **Relatórios mensais** (`/relatorios/`): um relatório por mês fechado, gravado pela coleta
   no dia 1º do mês seguinte em `monthly-reports.json` e nunca recalculado (o
   `uptime-daily.json` guarda 200 dias e o `incidents.json`, 90; o relatório fica). Cada mês
-  tem página própria (`/relatorios/2026-11/`, já com o conteúdo no HTML): a disponibilidade
-  geral e por documento, o ranking das UFs com a coluna de cada documento, as 10 ocorrências
-  mais longas e o link para o mês anterior e o seguinte. O índice lista os meses do mais recente
-  ao mais antigo, com o feed `relatorios/feed.xml`. O link fica no rodapé de todas as páginas.
+  tem página própria (`/relatorios/2026-12/`, já com o conteúdo no HTML; o primeiro é o de
+  dezembro de 2026, medido desde o dia 8): a disponibilidade geral e por documento, o ranking
+  das UFs com a coluna de cada documento, as 10 ocorrências mais longas e o link para o mês
+  anterior e o seguinte. O índice lista os meses do mais recente ao mais antigo, com o feed
+  `relatorios/feed.xml`. O link fica no rodapé de todas as páginas.
 - **NFS-e Nacional** (`/nfse-nacional/`): a emissão (Sefin Nacional) e a consulta (ADN) do
   Sistema Nacional da NFS-e, cada uma num cartão com o estado, o tempo de resposta, a conexão
   com TLS, o uptime de 24 horas e de 7 dias e as últimas 24 horas em faixas de 15 minutos; o

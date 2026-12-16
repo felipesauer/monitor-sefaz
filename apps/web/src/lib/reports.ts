@@ -5,6 +5,7 @@ import type {
   UptimeCountDTO,
 } from '@monitor-sefaz/contracts';
 import { formatUptime } from './monthlyReport.js';
+import { dayKey } from './time.js';
 import { pagePath, reportPage, REPORTS } from './pages.js';
 
 /**
@@ -38,6 +39,17 @@ export function monthName(month: string): string {
 export function monthTitle(month: string): string {
   const name = monthName(month);
   return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/**
+ * O relatório que sai a seguir: o do mês em andamento em Brasília ("2026-12"),
+ * gravado no dia 1º do mês seguinte ("01/01/2027").
+ */
+export function nextReport(now: number): { month: string; publishOn: string } {
+  const month = dayKey(now).slice(0, 7);
+  const [year, m] = month.split('-').map(Number) as [number, number];
+  const publishOn = m === 12 ? `01/01/${year + 1}` : `01/${String(m + 1).padStart(2, '0')}/${year}`;
+  return { month, publishOn };
 }
 
 /** Parcela no ar em %, ou `null` sem leitura. */
