@@ -115,7 +115,9 @@ export function estimateFromConnect(report: BrazilProbeReport): BrazilProbeRepor
             firstByteMs: Math.round(m.connectMs * ratio),
             outcome: 'ok',
             estimated: true,
-            detail: `estimada pela conexão TCP, ${m.connectMs} ms × ${ratio.toFixed(2)}`,
+            detail:
+              `estimada pela conexão TCP, ${m.connectMs} ms × ${ratio.toFixed(2)}` +
+              (m.via === 'globalping' && m.detail ? ` (${m.detail})` : ''),
           }
         : m;
   }
@@ -133,7 +135,8 @@ export function hostsWithoutFirstByte(report: BrazilProbeReport): string[] {
 /**
  * Põe no relatório do Worker as medidas da Globalping, só nos hosts que ficaram
  * sem o tempo até o 1º byte. Uma sonda que também falhou não muda nada: o host
- * segue para a estimativa pela conexão (`estimateFromConnect`).
+ * segue para a estimativa pela conexão (`estimateFromConnect`). Um ping TCP da
+ * sonda só entra onde o Worker nem conectou: dá a conexão que a estimativa usa.
  */
 export function applyGlobalping(
   report: BrazilProbeReport,
@@ -143,8 +146,18 @@ export function applyGlobalping(
   const hosts: Record<string, HostMeasure> = {};
   for (const [host, m] of Object.entries(report.hosts)) {
     const g = byHost.get(host);
+    if (
+      m.firstByteMs === null &&
+      g?.kind === 'tcp' &&
+      g.outcome === 'ok' &&
+      g.connectMs !== null &&
+      !(typeof m.connectMs === 'number' && m.connectMs > 0)
+    ) {
+      hosts[host] = { ...m, connectMs: g.connectMs, detail: g.detail, via: 'globalping' };
+      continue;
+    }
     hosts[host] =
-      m.firstByteMs === null && g?.outcome === 'ok' && g.firstByteMs !== null
+      m.firstByteMs === null && !g?.kind && g?.outcome === 'ok' && g.firstByteMs !== null
         ? {
             firstByteMs: g.firstByteMs,
             ...(g.connectMs !== null ? { connectMs: g.connectMs } : {}),

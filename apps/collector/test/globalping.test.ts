@@ -7,9 +7,13 @@ import {
 import {
   GLOBALPING_API,
   GLOBALPING_MAX_HOSTS,
+  GLOBALPING_TCP_RETRY_MS,
+  globalpingTcpHosts,
   hostName,
+  isTlsRefusal,
   measureFromBrazil,
   measureFromJson,
+  measureFromPingJson,
   parseGlobalpingMemory,
   pickGlobalpingHosts,
   recentGlobalping,
@@ -306,5 +310,203 @@ describe('rodízio da Globalping', () => {
         connectMs: 12,
       },
     });
+  });
+});
+
+describe('ping TCP para quem pede certificado de cliente', () => {
+  const tlsAlert = (code: string) => ({
+    status: 'finished',
+    results: [
+      {
+        probe: { city: 'Sao Paulo', country: 'BR', network: 'Oracle' },
+        result: {
+          status: 'failed',
+          timings: { tcp: null, tls: null },
+          rawOutput: `00D3E9741B7F0000:error:0A000412:SSL routines:ssl3_read_bytes:ssl/tls alert ${code}`,
+        },
+      },
+    ],
+  });
+  const ping = (rtts: number[]) => ({
+    status: 'finished',
+    results: [
+      {
+        probe: { city: 'Sao Paulo', country: 'BR', network: 'Oracle' },
+        result: {
+          status: 'finished',
+          timings: rtts.map((rtt) => ({ rtt })),
+          stats: { min: Math.min(...rtts), avg: 99, max: Math.max(...rtts), loss: 0 },
+        },
+      },
+    ],
+  });
+
+  it('reconhece o TLS cortado com alerta, e só ele', () => {
+    expect(isTlsRefusal('Globalping, X: ssl/tls alert bad certificate')).toBe(true);
+    expect(isTlsRefusal('Globalping, X: ssl/tls alert handshake failure')).toBe(true);
+    expect(isTlsRefusal('Globalping, X: ssl/tls alert certificate unknown')).toBe(true);
+    expect(isTlsRefusal('Globalping, X: queryA ESERVFAIL a.gov.br')).toBe(false);
+    expect(isTlsRefusal('Globalping, X: status failed')).toBe(false);
+  });
+
+  it('lê o ping TCP: a mediana dos pacotes, ou a média sem pacotes', () => {
+    expect(measureFromPingJson('am.gov.br:443', ping([40, 31, 35]))).toEqual({
+      host: 'am.gov.br:443',
+      kind: 'tcp',
+      connectMs: 35,
+      firstByteMs: null,
+      outcome: 'ok',
+      detail:
+        'Globalping, Sao Paulo (Oracle), só a conexão TCP (o servidor pede certificado de cliente)',
+    });
+    const statsOnly = {
+      status: 'finished',
+      results: [{ result: { status: 'finished', timings: [], stats: { avg: 41.6 } } }],
+    };
+    expect(measureFromPingJson('am.gov.br:443', statsOnly).connectMs).toBe(42);
+    const lost = {
+      status: 'finished',
+      results: [{ result: { status: 'failed', timings: [], stats: { avg: null, loss: 100 } } }],
+    };
+    expect(measureFromPingJson('am.gov.br:443', lost)).toMatchObject({
+      kind: 'tcp',
+      connectMs: null,
+      outcome: 'failed',
+    });
+  });
+
+  it('quem corta o TLS ganha um ping TCP na mesma rodada', async () => {
+    const { impl, calls } = fakeApi({
+      get: (id) =>
+        id === 'id-am.gov.br'
+          ? Response.json(tlsAlert('bad certificate'))
+          : id === 'id-tcp-am.gov.br'
+            ? Response.json(ping([30, 32, 31]))
+            : Response.json(finished(10, 12)),
+      create: (body) =>
+        Response.json(
+          {
+            id:
+              (body as { type?: string }).type === 'ping'
+                ? `id-tcp-${body.target}`
+                : `id-${body.target}`,
+          },
+          { status: 202 }
+        ),
+    });
+    const result = await measureFromBrazil(['am.gov.br:443', 'ok.gov.br:443'], {
+      fetchImpl: impl,
+      sleep: noSleep,
+    });
+    const posts = calls
+      .filter((c) => c.url.endsWith('/measurements'))
+      .map((c) => JSON.parse(String(c.init?.body)) as Record<string, unknown>);
+    expect(posts).toHaveLength(3);
+    expect(posts[2]).toEqual({
+      type: 'ping',
+      target: 'am.gov.br',
+      inProgressUpdates: false,
+      locations: [{ country: 'BR', limit: 1 }],
+      measurementOptions: { protocol: 'TCP', port: 443, packets: 3 },
+    });
+    expect(result.measures.map((m) => [m.host, m.kind ?? 'http', m.outcome, m.connectMs])).toEqual([
+      ['am.gov.br:443', 'http', 'failed', null],
+      ['ok.gov.br:443', 'http', 'ok', 10],
+      ['am.gov.br:443', 'tcp', 'ok', 31],
+    ]);
+  });
+
+  it('o ping TCP da mesma rodada respeita o teto', async () => {
+    const { impl, calls } = fakeApi({ get: () => Response.json(tlsAlert('handshake failure')) });
+    const hosts = Array.from({ length: GLOBALPING_MAX_HOSTS }, (_, i) => `h${i}.gov.br:443`);
+    await measureFromBrazil(hosts, { fetchImpl: impl, sleep: noSleep });
+    expect(calls.filter((c) => c.url.endsWith('/measurements'))).toHaveLength(GLOBALPING_MAX_HOSTS);
+  });
+
+  it('a API recusando o IP para de pedir', async () => {
+    const { impl, calls } = fakeApi({
+      create: () => new Response('{"error":{"type":"access_forbidden"}}', { status: 403 }),
+    });
+    const result = await measureFromBrazil(['a.gov.br:443', 'b.gov.br:443'], {
+      fetchImpl: impl,
+      sleep: noSleep,
+    });
+    expect(calls).toHaveLength(1);
+    expect(result.reason).toContain('HTTP 403');
+  });
+
+  it('quem já recusou o TLS vai direto ao ping, e volta ao HTTPS depois de um dia', async () => {
+    const at = '2026-12-16T10:00:00Z';
+    let memory = rememberGlobalping(
+      parseGlobalpingMemory(null),
+      [
+        measureFromJson('am.gov.br:443', tlsAlert('bad certificate')),
+        measureFromJson('dns.gov.br:443', {
+          status: 'finished',
+          results: [{ result: { status: 'failed', rawOutput: 'queryA ESERVFAIL dns.gov.br' } }],
+        }),
+      ],
+      at
+    );
+    const all = ['am.gov.br:443', 'dns.gov.br:443', 'novo.gov.br:443'];
+    expect([...globalpingTcpHosts(memory, all, Date.parse(at))]).toEqual(['am.gov.br:443']);
+
+    memory = rememberGlobalping(memory, [measureFromPingJson('am.gov.br:443', ping([30]))], at);
+    const later = '2026-12-16T20:00:00Z';
+    memory = rememberGlobalping(memory, [measureFromPingJson('am.gov.br:443', ping([33]))], later);
+    // O começo do ping TCP fica, para a volta ao HTTPS contar de lá.
+    expect(memory.hosts['am.gov.br:443']).toMatchObject({ kind: 'tcp', tcpSince: at });
+    expect(globalpingTcpHosts(memory, all, Date.parse(later)).has('am.gov.br:443')).toBe(true);
+    const nextDay = Date.parse(at) + GLOBALPING_TCP_RETRY_MS;
+    expect(globalpingTcpHosts(memory, all, nextDay).has('am.gov.br:443')).toBe(false);
+
+    // A memória gravada e lida de novo guarda o modo.
+    const reread = parseGlobalpingMemory(JSON.parse(JSON.stringify(memory)));
+    expect(reread.hosts['am.gov.br:443']).toMatchObject({ kind: 'tcp', tcpSince: at });
+    // Um ping TCP bom vale pela conexão.
+    expect(recentGlobalping(reread, ['am.gov.br:443'], Date.parse(later))).toEqual([
+      expect.objectContaining({ kind: 'tcp', connectMs: 33, firstByteMs: null }),
+    ]);
+  });
+
+  it('o ping TCP dá a conexão onde o Worker nem conectou, e a coleta estima o 1º byte', () => {
+    const report = {
+      measuredAt: '2026-12-16T10:00:00.000Z',
+      colo: 'GRU',
+      country: 'BR',
+      hosts: {
+        'ok1.gov.br:443': { firstByteMs: 40, connectMs: 20, outcome: 'ok' },
+        'ok2.gov.br:443': { firstByteMs: 44, connectMs: 22, outcome: 'ok' },
+        'ok3.gov.br:443': { firstByteMs: 60, connectMs: 30, outcome: 'ok' },
+        'ok4.gov.br:443': { firstByteMs: 50, connectMs: 25, outcome: 'ok' },
+        'ok5.gov.br:443': { firstByteMs: 36, connectMs: 18, outcome: 'ok' },
+        'am.gov.br:443': {
+          firstByteMs: null,
+          outcome: 'timeout',
+          detail: 'sem conexão TCP',
+        },
+        'ms.gov.br:443': { firstByteMs: null, connectMs: 12, outcome: 'timeout' },
+      },
+    };
+    const tcp = (host: string, connectMs: number): GlobalpingMeasure => ({
+      host,
+      kind: 'tcp',
+      connectMs,
+      firstByteMs: null,
+      outcome: 'ok',
+      detail: 'Globalping, Sao Paulo (Oracle), só a conexão TCP',
+    });
+    const merged = applyGlobalping(report, [tcp('am.gov.br:443', 31), tcp('ms.gov.br:443', 99)]);
+    expect(merged.hosts['am.gov.br:443']).toMatchObject({ connectMs: 31, via: 'globalping' });
+    // O Worker conectou no MS: a conexão dele fica (mesmo datacenter da razão).
+    expect(merged.hosts['ms.gov.br:443']).toBe(report.hosts['ms.gov.br:443']);
+    const final = estimateFromConnect(merged);
+    expect(final.hosts['am.gov.br:443']).toMatchObject({
+      firstByteMs: 62,
+      outcome: 'ok',
+      estimated: true,
+      via: 'globalping',
+    });
+    expect(final.hosts['am.gov.br:443']?.detail).toContain('Globalping, Sao Paulo (Oracle)');
   });
 });

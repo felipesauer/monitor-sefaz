@@ -224,7 +224,11 @@ opcional e desativada por padrão.
   sem conta (`GLOBALPING_TOKEN` é opcional e sobe o limite; `GLOBALPING=off` desliga).
   Quando faltam mais de 12, a sonda mede em rodízio, começando pelos medidos há mais
   tempo, e cada medida vale por 30 minutos (`globalping-memory.json`).
-  Esses aparecem marcados como Globalping (`globalping` no `brazil-latency.json`).
+  Esses aparecem marcados como Globalping (`globalping` no `brazil-latency.json`). Os
+  servidores que pedem certificado de cliente (os do AM, GO e MT, e às vezes o MG e o PR)
+  cortam o TLS da sonda; para eles a sonda faz um ping TCP na porta 443, só a conexão, e o
+  número sai estimado por ela, marcado como estimado e Globalping. Depois de um dia só no
+  ping TCP, a sonda tenta o HTTPS de novo.
 - **Cadência.** O Worker pede uma coleta a cada 5 minutos, mas o Actions não garante
   nenhuma: uma rodada pode atrasar ou falhar, e uma instabilidade mais curta que o
   intervalo pode não aparecer no histórico.

@@ -6,6 +6,13 @@
  * dali. Para esses, a coleta pede a uma sonda Globalping no Brasil um HEAD em
  * HTTPS e usa os tempos que ela devolve: conexão TCP e handshake TLS completo.
  *
+ * Alguns servidores (os do AM, GO e MT, e às vezes o MG e o PR) pedem
+ * certificado de cliente e cortam o TLS da sonda com um alerta. Para esses, a
+ * sonda faz um ping TCP na porta 443: só o tempo da conexão, que a coleta
+ * converte no tempo até o 1º byte na proporção dos outros servidores
+ * (`estimateFromConnect`). Um servidor que recusou o TLS fica medido só pela
+ * conexão por um dia; depois a sonda tenta o HTTPS de novo.
+ *
  * Sem conta, a API aceita 250 testes por hora a partir do mesmo IP; com
  * `GLOBALPING_TOKEN`, o limite sobe. Uma rodada da coleta pede no máximo
  * `GLOBALPING_MAX_HOSTS` testes, um por servidor, e qualquer falha da API só
@@ -20,6 +27,8 @@ export const GLOBALPING_METHOD = 'globalping-http-v1';
 
 export interface GlobalpingMeasure {
   readonly host: string;
+  /** `tcp`: só a conexão, por ping TCP na porta do servidor; ausente: HTTPS completo. */
+  readonly kind?: 'tcp';
   /** Só a conexão TCP, em ms. */
   readonly connectMs: number | null;
   /** Conexão TCP mais o handshake TLS completo, em ms. */
@@ -42,11 +51,19 @@ export interface GlobalpingOptions {
   readonly pollMs?: number;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly now?: () => number;
+  /** Servidores que já recusaram o TLS da sonda: medidos direto por ping TCP. */
+  readonly tcpHosts?: ReadonlySet<string>;
 }
 
 interface TimingsJson {
   readonly tcp?: unknown;
   readonly tls?: unknown;
+}
+
+interface PingStatsJson {
+  readonly min?: unknown;
+  readonly avg?: unknown;
+  readonly loss?: unknown;
 }
 
 interface ResultItemJson {
@@ -57,7 +74,9 @@ interface ResultItemJson {
   };
   readonly result?: {
     readonly status?: unknown;
-    readonly timings?: TimingsJson | null;
+    /** HTTP: um objeto com `tcp` e `tls`; ping: uma lista com o `rtt` de cada pacote. */
+    readonly timings?: TimingsJson | readonly { readonly rtt?: unknown }[] | null;
+    readonly stats?: PingStatsJson | null;
     readonly rawOutput?: unknown;
   };
 }
@@ -82,34 +101,105 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
-/** Lê o resultado de uma medição terminada, sem confiar no formato. */
+function probeName(item: ResultItemJson | undefined): string {
+  const where = [text(item?.probe?.city), text(item?.probe?.network)].filter(Boolean);
+  return where.length ? `${where[0]}${where[1] ? ` (${where[1]})` : ''}` : 'sonda no Brasil';
+}
+
+function failureWhy(result: ResultItemJson['result']): string {
+  return (
+    text(result?.rawOutput).slice(0, 120) ||
+    (result ? `status ${text(result.status) || '?'}` : 'sem sonda no Brasil')
+  );
+}
+
+/**
+ * O servidor cortou o TLS da sonda com um alerta (em geral por pedir
+ * certificado de cliente): a conexão TCP chegou lá, então um ping TCP mede.
+ */
+export function isTlsRefusal(detail: string): boolean {
+  return /tls alert|handshake failure|bad certificate|certificate unknown|certificate required/i.test(
+    detail
+  );
+}
+
+/** Lê o resultado de uma medição HTTPS terminada, sem confiar no formato. */
 export function measureFromJson(hostKey: string, json: MeasurementJson): GlobalpingMeasure {
   const item = json.results?.[0];
   const result = item?.result;
-  const where = [text(item?.probe?.city), text(item?.probe?.network)].filter(Boolean);
-  const probe = where.length ? `${where[0]}${where[1] ? ` (${where[1]})` : ''}` : 'sonda no Brasil';
-  const connectMs = ms(result?.timings?.tcp);
-  const tlsMs = ms(result?.timings?.tls);
+  const probe = probeName(item);
+  const timings = Array.isArray(result?.timings) ? undefined : (result?.timings as TimingsJson);
+  const connectMs = ms(timings?.tcp);
+  const tlsMs = ms(timings?.tls);
   const firstByteMs = connectMs !== null && tlsMs !== null ? connectMs + tlsMs : null;
   if (firstByteMs !== null) {
     return { host: hostKey, connectMs, firstByteMs, outcome: 'ok', detail: `Globalping, ${probe}` };
   }
-  const why =
-    text(result?.rawOutput).slice(0, 120) ||
-    (result ? `status ${text(result.status) || '?'}` : 'sem sonda no Brasil');
   return {
     host: hostKey,
     connectMs,
     firstByteMs: null,
     outcome: 'failed',
-    detail: `Globalping, ${probe}: ${why}`,
+    detail: `Globalping, ${probe}: ${failureWhy(result)}`,
   };
 }
 
 /**
- * Pede uma medição HTTPS por servidor a uma sonda no Brasil e espera as
- * respostas até o prazo. Os servidores sem resposta no prazo ficam de fora; a
- * API fora do ar ou no limite de testes devolve o que já tinha e o motivo.
+ * Lê o resultado de um ping TCP terminado: a mediana dos pacotes que voltaram
+ * (ou a média das estatísticas), que é o tempo de abrir a conexão.
+ */
+export function measureFromPingJson(hostKey: string, json: MeasurementJson): GlobalpingMeasure {
+  const item = json.results?.[0];
+  const result = item?.result;
+  const probe = probeName(item);
+  const rtts = (Array.isArray(result?.timings) ? result.timings : [])
+    .map((t: { readonly rtt?: unknown }) => ms(t?.rtt))
+    .filter((v): v is number => v !== null)
+    .sort((a, b) => a - b);
+  const connectMs = rtts.length ? rtts[Math.floor(rtts.length / 2)]! : ms(result?.stats?.avg);
+  if (connectMs !== null && connectMs > 0) {
+    return {
+      host: hostKey,
+      kind: 'tcp',
+      connectMs,
+      firstByteMs: null,
+      outcome: 'ok',
+      detail: `Globalping, ${probe}, só a conexão TCP (o servidor pede certificado de cliente)`,
+    };
+  }
+  return {
+    host: hostKey,
+    kind: 'tcp',
+    connectMs: null,
+    firstByteMs: null,
+    outcome: 'failed',
+    detail: `Globalping, ${probe}, ping TCP: ${failureWhy(result)}`,
+  };
+}
+
+/** O pedido de medição: HTTPS com HEAD, ou ping TCP na mesma porta. */
+export function measurementRequest(hostKey: string, kind: 'http' | 'tcp'): object {
+  const port = Number(/:(\d+)$/.exec(hostKey)?.[1] ?? 443);
+  const base = {
+    target: hostName(hostKey),
+    inProgressUpdates: false,
+    locations: [{ country: 'BR', limit: 1 }],
+  };
+  return kind === 'tcp'
+    ? { ...base, type: 'ping', measurementOptions: { protocol: 'TCP', port, packets: 3 } }
+    : {
+        ...base,
+        type: 'http',
+        measurementOptions: { protocol: 'HTTPS', port, request: { method: 'HEAD', path: '/' } },
+      };
+}
+
+/**
+ * Pede uma medição por servidor a uma sonda no Brasil e espera as respostas
+ * até o prazo: HTTPS completo, ou ping TCP para os de `tcpHosts`. Quem recusar
+ * o TLS nesta rodada ganha um ping TCP logo em seguida, se ainda couber no
+ * teto. Os servidores sem resposta no prazo ficam de fora; a API fora do ar ou
+ * no limite de testes devolve o que já tinha e o motivo.
  */
 export async function measureFromBrazil(
   hostKeys: readonly string[],
@@ -120,66 +210,76 @@ export async function measureFromBrazil(
   const now = options.now ?? Date.now;
   const deadline = now() + (options.timeoutMs ?? 60_000);
   const pollMs = Math.max(500, options.pollMs ?? 1000);
+  const tcpHosts = options.tcpHosts ?? new Set<string>();
   const headers: Record<string, string> = {
     'content-type': 'application/json',
     'user-agent': 'monitor-sefaz-collector (+https://github.com/felipesauer/monitor-sefaz)',
   };
   if (options.token?.trim()) headers.authorization = `Bearer ${options.token.trim()}`;
 
-  const pending = new Map<string, string>();
   let reason: string | undefined;
-  for (const hostKey of hostKeys.slice(0, GLOBALPING_MAX_HOSTS)) {
+  let created = 0;
+  let stopped = false;
+  const pending = new Map<string, { id: string; kind: 'http' | 'tcp' }>();
+
+  async function create(hostKey: string, kind: 'http' | 'tcp'): Promise<void> {
+    if (stopped || created >= GLOBALPING_MAX_HOSTS) return;
+    created += 1;
     try {
       const res = await fetchImpl(`${GLOBALPING_API}/measurements`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({
-          type: 'http',
-          target: hostName(hostKey),
-          inProgressUpdates: false,
-          locations: [{ country: 'BR', limit: 1 }],
-          measurementOptions: {
-            protocol: 'HTTPS',
-            port: Number(/:(\d+)$/.exec(hostKey)?.[1] ?? 443),
-            request: { method: 'HEAD', path: '/' },
-          },
-        }),
+        body: JSON.stringify(measurementRequest(hostKey, kind)),
         signal: AbortSignal.timeout(Math.max(1000, deadline - now())),
       });
       if (!res.ok) {
         const body = text(await res.text().catch(() => '')).slice(0, 160);
         reason = `criar a medição respondeu HTTP ${res.status} ${body}`.trim();
         // No limite de testes ou com a API recusando, os próximos também falham.
-        if (res.status === 429 || res.status >= 500) break;
-        continue;
+        if (res.status === 429 || res.status === 403 || res.status >= 500) stopped = true;
+        return;
       }
       const id = text(((await res.json()) as { id?: unknown }).id);
-      if (id) pending.set(hostKey, id);
+      if (id) pending.set(hostKey, { id, kind });
     } catch (err) {
       reason = `criar a medição: ${err instanceof Error ? err.message : String(err)}`;
-      break;
+      stopped = true;
     }
   }
 
   const measures: GlobalpingMeasure[] = [];
-  while (pending.size && now() < deadline) {
-    await sleep(pollMs);
-    for (const [hostKey, id] of [...pending]) {
-      try {
-        const res = await fetchImpl(`${GLOBALPING_API}/measurements/${encodeURIComponent(id)}`, {
-          headers: { 'user-agent': headers['user-agent']! },
-          signal: AbortSignal.timeout(Math.max(1000, deadline - now())),
-        });
-        if (!res.ok) continue;
-        const json = (await res.json()) as MeasurementJson;
-        if (json.status !== 'finished') continue;
-        measures.push(measureFromJson(hostKey, json));
-        pending.delete(hostKey);
-      } catch {
-        // Tenta de novo na próxima volta, até o prazo.
+  async function wait(): Promise<void> {
+    while (pending.size && now() < deadline) {
+      await sleep(pollMs);
+      for (const [hostKey, { id, kind }] of [...pending]) {
+        try {
+          const res = await fetchImpl(`${GLOBALPING_API}/measurements/${encodeURIComponent(id)}`, {
+            headers: { 'user-agent': headers['user-agent']! },
+            signal: AbortSignal.timeout(Math.max(1000, deadline - now())),
+          });
+          if (!res.ok) continue;
+          const json = (await res.json()) as MeasurementJson;
+          if (json.status !== 'finished') continue;
+          measures.push(
+            kind === 'tcp' ? measureFromPingJson(hostKey, json) : measureFromJson(hostKey, json)
+          );
+          pending.delete(hostKey);
+        } catch {
+          // Tenta de novo na próxima volta, até o prazo.
+        }
       }
     }
   }
+
+  for (const hostKey of hostKeys) await create(hostKey, tcpHosts.has(hostKey) ? 'tcp' : 'http');
+  await wait();
+  // Quem cortou o TLS agora: um ping TCP ainda nesta rodada, se couber.
+  const refused = measures.filter(
+    (m) => !m.kind && m.outcome === 'failed' && isTlsRefusal(m.detail)
+  );
+  for (const m of refused) await create(m.host, 'tcp');
+  await wait();
+
   if (pending.size) {
     reason = `${pending.size} medição(ões) sem resultado no prazo` + (reason ? `; ${reason}` : '');
   }
@@ -201,6 +301,10 @@ export interface GlobalpingMemoryEntry {
   readonly firstByteMs: number | null;
   readonly outcome: 'ok' | 'failed';
   readonly detail: string;
+  /** `tcp`: a última medida foi um ping TCP (o servidor recusou o TLS da sonda). */
+  readonly kind?: 'tcp';
+  /** Desde quando o servidor é medido só pela conexão (ISO 8601). */
+  readonly tcpSince?: string;
 }
 
 export interface GlobalpingMemory {
@@ -212,6 +316,8 @@ export interface GlobalpingMemory {
 export const GLOBALPING_REUSE_MS = 30 * 60_000;
 /** Servidores que saíram da lista de sem resposta saem da memória depois disto. */
 const GLOBALPING_FORGET_MS = 24 * 3_600_000;
+/** Quanto tempo um servidor que recusou o TLS fica só no ping TCP antes de a sonda tentar o HTTPS de novo. */
+export const GLOBALPING_TCP_RETRY_MS = 24 * 3_600_000;
 
 export function emptyGlobalpingMemory(): GlobalpingMemory {
   return { v: 1, hosts: {} };
@@ -234,15 +340,41 @@ export function parseGlobalpingMemory(raw: unknown): GlobalpingMemory {
     ) {
       continue;
     }
+    const tcpSince =
+      e.kind === 'tcp' && typeof e.tcpSince === 'string' && !Number.isNaN(Date.parse(e.tcpSince))
+        ? e.tcpSince
+        : null;
     hosts[host] = {
       at: e.at,
       connectMs: ms(e.connectMs),
       firstByteMs: ms(e.firstByteMs),
       outcome: e.outcome,
       detail: e.detail,
+      ...(tcpSince ? { kind: 'tcp' as const, tcpSince } : {}),
     };
   }
   return { v: 1, hosts };
+}
+
+/**
+ * Os servidores desta rodada que vão direto ao ping TCP: os que recusaram o
+ * TLS da sonda na última medida HTTPS, ou que estão no ping TCP há menos de
+ * `GLOBALPING_TCP_RETRY_MS` (depois disso, a sonda tenta o HTTPS de novo).
+ */
+export function globalpingTcpHosts(
+  memory: GlobalpingMemory,
+  hosts: readonly string[],
+  now: number,
+  retryMs: number = GLOBALPING_TCP_RETRY_MS
+): Set<string> {
+  const out = new Set<string>();
+  for (const host of hosts) {
+    const e = memory.hosts[host];
+    if (!e) continue;
+    if (e.kind === 'tcp' && e.tcpSince && now - Date.parse(e.tcpSince) < retryMs) out.add(host);
+    else if (!e.kind && e.outcome === 'failed' && isTlsRefusal(e.detail)) out.add(host);
+  }
+  return out;
 }
 
 /**
@@ -272,12 +404,16 @@ export function rememberGlobalping(
     Object.entries(memory.hosts).filter(([, e]) => Date.parse(e.at) >= cutoff)
   );
   for (const m of measures) {
+    const before = hosts[m.host];
     hosts[m.host] = {
       at,
       connectMs: m.connectMs,
       firstByteMs: m.firstByteMs,
       outcome: m.outcome,
       detail: m.detail,
+      ...(m.kind === 'tcp'
+        ? { kind: 'tcp' as const, tcpSince: (before?.kind === 'tcp' && before.tcpSince) || at }
+        : {}),
     };
   }
   return { v: 1, hosts };
@@ -286,7 +422,7 @@ export function rememberGlobalping(
 /**
  * As medidas boas de `hosts` que ainda valem em `now`: as desta rodada e as das
  * anteriores dentro de `reuseMs`. As de rodadas anteriores dizem no detalhe
- * de quando são.
+ * de quando são. Um ping TCP vale pela conexão, sem o 1º byte.
  */
 export function recentGlobalping(
   memory: GlobalpingMemory,
@@ -297,12 +433,14 @@ export function recentGlobalping(
   const out: GlobalpingMeasure[] = [];
   for (const host of hosts) {
     const e = memory.hosts[host];
-    if (!e || e.outcome !== 'ok' || e.firstByteMs === null) continue;
+    if (!e || e.outcome !== 'ok') continue;
+    if (e.kind === 'tcp' ? e.connectMs === null : e.firstByteMs === null) continue;
     const age = now - Date.parse(e.at);
     if (age < 0 || age > reuseMs) continue;
     const minutes = Math.round(age / 60_000);
     out.push({
       host,
+      ...(e.kind === 'tcp' ? { kind: 'tcp' as const } : {}),
       connectMs: e.connectMs,
       firstByteMs: e.firstByteMs,
       outcome: 'ok',

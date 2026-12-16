@@ -57,6 +57,7 @@ import {
   probeUrlFrom,
 } from './brazilLatency.js';
 import {
+  globalpingTcpHosts,
   measureFromBrazil,
   parseGlobalpingMemory,
   pickGlobalpingHosts,
@@ -433,17 +434,26 @@ async function main(): Promise<void> {
       const memoryPath = join(outDir, 'globalping-memory.json');
       let memory = parseGlobalpingMemory(readJsonOrNull(memoryPath));
       const chosen = pickGlobalpingHosts(missing, memory);
-      const gp = await measureFromBrazil(chosen, { token: process.env.GLOBALPING_TOKEN });
+      // Quem recusou o TLS da sonda vai direto ao ping TCP (só a conexão).
+      const tcpHosts = globalpingTcpHosts(memory, chosen, Date.now());
+      const gp = await measureFromBrazil(chosen, {
+        token: process.env.GLOBALPING_TOKEN,
+        tcpHosts,
+      });
       memory = rememberGlobalping(memory, gp.measures, new Date().toISOString());
       writeFileSync(memoryPath, JSON.stringify(memory));
       const usable = recentGlobalping(memory, missing, Date.now());
-      const ok = gp.measures.filter((m) => m.outcome === 'ok').length;
+      const ok = new Set(gp.measures.filter((m) => m.outcome === 'ok').map((m) => m.host)).size;
+      const tcp = gp.measures.filter((m) => m.kind === 'tcp' && m.outcome === 'ok').length;
       console.log(
-        `Globalping: ${ok} de ${chosen.length} servidores medidos agora por sonda no Brasil, ` +
+        `Globalping: ${ok} de ${chosen.length} servidores medidos agora por sonda no Brasil` +
+          (tcp ? ` (${tcp} só pela conexão TCP)` : '') +
+          ', ' +
           `${usable.length} de ${missing.length} com medida válida (até 30 min)` +
           (gp.reason ? ` (${gp.reason})` : '')
       );
-      for (const m of gp.measures.filter((x) => x.outcome !== 'ok')) {
+      const okHosts = new Set(gp.measures.filter((m) => m.outcome === 'ok').map((m) => m.host));
+      for (const m of gp.measures.filter((x) => x.outcome !== 'ok' && !okHosts.has(x.host))) {
         console.log(`  ${m.host}: ${m.detail}`);
       }
       withGlobalping = applyGlobalping(withGlobalping, usable);
