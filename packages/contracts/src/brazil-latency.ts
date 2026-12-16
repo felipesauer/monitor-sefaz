@@ -38,7 +38,9 @@ export const brazilLatencySchema = z.object({
   /**
    * Serviços cujo servidor recusa a Cloudflare e foi medido por uma sonda da
    * rede Globalping no Brasil: o número é a conexão TCP mais o handshake TLS
-   * completo, um pouco acima da medida do Worker, que para no 1º byte.
+   * completo, um pouco acima da medida do Worker, que para no 1º byte. Um
+   * serviço que está aqui e também em `estimated` pede certificado de cliente:
+   * a sonda mediu só a conexão TCP, e o número foi estimado por ela.
    */
   globalping: z.array(z.string()).optional(),
   /**

@@ -153,7 +153,16 @@ export function BrazilLatencyCard({
               </th>
               <td className="py-2 pr-4 text-right">
                 <Ms ms={row.fromBrazilMs} empty="sem resposta" />
-                {row.estimated && row.fromBrazilMs !== null && (
+                {row.estimated && row.globalping && row.fromBrazilMs !== null && (
+                  <span
+                    className="ml-1 text-xs"
+                    style={{ color: 'var(--text-dim)' }}
+                    title="O servidor pede certificado de cliente e não deixa testar o TLS; uma sonda Globalping no Brasil mediu a conexão TCP, e o número vem dela, na proporção dos outros servidores."
+                  >
+                    (estimado, Globalping)
+                  </span>
+                )}
+                {row.estimated && !row.globalping && row.fromBrazilMs !== null && (
                   <span
                     className="ml-1 text-xs"
                     style={{ color: 'var(--text-dim)' }}
@@ -162,7 +171,7 @@ export function BrazilLatencyCard({
                     (estimado)
                   </span>
                 )}
-                {row.globalping && row.fromBrazilMs !== null && (
+                {row.globalping && !row.estimated && row.fromBrazilMs !== null && (
                   <span
                     className="ml-1 text-xs"
                     style={{ color: 'var(--text-dim)' }}
@@ -187,8 +196,9 @@ export function BrazilLatencyCard({
         servidor aceitou a conexão mas não respondeu ao teste, e o número vem do tempo da conexão,
         na proporção dos outros servidores. "Globalping" quer dizer que o servidor recusa a
         Cloudflare e foi medido por uma sonda da rede aberta Globalping no Brasil, da conexão ao fim
-        do TLS, um pouco acima da medida do Worker. Nos documentos sem leitura de status, a resposta
-        mostra que o servidor está acessível, não que esteja autorizando notas.
+        do TLS, um pouco acima da medida do Worker; nos que pedem certificado de cliente, a sonda
+        mede só a conexão, e o número sai estimado por ela. Nos documentos sem leitura de status, a
+        resposta mostra que o servidor está acessível, não que esteja autorizando notas.
       </p>
       <BrazilHistory file={file} rows={rows} />
     </section>
