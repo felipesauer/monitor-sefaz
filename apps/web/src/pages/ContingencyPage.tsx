@@ -18,7 +18,7 @@ import { UpdateInfo } from '../components/UpdateInfo.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
 import { STATE_META, stateTextColor } from '../components/serviceState.js';
-import { AUTHORIZER_NAME, DOC_LABEL, UF_NAME, authorizerLabel } from '../lib/labels.js';
+import { AUTHORIZER_NAME, DOC_LABEL, UF_NAME, authorizerLabel, NO_DATA } from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
 import { formatDuration, formatTime } from '../lib/time.js';
@@ -222,7 +222,7 @@ export function ContingencyPage() {
                 <KpiUnit> {inContingency === 1 ? 'serviço' : 'serviços'}</KpiUnit>
               </>
             ) : (
-              '—'
+              NO_DATA
             )}
           </Kpi>
           {nfeSvcUfs().map(({ svc, ufs }) => (
@@ -440,7 +440,7 @@ export function ContingencyPage() {
                           {service ? (
                             <StateChip state={service.state} />
                           ) : (
-                            <span style={dim}>{status.data ? '—' : '…'}</span>
+                            <span style={dim}>{status.data ? NO_DATA : '…'}</span>
                           )}
                         </td>
                       );

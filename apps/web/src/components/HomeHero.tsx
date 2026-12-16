@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { ServiceStatusDTO, SummaryDTO } from '@monitor-sefaz/contracts';
 import { isUp } from '@monitor-sefaz/contracts/lite';
-import { DOC_LABEL, formatLatency, formatPercent } from '../lib/labels.js';
+import { DOC_LABEL, formatLatency, formatPercent, NO_DATA } from '../lib/labels.js';
 import { UpdateInfo } from './UpdateInfo.js';
 
 interface HomeHeroProps {
@@ -140,11 +140,11 @@ export function HomeHero({
                 <Unit> / {summary.total}</Unit>
               </>
             ) : (
-              '—'
+              NO_DATA
             )}
           </Kpi>
           <Kpi label="Disponibilidade agora">
-            {summary ? formatPercent(summary.availability) : '—'}
+            {summary ? formatPercent(summary.availability) : NO_DATA}
           </Kpi>
           <Kpi label="Tempo médio de acesso">
             {latency ? (
@@ -153,10 +153,10 @@ export function HomeHero({
                 <Unit> {latency.unit}</Unit>
               </>
             ) : (
-              '—'
+              NO_DATA
             )}
           </Kpi>
-          <Kpi label="Com problema agora">{summary ? summary.failing : '—'}</Kpi>
+          <Kpi label="Com problema agora">{summary ? summary.failing : NO_DATA}</Kpi>
         </dl>
       </div>
     </section>

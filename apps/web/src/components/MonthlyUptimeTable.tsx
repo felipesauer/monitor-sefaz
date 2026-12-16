@@ -1,6 +1,6 @@
 import { CalendarRange } from 'lucide-react';
 import type { UptimeDailyDTO } from '@monitor-sefaz/contracts';
-import { DOC_LABEL, ofUf } from '../lib/labels.js';
+import { DOC_LABEL, ofUf, NO_DATA } from '../lib/labels.js';
 import {
   buildMonthlyReport,
   formatMonth,
@@ -65,7 +65,7 @@ export function MonthlyUptimeTable({ uf, daily, documents }: MonthlyUptimeTableP
                     title={cell ? `${cell.days} dia(s) com leitura no mês` : undefined}
                     style={{ color: cell ? uptimeColor(cell.percent) : 'var(--text-dim)' }}
                   >
-                    {cell ? formatUptime(cell.percent) : '—'}
+                    {cell ? formatUptime(cell.percent) : NO_DATA}
                   </td>
                 ))}
               </tr>

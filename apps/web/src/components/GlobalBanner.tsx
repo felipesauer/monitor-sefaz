@@ -7,7 +7,7 @@ import { stateTextColor } from './serviceState.js';
 interface GlobalBannerProps {
   /** Ausente enquanto o resumo carrega: o banner ocupa o lugar com o mesmo tamanho. */
   summary?: SummaryDTO;
-  /** Snapshot atual — usado para listar quais serviços estão com problema. */
+  /** Snapshot atual, usado para listar quais serviços estão com problema. */
   services?: ServiceStatusDTO[];
 }
 
@@ -22,13 +22,13 @@ export function GlobalBanner({ summary, services = [] }: GlobalBannerProps) {
     : majority
       ? {
           color: 'var(--slow)',
-          title: 'Operação parcial — alguns serviços com problema',
+          title: 'Operação parcial, alguns serviços com problema',
           Icon: AlertTriangle,
         }
       : { color: 'var(--down)', title: 'Instabilidade generalizada', Icon: XCircle };
 
   // Lista resumida dos afetados agora (didático, como o monitorsefaz). Usa o
-  // mesmo isUp do summary.failing: contingência está "no ar", não é afetado —
+  // mesmo isUp do summary.failing: contingência está "no ar", não é afetado,
   // senão o banner diria "Todos operacionais" e listaria a UF como com problema.
   const affected = services
     .filter((s) => !isUp(s.state))
@@ -65,7 +65,7 @@ export function GlobalBanner({ summary, services = [] }: GlobalBannerProps) {
           <p className="mt-1 text-xs" style={{ color: 'var(--text-dim)' }}>
             Com problema agora:{' '}
             <span style={{ color: stateTextColor(color) }}>{affectedLabel}</span>. O histórico é
-            amostrado periodicamente — instabilidades curtas podem não constar nos gráficos.
+            amostrado periodicamente, instabilidades curtas podem não constar nos gráficos.
           </p>
         )}
       </div>

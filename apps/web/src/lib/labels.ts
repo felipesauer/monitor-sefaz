@@ -86,15 +86,15 @@ export const DOC_LABEL: Record<string, string> = {
 
 /** Descrição curta de cada documento, para tooltips e o painel de detalhe. */
 export const DOC_DESCRIPTION: Record<string, string> = {
-  NFe: 'Nota Fiscal Eletrônica — documento que registra a circulação de mercadorias entre empresas (modelo 55).',
-  NFCe: 'Nota Fiscal de Consumidor Eletrônica — emitida na venda ao consumidor final no varejo (modelo 65).',
-  CTe: 'Conhecimento de Transporte Eletrônico — documenta a prestação de serviço de transporte de cargas.',
-  MDFe: 'Manifesto Eletrônico de Documentos Fiscais — agrupa as notas/CT-e de uma carga em trânsito.',
-  DCe: 'Declaração de Conteúdo eletrônica — usada no transporte de bens entre não contribuintes.',
-  BPe: 'Bilhete de Passagem Eletrônico — documenta a venda de passagem no transporte de passageiros (modelo 63).',
+  NFe: 'Nota Fiscal Eletrônica, documento que registra a circulação de mercadorias entre empresas (modelo 55).',
+  NFCe: 'Nota Fiscal de Consumidor Eletrônica, emitida na venda ao consumidor final no varejo (modelo 65).',
+  CTe: 'Conhecimento de Transporte Eletrônico, documenta a prestação de serviço de transporte de cargas.',
+  MDFe: 'Manifesto Eletrônico de Documentos Fiscais, agrupa as notas/CT-e de uma carga em trânsito.',
+  DCe: 'Declaração de Conteúdo eletrônica, usada no transporte de bens entre não contribuintes.',
+  BPe: 'Bilhete de Passagem Eletrônico, documenta a venda de passagem no transporte de passageiros (modelo 63).',
   NFCom:
-    'Nota Fiscal Fatura de Serviços de Comunicação Eletrônica — emitida por quem presta serviço de telecomunicação e comunicação (modelo 62).',
-  NF3e: 'Nota Fiscal de Energia Elétrica Eletrônica — emitida pelas distribuidoras de energia elétrica (modelo 66).',
+    'Nota Fiscal Fatura de Serviços de Comunicação Eletrônica, emitida por quem presta serviço de telecomunicação e comunicação (modelo 62).',
+  NF3e: 'Nota Fiscal de Energia Elétrica Eletrônica, emitida pelas distribuidoras de energia elétrica (modelo 66).',
 };
 
 /**
@@ -117,7 +117,7 @@ export function latencyText(kind: string | undefined, from?: string): LatencyTex
     return {
       label: 'Tempo do servidor',
       title:
-        'Tempo de resposta do webservice do autorizador na SEFAZ, medido a partir de São Paulo: da conexão aberta até a primeira resposta do servidor, mediana da última hora. Não é o tempo de processar uma nota — a SEFAZ não publica essa métrica.',
+        'Tempo de resposta do webservice do autorizador na SEFAZ, medido a partir de São Paulo: da conexão aberta até a primeira resposta do servidor, mediana da última hora. Não é o tempo de processar uma nota, a SEFAZ não publica essa métrica.',
       hint: 'mediana da última hora, medida de São Paulo',
       chart: 'Tempo de resposta do servidor da SEFAZ',
     };
@@ -126,14 +126,14 @@ export function latencyText(kind: string | undefined, from?: string): LatencyTex
     ? {
         label: 'Tempo do servidor',
         title:
-          'Tempo de resposta do webservice do autorizador na SEFAZ ao abrir uma conexão segura (handshake TLS), mediana da última hora, medido a partir dos servidores da coleta. Não é o tempo de processar uma nota — a SEFAZ não publica essa métrica.',
+          'Tempo de resposta do webservice do autorizador na SEFAZ ao abrir uma conexão segura (handshake TLS), mediana da última hora, medido a partir dos servidores da coleta. Não é o tempo de processar uma nota, a SEFAZ não publica essa métrica.',
         hint: 'mediana da última hora',
         chart: 'Tempo de conexão ao servidor da SEFAZ',
       }
     : {
         label: 'Tempo de acesso',
         title:
-          'Tempo para acessar a página de disponibilidade do autorizador na SEFAZ. Não é o tempo de processar uma nota — a SEFAZ não publica essa métrica.',
+          'Tempo para acessar a página de disponibilidade do autorizador na SEFAZ. Não é o tempo de processar uma nota, a SEFAZ não publica essa métrica.',
         hint: 'última leitura',
         chart: 'Tempo de acesso à página da fonte',
       };
@@ -142,11 +142,14 @@ export function latencyText(kind: string | undefined, from?: string): LatencyTex
 /**
  * Formata latência em ms para exibição (ex: 1500 → "1.5 s", 240 → "240 ms").
  *
- * `0` é uma medição LEGÍTIMA — o "tempo médio" da SEFAZ vem em segundos inteiros
+ * `0` é uma medição LEGÍTIMA: o "tempo médio" da SEFAZ vem em segundos inteiros
  * e 0 significa resposta sub-segundo (rápida), não "sem dado". Só valores não
- * numéricos ou negativos (ausência de medição) viram "—". Tratar 0 como "—"
+ * numéricos ou negativos (ausência de medição) viram "n/d". Tratar 0 como "n/d"
  * fazia a maioria dos cards saudáveis (tMed=0) exibir traço de indisponível.
  */
+/** O que aparece no lugar de um valor que não existe (sem medição, sem fonte). */
+export const NO_DATA = 'n/d';
+
 const DECIMAL_1 = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
@@ -159,7 +162,7 @@ export function formatPercent(value: number): string {
 }
 
 export function formatLatency(ms: number): { value: string; unit: string } {
-  if (!Number.isFinite(ms) || ms < 0) return { value: '—', unit: '' };
+  if (!Number.isFinite(ms) || ms < 0) return { value: NO_DATA, unit: '' };
   if (ms === 0) return { value: '<1', unit: 's' };
   // Vírgula decimal, como se escreve em português: "1,8 s".
   if (ms >= 1000) return { value: DECIMAL_1.format(ms / 1000), unit: 's' };

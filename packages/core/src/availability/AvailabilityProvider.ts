@@ -14,8 +14,8 @@ export { backoffMs, type Sleeper };
  * tenta a próxima quando a anterior falha ou não traz dados.
  *
  * IMPORTANTE: só entram aqui fontes de **produção**. Os portais `hom.` mostram
- * a disponibilidade do ambiente de HOMOLOGAÇÃO — status independente do de
- * produção — e por isso NÃO servem como fallback (reportariam o ambiente errado).
+ * a disponibilidade do ambiente de HOMOLOGAÇÃO: status independente do de
+ * produção: e por isso NÃO servem como fallback (reportariam o ambiente errado).
  * Quando a fonte de produção falha (ex.: `erro.aspx` intermitente da SEFAZ), o
  * documento fica ausente do snapshot e o front o exibe como "Sem dados".
  */
@@ -37,7 +37,7 @@ export const HOMOLOGATION_AVAILABILITY_URLS: Partial<Record<DocumentType, string
 
 /**
  * Obtém o status dos autorizadores a partir da página oficial de
- * disponibilidade da SEFAZ — fonte pública que NÃO exige certificado A1.
+ * disponibilidade da SEFAZ: fonte pública que NÃO exige certificado A1.
  *
  * A página usa o esquema ASP.NET `AspxAutoDetectCookieSupport`, que entra em
  * loop de redirect sem cookies; por isso usamos um cookie jar e um User-Agent
@@ -77,7 +77,7 @@ export class HttpAvailabilityProvider {
 
   /**
    * Busca e parseia a tabela de disponibilidade de um documento. Tenta cada URL
-   * de produção em sequência; dentro de cada uma, repete algumas vezes — a SEFAZ
+   * de produção em sequência; dentro de cada uma, repete algumas vezes: a SEFAZ
    * ocasionalmente devolve `erro.aspx` (página sem a tabela) ou recusa a conexão
    * de forma intermitente, e o retry evita que um documento "suma" por uma falha
    * momentânea. Se todas as tentativas falharem, lança (o coletor então omite o
@@ -103,7 +103,7 @@ export class HttpAvailabilityProvider {
           const { rows, headerMatched } = parser.parseWithDiagnostics(html);
           // Só confiamos nas linhas se o layout foi VALIDADO pelo cabeçalho. Se o
           // cabeçalho não casou (headerMatched=false), o HTML pode ter mudado e as
-          // linhas viriam de colunas erradas — tratamos como falha de parse, que
+          // linhas viriam de colunas erradas, tratamos como falha de parse, que
           // esvazia esta fonte e a marca `degraded` no consenso (sinal de drift),
           // em vez de publicar dado possivelmente incorreto em silêncio.
           if (rows.length > 0 && headerMatched) {

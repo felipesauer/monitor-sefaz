@@ -9,7 +9,7 @@ function escapeXml(value: string): string {
 /**
  * robots.txt do site. Buscadores só o leem na raiz do domínio (RFC 9309): no
  * GitHub Pages de projeto, em usuario.github.io/<repo>/robots.txt, ele é
- * ignorado — o sitemap chega pelo Search Console, pelo Bing Webmaster e pelo
+ * ignorado: o sitemap chega pelo Search Console, pelo Bing Webmaster e pelo
  * <link rel="sitemap"> das páginas. Fica aqui para quando o site for servido
  * na raiz de um domínio próprio.
  */
@@ -30,7 +30,7 @@ export function renderRobots(siteUrl: string): string {
  * sitemap.xml das páginas publicadas.
  *
  * Só `loc` e `lastmod`: `changefreq` e `priority` são ignorados pelo Google e
- * pelo Bing — e o "hourly" que havia aqui nunca descreveu o HTML, que não
+ * pelo Bing: e o "hourly" que havia aqui nunca descreveu o HTML, que não
  * muda a cada coleta (o status ao vivo vem por fetch).
  */
 export function renderSitemap(urls: readonly string[], lastmod: string): string {

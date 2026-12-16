@@ -34,7 +34,7 @@ describe('evaluateDrift', () => {
   it('availability degradada NÃO conta como drift (bloqueio de IP conhecido)', () => {
     const r = evaluateDrift([
       src('svrs', true, false),
-      src('availability', true, true), // inalcançável do Actions — ignorada por padrão
+      src('availability', true, true), // inalcançável do Actions, ignorada por padrão
       src('integranotas', false, false),
     ]);
     expect(r.drift).toBe(false);
@@ -56,6 +56,6 @@ describe('evaluateDrift', () => {
   it('linha da fonte ignorada é marcada como inalcançável', () => {
     const r = evaluateDrift([src('svrs', true, false), src('availability', true, true)]);
     expect(r.lines[0]).toContain('[oficial] svrs');
-    expect(r.lines[1]).toContain('inalcançável — ignorada');
+    expect(r.lines[1]).toContain('inalcançável, ignorada');
   });
 });

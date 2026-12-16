@@ -22,7 +22,7 @@ export interface ConsensusSource {
 }
 
 /**
- * Saúde de uma fonte numa coleta — quanto ela cobriu e se está `degraded`
+ * Saúde de uma fonte numa coleta: quanto ela cobriu e se está `degraded`
  * (indício de drift do portal). `expected` são os serviços do catálogo nos
  * documentos que a fonte declara cobrir (`supportedDocuments`), ou o catálogo
  * inteiro quando ela não declara. Assim um documento que só parte das fontes
@@ -52,7 +52,7 @@ export interface ConsensusResult {
  * coleta todas as fontes em paralelo e, por serviço (`document:uf`), aplica:
  *
  * 1. A primeira fonte OFICIAL (na ordem dada) que reporta o serviço define o
- *    `state`/`cStat`/`source` — é a verdade-fonte.
+ *    `state`/`cStat`/`source`: é a verdade-fonte.
  * 2. Fontes não-oficiais só PREENCHEM serviços que nenhuma oficial cobre (o
  *    IntegraNotas, mais completo, completa as UFs que o SVRS/Receita não listam).
  * 3. A `latencyMs` da fonte vencedora é mantida; se ela for 0 (o SVRS não publica
@@ -74,7 +74,7 @@ export class ConsensusCollector implements StatusCollectorLike {
   /**
    * Consenso padrão para Node, em ordem de precedência:
    * SVRS (oficial) → página oficial da Receita (oficial) → IntegraNotas (terceiro,
-   * mais completo). Mesmo motor para api, collector (Actions) e — quando portado —
+   * mais completo). Mesmo motor para api, collector (Actions) e: quando portado,
    * o Worker.
    */
   public static createForNode(
@@ -123,8 +123,8 @@ export class ConsensusCollector implements StatusCollectorLike {
   }
 
   /**
-   * Como `collect()`, mas também devolve a saúde por fonte (cobertura + `degraded`)
-   * — o sinal de drift do portal. A API/worker/collector usam `collect()`; quem
+   * Como `collect()`, mas também devolve a saúde por fonte (cobertura + `degraded`),
+   * o sinal de drift do portal. A API/worker/collector usam `collect()`; quem
    * quer o diagnóstico (o `summary.json`) chama este método.
    */
   public async collectWithDiagnostics(): Promise<ConsensusResult> {

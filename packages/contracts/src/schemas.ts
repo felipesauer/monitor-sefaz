@@ -52,7 +52,7 @@ export function fromEnvironment(env: Environment): EnvironmentValue {
   return env === Environment.Production ? 'production' : 'homologation';
 }
 
-/** Status atual de um serviço (documento+UF) — item do snapshot. */
+/** Status atual de um serviço (documento+UF), item do snapshot. */
 export const serviceStatusSchema = z.object({
   /** Identificador estável `{document}:{uf}` (ex: "NFe:SP"). */
   id: z.string(),
@@ -78,7 +78,7 @@ export const serviceStatusSchema = z.object({
   latencyFrom: latencyFromSchema.optional(),
   source: statusSourceSchema.optional(),
   error: z.string().nullable(),
-  checkedAt: z.string(), // ISO 8601 — quando o MONITOR coletou
+  checkedAt: z.string(), // ISO 8601, quando o MONITOR coletou
   /**
    * Horário "HH:MM:SS" em que a própria FONTE verificou o serviço (frescor do
    * dado oficial). Hoje só o SVRS publica; ausente nas demais fontes.
@@ -99,7 +99,7 @@ export type StatusSnapshotDTO = z.infer<typeof statusSnapshotSchema>;
  * Variante TOLERANTE do snapshot para o front consumir fontes que podem evoluir
  * (estado novo, cStat inesperado): um service inválido é DESCARTADO em vez de
  * derrubar todo o snapshot. A API/worker continuam emitindo `statusSnapshotSchema`
- * estrito — esta só relaxa a leitura, degradando em vez de esconder tudo.
+ * estrito: esta só relaxa a leitura, degradando em vez de esconder tudo.
  */
 export const resilientStatusSnapshotSchema = z.object({
   environment: environmentSchema,
@@ -119,7 +119,7 @@ export const summaryGroupSchema = z.object({
 
 /**
  * Saúde de UMA fonte na última coleta. `degraded` sinaliza DRIFT: uma fonte que
- * normalmente cobre a maior parte do catálogo veio muito abaixo do piso — indício
+ * normalmente cobre a maior parte do catálogo veio muito abaixo do piso: indício
  * de que o portal mudou o HTML e o parser parou de casar, em vez de uma queda real
  * da SEFAZ (que retornaria os serviços com estado DOWN/ERROR, não ausentes).
  */
@@ -163,7 +163,7 @@ export type SummaryDTO = z.infer<typeof summarySchema>;
  * operacional vira um destes; os canais (Discord/Slack/...) formatam por tipo.
  * - SERVICE_DOWN/RECOVERED: serviço saiu/voltou ao ar (via `isUp`).
  * - CONTINGENCY_ENTERED/EXITED: entrou/saiu de contingência (SVC). Independente
- *   de DOWN/RECOVERED — contingência conta como "no ar", então os dois podem
+ *   de DOWN/RECOVERED: contingência conta como "no ar", então os dois podem
  *   coexistir numa mesma coleta.
  * - TECHNICAL_NOTE: nova Nota Técnica publicada (Fase 6).
  * - OFFICIAL_PUBLICATION: novo Ajuste SINIEF ou Informe Técnico no Portal da NF-e,
@@ -207,7 +207,7 @@ export const notificationEventSchema = z.object({
   cStat: z.number().nullable().optional(),
   /** Fonte associada (ex.: qual fonte degradou em SOURCE_DEGRADED). */
   source: statusSourceSchema.optional(),
-  /** ISO 8601 — quando o evento foi detectado. */
+  /** ISO 8601, quando o evento foi detectado. */
   occurredAt: z.string(),
   /** Dados livres por tipo (ex.: título/link de NT, números do digest). */
   payload: z.record(z.string(), z.unknown()).optional(),
@@ -218,7 +218,7 @@ export type NotificationEventDTO = z.infer<typeof notificationEventSchema>;
 export const technicalNoteSchema = z.object({
   title: z.string(),
   link: z.string().nullable(),
-  /** ISO 8601 — quando o monitor viu esta NT pela primeira vez. */
+  /** ISO 8601, quando o monitor viu esta NT pela primeira vez. */
   firstSeenAt: z.string(),
   /**
    * Documento a que a NT se refere. Opcional porque os arquivos de antes de

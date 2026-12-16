@@ -1,4 +1,4 @@
-name: Estudo — amostragem da disponibilidade
+name: Estudo: amostragem da disponibilidade
 
 # Amostra as páginas de disponibilidade do SVRS a cada poucos minutos, por até
 # ~6 h, para decidir se um documento novo (NF3e, NFCom) tem fonte estável o

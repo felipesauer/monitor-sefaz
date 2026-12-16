@@ -10,7 +10,7 @@ import { PageHero } from '../components/PageHero.js';
 import { Kpi } from '../components/Kpi.js';
 import { Footer } from '../components/Footer.js';
 import { IncidentList } from '../components/IncidentList.js';
-import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
+import { DOC_LABEL, UF_NAME, NO_DATA } from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
@@ -118,17 +118,19 @@ export function IncidentsPage() {
         }
       >
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Ocorrências no período">{archive.data ? summary.count : '—'}</Kpi>
+          <Kpi label="Ocorrências no período">{archive.data ? summary.count : NO_DATA}</Kpi>
           <Kpi label="Tempo médio até voltar" small>
             {archive.data && summary.meanRecoveryMs !== null
               ? formatDuration(summary.meanRecoveryMs)
-              : '—'}
+              : NO_DATA}
           </Kpi>
           <Kpi label="A mais longa" small>
-            {archive.data && summary.longestMs !== null ? formatDuration(summary.longestMs) : '—'}
+            {archive.data && summary.longestMs !== null
+              ? formatDuration(summary.longestMs)
+              : NO_DATA}
           </Kpi>
           <Kpi label="Estado com mais" small>
-            {!archive.data ? '—' : top ? `${top.uf} · ${top.count}` : 'Nenhum'}
+            {!archive.data ? NO_DATA : top ? `${top.uf} · ${top.count}` : 'Nenhum'}
           </Kpi>
         </dl>
       </PageHero>

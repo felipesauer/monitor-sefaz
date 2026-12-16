@@ -97,7 +97,7 @@ export abstract class AbstractRetConsParser implements ResponseParser {
     const tMedRaw = asScalar(findDeep(ret, 'tMed'));
     return {
       cStat: Number.parseInt(cStatRaw, 10),
-      xMotivo: asScalar(findDeep(ret, 'xMotivo')) ?? '—',
+      xMotivo: asScalar(findDeep(ret, 'xMotivo')) ?? 'n/d',
       dhRecbto: asScalar(findDeep(ret, 'dhRecbto')),
       tMed: tMedRaw === null ? null : Number.parseInt(tMedRaw, 10),
     };

@@ -2,7 +2,15 @@ import type { ReactNode } from 'react';
 import type { UF } from '@monitor-sefaz/catalog';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { averageLatency, isUp } from '@monitor-sefaz/contracts/lite';
-import { DOC_LABEL, UF_NAME, authorizerLabel, formatLatency, inUf, ofUf } from '../lib/labels.js';
+import {
+  DOC_LABEL,
+  UF_NAME,
+  authorizerLabel,
+  formatLatency,
+  inUf,
+  ofUf,
+  NO_DATA,
+} from '../lib/labels.js';
 import { STATE_META, STATE_SEVERITY, stateTextColor } from './serviceState.js';
 import { UpdateInfo } from './UpdateInfo.js';
 import { Kpi, KpiUnit } from './Kpi.js';
@@ -46,7 +54,7 @@ function since(start: number, now: number): string {
  * O topo da página do estado, como no protótipo: a bandeira com o ponto do
  * estado atual, o título, uma linha com o que está acontecendo e quatro
  * números (no ar, tempo de acesso, última queda e a contingência da NF-e).
- * Carregando, guarda o mesmo desenho com "—", para a página não pular.
+ * Carregando, guarda o mesmo desenho com "n/d", para a página não pular.
  */
 export function UfHero({
   uf,
@@ -153,7 +161,7 @@ export function UfHero({
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi label="Serviços no ar">
             {loading || services.length === 0 ? (
-              '—'
+              NO_DATA
             ) : (
               <>
                 {services.length - failing.length}
@@ -168,12 +176,12 @@ export function UfHero({
                 <KpiUnit> {latency.unit}</KpiUnit>
               </>
             ) : (
-              '—'
+              NO_DATA
             )}
           </Kpi>
           <Kpi label="Última queda" small>
             {lastIncidentAt === undefined
-              ? '—'
+              ? NO_DATA
               : lastIncidentAt === null
                 ? 'Nenhuma em 90 dias'
                 : since(lastIncidentAt, now)}

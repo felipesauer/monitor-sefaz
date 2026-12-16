@@ -1,7 +1,7 @@
 import type { ServiceStatusDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
 import { averageLatency } from '@monitor-sefaz/contracts/lite';
 import { DocumentType, UF_INFO, type UF } from '@monitor-sefaz/catalog';
-import { DOC_LABEL, authorizerLabel, formatLatency } from '../lib/labels.js';
+import { DOC_LABEL, authorizerLabel, formatLatency, NO_DATA } from '../lib/labels.js';
 import { pageHref } from '../lib/pages.js';
 import { ufAuthorizations } from '../lib/ufFacts.js';
 import { STATE_META, STATE_SEVERITY, stateTextColor } from './serviceState.js';
@@ -154,9 +154,9 @@ function Card({
         className="mt-auto flex justify-between gap-2 text-xs"
         style={{ color: 'var(--text-dim)' }}
       >
-        <span>NF-e: {nfe ? authorizerLabel(nfe.authorizer) : '—'}</span>
+        <span>NF-e: {nfe ? authorizerLabel(nfe.authorizer) : NO_DATA}</span>
         <span className="font-mono">
-          {latency && !loading ? `${latency.value} ${latency.unit}` : '—'}
+          {latency && !loading ? `${latency.value} ${latency.unit}` : NO_DATA}
         </span>
       </span>
     </a>

@@ -1,5 +1,6 @@
 import type { NewsCategory, NewsItemDTO } from '@monitor-sefaz/contracts';
 import { dayKey } from './time.js';
+import { NO_DATA } from './labels.js';
 
 /** Rótulo de cada categoria do feed, no singular (selo) e no plural (filtro). */
 export const NEWS_CATEGORY_LABEL: Record<NewsCategory, { one: string; many: string }> = {
@@ -75,5 +76,5 @@ export function newsDay(item: Pick<NewsItemDTO, 'publishedAt' | 'firstSeenAt'>):
   const [, m, d] = formatNewsDate(item.publishedAt ?? item.firstSeenAt)
     .split('/')
     .reverse();
-  return { day: d ?? '—', month: MONTHS[Number(m) - 1] ?? '' };
+  return { day: d ?? NO_DATA, month: MONTHS[Number(m) - 1] ?? '' };
 }

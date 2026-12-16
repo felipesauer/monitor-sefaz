@@ -2,7 +2,7 @@ import { CircleDashed } from 'lucide-react';
 import type { HistoryPointDTO, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { Sparkline } from './Sparkline.js';
 import { STATE_META, stateTextColor } from './serviceState.js';
-import { DOC_LABEL, UF_NAME, formatLatency, latencyText } from '../lib/labels.js';
+import { DOC_LABEL, UF_NAME, formatLatency, latencyText, NO_DATA } from '../lib/labels.js';
 
 interface ServiceCardProps {
   service: ServiceStatusDTO;
@@ -34,7 +34,7 @@ export function ServiceCard({ service, spark = [], onSelect }: ServiceCardProps)
   // Latência exibida = último ponto da MESMA série do gráfico (history.json),
   // para o card e o gráfico de detalhe não divergirem. Sem série, cai para o
   // snapshot ao vivo. É o tempo de acesso à página da SEFAZ (não o tempo do
-  // serviço — a SEFAZ não publica essa métrica).
+  // serviço, a SEFAZ não publica essa métrica).
   const lastSparkLatency = sparkData.at(-1)?.v;
   const latency = formatLatency(lastSparkLatency ?? service.latencyMs);
 
@@ -116,7 +116,7 @@ export function ServiceCard({ service, spark = [], onSelect }: ServiceCardProps)
             <p
               className={`${LINE_CLASS} cursor-help`}
               style={{ color: 'var(--text-dim)' }}
-              title="Horário em que o próprio autorizador (SVRS) verificou o serviço — o frescor do dado oficial."
+              title="Horário em que o próprio autorizador (SVRS) verificou o serviço, o frescor do dado oficial."
             >
               ✓ aferido pela SEFAZ às {service.sourceCheckedAt.slice(0, 5)}
             </p>
@@ -221,7 +221,7 @@ export function ServiceCardPlaceholder({
           <p className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--text-dim)' }}>
             Tempo de acesso
           </p>
-          <div className="font-mono text-3xl font-bold tracking-tighter">—</div>
+          <div className="font-mono text-3xl font-bold tracking-tighter">{NO_DATA}</div>
           <p className={LINE_CLASS} style={{ color: 'var(--text-dim)' }}>
             {loading ? '\u00a0' : 'Sem fonte pública neste estado'}
           </p>

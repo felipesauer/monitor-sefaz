@@ -34,7 +34,7 @@ describe('AvailabilityCollector', () => {
     expect(sp?.state).toBe(ServiceState.Operational);
     expect(sp?.cStat).toBe(107);
 
-    // AC delega a SVRS → down (cStat 109, não null — regressão do bug de captura)
+    // AC delega a SVRS → down (cStat 109, não null, regressão do bug de captura)
     const ac = collected.find((s) => s.document === DocumentType.NFe && s.uf === 'AC');
     expect(ac?.authorizer).toBe('SVRS');
     expect(ac?.state).toBe(ServiceState.Down);

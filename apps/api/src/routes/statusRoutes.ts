@@ -53,7 +53,7 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
     async (request, reply) => {
       const env = statusQuerySchema.parse(request.query).env;
       // Normaliza o document para o enum canônico do catálogo (case-sensitive,
-      // ex.: "NFe") — o cliente pode passar "nfe"; a uf idem. Sem isso o id não
+      // ex.: "NFe"), o cliente pode passar "nfe"; a uf idem. Sem isso o id não
       // casaria com o armazenado (`NFe:SP`) e a rota devolveria 404 espúrio.
       const document = normalizeDocument(request.params.document);
       const id = `${document ?? request.params.document}:${request.params.uf.toUpperCase()}`;

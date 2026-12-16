@@ -4,8 +4,8 @@ import { inUf } from './labels.js';
 import { pagePath, type Page } from './pages.js';
 
 /**
- * Metadados de cada página — title, description, canonical, Open Graph e
- * JSON-LD —, escritos no HTML pelo prerender. Ficam em código, e não no
+ * Metadados de cada página: title, description, canonical, Open Graph e
+ * JSON-LD, escritos no HTML pelo prerender. Ficam em código, e não no
  * index.html, para que todas as páginas saiam da mesma fonte.
  */
 
@@ -14,7 +14,7 @@ export const DEFAULT_SITE_URL = 'https://felipesauer.github.io/monitor-sefaz/';
 
 /**
  * URL pública absoluta do site, sempre com barra final. Open Graph e canonical
- * NÃO aceitam caminho relativo — o crawler precisa da URL completa.
+ * NÃO aceitam caminho relativo: o crawler precisa da URL completa.
  */
 export function resolveSiteUrl(raw: string | undefined): string {
   const url = raw?.trim() || DEFAULT_SITE_URL;
@@ -36,10 +36,10 @@ export interface PageMeta {
 }
 
 export function homeMeta(siteUrl: string): PageMeta {
-  const ogTitle = 'Monitor SEFAZ — a SEFAZ está fora do ar?';
+  const ogTitle = 'Monitor SEFAZ | a SEFAZ está fora do ar?';
   return {
     title:
-      'Monitor SEFAZ — Status em Tempo Real (NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom, NF3e)',
+      'Monitor SEFAZ | Status em Tempo Real (NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom, NF3e)',
     description:
       'A SEFAZ está fora do ar? Veja o status em tempo real dos webservices de NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e nas 27 UFs. Monitor open-source, gratuito e sem necessidade de certificado digital.',
     url: siteUrl,
@@ -68,8 +68,8 @@ export function homeMeta(siteUrl: string): PageMeta {
 }
 
 /**
- * Página de uma UF. Título e descrição miram como a busca acontece — "sefaz sp
- * fora do ar", "status nfe sefaz mg", "sefaz rs instável hoje" — e cabem no
+ * Página de uma UF. Título e descrição miram como a busca acontece: "sefaz sp
+ * fora do ar", "status nfe sefaz mg", "sefaz rs instável hoje": e cabem no
  * que o Google exibe (~60 e ~160 caracteres).
  */
 export function ufMeta(uf: UF, siteUrl: string, lastmod: string): PageMeta {
@@ -81,7 +81,7 @@ export function ufMeta(uf: UF, siteUrl: string, lastmod: string): PageMeta {
     title,
     description,
     url,
-    ogTitle: `Status da ${sefaz} ao vivo — Monitor SEFAZ`,
+    ogTitle: `Status da ${sefaz} ao vivo | Monitor SEFAZ`,
     feed: { path: feedPath(uf), title: feedTitle(uf) },
     ogDescription: description,
     twitterDescription: description,
@@ -166,7 +166,7 @@ export function contingencyMeta(siteUrl: string, lastmod: string): PageMeta {
     title: 'SEFAZ em contingência hoje? SVC-AN, SVC-RS e EPEC por estado',
     description:
       'Quais serviços da SEFAZ estão em contingência agora, por documento e estado, para qual SVC vai a NF-e de cada UF e como emitir cada documento em contingência.',
-    ogTitle: 'Contingência da SEFAZ por documento e estado — Monitor SEFAZ',
+    ogTitle: 'Contingência da SEFAZ por documento e estado | Monitor SEFAZ',
     crumb: 'Contingência',
   });
 }
@@ -177,7 +177,7 @@ export function newsMeta(siteUrl: string, lastmod: string): PageMeta {
     title: 'Notícias da SEFAZ: Notas Técnicas, Informes e Ajustes SINIEF',
     description:
       'Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita sobre NF-e, NFC-e, CT-e, MDF-e e outros DF-e, atualizadas de hora em hora.',
-    ogTitle: 'Notícias da SEFAZ e dos DF-e — Monitor SEFAZ',
+    ogTitle: 'Notícias da SEFAZ e dos DF-e | Monitor SEFAZ',
     crumb: 'Notícias',
   });
 }
@@ -188,7 +188,7 @@ export function rankingMeta(siteUrl: string, lastmod: string): PageMeta {
     title: 'Qual SEFAZ cai mais? Disponibilidade por estado no mês',
     description:
       'Ranking mensal de disponibilidade dos webservices da SEFAZ nas 27 UFs, no geral e por documento (NF-e, NFC-e, CT-e, MDF-e), medido de 5 em 5 minutos.',
-    ogTitle: 'Disponibilidade da SEFAZ por estado — Monitor SEFAZ',
+    ogTitle: 'Disponibilidade da SEFAZ por estado | Monitor SEFAZ',
     crumb: 'Disponibilidade',
   });
 }
@@ -199,7 +199,7 @@ export function incidentsMeta(siteUrl: string, lastmod: string): PageMeta {
     title: 'Histórico de quedas da SEFAZ nos últimos 90 dias',
     description:
       'Cada queda ou instabilidade dos webservices da SEFAZ nos últimos 90 dias, por estado e documento, com início, fim e duração, medida de 5 em 5 minutos.',
-    ogTitle: 'Ocorrências da SEFAZ — Monitor SEFAZ',
+    ogTitle: 'Ocorrências da SEFAZ | Monitor SEFAZ',
     crumb: 'Ocorrências',
   });
 }
@@ -263,7 +263,7 @@ export function verificationToken(name: string, raw: string | undefined): string
  * Nome do arquivo do método "Arquivo HTML" do Search Console
  * (google1a2b3c4d5e6f7a8b.html), quando é isso que veio no lugar do código da
  * meta tag. O prerender grava o arquivo na raiz do site, e a meta tag fica de
- * fora — com esse valor ela não verificaria nada.
+ * fora: com esse valor ela não verificaria nada.
  */
 export function googleVerificationFile(raw: string | undefined): string | null {
   const value = raw?.trim();

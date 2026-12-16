@@ -74,9 +74,9 @@ export function describeEvent(event: NotificationEventDTO): string {
   }
   if (event.type === 'DAILY_DIGEST') {
     const p = event.payload ?? {};
-    const avail = typeof p.availability === 'number' ? `${p.availability}%` : '—';
-    const op = typeof p.operational === 'number' ? p.operational : '—';
-    const total = typeof p.total === 'number' ? p.total : '—';
+    const avail = typeof p.availability === 'number' ? `${p.availability}%` : 'n/d';
+    const op = typeof p.operational === 'number' ? p.operational : 'n/d';
+    const total = typeof p.total === 'number' ? p.total : 'n/d';
     const degraded = Array.isArray(p.degradedSources) ? p.degradedSources : [];
     const degradedTxt = degraded.length > 0 ? ` · fontes degradadas: ${degraded.join(', ')}` : '';
     return `Disponibilidade ${avail} · ${op}/${total} no ar${degradedTxt}`;

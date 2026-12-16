@@ -4,7 +4,7 @@ Motor de coleta de disponibilidade dos webservices da SEFAZ: consenso
 multi-fonte com precedência oficial, parsers dos portais públicos, envelopes
 SOAP por documento e leitura das Notas Técnicas.
 
-É o núcleo do [Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz) — o
+É o núcleo do [Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz), o
 mesmo motor usado pelo coletor (GitHub Actions) e pela API self-host.
 
 ## Duas formas de descobrir o status
@@ -87,7 +87,7 @@ for (const s of sources) {
 import { Catalog, Environment } from '@monitor-sefaz/catalog';
 
 if (!new Catalog().meetsCoverageFloor(status.length, Environment.Production)) {
-  throw new Error('coleta degradada — não publicar');
+  throw new Error('coleta degradada, não publicar');
 }
 ```
 
@@ -118,7 +118,7 @@ if (target) {
 ```
 
 Erros de rede e de parse viram `ServiceState.Error` no resultado, em vez de
-exceção — uma UF fora do ar não interrompe a varredura das outras.
+exceção, uma UF fora do ar não interrompe a varredura das outras.
 
 ## Notas Técnicas
 

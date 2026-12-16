@@ -37,40 +37,40 @@ Mais detalhes de cada página em [O site](#o-site).
 
 ## Destaques
 
-- **216 serviços monitorados** — os 8 documentos × 27 UFs, resolvendo sozinho qual
+- **216 serviços monitorados**: os 8 documentos × 27 UFs, resolvendo sozinho qual
   autorizador atende cada estado (próprio, SVRS, SVAN, Ambiente Nacional…).
-- **Consenso multi-fonte** — cruza três fontes com precedência para as oficiais, em
+- **Consenso multi-fonte**: cruza três fontes com precedência para as oficiais, em
   vez de depender de uma só; se uma cai, as outras sustentam.
-- **Notificações multicanal** — Discord, Slack, Telegram ou webhook quando um serviço
+- **Notificações multicanal**: Discord, Slack, Telegram ou webhook quando um serviço
   cai/volta, entra em contingência, ou sai uma Nota Técnica; e avisos no próprio
   navegador, por UF.
-- **Detecção de drift** — sinaliza quando uma fonte oficial fica inconsistente (o
+- **Detecção de drift**: sinaliza quando uma fonte oficial fica inconsistente (o
   portal mudou o HTML), em vez de mascarar silenciosamente.
-- **Zero-infra por padrão** — roda como site 100% estático no GitHub Pages; sem
+- **Zero-infra por padrão**: roda como site 100% estático no GitHub Pages; sem
   banco, sem servidor, sem certificado.
 
 ## O que ele monitora
 
-Os oito documentos fiscais eletrônicos, nas 27 UFs — **216 serviços** no total:
+Os oito documentos fiscais eletrônicos, nas 27 UFs, **216 serviços** no total:
 
-- NF-e — Nota Fiscal Eletrônica (modelo 55)
-- NFC-e — Nota Fiscal de Consumidor Eletrônica (modelo 65)
-- CT-e — Conhecimento de Transporte Eletrônico
-- MDF-e — Manifesto Eletrônico de Documentos Fiscais
-- DC-e — Declaração de Conteúdo eletrônica
-- BP-e — Bilhete de Passagem Eletrônico (modelo 63)
-- NFCom — Nota Fiscal Fatura de Serviços de Comunicação Eletrônica (modelo 62)
-- NF3e — Nota Fiscal de Energia Elétrica Eletrônica (modelo 66)
+- NF-e: Nota Fiscal Eletrônica (modelo 55)
+- NFC-e: Nota Fiscal de Consumidor Eletrônica (modelo 65)
+- CT-e: Conhecimento de Transporte Eletrônico
+- MDF-e: Manifesto Eletrônico de Documentos Fiscais
+- DC-e: Declaração de Conteúdo eletrônica
+- BP-e: Bilhete de Passagem Eletrônico (modelo 63)
+- NFCom: Nota Fiscal Fatura de Serviços de Comunicação Eletrônica (modelo 62)
+- NF3e: Nota Fiscal de Energia Elétrica Eletrônica (modelo 66)
 
 Cada serviço é classificado em um de cinco estados:
 
-| Estado           | Significado                                                         |
-| ---------------- | ------------------------------------------------------------------- |
-| **Operacional**  | Serviço em operação.                                                |
-| **Contingência** | Operando por ambiente de contingência (SVC) — ainda dá para emitir. |
-| **Instável**     | Paralisação momentânea ou lentidão.                                 |
-| **Indisponível** | Paralisação sem previsão.                                           |
-| **Sem dados**    | Não foi possível ler o status naquele momento.                      |
+| Estado           | Significado                                                        |
+| ---------------- | ------------------------------------------------------------------ |
+| **Operacional**  | Serviço em operação.                                               |
+| **Contingência** | Operando por ambiente de contingência (SVC), ainda dá para emitir. |
+| **Instável**     | Paralisação momentânea ou lentidão.                                |
+| **Indisponível** | Paralisação sem previsão.                                          |
+| **Sem dados**    | Não foi possível ler o status naquele momento.                     |
 
 Na consulta SOAP, os estados correspondem ao cStat 107, 108 e 109. Nas fontes públicas o
 estado vem do indicador da página (a cor do ícone de cada webservice no SVRS, a "bola" de
@@ -92,7 +92,7 @@ publicação que aparece em mais de uma fonte, e guarda as 150 mais recentes em 
 Cada UF tem uma página com o status ao vivo dos oito documentos, quem autoriza
 cada um (a própria SEFAZ, o SVRS ou o SVAN) e o que fazer quando a SEFAZ cai.
 
-<!-- uf-pages:start — gerado de packages/catalog; atualize com `pnpm --filter @monitor-sefaz/web readme` -->
+<!-- uf-pages:start, gerado de packages/catalog; atualize com `pnpm --filter @monitor-sefaz/web readme` -->
 
 | Norte                                                              | Nordeste                                                                     | Sudeste                                                                 | Sul                                                                        | Centro-Oeste                                                                |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -113,30 +113,30 @@ cada um (a própria SEFAZ, o SVRS ou o SVAN) e o que fazer quando a SEFAZ cai.
 O modo padrão **não exige certificado digital**. O monitor cruza fontes públicas
 por consenso, com precedência para as oficiais:
 
-1. **SVRS** — portal de disponibilidade do SVRS (oficial).
-2. **Receita** — página de disponibilidade da NF-e/CT-e (oficial).
-3. **IntegraNotas** — API pública (não-oficial), mais completa.
+1. **SVRS**: portal de disponibilidade do SVRS (oficial).
+2. **Receita**: página de disponibilidade da NF-e/CT-e (oficial).
+3. **IntegraNotas**: API pública (não-oficial), mais completa.
 
 As duas fontes oficiais decidem o estado de cada serviço; o IntegraNotas preenche
 as UFs e documentos que elas não publicam. Uma fonte que falha não derruba as demais,
 e há um **piso de cobertura (75%)** abaixo do qual a coleta é considerada degradada e
-não é publicada — evitando exibir "tudo no ar" por engano.
+não é publicada, evitando exibir "tudo no ar" por engano.
 
 ### Documentos × fontes
 
-Quem decide o estado de cada documento. "—" é sem fonte pública: o serviço aparece como
+Quem decide o estado de cada documento. "n/a" é sem fonte pública: o serviço aparece como
 **Sem dados**, ou só no modo `soap`.
 
 | Documento | SVRS (oficial)                      | Receita (oficial)                   | IntegraNotas (não oficial) | Detalhe por operação no painel |
 | --------- | ----------------------------------- | ----------------------------------- | -------------------------- | ------------------------------ |
 | NF-e      | SVRS e RS                           | 14 autorizadores, com SVC-AN/SVC-RS | 27 UFs                     | Sim, produção e homologação    |
-| NFC-e     | SVRS e RS (página da própria NFC-e) | —                                   | 27 UFs                     | Só SVRS e RS                   |
+| NFC-e     | SVRS e RS (página da própria NFC-e) | n/a                                 | 27 UFs                     | Só SVRS e RS                   |
 | CT-e      | SVRS                                | 8 autorizadores, com SVSP           | 27 UFs                     | Sim, produção e homologação    |
 | MDF-e     | SVRS (27 UFs)                       | derivado da linha do SVRS           | 27 UFs                     | Sim (SVRS)                     |
 | DC-e      | página do MDF-e no SVRS             | derivado da linha do SVRS           | 27 UFs                     | Não                            |
-| BP-e      | SVRS (22 UFs)                       | —                                   | —                          | Só SVRS                        |
-| NFCom     | SVRS (24 UFs)                       | —                                   | 27 UFs                     | Só SVRS                        |
-| NF3e      | SVRS (23 UFs)                       | —                                   | —                          | Só SVRS                        |
+| BP-e      | SVRS (22 UFs)                       | n/a                                 | n/a                        | Só SVRS                        |
+| NFCom     | SVRS (24 UFs)                       | n/a                                 | 27 UFs                     | Só SVRS                        |
+| NF3e      | SVRS (23 UFs)                       | n/a                                 | n/a                        | Só SVRS                        |
 
 Além do estado por UF, cada coleta publica o **detalhe por serviço** em
 `details.json`: as operações de cada autorizador (autorização, consulta, eventos,
@@ -153,7 +153,7 @@ no consenso. Fica sem a seção o serviço que não tem página própria de oper
 a NFC-e fora do SVRS e o BP-e dos autorizadores próprios.
 
 Cada coleta mede a **cobertura por fonte** e marca quando uma fonte oficial fica
-degradada (cobertura abaixo do piso) — o sinal que distingue "a fonte parou de
+degradada (cobertura abaixo do piso), o sinal que distingue "a fonte parou de
 responder / mudou o HTML" de "o serviço da SEFAZ caiu".
 
 A consulta SOAP direta aos webservices (modo `soap`) fornece dados mais ricos, mas
@@ -466,7 +466,7 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/services/:id/history` | Série histórica (`?period=6h\|24h\|72h`)                                                        |
 | GET    | `/services/:id/uptime`  | Uptime %, total de checagens, latência média                                                    |
 | GET    | `/incidents`            | Incidentes derivados da série                                                                   |
-| GET    | `/stream`               | **SSE** — deltas de mudança de estado em tempo real                                             |
+| GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
 
 O Cloudflare Worker expõe um subconjunto (`/status`, `/summary`, `/health` e o
 histórico acumulado em `/history` e `/services/:id/history`), o selo em SVG
@@ -597,12 +597,12 @@ variáveis:
 
 A API self-host lê as variáveis de um `.env` na raiz (veja [`.env.example`](.env.example)):
 
-- `STATUS_SOURCE` — `hybrid` (consenso multi-fonte, padrão), `availability` (só a
+- `STATUS_SOURCE`: `hybrid` (consenso multi-fonte, padrão), `availability` (só a
   página oficial) ou `soap` (consulta SOAP direta)
-- `REDIS_URL` — conexão com o Redis
-- `SEFAZ_CERT_PATH` / `SEFAZ_CERT_PASSPHRASE` — certificado A1 (.pfx) para o modo `soap`
+- `REDIS_URL`: conexão com o Redis
+- `SEFAZ_CERT_PATH` / `SEFAZ_CERT_PASSPHRASE`: certificado A1 (.pfx) para o modo `soap`
 - `CRON_EXPRESSION`, `SEFAZ_TIMEOUT_MS`, `SEFAZ_CONCURRENCY`, `HISTORY_RETENTION_MS`, `RATE_LIMIT_MAX`
-- `NOTIFY_*` — canais de notificação (ver seção acima)
+- `NOTIFY_*`: canais de notificação (ver seção acima)
 
 O status de cada serviço é sempre o de produção. A homologação aparece só no detalhe
 de operações da NF-e e do CT-e, lido das páginas `hom.*` da Receita (veja
@@ -635,7 +635,7 @@ fora do projeto:
 | ------------------------------------------------ | ------------------------------------------------------------------------------------- |
 | [`@monitor-sefaz/catalog`](packages/catalog)     | Mapa UF → autorizador, endpoints dos webservices e tabela de cStat. Sem dependências. |
 | [`@monitor-sefaz/core`](packages/core)           | Motor de coleta: consenso multi-fonte, parsers dos portais e consulta SOAP.           |
-| [`@monitor-sefaz/contracts`](packages/contracts) | Schemas Zod e DTOs — úteis para validar as respostas da API pública.                  |
+| [`@monitor-sefaz/contracts`](packages/contracts) | Schemas Zod e DTOs, úteis para validar as respostas da API pública.                   |
 | [`@monitor-sefaz/notifier`](packages/notifier)   | Detecção de transições e canais de notificação.                                       |
 | [`@monitor-sefaz/cli`](packages/cli)             | Consulta o status no terminal: `npx @monitor-sefaz/cli status MT`.                    |
 | [`@monitor-sefaz/mcp`](packages/mcp)             | Servidor MCP: o Claude, o ChatGPT e outros assistentes consultam o monitor.           |
@@ -662,7 +662,7 @@ computador e num de celular; o CI os roda no workflow `e2e.yml`:
     pnpm --filter @monitor-sefaz/web e2e
 
 São quase **800 testes** (Vitest), com as respostas da SEFAZ mockadas por fixtures em
-`packages/core/test` — os testes nunca dependem da rede. O CI (`ci.yml`) roda formatação,
+`packages/core/test`, os testes nunca dependem da rede. O CI (`ci.yml`) roda formatação,
 lint, typecheck e testes em cada pull request. Os PRs que mexem no site passam também pelos
 testes no navegador (`e2e.yml`) e pelo Lighthouse (`lighthouse.yml`), que falha se a nota de
 acessibilidade, boas práticas ou SEO cair abaixo do mínimo. Um workflow separado e
@@ -673,10 +673,10 @@ capturando o drift do portal que as fixtures estáticas não pegam.
 
 Portais oficiais de disponibilidade e fontes que o monitor consome:
 
-- [Portal Nacional da NF-e — Disponibilidade](https://www.nfe.fazenda.gov.br/portal/disponibilidade.aspx)
-- [Portal Nacional do CT-e — Disponibilidade](https://www.cte.fazenda.gov.br/portal/disponibilidade.aspx)
+- [Portal Nacional da NF-e: Disponibilidade](https://www.nfe.fazenda.gov.br/portal/disponibilidade.aspx)
+- [Portal Nacional do CT-e: Disponibilidade](https://www.cte.fazenda.gov.br/portal/disponibilidade.aspx)
 - [Portal de Documentos Fiscais Eletrônicos do SVRS](https://dfe-portal.svrs.rs.gov.br)
-- [IntegraNotas — Monitor SEFAZ](https://integranotas.com.br/doc/sefaz/monitor)
+- [IntegraNotas | Monitor SEFAZ](https://integranotas.com.br/doc/sefaz/monitor)
 
 ## Contribuindo
 

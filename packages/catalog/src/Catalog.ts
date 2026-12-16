@@ -51,7 +51,7 @@ export class Catalog {
 
   /**
    * Ambiente de contingência (SVC) que atende a UF no documento, ou `null`
-   * quando o catálogo não o mapeia — hoje só a NF-e tem SVC mapeado.
+   * quando o catálogo não o mapeia: hoje só a NF-e tem SVC mapeado.
    */
   public resolveContingency(document: DocumentType, uf: UF): AuthorizerCode | null {
     return UF_CONTINGENCY_AUTHORIZERS[document]?.[uf] ?? null;
@@ -80,7 +80,7 @@ export class Catalog {
 
   /**
    * Lista todas as entradas com endpoint cadastrado para um documento e
-   * ambiente — usado pelo scheduler para varrer todos os serviços.
+   * ambiente: usado pelo scheduler para varrer todos os serviços.
    */
   public list(document: DocumentType, environment: Environment): CatalogEntry[] {
     const entries: CatalogEntry[] = [];
@@ -100,7 +100,7 @@ export class Catalog {
 
   /**
    * Uma coleta cobre o catálogo o bastante para ser confiável? Abaixo do piso
-   * (fração do total esperado), presume-se falha das fontes — não uma queda real
+   * (fração do total esperado), presume-se falha das fontes: não uma queda real
    * da SEFAZ, que ainda retorna os serviços com state DOWN/ERROR. Compartilhado
    * entre collector (aborta a publicação) e worker (responde 502).
    */

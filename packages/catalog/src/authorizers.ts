@@ -8,7 +8,7 @@ import { ALL_UFS } from './uf-info.js';
  * - SVAN (Sefaz Virtual do Ambiente Nacional): MA (apenas NF-e modelo 55).
  * - SVRS (Sefaz Virtual do RS): a grande maioria dos demais.
  *
- * O mapeamento VARIA por documento — e até por modelo: NF-e (55) e NFC-e (65)
+ * O mapeamento VARIA por documento: e até por modelo: NF-e (55) e NFC-e (65)
  * divergem (ex: BA e PE têm ambiente próprio só na NF-e; MA usa SVAN na NF-e e
  * SVRS na NFC-e). Fonte: nfephp-org/sped-nfe (storage/autorizadores.json).
  */
@@ -30,7 +30,7 @@ function buildNFeAuthorizerMap(): Record<UF, AuthorizerCode> {
   return map;
 }
 
-/** UFs com autorizador próprio na NFC-e (modelo 65) — BA, PE e MA delegam aqui. */
+/** UFs com autorizador próprio na NFC-e (modelo 65), BA, PE e MA delegam aqui. */
 const NFCE_OWN_AUTHORIZERS: UF[] = ['AM', 'GO', 'MG', 'MS', 'MT', 'PR', 'RS', 'SP'];
 
 function buildNFCeAuthorizerMap(): Record<UF, AuthorizerCode> {

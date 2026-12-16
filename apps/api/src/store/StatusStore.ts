@@ -11,7 +11,7 @@ export type { HistoryPeriod };
 
 /**
  * Persistência do estado de monitoramento. Abstrai o Redis para que a camada
- * HTTP e o scheduler não conheçam detalhes de armazenamento (DIP) — e para
+ * HTTP e o scheduler não conheçam detalhes de armazenamento (DIP): e para
  * permitir trocar por outra implementação no futuro.
  */
 export interface StatusStore {

@@ -35,10 +35,10 @@ function toAuthorizerCode(a: SvrsAuthorizer): AuthorizerCode {
  * Coletor de status baseado no portal OFICIAL de disponibilidade do SVRS.
  *
  * O SVRS publica o status por AUTORIZADOR (SEFAZ-RS e o SVRS nacional), não por
- * UF — então expandimos autorizador→UF via `Catalog`, igual ao
+ * UF: então expandimos autorizador→UF via `Catalog`, igual ao
  * `AvailabilityCollector`. Cobre as UFs que usam o SVRS como autorizador e os
  * documentos MDF-e/DC-e (nacionais no SVRS). É fonte oficial e independente do
- * IntegraNotas, com `cStat` real — ideal como fonte de PRECEDÊNCIA no consenso.
+ * IntegraNotas, com `cStat` real: ideal como fonte de PRECEDÊNCIA no consenso.
  */
 export class SvrsCollector {
   public readonly name = 'svrs';

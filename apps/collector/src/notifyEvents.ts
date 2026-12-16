@@ -12,7 +12,7 @@ import { KNOWN_UNREACHABLE_SOURCES } from './driftCheck.js';
  * Reconstrói o "estado anterior" por serviço a partir do history.json: o ÚLTIMO
  * ponto de cada série é o estado com que comparar a coleta atual. É assim que o
  * caminho sem servidor (GitHub Actions) obtém o `prev` que o Scheduler mantém em
- * memória — o history versionado é a nossa memória entre execuções do cron.
+ * memória: o history versionado é a nossa memória entre execuções do cron.
  */
 export function previousFromHistory(
   history: HistoryFileDTO
@@ -40,7 +40,7 @@ export function previousFromHistory(
 /**
  * Eventos SOURCE_DEGRADED para as fontes OFICIAIS que vieram degradadas nesta
  * coleta (drift do portal). Fontes com indisponibilidade estrutural conhecida
- * (`KNOWN_UNREACHABLE_SOURCES` — ex.: a Receita, bloqueada nos IPs do Actions)
+ * (`KNOWN_UNREACHABLE_SOURCES`: ex.: a Receita, bloqueada nos IPs do Actions)
  * são ignoradas: degradam sempre por infra, não por drift, e alertar a cada
  * coleta seria ruído que mascararia um drift real. Emite por-coleta enquanto a
  * fonte seguir degradada; o filtro NOTIFY_EVENTS controla o resto.

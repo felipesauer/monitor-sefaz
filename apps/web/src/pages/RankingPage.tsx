@@ -8,7 +8,7 @@ import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
 import { Kpi } from '../components/Kpi.js';
 import { Footer } from '../components/Footer.js';
-import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
+import { DOC_LABEL, UF_NAME, NO_DATA } from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
 import { formatMonth, formatUptime, uptimeColor } from '../lib/monthlyReport.js';
@@ -30,7 +30,7 @@ const COLUMNS: readonly string[] = [
 ];
 
 function Uptime({ value }: { value: UptimeCell | null }) {
-  if (!value) return <span style={dim}>—</span>;
+  if (!value) return <span style={dim}>{NO_DATA}</span>;
   return (
     <span
       style={{ color: uptimeColor(value.percent) }}
@@ -99,12 +99,13 @@ function MonthDays({ days }: { days: RankingRow['perDay'] }) {
 }
 
 function Outages({ stats, covered }: { stats: UfIncidentStats | undefined; covered: boolean }) {
-  if (!covered) return <span style={dim}>—</span>;
+  if (!covered) return <span style={dim}>{NO_DATA}</span>;
   return <>{stats?.count ?? 0}</>;
 }
 
 function Recovery({ stats, covered }: { stats: UfIncidentStats | undefined; covered: boolean }) {
-  if (!covered || !stats || stats.meanRecoveryMs === null) return <span style={dim}>—</span>;
+  if (!covered || !stats || stats.meanRecoveryMs === null)
+    return <span style={dim}>{NO_DATA}</span>;
   return <>{formatDuration(stats.meanRecoveryMs)}</>;
 }
 
@@ -163,16 +164,18 @@ export function RankingPage() {
       >
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi label="Mês" small>
-            {ranking?.month ? formatMonth(ranking.month) : '—'}
+            {ranking?.month ? formatMonth(ranking.month) : NO_DATA}
           </Kpi>
-          <Kpi label="Média dos estados">{best ? formatUptime(average) : '—'}</Kpi>
+          <Kpi label="Média dos estados">{best ? formatUptime(average) : NO_DATA}</Kpi>
           <Kpi label="Mais disponível" small>
-            {best ? `${UF_NAME[best.uf] ?? best.uf} (${formatUptime(best.overall.percent)})` : '—'}
+            {best
+              ? `${UF_NAME[best.uf] ?? best.uf} (${formatUptime(best.overall.percent)})`
+              : NO_DATA}
           </Kpi>
           <Kpi label="Menos disponível" small>
             {worst
               ? `${UF_NAME[worst.uf] ?? worst.uf} (${formatUptime(worst.overall.percent)})`
-              : '—'}
+              : NO_DATA}
           </Kpi>
         </dl>
       </PageHero>
@@ -319,7 +322,7 @@ export function RankingPage() {
             <a href={pageHref(INCIDENTS)} className="underline" style={{ color: 'var(--link)' }}>
               arquivo de ocorrências
             </a>
-            , que começou a ser gravado em dezembro de 2026; antes dele aparecem como —.
+            , que começou a ser gravado em dezembro de 2026; antes dele aparecem como n/d.
           </p>
         </section>
 

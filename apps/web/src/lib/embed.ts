@@ -45,7 +45,7 @@ export function renderEmbed(siteUrl: string): string {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" />
-<title>Status da SEFAZ — Monitor SEFAZ</title>
+<title>Status da SEFAZ | Monitor SEFAZ</title>
 <style>
   :root { color-scheme: light; --bg: #fff; --text: #1f2430; --dim: #6b7280; --border: #e5e7eb; }
   :root.escuro { color-scheme: dark; --bg: #1b1e26; --text: #e6e8ee; --dim: #9aa1ad; --border: #2e3340; }

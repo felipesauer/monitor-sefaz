@@ -34,7 +34,7 @@ export interface CheckerFactoryDeps {
 
 /**
  * Monta um `StatusChecker` com todos os builders/parsers registrados.
- * Adicionar um documento novo significa registrar aqui o par builder+parser —
+ * Adicionar um documento novo significa registrar aqui o par builder+parser,
  * nenhuma outra parte do core muda (Open/Closed).
  */
 export class CheckerFactory {

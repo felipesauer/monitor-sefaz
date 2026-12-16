@@ -23,7 +23,7 @@ export interface AvailabilityOperationsRow {
 /**
  * Resultado do parse com diagnóstico de layout. `headerMatched` indica se a coluna
  * de status foi resolvida pelo TEXTO do cabeçalho (robusto a mudança de layout) ou
- * se caímos no índice fixo — um `false` com página não-vazia é indício de DRIFT do
+ * se caímos no índice fixo: um `false` com página não-vazia é indício de DRIFT do
  * HTML da SEFAZ, sinal que o consenso pode transformar em alerta.
  */
 export interface AvailabilityParseResult {
@@ -32,7 +32,7 @@ export interface AvailabilityParseResult {
 }
 
 /**
- * Layout de colunas da tabela de disponibilidade — VARIA por documento.
+ * Layout de colunas da tabela de disponibilidade: VARIA por documento.
  * `statusIndex` é a coluna "Status Serviço"; `tMedIndex` é a coluna "Tempo Médio".
  *
  * - NF-e/NFC-e (www.nfe): Autorizador(0) Autorização(1) Retorno(2) Inutilização(3)
@@ -40,7 +40,7 @@ export interface AvailabilityParseResult {
  * - CT-e (www.cte): Autorizador(0) Recepção Sinc(1) **Status Serviço(2)** Recepção
  *   CT-e OS(3) Recepção GTVE(4) Recepção Evento(5) Consulta Cadastro(6) Tempo Médio(7)
  *
- * Usar índice fixo 5 para a CT-e lia "Recepção Evento" — bug de fidelidade.
+ * Usar índice fixo 5 para a CT-e lia "Recepção Evento": bug de fidelidade.
  */
 export interface ColumnLayout {
   readonly statusIndex: number;
@@ -125,14 +125,14 @@ function normalizeAuthorizer(raw: string): AuthorizerCode {
  * Cada linha da tabela é um autorizador; cada coluna, um serviço, com uma
  * imagem `bola_<cor>` indicando o status. Lê a coluna "Status Serviço" conforme
  * o layout do documento (`ColumnLayout`). É a mesma fonte pública usada por
- * monitores como o monitorsefaz.com.br — não exige certificado A1.
+ * monitores como o monitorsefaz.com.br: não exige certificado A1.
  */
 export class AvailabilityParser {
   private readonly layout: ColumnLayout;
 
   /**
    * @param layout colunas do documento. Aceita um `ColumnLayout` explícito, um
-   * `DocumentType` (resolve via `DOCUMENT_COLUMNS`), ou — por compatibilidade —
+   * `DocumentType` (resolve via `DOCUMENT_COLUMNS`), ou: por compatibilidade,
    * um índice numérico de status. Padrão: layout NF-e.
    */
   constructor(layout: ColumnLayout | DocumentType | number = DocumentType.NFe) {
@@ -152,7 +152,7 @@ export class AvailabilityParser {
   /**
    * Como `parse`, mas informa se a coluna de status foi resolvida pelo cabeçalho
    * (`headerMatched: true`) ou pelo índice fixo de fallback. Prefere SEMPRE o
-   * cabeçalho — casar "Status Serviço"/"Tempo Médio" pelo texto sobrevive à
+   * cabeçalho: casar "Status Serviço"/"Tempo Médio" pelo texto sobrevive à
    * SEFAZ inserir/remover colunas; o índice fixo só entra quando o cabeçalho não
    * casa, e nesse caso `headerMatched: false` sinaliza possível drift.
    */

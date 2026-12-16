@@ -64,7 +64,7 @@ describe('MonthlyUptimeTable', () => {
     const table = screen.getByRole('table');
     expect(within(table).getByRole('columnheader', { name: 'nov/2026' })).toBeInTheDocument();
     const cte = within(table).getByRole('row', { name: /CT-e/ });
-    expect(cte).toHaveTextContent('—');
+    expect(cte).toHaveTextContent('n/d');
     expect(cte).toHaveTextContent('50,00%');
     expect(screen.getByText(/Contando desde 29\/11\/2026/)).toBeInTheDocument();
   });

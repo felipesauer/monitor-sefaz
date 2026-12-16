@@ -12,7 +12,7 @@ export interface NotifyResult {
  * eventos × canais e envia tudo em paralelo com `allSettled`: uma falha (canal
  * fora do ar, URL inválida) é contabilizada mas NÃO interrompe as demais entregas.
  *
- * Sem canais configurados, `notify` é no-op — o pipeline de coleta segue idêntico
+ * Sem canais configurados, `notify` é no-op: o pipeline de coleta segue idêntico
  * quando ninguém habilitou notificação.
  */
 export class Notifier {

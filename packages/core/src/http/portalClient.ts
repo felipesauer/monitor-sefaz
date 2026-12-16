@@ -10,7 +10,7 @@ const BROWSER_UA =
  * Cliente HTTP para os portais da SEFAZ (Receita, SVRS) em Node: cookie jar e
  * conexão reaproveitada.
  *
- * O cookie jar é exigido pelo esquema ASP.NET `AspxAutoDetectCookieSupport` —
+ * O cookie jar é exigido pelo esquema ASP.NET `AspxAutoDetectCookieSupport`,
  * sem ele a página entra em loop de redirect. Antes ele vinha do
  * `axios-cookiejar-support`, que cria um agente HTTP NOVO a cada requisição:
  * nenhuma conexão era reaproveitada, e cada busca pagava DNS, TCP e TLS de novo.

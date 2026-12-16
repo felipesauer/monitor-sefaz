@@ -5,7 +5,7 @@ import { STATE_SEVERITY } from '../components/serviceState.js';
 /**
  * Cadência fallback (ms) quando há poucos pontos para inferir o intervalo real:
  * a da coleta, que o Worker dispara a cada 5 minutos. Só serve de chute
- * inicial — com ≥2 pontos usamos a mediana real.
+ * inicial: com ≥2 pontos usamos a mediana real.
  */
 const FALLBACK_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -18,7 +18,7 @@ export interface UptimeStats {
   expectedPoints: number;
   /** % de cobertura do período (points / expectedPoints, teto 100). */
   coverage: number;
-  /** True quando há um buraco anormal — instabilidade pode ter passado batida. */
+  /** True quando há um buraco anormal, instabilidade pode ter passado batida. */
   lowCoverage: boolean;
 }
 
@@ -40,7 +40,7 @@ function medianGapMs(points: HistoryPointDTO[]): number {
  * presumido (a coleta é pedida a cada 5 minutos, mas o Actions pode atrasar ou
  * pular rodadas, e a série antiga é esparsa), medimos
  * a CADÊNCIA REAL pela mediana dos gaps observados e só alertamos quando há um
- * buraco anormalmente grande — aí sim uma instabilidade pode ter passado batida.
+ * buraco anormalmente grande: aí sim uma instabilidade pode ter passado batida.
  */
 export function computeUptime(points: HistoryPointDTO[], period: HistoryPeriod): UptimeStats {
   const total = points.length;
@@ -71,7 +71,7 @@ export function computeUptime(points: HistoryPointDTO[], period: HistoryPeriod):
   };
 }
 
-/** Maior intervalo (ms) entre pontos consecutivos — para detectar buracos. */
+/** Maior intervalo (ms) entre pontos consecutivos, para detectar buracos. */
 export function maxGapMs(points: HistoryPointDTO[]): number {
   if (points.length < 2) return 0;
   const ts = points.map((p) => Date.parse(p.timestamp)).sort((a, b) => a - b);

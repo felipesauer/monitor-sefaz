@@ -16,6 +16,7 @@ import {
   formatLatency,
   formatPercent,
   UF_NAME,
+  NO_DATA,
 } from '../lib/labels.js';
 import { computeUptime } from '../lib/uptime.js';
 import { ufAuthorizations } from '../lib/ufFacts.js';
@@ -265,7 +266,7 @@ function PlaceholderCompactCard({
       textColor="var(--text-dim)"
       status={loading ? 'Carregando…' : 'Sem leitura'}
       detail={loading ? undefined : 'sem fonte'}
-      latency="—"
+      latency={NO_DATA}
       spark={
         loading ? (
           <div

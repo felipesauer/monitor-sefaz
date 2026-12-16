@@ -4,13 +4,13 @@ import { UFS_BY_REGION } from './ufFacts.js';
 
 /**
  * A seção "Status por estado" do README, gerada a partir do catalog e das
- * mesmas URLs que o prerender grava — então todo link dela aponta para uma
+ * mesmas URLs que o prerender grava: então todo link dela aponta para uma
  * página que o build gera. `pnpm --filter @monitor-sefaz/web readme` reescreve
  * o trecho entre os marcadores; um teste do web acusa quando ele fica velho.
  */
 
 export const README_SECTION_START =
-  '<!-- uf-pages:start — gerado de packages/catalog; atualize com `pnpm --filter @monitor-sefaz/web readme` -->';
+  '<!-- uf-pages:start, gerado de packages/catalog; atualize com `pnpm --filter @monitor-sefaz/web readme` -->';
 export const README_SECTION_END = '<!-- uf-pages:end -->';
 
 /**

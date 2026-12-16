@@ -54,7 +54,7 @@ describe('AvailabilityParser', () => {
 
   it('lê a coluna "Status Serviço" da CT-e (índice 2), não "Recepção Evento" (índice 5)', () => {
     // Regressão do bug de fidelidade: a CT-e tem layout diferente da NF-e.
-    // Provamos que o layout importa — ler a CT-e com o índice da NF-e (5) lê
+    // Provamos que o layout importa, ler a CT-e com o índice da NF-e (5) lê
     // outra coluna. Construímos uma linha onde a coluna 2 e a 5 divergem.
     const html = `<table><tr>
       <td>SVRS</td>

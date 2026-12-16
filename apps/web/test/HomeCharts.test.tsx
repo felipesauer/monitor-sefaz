@@ -60,7 +60,7 @@ describe('DocTimelineCard ("Por documento")', () => {
 
   it('reserva as linhas enquanto o histórico carrega', () => {
     render(<DocTimelineCard documents={[DocumentType.NFe]} />);
-    expect(screen.getByRole('row', { name: /NF-e/ })).toHaveTextContent('—');
+    expect(screen.getByRole('row', { name: /NF-e/ })).toHaveTextContent('n/d');
   });
 });
 

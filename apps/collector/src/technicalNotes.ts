@@ -44,7 +44,7 @@ export interface TechnicalNotesDiff {
 /**
  * Reconcilia as notas raspadas com as já conhecidas: retorna o arquivo atualizado
  * (conhecidas + novas, preservando o `firstSeenAt` das antigas, da mais recente
- * para a mais antiga) e a lista das NTs que são NOVAS nesta coleta — a base do
+ * para a mais antiga) e a lista das NTs que são NOVAS nesta coleta: a base do
  * evento TECHNICAL_NOTE. Função pura.
  *
  * A primeira leitura de um documento (nenhuma NT dele no arquivo) só semeia: as

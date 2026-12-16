@@ -20,7 +20,7 @@ export interface NotifierConfig {
 
 /**
  * Monta a configuração do notifier a partir do ambiente. Cada canal só é ativado
- * quando SUAS variáveis existem — sem nenhuma var, `channels` fica vazio e o
+ * quando SUAS variáveis existem: sem nenhuma var, `channels` fica vazio e o
  * Notifier vira no-op (zero efeito no pipeline atual). NOTIFY_EVENTS (csv) filtra
  * os tipos; ausente = todos.
  *

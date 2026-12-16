@@ -25,7 +25,7 @@ function fakeKV(initial: string | null = null) {
   return {
     kv,
     keys: () => keys,
-    /** Bytes efetivamente gravados — a métrica que decide se cabe no free tier. */
+    /** Bytes efetivamente gravados, a métrica que decide se cabe no free tier. */
     size: () => (value === null ? 0 : value.length),
     raw: () => value,
   };

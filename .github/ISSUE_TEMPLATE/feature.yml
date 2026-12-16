@@ -6,7 +6,7 @@ body:
     id: problema
     attributes:
       label: Que problema isto resolve
-      description: O problema, antes da solução — é o que permite avaliar alternativas.
+      description: O problema, antes da solução, é o que permite avaliar alternativas.
     validations:
       required: true
 

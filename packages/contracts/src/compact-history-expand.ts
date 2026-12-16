@@ -32,7 +32,7 @@ function latencyAt(buckets: readonly LatencyBucket[], ms: number): number {
  * Expande o formato compacto de volta para pontos, numa grade regular.
  *
  * `stepMs` controla a resolução da saída: o painel de detalhe pede a cadência
- * real da coleta, enquanto os sparklines dos cards pedem algo grosso (1h) —
+ * real da coleta, enquanto os sparklines dos cards pedem algo grosso (1h),
  * expandir 135 séries na resolução fina só para desenhar um sparkline de 60px
  * criaria centenas de milhares de objetos sem nenhum ganho visual.
  *

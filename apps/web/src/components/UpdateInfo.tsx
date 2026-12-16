@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 interface UpdateInfoProps {
   /** Timestamp ISO da última atualização dos dados; ausente enquanto carrega. */
   generatedAt?: string;
-  /** Intervalo entre atualizações da fonte (ms) — para estimar a próxima. */
+  /** Intervalo entre atualizações da fonte (ms), para estimar a próxima. */
   refreshIntervalMs: number;
 }
 

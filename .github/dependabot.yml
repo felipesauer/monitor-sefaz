@@ -5,7 +5,7 @@ version: 2
 #
 # As atualizações vêm AGRUPADAS de propósito. Num monorepo com 9 workspaces,
 # um PR por pacote geraria dezenas de PRs por semana e o ruído faria o
-# mantenedor ignorar todos — inclusive os de segurança. Agrupamos por natureza
+# mantenedor ignorar todos, inclusive os de segurança. Agrupamos por natureza
 # do risco: patch/minor entram juntas (baixo risco, merge quase automático) e
 # cada major vem sozinha, para ser lida com atenção.
 updates:

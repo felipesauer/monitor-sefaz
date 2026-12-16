@@ -179,7 +179,7 @@ export function formatSummary(summaries: readonly PageSummary[]): string {
     ...summaries.map(
       (s) =>
         `| ${s.page} | ${s.samples} | ${s.fetchOk} (${pct(s.fetchOkRatio)}) | ` +
-        `${s.medianLatencyMs === null ? '—' : `${s.medianLatencyMs} ms`} | ${s.layouts} | ` +
+        `${s.medianLatencyMs === null ? 'n/d' : `${s.medianLatencyMs} ms`} | ${s.layouts} | ` +
         `${s.layoutChanges} | ${s.divergentSamples} | ${s.divergenceEpisodes} | ` +
         `${s.meetsCriterion ? '✅' : '❌'} |`
     ),

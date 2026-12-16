@@ -6,7 +6,7 @@ const STORAGE_KEY = 'monitor-sefaz:theme';
 
 /**
  * O tema vigente é a classe `dark` no <html>. Quem a aplica na carga é o script
- * inline do index.html, antes do primeiro paint — a página chega
+ * inline do index.html, antes do primeiro paint: a página chega
  * pré-renderizada e, esperando o React, quem usa o tema escuro veria um flash
  * do claro. Por isso o tema não vira estado do React: o render precisa sair
  * igual no servidor e na hidratação, e o ícone do botão é escolhido via CSS.

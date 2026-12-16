@@ -40,7 +40,7 @@ export class Scheduler {
     this.task = cron.schedule(this.options.cronExpression, () => {
       void this.runAll();
     });
-    this.logger.info(`Scheduler ativo — cron "${this.options.cronExpression}"`);
+    this.logger.info(`Scheduler ativo, cron "${this.options.cronExpression}"`);
   }
 
   public stop(): void {
@@ -64,7 +64,7 @@ export class Scheduler {
       }
 
       // Reconstrói o estado ANTERIOR (para o diff de eventos) e detecta os serviços
-      // que mudaram — tudo lendo o lastState antes de atualizá-lo.
+      // que mudaram, tudo lendo o lastState antes de atualizá-lo.
       const prev: ServiceStatusDTO[] = [];
       const changed = services.filter((service) => {
         const key = `${env}:${service.id}`;
@@ -74,7 +74,7 @@ export class Scheduler {
           // os demais campos (cStat/source/latency) do snapshot atual são apenas
           // preenchimento identitário (id/uf/document não mudam para o mesmo
           // serviço). O `cStat`/`source` reais de antes não são guardados no
-          // lastState — e o diff só compara `state`, então não os inventamos:
+          // lastState, e o diff só compara `state`, então não os inventamos:
           // zeramos cStat/source para não passar valores enganosos.
           prev.push({
             ...service,

@@ -54,7 +54,7 @@ function NfeSharing({ uf }: { uf: UF }) {
   const nfe = ufAuthorizations(uf).find((a) => a.document === DocumentType.NFe);
   if (!nfe) return null;
   if (nfe.own) {
-    // Só o fato do catalog: "não cai junto com ninguém" seria prometer demais — a
+    // Só o fato do catalog: "não cai junto com ninguém" seria prometer demais, a
     // SEFAZ-RS, por exemplo, responde no mesmo host do SVRS.
     return (
       <>
@@ -83,7 +83,7 @@ function NfeSharing({ uf }: { uf: UF }) {
 
 /**
  * Página de uma UF: status ao vivo dos oito documentos no estado, mais o que
- * não depende de JS — quem autoriza cada documento, o que fazer quando a
+ * não depende de JS: quem autoriza cada documento, o que fazer quando a
  * SEFAZ cai e links para as outras UFs. É ela que responde a buscas como
  * "sefaz sp fora do ar", que a home, genérica, não alcança.
  */

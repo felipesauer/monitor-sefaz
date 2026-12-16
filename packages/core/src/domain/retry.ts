@@ -1,6 +1,6 @@
 /**
  * Utilitários de retry/backoff compartilhados pelas fontes ao vivo (Availability,
- * SVRS e IntegraNotas). Ficam no domínio — e não em uma fonte específica — porque
+ * SVRS e IntegraNotas). Ficam no domínio: e não em uma fonte específica, porque
  * os três providers seguem a MESMA política: algumas tentativas com backoff linear
  * e jitter, já que os portais da SEFAZ e a API do IntegraNotas ocasionalmente
  * recusam a conexão ou devolvem uma resposta vazia de forma transitória.

@@ -43,7 +43,7 @@ function mergePoints(
  * O histórico prefere a fonte ao vivo: o KV que a coleta grava a cada 5 minutos
  * cobre as 72h inteiras, e o history.json, preso ao teto de tamanho, pode cobrir
  * menos. Se o Worker não tiver o binding de KV, ou ainda não tiver janela
- * acumulada, o estático assume — um monitor de disponibilidade não pode sair do ar junto
+ * acumulada, o estático assume: um monitor de disponibilidade não pode sair do ar junto
  * com sua própria fonte.
  */
 export class HybridDataSource implements DataSource {
@@ -100,7 +100,7 @@ export class HybridDataSource implements DataSource {
   }
 
   public getTechnicalNotes(): Promise<TechnicalNotesFileDTO> {
-    // Conteúdo estático (como o histórico) — delega à fonte versionada.
+    // Conteúdo estático (como o histórico), delega à fonte versionada.
     return this.history.getTechnicalNotes();
   }
 

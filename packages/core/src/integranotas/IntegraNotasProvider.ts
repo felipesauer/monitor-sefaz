@@ -42,7 +42,7 @@ export interface IntegraNotasFetcher {
 /** Resultado de uma busca: as linhas + a latência de REDE medida do fetch. */
 export interface IntegraNotasFetchResult {
   readonly rows: IntegraNotasRow[];
-  /** Tempo de ida-e-volta da requisição HTTP (ms) — a latência real do documento. */
+  /** Tempo de ida-e-volta da requisição HTTP (ms), a latência real do documento. */
   readonly fetchLatencyMs: number;
 }
 
@@ -118,7 +118,7 @@ function mapState(situacao: string): ServiceState {
  * o IntegraNotas devolve JSON limpo. Cobre os documentos POR UF (medição real
  * por estado, não derivada de autorizador). Até nov/2026 a fonte era a rota
  * `/doc/sefaz/monitor/<doc>` com o header `X-Requested-With`; ela passou a
- * devolver o HTML do site e foi trocada por esta. A latência de rede não é fornecida —
+ * devolver o HTML do site e foi trocada por esta. A latência de rede não é fornecida,
  * `tMedSeconds` é o "tempo médio" da SEFAZ em segundos (ou null).
  */
 export class IntegraNotasProvider {
@@ -141,7 +141,7 @@ export class IntegraNotasProvider {
    * backoff: o IntegraNotas é a única fonte que cobre UF-a-UF de forma completa
    * (preenche as lacunas das oficiais no consenso), então uma falha transitória
    * de rede aqui deixaria várias UFs sem dado. Como nas demais fontes ao vivo, se
-   * todas as tentativas falharem LANÇA — o `IntegraNotasCollector` então pula o
+   * todas as tentativas falharem LANÇA: o `IntegraNotasCollector` então pula o
    * documento (parse estrito, para não mascarar as fontes oficiais).
    */
   public async fetch(document: DocumentType, attempts = 3): Promise<IntegraNotasFetchResult> {
@@ -166,7 +166,7 @@ export class IntegraNotasProvider {
 
   /** Uma única tentativa: fetch cronometrado + parse estrito dos arrays paralelos. */
   private async fetchOnce(slug: string): Promise<IntegraNotasFetchResult> {
-    // Cronometra a requisição: esta é a latência de REDE real do documento — a
+    // Cronometra a requisição: esta é a latência de REDE real do documento, a
     // métrica que o front exibe. O tMed do IntegraNotas é tempo médio da SEFAZ
     // em segundos inteiros (grosseiro: 0/1/6s), inútil como latência.
     const url = `${BASE}/${slug}`;

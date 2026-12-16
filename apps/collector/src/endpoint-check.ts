@@ -7,7 +7,7 @@ import { Catalog, DocumentType, Environment, type CatalogEntry } from '@monitor-
  *
  * O `@monitor-sefaz/catalog` é publicado no npm, e a lista de endpoints é o
  * dado dele com maior chance de envelhecer em silêncio: a SEFAZ move um
- * webservice de caminho e nada avisa — já aconteceu com o SP, que passou a
+ * webservice de caminho e nada avisa: já aconteceu com o SP, que passou a
  * responder 404 num endpoint que continuava no catálogo. Como o monitor opera
  * por padrão no modo sem certificado, nenhuma rotina normal exercita esses
  * endereços, e o erro só apareceria para quem usasse o pacote no modo SOAP.
@@ -29,8 +29,8 @@ import { Catalog, DocumentType, Environment, type CatalogEntry } from '@monitor-
  * pela mesma razão que o `AxiosSoapClient`: vários autorizadores servem cadeias
  * ICP-Brasil incompletas, e o trust store padrão as rejeita antes de qualquer
  * resposta. Sem isso, TODOS os endpoints falhariam com
- * `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` e o check não diria nada sobre o caminho
- * — que é justamente o que ele existe para verificar.
+ * `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` e o check não diria nada sobre o caminho,
+ * que é justamente o que ele existe para verificar.
  */
 
 const TIMEOUT_MS = Number(process.env.ENDPOINT_CHECK_TIMEOUT_MS ?? 15_000);
@@ -94,7 +94,7 @@ function requestStatus(url: string): Promise<number> {
 }
 
 async function probe(url: string, entries: CatalogEntry[]): Promise<Probe> {
-  // Quem usa este endereço — para o relatório apontar o que corrigir.
+  // Quem usa este endereço, para o relatório apontar o que corrigir.
   const users = [...new Set(entries.map((e) => `${e.document}/${e.authorizer}`))].join(', ');
   try {
     const status = await requestStatus(url);

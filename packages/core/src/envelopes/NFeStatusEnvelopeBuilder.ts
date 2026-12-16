@@ -3,7 +3,7 @@ import type { EnvelopeBuilder, EnvelopeParams } from './EnvelopeBuilder.js';
 
 /**
  * Envelope SOAP 1.2 para `NFeStatusServico4` (NF-e 4.00).
- * Ref: NT 2014.002 — consStatServ. NFC-e usa o mesmo serviço.
+ * Ref: NT 2014.002: consStatServ. NFC-e usa o mesmo serviço.
  */
 export class NFeStatusEnvelopeBuilder implements EnvelopeBuilder {
   public readonly document: DocumentType = DocumentType.NFe;

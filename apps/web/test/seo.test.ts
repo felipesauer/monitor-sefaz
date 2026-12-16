@@ -101,7 +101,7 @@ describe('renderHead', () => {
 
   it('escreve title, description, canonical, Open Graph e JSON-LD', () => {
     const head = renderHead(homeMeta(siteUrl), siteUrl);
-    expect(head).toContain('<title>Monitor SEFAZ — Status em Tempo Real');
+    expect(head).toContain('<title>Monitor SEFAZ | Status em Tempo Real');
     expect(head).toContain('<link rel="canonical" href="https://exemplo.com.br/" />');
     expect(head).toContain('<meta property="og:url" content="https://exemplo.com.br/" />');
     expect(head).toContain('content="https://exemplo.com.br/og-image.png"');

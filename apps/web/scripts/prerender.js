@@ -20,7 +20,7 @@ const distDir = join(webDir, 'dist');
 const ssrDir = join(webDir, 'dist-ssr');
 
 /**
- * Data do último commit que mudou o conteúdo das páginas — o código do site e
+ * Data do último commit que mudou o conteúdo das páginas: o código do site e
  * os dados do catalog. É o lastmod do sitemap.
  *
  * A data do build não serve: o deploy roda a cada coleta (~4h), mas esses
