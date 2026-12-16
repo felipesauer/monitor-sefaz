@@ -6,6 +6,7 @@ import { DOC_LABEL, formatLatency, formatPercent, NO_DATA } from '../lib/labels.
 import { compareWithYesterday, computeTrends, problems24h } from '../lib/trends.js';
 import { HourStrip, Kpi, KpiStrip, KpiUnit, MiniLine, toneColor } from './Kpi.js';
 import { UpdateInfo } from './UpdateInfo.js';
+import { pageHref, RANKING } from '../lib/pages.js';
 
 interface HomeHeroProps {
   /** Ausente enquanto o resumo carrega: a faixa mantém a mesma altura. */
@@ -20,7 +21,7 @@ interface HomeHeroProps {
   series?: HistorySeries;
 }
 
-type Tone = 'ok' | 'warn' | 'bad' | 'loading';
+export type Tone = 'ok' | 'warn' | 'bad' | 'loading';
 
 const TONE_COLOR: Record<Tone, string> = {
   ok: 'var(--brand-pulse)',
@@ -61,6 +62,24 @@ function headline(summary: SummaryDTO | undefined): { tone: Tone; chip: string; 
   return summary.availability >= 80
     ? { tone: 'warn', chip: 'Operação parcial', title: `Operação parcial: ${servicos}` }
     : { tone: 'bad', chip: 'Instabilidade', title: `Instabilidade generalizada: ${servicos}` };
+}
+
+/**
+ * A frase sob o título, como no protótipo: diz o que o título quer dizer para
+ * quem emite. As quatro têm tamanho parecido, para a faixa não pular quando o
+ * status chega.
+ */
+export function heroText(tone: Tone, failingUfs: number): string {
+  if (tone === 'loading') {
+    return 'Acompanhe em tempo real a autorização de NF-e, NFC-e, CT-e, MDF-e e demais documentos fiscais em todas as UFs.';
+  }
+  if (tone === 'ok') {
+    return 'Autorização de NF-e, NFC-e, CT-e, MDF-e e demais documentos funcionando em todas as UFs.';
+  }
+  const estados = failingUfs === 1 ? '1 estado' : `${failingUfs} estados`;
+  return tone === 'warn'
+    ? `${estados} com algum documento fora do normal. Nos demais, a autorização segue funcionando.`
+    : `Falhas em ${estados} ao mesmo tempo. O mapa e a lista abaixo mostram os documentos afetados.`;
 }
 
 /**
@@ -140,9 +159,7 @@ export function HomeHero({
                 className="max-w-2xl text-[15px] leading-relaxed"
                 style={{ color: 'var(--hero-dim)' }}
               >
-                Acompanhe em tempo real a disponibilidade dos serviços de autorização da SEFAZ para
-                os documentos fiscais eletrônicos, por estado e por UF. Os dados são consolidados a
-                partir do monitoramento público da SEFAZ.
+                {heroText(tone, failingUfs.length)}
               </p>
             )}
             {affectedLabel && (
@@ -151,7 +168,17 @@ export function HomeHero({
               </p>
             )}
           </div>
-          <UpdateInfo generatedAt={generatedAt} refreshIntervalMs={refreshIntervalMs} />
+          {/* A hora da leitura e, logo abaixo, de onde vêm os números (protótipo). */}
+          <div className="flex flex-col gap-1.5 sm:items-end">
+            <UpdateInfo generatedAt={generatedAt} refreshIntervalMs={refreshIntervalMs} />
+            <a
+              href={`${pageHref(RANKING)}#como-medimos`}
+              className="text-xs underline-offset-2 hover:underline"
+              style={{ color: 'var(--hero-dim)' }}
+            >
+              Fonte: portais públicos da SEFAZ e sondas próprias
+            </a>
+          </div>
         </div>
 
         <KpiStrip>

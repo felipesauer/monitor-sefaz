@@ -75,9 +75,13 @@ export function storedUfs(): string[] {
   }
 }
 
+/** Evento da janela disparado quando os avisos ligados neste navegador mudam. */
+export const PUSH_CHANGE_EVENT = 'monitor-sefaz:avisos';
+
 function storeUfs(ufs: readonly string[]): void {
   if (ufs.length === 0) localStorage.removeItem(STORAGE_KEY);
   else localStorage.setItem(STORAGE_KEY, JSON.stringify(ufs));
+  window.dispatchEvent(new Event(PUSH_CHANGE_EVENT));
 }
 
 /** A lista nova de UFs quando uma é ligada ou desligada, sempre ordenada. */
