@@ -21,7 +21,7 @@ export function Kpi({
         {label}
       </dt>
       <dd
-        className={`flex min-h-[30px] items-end font-display font-bold leading-none tabular-nums ${small ? 'text-lg sm:text-xl' : 'text-[22px] sm:text-[26px]'}`}
+        className={`flex min-h-[30px] items-end font-mono font-bold tracking-tight leading-none tabular-nums ${small ? 'text-lg sm:text-xl' : 'text-[22px] sm:text-[26px]'}`}
       >
         <span>{children}</span>
       </dd>

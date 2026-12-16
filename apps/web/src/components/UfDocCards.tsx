@@ -48,7 +48,7 @@ function dayColor(ratio: number | null): string | null {
 }
 
 const CARD =
-  'flex h-full min-w-0 flex-col gap-3 rounded-2xl border p-[18px] text-left transition-shadow';
+  'flex h-full w-full min-w-0 flex-col gap-3 rounded-2xl border p-[18px] text-left transition-shadow';
 const CARD_STYLE = {
   background: 'var(--surface)',
   boxShadow: 'var(--shadow)',

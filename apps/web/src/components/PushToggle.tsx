@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Bell, BellOff } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Bell, BellOff, RefreshCw } from 'lucide-react';
 import {
   currentSubscription,
   disablePush,
@@ -10,72 +10,181 @@ import {
   type PushConfig,
 } from '../lib/push.js';
 
-type State = 'hidden' | 'off' | 'on' | 'denied';
+/**
+ * - `mounting`: ainda no HTML pré-renderizado (não há navegador para perguntar);
+ * - `checking`: montou e está lendo a permissão e a assinatura;
+ * - `unavailable`: navegador sem Web Push ou Worker sem chave VAPID;
+ * - `off` / `on`: avisos desligados / ligados para a UF neste navegador;
+ * - `denied`: notificações bloqueadas nas configurações do navegador.
+ */
+type State = 'mounting' | 'checking' | 'unavailable' | 'off' | 'on' | 'denied';
+
+const BADGE: Record<Exclude<State, 'mounting'>, { label: string; color: string }> = {
+  checking: { label: 'Verificando', color: 'var(--text-dim)' },
+  unavailable: { label: 'Indisponível', color: 'var(--text-dim)' },
+  off: { label: 'Desligado', color: 'var(--text-dim)' },
+  on: { label: 'Ligado', color: 'var(--ok)' },
+  denied: { label: 'Bloqueado', color: 'var(--down)' },
+};
 
 /**
- * "Receber avisos da SEFAZ-XX neste navegador". Só aparece depois de montar
- * (no HTML pré-renderizado não há navegador para perguntar) e quando o Worker
- * tem a chave VAPID para entregar.
+ * "Receber avisos da SEFAZ-XX neste navegador". O bloco fica sempre na página
+ * depois de montar e mostra em que pé os avisos estão: ligados, desligados ou
+ * bloqueados. Recusar o pedido do navegador não some com o botão: dá para
+ * pedir de novo ou, se o navegador bloqueou, conferir depois de liberar.
  */
 export function PushToggle({ uf }: { uf: string }) {
-  const [state, setState] = useState<State>('hidden');
+  const [state, setState] = useState<State>('mounting');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [config, setConfig] = useState<PushConfig | null>(null);
 
+  const sefaz = `SEFAZ-${uf}`;
+
+  /** Lê a permissão e a assinatura atuais e devolve o estado certo. */
+  const refresh = useCallback(
+    async (loaded: PushConfig): Promise<State> => {
+      if (Notification.permission === 'denied') return 'denied';
+      const sub = await currentSubscription(loaded).catch(() => null);
+      const on = sub !== null && Notification.permission === 'granted' && storedUfs().includes(uf);
+      return on ? 'on' : 'off';
+    },
+    [uf]
+  );
+
   useEffect(() => {
-    if (!pushSupported()) return;
     let cancelled = false;
+    let loadedConfig: PushConfig | null = null;
+    let status: PermissionStatus | null = null;
+    setState('checking');
+    if (!pushSupported()) {
+      setState('unavailable');
+      return;
+    }
+    const onPermissionChange = () => {
+      if (!loadedConfig) return;
+      void refresh(loadedConfig).then((next) => {
+        if (cancelled) return;
+        setMessage(null);
+        setState(next);
+      });
+    };
     void (async () => {
       const loaded = await loadPushConfig();
-      if (cancelled || !loaded) return;
-      setConfig(loaded);
-      if (Notification.permission === 'denied') {
-        setState('denied');
+      if (cancelled) return;
+      if (!loaded) {
+        setState('unavailable');
         return;
       }
-      const sub = await currentSubscription(loaded).catch(() => null);
-      if (cancelled) return;
-      const on = sub !== null && Notification.permission === 'granted' && storedUfs().includes(uf);
-      setState(on ? 'on' : 'off');
+      loadedConfig = loaded;
+      setConfig(loaded);
+      const next = await refresh(loaded);
+      if (!cancelled) setState(next);
+      // Acompanha a permissão ao vivo: liberar ou bloquear nas configurações
+      // do navegador atualiza o bloco sem recarregar a página.
+      try {
+        status = (await navigator.permissions?.query({ name: 'notifications' })) ?? null;
+        status?.addEventListener('change', onPermissionChange);
+      } catch {
+        status = null;
+      }
     })();
     return () => {
       cancelled = true;
+      status?.removeEventListener('change', onPermissionChange);
     };
-  }, [uf]);
+  }, [uf, refresh]);
 
-  if (state === 'hidden') return null;
+  if (state === 'mounting') return null;
 
-  const sefaz = `SEFAZ-${uf}`;
-
-  async function toggle(on: boolean) {
+  async function enable() {
     if (!config) return;
     setBusy(true);
     setMessage(null);
     try {
-      if (on) {
-        await enablePush(config, uf);
-        setState('on');
+      await enablePush(config, uf);
+      setState('on');
+      setMessage(
+        `Pronto. Quando a ${sefaz} cair, voltar ou entrar em contingência, você recebe um aviso.`
+      );
+    } catch {
+      if (Notification.permission === 'denied') {
+        setState('denied');
+      } else if (Notification.permission === 'default') {
+        // Fechou o pedido do navegador sem responder: dá para pedir de novo.
+        setState('off');
         setMessage(
-          `Pronto. Quando a ${sefaz} cair, voltar ou entrar em contingência, você recebe um aviso.`
+          'O navegador não recebeu sua resposta. Clique em Ativar avisos para tentar de novo.'
         );
       } else {
-        await disablePush(config, uf);
-        setState('off');
-        setMessage(`Avisos da ${sefaz} desligados neste navegador.`);
+        setState(await refresh(config));
+        setMessage('Não foi possível ligar os avisos agora. Tente de novo em instantes.');
       }
-    } catch {
-      if (Notification.permission === 'denied') setState('denied');
-      else setMessage('Não foi possível mudar os avisos agora. Tente de novo em instantes.');
     } finally {
       setBusy(false);
     }
   }
 
+  async function disable() {
+    if (!config) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await disablePush(config, uf);
+      setState('off');
+      setMessage(`Avisos da ${sefaz} desligados neste navegador.`);
+    } catch {
+      setState(await refresh(config));
+      setMessage('Não foi possível desligar os avisos agora. Tente de novo em instantes.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Bloqueado: confere de novo, para quem já liberou nas configurações. */
+  async function recheck() {
+    if (!config) return;
+    setBusy(true);
+    const next = await refresh(config);
+    setBusy(false);
+    if (next === 'denied') {
+      setState('denied');
+      setMessage(
+        'Ainda bloqueado. Clique no cadeado ao lado do endereço do site, libere as Notificações e clique em Verificar de novo.'
+      );
+      return;
+    }
+    setMessage(null);
+    setState(next);
+  }
+
+  const text =
+    message ??
+    {
+      checking: `Verificando os avisos da ${sefaz} neste navegador…`,
+      unavailable: `Este navegador não recebe avisos. No iPhone, adicione o site à Tela de Início e abra por lá para ativar os da ${sefaz}.`,
+      off: `Receba um aviso no navegador quando a ${sefaz} cair, voltar ou entrar em contingência.`,
+      on: `Avisos da ${sefaz} ligados neste navegador.`,
+      denied: `As notificações deste site estão bloqueadas no navegador. Libere no cadeado ao lado do endereço e clique em Verificar de novo.`,
+    }[state];
+
+  const badge = BADGE[state];
+  const primary = state === 'off';
+  const label = busy
+    ? 'Um instante…'
+    : state === 'on'
+      ? 'Desligar avisos'
+      : state === 'denied'
+        ? 'Verificar de novo'
+        : 'Ativar avisos';
+  const Icon = state === 'on' ? BellOff : state === 'denied' ? RefreshCw : Bell;
+  const onClick = state === 'on' ? disable : state === 'denied' ? recheck : enable;
+  const disabled = busy || state === 'checking' || state === 'unavailable';
+
   return (
     <section
       aria-label={`Avisos da ${sefaz} no navegador`}
-      className="flex flex-col gap-2 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+      className="flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
       style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
     >
       <div className="flex items-start gap-2 text-sm">
@@ -84,35 +193,38 @@ export function PushToggle({ uf }: { uf: string }) {
           style={{ color: 'var(--link)' }}
           aria-hidden="true"
         />
-        <p style={{ color: 'var(--text-dim)' }}>
-          {state === 'denied'
-            ? `Os avisos estão bloqueados nas configurações deste navegador. Libere as notificações do site para receber os da ${sefaz}.`
-            : (message ??
-              (state === 'on'
-                ? `Avisos da ${sefaz} ligados neste navegador.`
-                : `Receba um aviso no navegador quando a ${sefaz} cair, voltar ou entrar em contingência.`))}
+        <p style={{ color: 'var(--text-dim)' }} aria-live="polite">
+          <span
+            className="mr-2 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold"
+            style={{
+              background: `color-mix(in srgb, ${badge.color} 14%, var(--surface))`,
+              color: 'var(--text)',
+            }}
+          >
+            <span
+              className="h-1.5 w-1.5 rounded-full"
+              style={{ background: badge.color }}
+              aria-hidden="true"
+            />
+            {badge.label}
+          </span>
+          {text}
         </p>
       </div>
-      {state !== 'denied' && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void toggle(state === 'off')}
-          className="inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors hover:brightness-95 disabled:opacity-60"
-          style={
-            state === 'off'
-              ? { background: 'var(--accent)', color: '#fff', borderColor: 'transparent' }
-              : { background: 'var(--surface)', color: 'var(--text)', borderColor: 'var(--border)' }
-          }
-        >
-          {state === 'off' ? (
-            <Bell className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : (
-            <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-          {busy ? 'Um instante…' : state === 'off' ? 'Ativar avisos' : 'Desligar avisos'}
-        </button>
-      )}
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => void onClick()}
+        className="inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
+        style={
+          primary
+            ? { background: 'var(--accent)', color: '#fff', borderColor: 'transparent' }
+            : { background: 'var(--surface)', color: 'var(--text)', borderColor: 'var(--border)' }
+        }
+      >
+        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+        {label}
+      </button>
     </section>
   );
 }
