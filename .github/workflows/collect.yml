@@ -18,6 +18,9 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  # Só para fechar a issue de coleta parada (coleta-parada.yml) quando a
+  # coleta volta.
+  issues: write
 
 # Uma coleta por vez, inclusive o deploy: a seguinte parte do estado que esta
 # deixou no cache.
@@ -108,6 +111,7 @@ jobs:
           NOTIFY_EVENTS: ${{ vars.NOTIFY_EVENTS }}
 
       - name: Gravar a rodada e o histórico no KV do Worker
+        id: kv
         # Uma chave só (round:v2), uma escrita por coleta. O Worker a lê para
         # servir /status, /summary e /history. Normalmente a coleta já gravou
         # (marca em KV_WRITTEN_FILE) e este passo não escreve nada; ele grava só
@@ -122,6 +126,20 @@ jobs:
           # O mesmo namespace do binding HISTORY em apps/worker/wrangler.toml.
           KV_NAMESPACE_ID: 9707ccc4e6894e0a8a29f9bc56e4d081
           KV_WRITTEN_FILE: ${{ runner.temp }}/kv-written.txt
+
+      - name: Fechar o aviso de coleta parada
+        # A rodada chegou ao KV, então o vigia do Worker já a vê: fecha a issue
+        # que o coleta-parada.yml abriu, se houver. Uma chamada de API por
+        # coleta; falhar aqui não atrapalha nada.
+        if: steps.kv.outcome == 'success'
+        continue-on-error: true
+        run: |
+          for n in $(gh issue list --label coleta-parada --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "A coleta voltou: rodada nova gravada às $(TZ=America/Sao_Paulo date '+%H:%M') de $(TZ=America/Sao_Paulo date '+%d/%m') (horário de Brasília)."
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
 
       - name: Avisos no navegador
         # Quem assinou os avisos de uma UF no site recebe as mudanças dela

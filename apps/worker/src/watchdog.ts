@@ -1,5 +1,6 @@
 import { KV_ROUND_KEY, type NotificationEventDTO } from '@monitor-sefaz/contracts';
 import { Notifier, parseNotifierConfig, type FetchLike } from '@monitor-sefaz/notifier';
+import { dispatchWorkflow, STALE_ISSUE_WORKFLOW, type DispatchEnv } from './dispatch.js';
 
 /**
  * Vigia da coleta. O cron deste Worker roda a cada 5 min e é confiável; o
@@ -15,8 +16,11 @@ export const STALE_AFTER_MS = 30 * 60_000;
 /** Enquanto seguir parada, o aviso se repete neste intervalo. */
 export const REMIND_EVERY_MS = 6 * 60 * 60_000;
 
-/** Vars do notifier que o Worker aceita como secrets (`wrangler secret put`). */
-export interface WatchdogEnv {
+/**
+ * Vars do notifier que o Worker aceita como secrets (`wrangler secret put`). O
+ * token do despachante serve também para abrir a issue de coleta parada.
+ */
+export interface WatchdogEnv extends DispatchEnv {
   HISTORY?: KVNamespace;
   NOTIFY_DISCORD_WEBHOOK_URL?: string;
   NOTIFY_SLACK_WEBHOOK_URL?: string;
@@ -66,8 +70,10 @@ export interface FreshnessResult {
 
 /**
  * Lê a rodada, mede a idade e, no marco certo, manda `COLLECTION_STALE` pelos
- * canais configurados. Sem nenhum NOTIFY_* o aviso fica só no log do Worker.
- * Nunca lança: o vigia não pode derrubar o despacho da coleta.
+ * canais configurados e pede ao Actions o `coleta-parada.yml`, que abre (ou
+ * comenta) uma issue no repositório: assim o aviso chega por e-mail do GitHub
+ * mesmo sem nenhum NOTIFY_*. Nunca lança: o vigia não pode derrubar o despacho
+ * da coleta.
  */
 export async function checkFreshness(
   env: WatchdogEnv,
@@ -115,6 +121,17 @@ export async function checkFreshness(
       )
     );
     await notifier.notify([event]);
+    const issue = await dispatchWorkflow(
+      env,
+      STALE_ISSUE_WORKFLOW,
+      { last_collection_at: at, minutes_since: String(minutesSince) },
+      fetchImpl as unknown as typeof fetch | undefined
+    );
+    if (!issue.ok) {
+      console.error(
+        `Issue de coleta parada não pedida (${issue.status ?? 'sem HTTP'}): ${issue.detail}`
+      );
+    }
     return { lastCollectionAt: at, ageMs, stale, alerted: true };
   } catch (err) {
     console.error(`Vigia da coleta falhou: ${err instanceof Error ? err.message : String(err)}`);

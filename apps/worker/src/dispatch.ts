@@ -9,6 +9,9 @@
 /** Workflow que faz a coleta, no branch padrão. */
 export const COLLECT_WORKFLOW = 'collect.yml';
 
+/** Workflow que abre (ou atualiza) a issue de coleta parada. */
+export const STALE_ISSUE_WORKFLOW = 'coleta-parada.yml';
+
 export interface DispatchEnv {
   /** Token fine-grained: só este repositório, Actions: read and write. */
   GITHUB_DISPATCH_TOKEN?: string;
@@ -23,8 +26,22 @@ export interface DispatchResult {
 }
 
 /** Pede ao GitHub uma execução do `collect.yml` no `main`. Nunca lança. */
-export async function dispatchCollect(
+export function dispatchCollect(
   env: DispatchEnv,
+  fetchImpl: typeof fetch = fetch
+): Promise<DispatchResult> {
+  return dispatchWorkflow(env, COLLECT_WORKFLOW, undefined, fetchImpl);
+}
+
+/**
+ * Pede ao GitHub uma execução de `workflow` no `main`, com `inputs` opcionais.
+ * O mesmo token serve: Actions read and write vale para todos os workflows do
+ * repositório. Nunca lança.
+ */
+export async function dispatchWorkflow(
+  env: DispatchEnv,
+  workflow: string,
+  inputs?: Readonly<Record<string, string>>,
   fetchImpl: typeof fetch = fetch
 ): Promise<DispatchResult> {
   if (!env.GITHUB_DISPATCH_TOKEN || !env.GITHUB_REPOSITORY) {
@@ -34,7 +51,7 @@ export async function dispatchCollect(
       detail: 'sem GITHUB_DISPATCH_TOKEN ou GITHUB_REPOSITORY; nada a despachar',
     };
   }
-  const url = `https://api.github.com/repos/${env.GITHUB_REPOSITORY}/actions/workflows/${COLLECT_WORKFLOW}/dispatches`;
+  const url = `https://api.github.com/repos/${env.GITHUB_REPOSITORY}/actions/workflows/${workflow}/dispatches`;
   try {
     const res = await fetchImpl(url, {
       method: 'POST',
@@ -45,10 +62,10 @@ export async function dispatchCollect(
         'X-GitHub-Api-Version': '2022-11-28',
         'User-Agent': 'monitor-sefaz-worker',
       },
-      body: JSON.stringify({ ref: 'main' }),
+      body: JSON.stringify(inputs ? { ref: 'main', inputs } : { ref: 'main' }),
     });
     if (res.status === 204) {
-      return { ok: true, status: 204, detail: 'coleta despachada' };
+      return { ok: true, status: 204, detail: `${workflow} despachado` };
     }
     const body = (await res.text()).slice(0, 200);
     return { ok: false, status: res.status, detail: body };

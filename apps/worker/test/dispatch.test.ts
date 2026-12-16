@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { dispatchCollect } from '../src/dispatch.js';
+import { dispatchCollect, dispatchWorkflow } from '../src/dispatch.js';
 
 const env = { GITHUB_DISPATCH_TOKEN: 'tok', GITHUB_REPOSITORY: 'dono/repo' };
 
@@ -8,7 +8,7 @@ describe('dispatchCollect', () => {
     const fetchImpl = vi.fn(async () => new Response(null, { status: 204 }));
     const result = await dispatchCollect(env, fetchImpl as unknown as typeof fetch);
 
-    expect(result).toEqual({ ok: true, status: 204, detail: 'coleta despachada' });
+    expect(result).toEqual({ ok: true, status: 204, detail: 'collect.yml despachado' });
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(
       'https://api.github.com/repos/dono/repo/actions/workflows/collect.yml/dispatches'
@@ -45,5 +45,27 @@ describe('dispatchCollect', () => {
     });
     const result = await dispatchCollect(env, fetchImpl as unknown as typeof fetch);
     expect(result).toEqual({ ok: false, status: null, detail: 'fetch failed' });
+  });
+});
+
+describe('dispatchWorkflow', () => {
+  it('manda os inputs junto com o ref', async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 204 }));
+    const result = await dispatchWorkflow(
+      env,
+      'coleta-parada.yml',
+      { minutes_since: '31' },
+      fetchImpl as unknown as typeof fetch
+    );
+
+    expect(result).toEqual({ ok: true, status: 204, detail: 'coleta-parada.yml despachado' });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(
+      'https://api.github.com/repos/dono/repo/actions/workflows/coleta-parada.yml/dispatches'
+    );
+    expect(JSON.parse(init.body as string)).toEqual({
+      ref: 'main',
+      inputs: { minutes_since: '31' },
+    });
   });
 });
