@@ -370,8 +370,11 @@ pela sigla (a tecla `/` põe o cursor nela).
   últimas.
 - **Aba Disponibilidade** (`/disponibilidade/`): o ranking das 27 UFs no mês, da mais
   disponível para a menos, no geral e na NF-e, NFC-e, CT-e e MDF-e, com quantas quedas cada
-  UF teve e o tempo médio até voltar, e os últimos 6 meses para escolher. Sai do mesmo
-  `uptime-daily.json` do relatório de cada estado e do `incidents.json`.
+  UF teve e o tempo médio até voltar, e os últimos 6 meses para escolher. Cada linha traz a
+  bandeira, a posição (ouro, prata e bronze para as três primeiras) e um quadradinho por dia do
+  mês na cor do dia. Ao lado, a disponibilidade de cada documento somando todos os estados e
+  como a medida é feita. Sai do mesmo `uptime-daily.json` do relatório de cada estado e do
+  `incidents.json`.
 - **Aba Notícias** (`/noticias/`): Notas Técnicas, Informes Técnicos, Ajustes SINIEF e
   notícias da Receita, com filtro por tipo e por documento.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,

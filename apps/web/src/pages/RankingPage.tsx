@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Trophy } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { useIncidentArchive, useUptimeDaily } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
@@ -12,7 +12,7 @@ import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
 import { formatMonth, formatUptime, uptimeColor } from '../lib/monthlyReport.js';
-import { buildRanking, type UptimeCell } from '../lib/ranking.js';
+import { buildRanking, type RankingRow, type UptimeCell } from '../lib/ranking.js';
 import { incidentsFromArchive, incidentStatsByUf, type UfIncidentStats } from '../lib/incidents.js';
 import { INCIDENTS } from '../lib/pages.js';
 import { formatDuration } from '../lib/time.js';
@@ -37,6 +37,63 @@ function Uptime({ value }: { value: UptimeCell | null }) {
       title={`${value.days} dia(s) com leitura no mês`}
     >
       {formatUptime(value.percent)}
+    </span>
+  );
+}
+
+const flagSrc = (uf: string) => `${import.meta.env.BASE_URL}flags/${uf.toLowerCase()}.png`;
+
+/** Ouro, prata e bronze para os três primeiros; o resto num cinza neutro. */
+function Position({ n }: { n: number }) {
+  const medal =
+    n === 1
+      ? 'var(--slow)'
+      : n === 2
+        ? 'var(--text-dim)'
+        : n === 3
+          ? 'color-mix(in srgb, var(--slow) 50%, var(--down))'
+          : null;
+  return (
+    <span
+      className="inline-flex h-7 w-7 items-center justify-center rounded-lg font-mono text-[13px] font-bold"
+      style={{
+        background: medal ? `color-mix(in srgb, ${medal} 18%, var(--surface))` : 'var(--surface-2)',
+        color: medal ? `color-mix(in oklch, ${medal} 50%, var(--text))` : 'var(--text-dim)',
+      }}
+    >
+      {n}
+    </span>
+  );
+}
+
+/** Um quadradinho por dia do mês, na cor da parcela no ar. */
+function MonthDays({ days }: { days: RankingRow['perDay'] }) {
+  const bad = days.filter((d) => d.ratio !== null && d.ratio < 1).length;
+  return (
+    <span
+      className="flex h-[18px] w-[170px] gap-[2px]"
+      role="img"
+      aria-label={
+        bad === 0 ? 'Nenhum dia com queda' : `${bad} ${bad === 1 ? 'dia' : 'dias'} com queda`
+      }
+    >
+      {days.map(({ day, ratio }) => (
+        <span
+          key={day}
+          className="min-w-0 flex-1 rounded-[2px]"
+          title={`${day.slice(8)}/${day.slice(5, 7)} · ${ratio === null ? 'sem leitura' : `${formatUptime(ratio * 100)} no ar`}`}
+          style={{
+            background:
+              ratio === null
+                ? 'var(--surface-2)'
+                : ratio >= 1
+                  ? 'var(--ok)'
+                  : ratio >= 0.99
+                    ? 'var(--slow)'
+                    : 'var(--down)',
+          }}
+        />
+      ))}
     </span>
   );
 }
@@ -96,7 +153,7 @@ export function RankingPage() {
       <PageHero
         eyebrow="Disponibilidade"
         title="Disponibilidade da SEFAZ por estado"
-        width="max-w-5xl"
+        width="max-w-7xl"
         intro={
           <>
             Quanto tempo os webservices de cada UF ficaram no ar no mês, medido de 5 em 5 minutos. A
@@ -120,26 +177,35 @@ export function RankingPage() {
         </dl>
       </PageHero>
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6">
-        <section className="rounded-2xl border p-5 sm:p-6" style={card}>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <Trophy className="h-4 w-4" style={{ color: 'var(--link)' }} />
+      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
+        <section className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6" style={card}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold">
               {ranking?.month ? `Ranking de ${formatMonth(ranking.month)}` : 'Ranking do mês'}
             </h2>
             {ranking && ranking.months.length > 1 && (
-              <div role="group" aria-label="Mês do ranking" className="flex flex-wrap gap-1">
-                {ranking.months.map((m) => (
+              <div
+                role="group"
+                aria-label="Mês do ranking"
+                className="flex flex-wrap gap-1 rounded-[9px] p-[3px]"
+                style={{ background: 'var(--surface-2)' }}
+              >
+                {[...ranking.months].reverse().map((m) => (
                   <button
                     key={m}
                     type="button"
                     aria-pressed={m === ranking.month}
                     onClick={() => setMonth(m)}
-                    className="rounded-md border px-2 py-1 text-xs font-semibold"
-                    style={{
-                      borderColor: m === ranking.month ? 'var(--accent)' : 'var(--border)',
-                      color: m === ranking.month ? 'var(--text)' : 'var(--text-dim)',
-                    }}
+                    className="rounded-[7px] px-3 py-1.5 text-[13px] font-semibold"
+                    style={
+                      m === ranking.month
+                        ? {
+                            background: 'var(--surface)',
+                            color: 'var(--text)',
+                            boxShadow: 'var(--shadow)',
+                          }
+                        : { color: 'var(--text-dim)' }
+                    }
                   >
                     {formatMonth(m)}
                   </button>
@@ -147,7 +213,6 @@ export function RankingPage() {
               </div>
             )}
           </div>
-
           {daily.isLoading && (
             <p className="text-sm" style={dim} aria-busy="true">
               Carregando a disponibilidade…
@@ -162,27 +227,30 @@ export function RankingPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm tabular-nums">
                 <thead>
-                  <tr className="text-xs uppercase tracking-wide" style={dim}>
-                    <th scope="col" className="pb-2 pr-3 font-semibold">
+                  <tr className="text-xs font-bold uppercase tracking-wide" style={dim}>
+                    <th scope="col" className="pb-2 pr-3">
                       #
                     </th>
-                    <th scope="col" className="pb-2 pr-4 font-semibold">
-                      UF
+                    <th scope="col" className="pb-2 pr-4">
+                      Estado
                     </th>
-                    <th scope="col" className="pb-2 pr-4 text-right font-semibold">
+                    <th scope="col" className="hidden pb-2 pr-4 md:table-cell">
+                      Dias do mês
+                    </th>
+                    <th scope="col" className="pb-2 pr-4 text-right">
                       Geral
                     </th>
                     {COLUMNS.map((document) => (
-                      <th key={document} scope="col" className="pb-2 pr-4 text-right font-semibold">
+                      <th key={document} scope="col" className="pb-2 pr-4 text-right">
                         {DOC_LABEL[document] ?? document}
                       </th>
                     ))}
-                    <th scope="col" className="pb-2 pr-4 text-right font-semibold">
+                    <th scope="col" className="pb-2 pr-4 text-right">
                       Quedas
                     </th>
                     <th
                       scope="col"
-                      className="pb-2 pr-4 text-right font-semibold"
+                      className="pb-2 text-right"
                       title="Tempo médio até o serviço voltar, nas quedas que já terminaram"
                     >
                       Volta em
@@ -192,31 +260,45 @@ export function RankingPage() {
                 <tbody>
                   {ranking.rows.map((row, i) => (
                     <tr key={row.uf} className="border-t">
-                      <td className="py-2 pr-3" style={dim}>
-                        {i + 1}º
+                      <td className="py-2.5 pr-3">
+                        <Position n={i + 1} />
                       </td>
-                      <th scope="row" className="py-2 pr-4 font-medium">
+                      <th scope="row" className="py-2.5 pr-4 font-semibold">
                         <a
                           href={pageHref({ kind: 'uf', uf: row.uf })}
-                          className="hover:underline"
-                          style={{ color: 'var(--link)' }}
-                          title={UF_NAME[row.uf]}
+                          className="flex items-center gap-2.5 whitespace-nowrap hover:underline"
+                          style={{ color: 'var(--text)' }}
                         >
-                          SEFAZ-{row.uf}
+                          <img
+                            src={flagSrc(row.uf)}
+                            alt=""
+                            width={24}
+                            height={17}
+                            loading="lazy"
+                            className="h-[17px] w-6 shrink-0 rounded-[3px] object-cover"
+                            style={{ boxShadow: '0 0 0 1px var(--border)' }}
+                          />
+                          {UF_NAME[row.uf] ?? row.uf}
+                          <span className="font-mono text-xs font-normal" style={dim}>
+                            {row.uf}
+                          </span>
                         </a>
                       </th>
-                      <td className="py-2 pr-4 text-right font-semibold">
+                      <td className="hidden py-2.5 pr-4 md:table-cell">
+                        <MonthDays days={row.perDay} />
+                      </td>
+                      <td className="py-2.5 pr-4 text-right font-mono font-bold">
                         <Uptime value={row.overall} />
                       </td>
                       {COLUMNS.map((document) => (
-                        <td key={document} className="py-2 pr-4 text-right">
+                        <td key={document} className="py-2.5 pr-4 text-right font-mono">
                           <Uptime value={row.documents[document] ?? null} />
                         </td>
                       ))}
-                      <td className="py-2 pr-4 text-right">
+                      <td className="py-2.5 pr-4 text-right font-mono">
                         <Outages stats={outages.get(row.uf)} covered={covered} />
                       </td>
-                      <td className="whitespace-nowrap py-2 pr-4 text-right">
+                      <td className="whitespace-nowrap py-2.5 text-right">
                         <Recovery stats={outages.get(row.uf)} covered={covered} />
                       </td>
                     </tr>
@@ -225,13 +307,13 @@ export function RankingPage() {
               </table>
             </div>
           )}
-          <p className="mt-3 text-xs leading-relaxed" style={dim}>
+          <p className="text-xs leading-relaxed" style={dim}>
             Parcela das leituras em que o serviço estava no ar (contingência conta como no ar), no
             horário de Brasília. A nota geral soma todos os documentos medidos na UF, inclusive
             DC-e, BP-e, NFCom e NF3e. Leituras sem dados da fonte não entram na conta. Numa queda de
             autorizador compartilhado, como o SVRS, todas as UFs que ele atende perdem juntas.
           </p>
-          <p className="mt-2 text-xs leading-relaxed" style={dim}>
+          <p className="text-xs leading-relaxed" style={dim}>
             Quedas: quantas vezes algum webservice da UF ficou fora do ar ou instável no mês. Volta
             em: o tempo médio até voltar. As duas colunas saem do{' '}
             <a href={pageHref(INCIDENTS)} className="underline" style={{ color: 'var(--link)' }}>
@@ -240,6 +322,76 @@ export function RankingPage() {
             , que começou a ser gravado em dezembro de 2026; antes dele aparecem como —.
           </p>
         </section>
+
+        <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+          {ranking && ranking.rows.length > 0 && (
+            <section className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6" style={card}>
+              <div>
+                <h2 className="text-xl font-semibold">Por documento</h2>
+                <p className="mt-1 text-xs" style={dim}>
+                  Todos os estados somados no mês. A barra vai de 98% a 100%.
+                </p>
+              </div>
+              <ul className="flex flex-col gap-3">
+                {DOCUMENTS.map((document) => {
+                  const value = ranking.byDocument[document];
+                  const width = value ? Math.max(0, Math.min(100, (value.percent - 98) * 50)) : 0;
+                  return (
+                    <li key={document} className="flex flex-col gap-1.5">
+                      <span className="flex justify-between text-sm">
+                        <span className="font-semibold">{DOC_LABEL[document] ?? document}</span>
+                        <span className="font-mono font-bold">
+                          <Uptime value={value ?? null} />
+                        </span>
+                      </span>
+                      <span
+                        className="flex h-1.5 overflow-hidden rounded-full"
+                        style={{ background: 'var(--surface-2)' }}
+                        aria-hidden
+                      >
+                        <span
+                          className="rounded-full"
+                          style={{
+                            width: `${width}%`,
+                            background:
+                              value && value.percent >= 99.5
+                                ? 'var(--ok)'
+                                : value && value.percent >= 98
+                                  ? 'var(--slow)'
+                                  : 'var(--down)',
+                          }}
+                        />
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          <section className="flex items-start gap-4 rounded-2xl border p-5 sm:p-6" style={card}>
+            <Info
+              className="mt-0.5 h-5 w-5 shrink-0"
+              style={{ color: 'var(--link)' }}
+              aria-hidden
+            />
+            <div className="flex flex-col gap-2 text-sm leading-relaxed">
+              <h2 className="text-xl font-semibold">Como medimos</h2>
+              <p style={dim}>
+                A cada 5 minutos a coleta lê o status que cada autorizador publica, sem certificado
+                digital, e soma um par de contadores por serviço e por dia: quantas leituras vieram
+                e em quantas o serviço estava no ar. O ranking é a conta desses contadores no mês.
+              </p>
+              <a
+                href="https://github.com/felipesauer/monitor-sefaz#como-obt%C3%A9m-os-dados"
+                className="self-start font-semibold hover:underline"
+                style={{ color: 'var(--link)' }}
+              >
+                Ler como os dados são obtidos
+              </a>
+            </div>
+          </section>
+        </div>
       </main>
 
       <Footer />

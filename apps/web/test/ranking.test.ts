@@ -46,6 +46,26 @@ describe('buildRanking', () => {
       month: null,
       months: [],
       rows: [],
+      byDocument: {},
     });
+  });
+
+  it('traz cada dia do mês por UF, até o último com leitura', () => {
+    const { rows } = buildRanking(daily, DOCS);
+    const sp = rows.find((r) => r.uf === 'SP')!;
+    expect(sp.perDay).toEqual([
+      { day: '2026-12-01', ratio: (280 + 288) / (288 * 2) },
+      { day: '2026-12-02', ratio: 1 },
+    ]);
+    const nov = buildRanking(daily, DOCS, '2026-11').rows.find((r) => r.uf === 'MT')!;
+    expect(nov.perDay).toHaveLength(30);
+    expect(nov.perDay[0]).toEqual({ day: '2026-11-01', ratio: null });
+    expect(nov.perDay.at(-1)).toEqual({ day: '2026-11-30', ratio: 0.5 });
+  });
+
+  it('soma cada documento em todas as UFs', () => {
+    const { byDocument } = buildRanking(daily, DOCS);
+    expect(byDocument.NFe!.percent).toBeCloseTo(((280 + 288 + 288 + 288) / (288 * 4)) * 100);
+    expect(byDocument.CTe).toEqual({ percent: 100, days: 1 });
   });
 });

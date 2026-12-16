@@ -14,6 +14,8 @@ export interface RankingRow {
   readonly overall: UptimeCell;
   /** Por documento; `null` quando o documento não teve leitura na UF no mês. */
   readonly documents: Readonly<Record<string, UptimeCell | null>>;
+  /** Cada dia do mês até o último com leitura: a parcela no ar, ou `null` sem leitura. */
+  readonly perDay: readonly { day: string; ratio: number | null }[];
 }
 
 export interface Ranking {
@@ -23,6 +25,8 @@ export interface Ranking {
   readonly months: string[];
   /** Da UF mais disponível para a menos; empate fica na ordem alfabética da sigla. */
   readonly rows: RankingRow[];
+  /** Cada documento somando todas as UFs; `null` sem leitura no mês. */
+  readonly byDocument: Readonly<Record<string, UptimeCell | null>>;
 }
 
 interface Acc {
@@ -52,10 +56,12 @@ export function buildRanking(
     .reverse()
     .slice(0, REPORT_MONTHS);
   const chosen = month && months.includes(month) ? month : (months[0] ?? null);
-  if (!chosen) return { month: null, months, rows: [] };
+  if (!chosen) return { month: null, months, rows: [], byDocument: {} };
 
   const overall = new Map<UF, Acc>();
   const byDoc = new Map<string, Acc>();
+  const docTotal = new Map<string, Acc>();
+  const ufDay = new Map<string, Acc>();
   for (const [day, services] of Object.entries(daily.days)) {
     if (!day.startsWith(chosen)) continue;
     for (const uf of ALL_UFS) {
@@ -65,6 +71,8 @@ export function buildRanking(
         for (const [map, key] of [
           [overall, uf],
           [byDoc, `${document}:${uf}`],
+          [docTotal, document],
+          [ufDay, `${uf}|${day}`],
         ] as const) {
           const acc = (map as Map<string, Acc>).get(key) ?? { up: 0, total: 0, days: new Set() };
           acc.up += counter[0];
@@ -76,10 +84,23 @@ export function buildRanking(
     }
   }
 
+  const monthDays = Object.keys(daily.days)
+    .filter((day) => day.startsWith(chosen))
+    .sort();
+  const lastDay = Number(monthDays.at(-1)?.slice(8) ?? 0);
+  const allDays = Array.from(
+    { length: lastDay },
+    (_, i) => `${chosen}-${String(i + 1).padStart(2, '0')}`
+  );
+
   const rows = [...overall.entries()]
     .map(([uf, acc]) => ({
       uf,
       overall: cell(acc),
+      perDay: allDays.map((day) => {
+        const d = ufDay.get(`${uf}|${day}`);
+        return { day, ratio: d && d.total > 0 ? d.up / d.total : null };
+      }),
       documents: Object.fromEntries(
         documents.map((document) => {
           const acc = byDoc.get(`${document}:${uf}`);
@@ -88,5 +109,11 @@ export function buildRanking(
       ),
     }))
     .sort((a, b) => b.overall.percent - a.overall.percent || a.uf.localeCompare(b.uf));
-  return { month: chosen, months, rows };
+  const byDocument = Object.fromEntries(
+    documents.map((document) => {
+      const acc = docTotal.get(document);
+      return [document, acc ? cell(acc) : null];
+    })
+  );
+  return { month: chosen, months, rows, byDocument };
 }
