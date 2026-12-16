@@ -33,6 +33,7 @@ import {
   svcState,
 } from '../lib/contingency.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { ALL_DOC_NAMES, DocNames, NoHyphenBreak } from '../components/DocNames.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const dim = { color: 'var(--text-dim)' };
@@ -227,8 +228,8 @@ export function ContingencyPage() {
         intro={
           <>
             Veja quais serviços estão operando em contingência agora, como está cada documento em
-            cada UF, para qual SVC a NF-e de cada estado vai e como emitir em contingência a NF-e,
-            NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e.
+            cada UF, para qual SVC a NF-e de cada estado vai e como emitir em contingência a{' '}
+            <DocNames names={ALL_DOC_NAMES} />.
           </>
         }
       >
@@ -411,7 +412,7 @@ export function ContingencyPage() {
           )}
 
           <section
-            className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6"
+            className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6 lg:self-start"
             style={{
               ...card,
               background: 'color-mix(in srgb, var(--slow) 6%, var(--surface))',
@@ -445,7 +446,7 @@ export function ContingencyPage() {
                     Estado
                   </th>
                   {documents.map((d) => (
-                    <th key={d} scope="col" className="px-2 py-2.5">
+                    <th key={d} scope="col" className="px-2 py-2.5 normal-case">
                       {DOC_LABEL[d]}
                     </th>
                   ))}
@@ -530,13 +531,13 @@ export function ContingencyPage() {
                         {m.tpEmis && <span className="font-normal"> (tpEmis {m.tpEmis})</span>}
                       </span>
                       <p className="text-[13px] leading-relaxed" style={dim}>
-                        {m.description}
+                        <NoHyphenBreak>{m.description}</NoHyphenBreak>
                       </p>
                     </div>
                   ))}
                   {note && (
                     <p className="text-xs" style={dim}>
-                      {note}
+                      <NoHyphenBreak>{note}</NoHyphenBreak>
                     </p>
                   )}
                 </li>

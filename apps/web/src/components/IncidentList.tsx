@@ -1,7 +1,7 @@
 import { STATE_META, stateTextColor } from './serviceState.js';
 import { authorizerLabel, DOC_LABEL } from '../lib/labels.js';
 import type { Incident } from '../lib/incidents.js';
-import { dayKey, formatDay, formatDuration, formatTime } from '../lib/time.js';
+import { dayKey, formatDay, formatDuration, formatTime, formatTimeFrom } from '../lib/time.js';
 
 interface IncidentListProps {
   incidents: Incident[];
@@ -79,8 +79,8 @@ export function IncidentList({
                     )}
                     <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
                       {ongoing
-                        ? `Desde ${formatTime(incident.start)}, em andamento há ${formatDuration(span)}`
-                        : `Das ${formatTime(incident.start)} às ${formatTime(incident.end!)} · ${formatDuration(span)}`}
+                        ? `Desde ${formatTimeFrom(incident.start, now)}, em andamento há ${formatDuration(span)}`
+                        : `Das ${formatTimeFrom(incident.start, incident.end!)} às ${formatTime(incident.end!)} · ${formatDuration(span)}`}
                     </p>
                     {showService && incident.ufs.length > 1 && (
                       <p

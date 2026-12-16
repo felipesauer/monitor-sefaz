@@ -117,3 +117,14 @@ export function buildRanking(
   );
   return { month: chosen, months, rows, byDocument };
 }
+
+/**
+ * Onde começa a barra de "Por documento": 98% quando todos ficam acima disso,
+ * para as diferenças pequenas aparecerem; senão, um ponto abaixo do inteiro
+ * do pior, para nenhum documento ficar com a barra vazia ou quase.
+ */
+export function uptimeBarFloor(percents: number[]): number {
+  const worst = Math.min(...percents);
+  if (percents.length === 0 || worst >= 98) return 98;
+  return Math.max(0, Math.floor(worst) - 1);
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UptimeDailyDTO } from '@monitor-sefaz/contracts';
-import { buildRanking } from '../src/lib/ranking.js';
+import { buildRanking, uptimeBarFloor } from '../src/lib/ranking.js';
 
 const DOCS = ['NFe', 'CTe'];
 
@@ -67,5 +67,19 @@ describe('buildRanking', () => {
     const { byDocument } = buildRanking(daily, DOCS);
     expect(byDocument.NFe!.percent).toBeCloseTo(((280 + 288 + 288 + 288) / (288 * 4)) * 100);
     expect(byDocument.CTe).toEqual({ percent: 100, days: 1 });
+  });
+});
+
+describe('uptimeBarFloor', () => {
+  it('fica em 98% quando todos os documentos passam disso', () => {
+    expect(uptimeBarFloor([99.1, 98.4, 100])).toBe(98);
+  });
+
+  it('desce para um ponto abaixo do pior, para nenhuma barra ficar vazia', () => {
+    expect(uptimeBarFloor([97.53, 97.27, 99.14])).toBe(96);
+  });
+
+  it('sem dados, 98%', () => {
+    expect(uptimeBarFloor([])).toBe(98);
   });
 });

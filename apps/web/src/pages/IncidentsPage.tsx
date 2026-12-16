@@ -202,6 +202,7 @@ export function IncidentsPage() {
           <Kpi
             label="Estado com mais"
             small
+            text
             loading={archiveLoading}
             tone={archive.data && !top ? 'ok' : undefined}
             context={
