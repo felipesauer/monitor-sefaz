@@ -217,6 +217,11 @@ h2 {
   }
 }
 
+/* Altura reservada de um card de estado da home (UfGrid) ainda não desenhado. */
+.uf-card-deferred {
+  contain-intrinsic-size: auto 190px;
+}
+
 /* Link no meio de um parágrafo vai sublinhado: o índigo sozinho fica perto
    demais do texto escuro (2,4:1), e a cor não pode ser a única pista (WCAG 1.4.1). */
 p a[href] {

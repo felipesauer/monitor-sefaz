@@ -73,7 +73,9 @@ export function UfGrid({ services, documents, ufs, loading, onlyProblems }: UfGr
       className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
     >
       {shown.map((card) => (
-        <li key={card.uf}>
+        // Fora da tela, o card não passa por estilo e layout (content-visibility):
+        // no celular são 27 cards empilhados, quase todos abaixo da dobra.
+        <li key={card.uf} className="uf-card-deferred [content-visibility:auto]">
           <Card card={card} documents={documents} loading={loading} />
         </li>
       ))}

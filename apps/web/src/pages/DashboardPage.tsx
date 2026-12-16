@@ -23,6 +23,7 @@ import { ServiceDetailPanel } from '../components/ServiceDetailPanel.js';
 import { Footer } from '../components/Footer.js';
 import { BrazilMap } from '../components/BrazilMap.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
+import { HydrateLater } from '../components/HydrateLater.js';
 import { UfGrid } from '../components/UfGrid.js';
 import { STATE_SEVERITY } from '../components/serviceState.js';
 import { ufsWithoutStatus } from '../lib/coverage.js';
@@ -33,6 +34,12 @@ import { ALL_UFS, type DocumentType } from '@monitor-sefaz/catalog';
 const NO_SERVICES: ServiceStatusDTO[] = [];
 const NO_SERIES: HistorySeries = {};
 const noop = (): void => {};
+/** O rodapé não depende de nada da página: o mesmo elemento sempre. */
+const LATER_FOOTER = (
+  <HydrateLater>
+    <Footer />
+  </HydrateLater>
+);
 
 /** Estado agregado (pior) de uma UF entre os serviços visíveis, colore o chip. */
 function aggregateUfStates(
@@ -124,29 +131,14 @@ export function DashboardPage() {
   );
   const shownUfs = ALL_UFS;
 
-  return (
-    <div style={{ minHeight: '100vh' }}>
-      <Header currentTab="home" onToggleTheme={toggle} generatedAt={status.data?.generatedAt} />
-
-      <HomeHero
-        summary={summary.data}
-        services={all}
-        generatedAt={status.data?.generatedAt}
-        refreshIntervalMs={POLL_INTERVAL_MS}
-        tv={tv}
-        series={seriesData}
-      />
-
-      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
-        {tv && (
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold">Modo TV · atualiza sozinho a cada minuto</p>
-            <ButtonLink href="#">Sair do modo TV</ButtonLink>
-          </div>
-        )}
-
-        <MaintenanceNotice />
-
+  // Cada pedaço abaixo do topo hidrata depois, em fatias (HydrateLater). O
+  // elemento é memorizado com os valores adiados: quando o status chega, o
+  // React re-renderiza a página com urgência, e um pedaço ainda não hidratado
+  // que recebesse props novas teria de ser hidratado ali mesmo, de uma vez.
+  // Com o mesmo elemento, ele fica para a passada lenta.
+  const mapPart = useMemo(
+    () => (
+      <HydrateLater>
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <BrazilMap
             ufStates={ufStates}
@@ -164,10 +156,23 @@ export function DashboardPage() {
             />
           </div>
         </div>
-
-        {/* Fora da tela, ocorrências e gráfico não são desenhados (content-visibility):
-            o Chrome contava como salto o gráfico sendo montado lá embaixo, e a nota de
-            estabilidade (CLS) da home subia. */}
+      </HydrateLater>
+    ),
+    [
+      ufStates,
+      docFilter,
+      docScoped,
+      shownDocuments,
+      statusLoading,
+      docsRef,
+      docsNear,
+      seriesData,
+      statusData,
+    ]
+  );
+  const lowerPart = useMemo(
+    () => (
+      <HydrateLater>
         <div
           ref={lowerRef}
           className="overview-deferred grid gap-6 [content-visibility:auto] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
@@ -182,33 +187,14 @@ export function DashboardPage() {
             end={statusData ? Date.parse(statusData.generatedAt) : undefined}
           />
         </div>
-
-        {uncovered.length > 0 && docFilter !== 'ALL' && (
-          <p className="text-xs leading-relaxed" style={{ color: 'var(--text-dim)' }}>
-            Sem leitura de {DOC_LABEL[docFilter]} em {uncovered.join(', ')}; esses estados não
-            aparecem na lista.
-          </p>
-        )}
-
-        {statusLoading && tv && (
-          // Os grupos por estado com cards de espera, do tamanho dos reais: a
-          // página não pula quando o status chega.
-          <UfSections
-            loading
-            deferOffscreen
-            services={NO_SERVICES}
-            documents={shownDocuments}
-            ufs={shownUfs}
-            series={NO_SERIES}
-            onSelect={noop}
-          />
-        )}
-        <NoScriptNotice />
-        {status.isError && (
-          <p className="py-16 text-center text-sm" style={{ color: 'var(--down)' }}>
-            Não foi possível carregar o status. Tente novamente.
-          </p>
-        )}
+      </HydrateLater>
+    ),
+    [lowerRef, incidents, statusData, seriesData, lowerNear]
+  );
+  const statusError = status.isError;
+  const statesPart = useMemo(
+    () => (
+      <HydrateLater>
         {!tv && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="todos-os-estados" className="font-display text-xl font-semibold">
@@ -270,7 +256,7 @@ export function DashboardPage() {
             </div>
           </div>
         )}
-        {!tv && ufView === 'grid' && !status.isError && (
+        {!tv && ufView === 'grid' && !statusError && (
           <UfGrid
             services={visible}
             documents={shownDocuments}
@@ -292,9 +278,82 @@ export function DashboardPage() {
             onSelect={setSelected}
           />
         )}
+      </HydrateLater>
+    ),
+    [
+      tv,
+      onlyProblems,
+      ufView,
+      statusError,
+      visible,
+      shownDocuments,
+      shownUfs,
+      statusLoading,
+      statusData,
+      seriesData,
+    ]
+  );
+
+  return (
+    <div style={{ minHeight: '100vh' }}>
+      <Header currentTab="home" onToggleTheme={toggle} generatedAt={status.data?.generatedAt} />
+
+      <HomeHero
+        summary={summary.data}
+        services={all}
+        generatedAt={status.data?.generatedAt}
+        refreshIntervalMs={POLL_INTERVAL_MS}
+        tv={tv}
+        series={seriesData}
+      />
+
+      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
+        {tv && (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold">Modo TV · atualiza sozinho a cada minuto</p>
+            <ButtonLink href="#">Sair do modo TV</ButtonLink>
+          </div>
+        )}
+
+        <MaintenanceNotice />
+
+        {mapPart}
+
+        {/* Fora da tela, ocorrências e gráfico não são desenhados (content-visibility):
+            o Chrome contava como salto o gráfico sendo montado lá embaixo, e a nota de
+            estabilidade (CLS) da home subia. */}
+        {lowerPart}
+
+        {uncovered.length > 0 && docFilter !== 'ALL' && (
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--text-dim)' }}>
+            Sem leitura de {DOC_LABEL[docFilter]} em {uncovered.join(', ')}; esses estados não
+            aparecem na lista.
+          </p>
+        )}
+
+        {statusLoading && tv && (
+          // Os grupos por estado com cards de espera, do tamanho dos reais: a
+          // página não pula quando o status chega.
+          <UfSections
+            loading
+            deferOffscreen
+            services={NO_SERVICES}
+            documents={shownDocuments}
+            ufs={shownUfs}
+            series={NO_SERIES}
+            onSelect={noop}
+          />
+        )}
+        <NoScriptNotice />
+        {status.isError && (
+          <p className="py-16 text-center text-sm" style={{ color: 'var(--down)' }}>
+            Não foi possível carregar o status. Tente novamente.
+          </p>
+        )}
+        {statesPart}
       </main>
 
-      {!tv && <Footer />}
+      {!tv && LATER_FOOTER}
 
       {selectedLive && (
         <ServiceDetailPanel service={selectedLive} onClose={() => setSelected(null)} />

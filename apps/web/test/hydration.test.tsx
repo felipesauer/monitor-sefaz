@@ -84,6 +84,14 @@ describe('hidratação do HTML pré-renderizado', () => {
     }
   });
 
+  it('a home vem em pedaços que hidratam depois do topo (mapa, gráficos, estados, rodapé)', () => {
+    const html = renderToString(tree(HOME, StaticPageView));
+    // Cada fronteira de Suspense pronta sai no HTML entre <!--$--> e <!--/$-->.
+    expect(html.match(/<!--\$-->/g)?.length).toBe(4);
+    // O topo (cabeçalho e números) fica fora delas e hidrata primeiro.
+    expect(html.indexOf('<header')).toBeLessThan(html.indexOf('<!--$-->'));
+  });
+
   it('desenha o mapa assim que hidrata', async () => {
     const { container } = await hydrate();
     expect(container.querySelectorAll('svg[viewBox="0 0 620 640"] path').length).toBe(27);
