@@ -65,7 +65,8 @@ export type AuthorizerCode =
   | 'SVSP' // Sefaz Virtual de São Paulo (CT-e de AP, PE e RR)
   | 'AN' // Ambiente Nacional
   | 'SVCAN' // Sefaz Virtual de Contingência, Ambiente Nacional
-  | 'SVCRS'; // Sefaz Virtual de Contingência, Rio Grande do Sul
+  | 'SVCRS' // Sefaz Virtual de Contingência, Rio Grande do Sul
+  | 'SVCSP'; // Sefaz Virtual de Contingência, São Paulo (só no CT-e)
 
 /** Chave de ambiente em formato textual usada em configs/URLs. */
 export type EnvironmentKey = 'production' | 'homologation';

@@ -87,6 +87,8 @@ describe('prerender', () => {
     expect(html).toContain('Autorizador próprio do estado');
     expect(html).toContain('A NF-e de São Paulo é autorizada pela própria SEFAZ-SP');
     expect(html).toContain('Na NF-e, a contingência de São Paulo é o SVC-AN.');
+    expect(html).toContain('No CT-e, a contingência de São Paulo é o SVC-RS');
+    expect(html).toContain('(tpEmis 7)');
     expect(html).toContain('O que fazer quando a SEFAZ-SP cai');
     expect(html).toContain('Carregando o status ao vivo…');
   });
@@ -158,6 +160,8 @@ describe('prerender', () => {
     );
     expect(html).toContain('Contingência da SEFAZ por documento e estado');
     expect(html).toContain('Para qual SVC vai a NF-e de cada estado');
+    expect(html).toContain('Para qual SVC vai o CT-e de cada estado');
+    expect(html).toContain('Atende 21 estados no CT-e.');
     expect(html).toContain('Como emitir em contingência, por documento');
     expect(html).toContain('(tpEmis 9)');
     expect(html).toContain('Antes de entrar em contingência');

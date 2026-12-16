@@ -40,15 +40,14 @@ import {
 import { documentsWithoutStatus } from '../lib/coverage.js';
 import { HOME, INCIDENTS, pageHref } from '../lib/pages.js';
 import {
+  cteContingency,
   DOCUMENTS,
   nfeContingency,
+  SVC_TP_EMIS,
   ufAuthorizations,
   ufsSharingAuthorizer,
 } from '../lib/ufFacts.js';
 import { ALL_DOC_NAMES, DocNames, NoHyphenBreak } from '../components/DocNames.js';
-
-/** Valor do campo tpEmis da NF-e emitida em cada SVC (Manual do Contribuinte). */
-const SVC_TP_EMIS: Record<string, number> = { SVCAN: 6, SVCRS: 7 };
 
 /** Quem mais cai junto quando o autorizador da NF-e da UF cai. */
 function NfeSharing({ uf }: { uf: UF }) {
@@ -143,6 +142,7 @@ export function UfPage({ uf }: { uf: UF }) {
 
   const sefaz = `SEFAZ-${uf}`;
   const svc = nfeContingency(uf);
+  const cteSvc = cteContingency(uf);
   // A última queda é a que começou por último; sem o arquivo ainda, fica em aberto.
   const lastIncidentAt =
     archive.data && archiveNow > 0
@@ -297,8 +297,9 @@ export function UfPage({ uf }: { uf: UF }) {
                     Na NF-e, a contingência {ofUf(uf)} é o {authorizerLabel(svc)}.
                   </strong>{' '}
                   Numa paralisação longa, a SEFAZ ativa a emissão pelo {authorizerLabel(svc)}{' '}
-                  (tpEmis {SVC_TP_EMIS[svc]}): acompanhe o aviso e ajuste o emissor. Sem SVC ativa,
-                  dá para emitir em EPEC ou <span className="whitespace-nowrap">FS-DA</span>.
+                  (tpEmis {SVC_TP_EMIS[DocumentType.NFe]?.[svc]}): acompanhe o aviso e ajuste o
+                  emissor. Sem SVC ativa, dá para emitir em EPEC ou{' '}
+                  <span className="whitespace-nowrap">FS-DA</span>.
                 </li>
               )}
               <li>
@@ -306,10 +307,19 @@ export function UfPage({ uf }: { uf: UF }) {
                 <span className="whitespace-nowrap">off-line</span> (tpEmis 9): emita e transmita as
                 notas assim que o serviço voltar, dentro do prazo da legislação {ofUf(uf)}.
               </li>
+              {cteSvc && (
+                <li>
+                  <strong>
+                    No CT-e, a contingência {ofUf(uf)} é o {authorizerLabel(cteSvc)}
+                  </strong>{' '}
+                  (tpEmis {SVC_TP_EMIS[DocumentType.CTe]?.[cteSvc]}), quando a SEFAZ a ativa. Sem
+                  SVC ativa, o CT-e sai em EPEC ou <span className="whitespace-nowrap">FS-DA</span>.
+                </li>
+              )}
               <li>
-                <strong>CT-e e MDF-e têm contingência própria:</strong>{' '}
+                <strong>O MDF-e não usa SVC:</strong>{' '}
                 <NoHyphenBreak>
-                  SVC, EPEC ou FS-DA no CT-e, e emissão off-line no MDF-e.
+                  a saída é a emissão off-line, com a transmissão assim que o serviço voltar.
                 </NoHyphenBreak>
               </li>
             </ol>

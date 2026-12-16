@@ -53,10 +53,29 @@ export function ufsSharingAuthorizer(document: DocumentType, uf: UF): UF[] {
   ).sort(byName);
 }
 
+/**
+ * O SVC para onde vai o documento da UF quando a contingência é ativada, ou
+ * `null` quando o documento não usa SVC (só NF-e e CT-e usam).
+ */
+export function svcOf(document: DocumentType, uf: UF): AuthorizerCode | null {
+  return catalog.resolveContingency(document, uf);
+}
+
 /** O SVC para onde vai a NF-e da UF quando a contingência é ativada. */
 export function nfeContingency(uf: UF): AuthorizerCode | null {
-  return catalog.resolveContingency(DocumentType.NFe, uf);
+  return svcOf(DocumentType.NFe, uf);
 }
+
+/** O SVC para onde vai o CT-e da UF quando a contingência é ativada. */
+export function cteContingency(uf: UF): AuthorizerCode | null {
+  return svcOf(DocumentType.CTe, uf);
+}
+
+/** Valor do tpEmis de cada SVC, por documento, segundo os manuais. */
+export const SVC_TP_EMIS: Partial<Record<DocumentType, Partial<Record<string, number>>>> = {
+  [DocumentType.NFe]: { SVCAN: 6, SVCRS: 7 },
+  [DocumentType.CTe]: { SVCRS: 7, SVCSP: 8 },
+};
 
 /** As UFs de cada região, na ordem do IBGE e em ordem alfabética dentro dela. */
 export const UFS_BY_REGION: readonly { region: Region; ufs: readonly UF[] }[] = REGIONS.map(

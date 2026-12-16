@@ -63,12 +63,14 @@ export const AUTHORIZER_NAME: Record<string, string> = {
   AN: 'Ambiente Nacional',
   SVCAN: 'Sefaz Virtual de Contingência do Ambiente Nacional',
   SVCRS: 'Sefaz Virtual de Contingência do Rio Grande do Sul',
+  SVCSP: 'Sefaz Virtual de Contingência de São Paulo',
 };
 
 /** Sigla de exibição do autorizador: "SVC-AN" para SVCAN, "SEFAZ-SP" para SP. */
 export function authorizerLabel(code: string): string {
   if (code === 'SVCAN') return 'SVC-AN';
   if (code === 'SVCRS') return 'SVC-RS';
+  if (code === 'SVCSP') return 'SVC-SP';
   return code in AUTHORIZER_NAME ? code : `SEFAZ-${code}`;
 }
 

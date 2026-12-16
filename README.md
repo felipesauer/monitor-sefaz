@@ -24,15 +24,15 @@ Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felip
 
 ## Páginas do site
 
-| Página                                                                          | Para que serve                                                                                      |
-| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| [Painel](https://felipesauer.github.io/monitor-sefaz/)                          | O Brasil agora: mapa por estado, cada documento nas últimas 24 horas e ocorrências recentes.        |
-| [Página do estado](https://felipesauer.github.io/monitor-sefaz/sefaz-mt/)       | Status da SEFAZ de uma UF, quem autoriza cada documento e o que fazer quando ela cai.               |
-| [Contingência](https://felipesauer.github.io/monitor-sefaz/contingencia/)       | Quem está em contingência, para qual SVC vai a NF-e de cada estado e como emitir em cada documento. |
-| [Ocorrências](https://felipesauer.github.io/monitor-sefaz/ocorrencias/)         | Cada queda ou lentidão dos últimos 90 dias, com início, fim e duração.                              |
-| [Disponibilidade](https://felipesauer.github.io/monitor-sefaz/disponibilidade/) | Ranking mensal das 27 UFs, no geral e por documento.                                                |
-| [Notícias](https://felipesauer.github.io/monitor-sefaz/noticias/)               | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e comunicados da Receita.                         |
-| [Integrações](https://felipesauer.github.io/monitor-sefaz/integracoes/)         | Selo, quadro para iframe, RSS, CLI, servidor MCP e API, com o código pronto para copiar.            |
+| Página                                                                          | Para que serve                                                                                               |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [Painel](https://felipesauer.github.io/monitor-sefaz/)                          | O Brasil agora: mapa por estado, cada documento nas últimas 24 horas e ocorrências recentes.                 |
+| [Página do estado](https://felipesauer.github.io/monitor-sefaz/sefaz-mt/)       | Status da SEFAZ de uma UF, quem autoriza cada documento e o que fazer quando ela cai.                        |
+| [Contingência](https://felipesauer.github.io/monitor-sefaz/contingencia/)       | Quem está em contingência, para qual SVC vão a NF-e e o CT-e de cada estado e como emitir em cada documento. |
+| [Ocorrências](https://felipesauer.github.io/monitor-sefaz/ocorrencias/)         | Cada queda ou lentidão dos últimos 90 dias, com início, fim e duração.                                       |
+| [Disponibilidade](https://felipesauer.github.io/monitor-sefaz/disponibilidade/) | Ranking mensal das 27 UFs, no geral e por documento.                                                         |
+| [Notícias](https://felipesauer.github.io/monitor-sefaz/noticias/)               | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e comunicados da Receita.                                  |
+| [Integrações](https://felipesauer.github.io/monitor-sefaz/integracoes/)         | Selo, quadro para iframe, RSS, CLI, servidor MCP e API, com o código pronto para copiar.                     |
 
 Mais detalhes de cada página em [O site](#o-site).
 
@@ -206,8 +206,6 @@ opcional e desativada por padrão.
   Servidores que aceitam a conexão mas não respondem ao ClientHello ganham um número
   estimado pelo tempo da conexão, na proporção que os outros mostraram na mesma rodada, e
   aparecem marcados como estimados (`estimated` no `brazil-latency.json`).
-- **Contingência do CT-e fora do catálogo.** O SVC do CT-e ainda não está mapeado; o
-  painel não mostra contingência para o CT-e.
 - **Cadência.** O Worker pede uma coleta a cada 5 minutos, mas o Actions não garante
   nenhuma: uma rodada pode atrasar ou falhar, e uma instabilidade mais curta que o
   intervalo pode não aparecer no histórico.
@@ -388,8 +386,9 @@ acessos para quem integra: a API pública (OpenAPI), o servidor MCP, o RSS das o
 código.
 
 - **Aba Contingência** (`/contingencia/`): um cartão por estado em contingência agora, com os
-  documentos, o ambiente que está autorizando e desde quando; um cartão para o SVC-AN e outro
-  para o SVC-RS, com o estado de cada um e as bandeiras dos estados que vão para ele; o passo a
+  documentos, o ambiente que está autorizando e desde quando; um cartão por SVC da NF-e (SVC-AN
+  e SVC-RS) e do CT-e (SVC-RS e SVC-SP), com o estado de cada um e as bandeiras dos estados que
+  vão para ele; o passo a
   passo antes de entrar em contingência; a tabela do estado de cada documento em cada UF; e um
   cartão por documento com as modalidades de contingência. Filtra por documento e por estado.
 - **Aba Ocorrências** (`/ocorrencias/`): cada queda ou instabilidade dos últimos 90 dias, com
@@ -418,7 +417,7 @@ código.
   prévia e o tema escuro, o RSS do estado e o geral, os comandos do CLI, o servidor MCP remoto
   e local, os caminhos da API e os pacotes no npm.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
-  quem autoriza cada documento, a contingência da NF-e e os estados que dividem o
+  quem autoriza cada documento, a contingência da NF-e e do CT-e e os estados que dividem o
   autorizador. No topo, o caminho "Painel / Estados / São Paulo", a bandeira do estado com um
   ponto da cor do momento, a mesma faixa de números (serviços no ar com as últimas 24 horas,
   tempo médio de acesso com a média de 7 dias, última queda com o documento e quanto durou, e a

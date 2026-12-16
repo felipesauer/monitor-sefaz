@@ -6,7 +6,7 @@ import type {
   ServiceStateValue,
   ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
-import { DOCUMENTS, nfeContingency } from './ufFacts.js';
+import { DOCUMENTS, svcOf } from './ufFacts.js';
 
 /**
  * O que a aba de contingência calcula. Tudo sai do que o painel já carrega
@@ -74,7 +74,7 @@ export const CONTINGENCY_MODES: Record<DocumentType, DocumentContingency> = {
         name: 'SVC-RS / SVC-SP',
         tpEmis: '7 / 8',
         description:
-          'Autorização por um ambiente virtual de contingência, quando a SEFAZ de origem ativa o SVC.',
+          'Autorização por um ambiente virtual de contingência, quando a SEFAZ de origem ativa o SVC. Cada UF tem o seu: veja a lista abaixo.',
       },
       {
         name: 'EPEC',
@@ -87,7 +87,6 @@ export const CONTINGENCY_MODES: Record<DocumentType, DocumentContingency> = {
         description: 'DACTE em formulário de segurança, com a transmissão do CT-e depois.',
       },
     ],
-    note: 'O monitor ainda não mapeia qual SVC atende cada UF no CT-e.',
   },
   [DocumentType.MDFe]: {
     modes: [
@@ -171,17 +170,25 @@ export function contingencySince(points: readonly HistoryPointDTO[] | undefined)
   return since;
 }
 
-/** As UFs que vão para cada SVC da NF-e, segundo o catalog. */
-export function nfeSvcUfs(): { svc: string; ufs: UF[] }[] {
+/** Os documentos que usam SVC, na ordem em que a aba os mostra. */
+export const SVC_DOCUMENTS = [DocumentType.NFe, DocumentType.CTe] as const;
+
+/** As UFs que vão para cada SVC do documento, segundo o catalog. */
+export function svcUfs(document: DocumentType): { svc: string; ufs: UF[] }[] {
   const bySvc = new Map<string, UF[]>();
   for (const uf of ALL_UFS) {
-    const svc = nfeContingency(uf);
+    const svc = svcOf(document, uf);
     if (!svc) continue;
     bySvc.set(svc, [...(bySvc.get(svc) ?? []), uf]);
   }
   return [...bySvc.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([svc, ufs]) => ({ svc, ufs: [...ufs].sort() }));
+}
+
+/** As UFs que vão para cada SVC da NF-e, segundo o catalog. */
+export function nfeSvcUfs(): { svc: string; ufs: UF[] }[] {
+  return svcUfs(DocumentType.NFe);
 }
 
 /** Pior primeiro: o mesmo critério do painel. */
@@ -196,17 +203,18 @@ const SEVERITY: Record<ServiceStateValue, number> = {
 const SOURCE_RANK: Record<string, number> = { svrs: 0, availability: 1 };
 
 /**
- * Estado de um SVC da NF-e em produção, pelo details.json: o pior estado
+ * Estado de um SVC em produção, pelo details.json: o pior estado
  * entre as operações publicadas pela fonte de maior precedência. `null`
  * quando a coleta não trouxe esse autorizador.
  */
 export function svcState(
   details: DetailSnapshotDTO | undefined,
-  svc: string
+  svc: string,
+  document: DocumentType = DocumentType.NFe
 ): ServiceStateValue | null {
   const candidates = (details?.authorizers ?? []).filter(
     (d) =>
-      d.document === DocumentType.NFe &&
+      d.document === document &&
       d.authorizer === svc &&
       d.environment === 'production' &&
       d.operations.length > 0

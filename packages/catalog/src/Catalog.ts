@@ -51,7 +51,7 @@ export class Catalog {
 
   /**
    * Ambiente de contingência (SVC) que atende a UF no documento, ou `null`
-   * quando o catálogo não o mapeia: hoje só a NF-e tem SVC mapeado.
+   * quando o documento não usa SVC: só NF-e e CT-e usam.
    */
   public resolveContingency(document: DocumentType, uf: UF): AuthorizerCode | null {
     return UF_CONTINGENCY_AUTHORIZERS[document]?.[uf] ?? null;

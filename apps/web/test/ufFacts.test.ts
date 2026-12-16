@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import {
+  SVC_TP_EMIS,
   UFS_BY_REGION,
+  cteContingency,
   nfeContingency,
+  svcOf,
   ufAuthorizations,
   ufsSharingAuthorizer,
 } from '../src/lib/ufFacts.js';
@@ -39,6 +42,22 @@ describe('nfeContingency', () => {
   it('vem do catalog', () => {
     expect(nfeContingency('SP')).toBe('SVCAN');
     expect(nfeContingency('MA')).toBe('SVCRS');
+  });
+});
+
+describe('cteContingency', () => {
+  it('manda SP ao SVC-RS e quem usa o SVRS ao SVC-SP', () => {
+    expect(cteContingency('SP')).toBe('SVCRS');
+    expect(cteContingency('AC')).toBe('SVCSP');
+    expect(cteContingency('RS')).toBe('SVCSP');
+    expect(authorizerLabel(cteContingency('PR')!)).toBe('SVC-SP');
+  });
+
+  it('dá o tpEmis certo de cada SVC no documento', () => {
+    expect(SVC_TP_EMIS[DocumentType.CTe]?.SVCSP).toBe(8);
+    expect(SVC_TP_EMIS[DocumentType.CTe]?.SVCRS).toBe(7);
+    expect(SVC_TP_EMIS[DocumentType.NFe]?.SVCAN).toBe(6);
+    expect(svcOf(DocumentType.NFCe, 'SP')).toBeNull();
   });
 });
 
