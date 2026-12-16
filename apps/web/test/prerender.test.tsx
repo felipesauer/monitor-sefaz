@@ -159,6 +159,7 @@ describe('prerender', () => {
     expect(html).toContain('Para qual SVC vai a NF-e de cada estado');
     expect(html).toContain('Como emitir em contingência, por documento');
     expect(html).toContain('(tpEmis 9)');
+    expect(html).toContain('Antes de entrar em contingência');
     expect(html).toContain('Carregando o status ao vivo…');
     // A matriz liga cada linha à página da UF.
     expect(new Set(html.match(/href="\/sefaz-[a-z]{2}\/"/g)).size).toBe(27);

@@ -357,10 +357,11 @@ momento (em contingência agora, quantas ocorrências e quanto demoraram para vo
 e o menos disponível do mês). No cabeçalho, a busca leva direto à página de um estado pelo nome ou
 pela sigla (a tecla `/` põe o cursor nela).
 
-- **Aba Contingência** (`/contingencia/`): quem está em contingência agora e desde quando,
-  o estado de cada documento em cada UF, para qual SVC vai a NF-e de cada estado (com o estado
-  do SVC-AN e do SVC-RS) e as modalidades de contingência de cada documento, com filtro por
-  documento e por estado.
+- **Aba Contingência** (`/contingencia/`): um cartão por estado em contingência agora, com os
+  documentos, o ambiente que está autorizando e desde quando; um cartão para o SVC-AN e outro
+  para o SVC-RS, com o estado de cada um e as bandeiras dos estados que vão para ele; o passo a
+  passo antes de entrar em contingência; a tabela do estado de cada documento em cada UF; e um
+  cartão por documento com as modalidades de contingência. Filtra por documento e por estado.
 - **Aba Ocorrências** (`/ocorrencias/`): cada queda ou instabilidade dos últimos 90 dias, com
   início, fim e duração, filtrável por estado, documento, tipo (fora do ar ou instável) e
   período (7, 30 ou 90 dias), com a média de tempo até voltar, o estado com mais ocorrências,
