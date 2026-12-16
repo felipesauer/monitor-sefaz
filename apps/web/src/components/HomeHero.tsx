@@ -3,7 +3,7 @@ import type { ServiceStatusDTO, SummaryDTO } from '@monitor-sefaz/contracts';
 import { isUp } from '@monitor-sefaz/contracts/lite';
 import type { HistorySeries } from '../api/DataSource.js';
 import { DOC_LABEL, formatLatency, formatPercent, NO_DATA } from '../lib/labels.js';
-import { compareWithYesterday, computeTrends } from '../lib/trends.js';
+import { compareWithYesterday, computeTrends, fell24h } from '../lib/trends.js';
 import { HourStrip, Kpi, KpiStrip, KpiUnit, MiniLine, toneColor } from './Kpi.js';
 import { UpdateInfo } from './UpdateInfo.js';
 
@@ -44,12 +44,6 @@ const HERO_SCOPE = {
 } as CSSProperties;
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
-
-/** "Nenhuma queda hoje", "1 caiu hoje", "3 caíram hoje". */
-function fellToday(n: number): string {
-  if (n === 0) return 'Nenhuma queda hoje';
-  return n === 1 ? '1 caiu hoje' : `${n} caíram hoje`;
-}
 
 function headline(summary: SummaryDTO | undefined): { tone: Tone; chip: string; title: string } {
   if (!summary) {
@@ -171,7 +165,7 @@ export function HomeHero({
                     states={trends.hourly}
                     label="Pior estado de cada hora nas últimas 24 horas"
                   />
-                  <span>{fellToday(trends.failedToday)}</span>
+                  <span>{fell24h(trends.failed24h)}</span>
                 </>
               ) : (
                 <span>Últimas 24 horas</span>

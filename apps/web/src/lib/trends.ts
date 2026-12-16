@@ -15,7 +15,7 @@ export function brasiliaMidnight(ms: number): number {
  * O contexto dos números do topo, tirado do histórico de 7 dias numa passada
  * só (são ~200 séries com até 2.000 leituras cada):
  * - o pior estado de cada uma das últimas 24 horas;
- * - quantos serviços caíram hoje;
+ * - quantos serviços caíram nessas 24 horas;
  * - a disponibilidade de hoje e a de ontem, no horário de Brasília;
  * - o tempo de acesso médio de cada hora das últimas 24 e o dos últimos 7 dias.
  *
@@ -25,8 +25,12 @@ export function brasiliaMidnight(ms: number): number {
 export interface Trends {
   /** Pior estado de cada hora, da mais antiga para a atual; null sem leitura. */
   hourly: (ServiceStateValue | null)[];
-  /** Serviços que tiveram ao menos uma leitura fora do ar ou instável hoje. */
-  failedToday: number;
+  /**
+   * Serviços com ao menos uma leitura fora do ar ou instável nas últimas 24
+   * horas: a mesma janela da barra de horas ao lado, para os dois não se
+   * contradizerem (uma hora vermelha ontem à tarde com "nenhuma queda hoje").
+   */
+  failed24h: number;
   /** Disponibilidade de hoje até agora (0–100), ou null sem leitura. */
   availabilityToday: number | null;
   /** Disponibilidade do dia inteiro de ontem (0–100), ou null sem leitura. */
@@ -66,7 +70,7 @@ export function computeTrends(
   let lat7Count = 0;
   const todayAcc: Acc = { up: 0, total: 0 };
   const yesterdayAcc: Acc = { up: 0, total: 0 };
-  let failedToday = 0;
+  let failed24h = 0;
 
   for (const [id, points] of Object.entries(series)) {
     if (!keep(id)) continue;
@@ -83,12 +87,12 @@ export function computeTrends(
       if (t >= today) {
         todayAcc.total += 1;
         if (up) todayAcc.up += 1;
-        else failed = true;
       } else if (t >= yesterday) {
         yesterdayAcc.total += 1;
         if (up) yesterdayAcc.up += 1;
       }
       if (t >= start24) {
+        if (!up) failed = true;
         const i = Math.min(hours - 1, Math.floor((t - start24) / HOUR_MS));
         const cur = hourly[i];
         if (!cur || STATE_SEVERITY[p.state] > STATE_SEVERITY[cur]) hourly[i] = p.state;
@@ -98,12 +102,12 @@ export function computeTrends(
         }
       }
     }
-    if (failed) failedToday += 1;
+    if (failed) failed24h += 1;
   }
 
   return {
     hourly,
-    failedToday,
+    failed24h,
     availabilityToday: pct(todayAcc),
     availabilityYesterday: pct(yesterdayAcc),
     latencyHourly: latSum.map((sum, i) =>
@@ -111,6 +115,12 @@ export function computeTrends(
     ),
     latency7d: lat7Count > 0 ? Math.round(lat7Sum / lat7Count) : null,
   };
+}
+
+/** "Nenhuma queda em 24 h", "1 caiu em 24 h", "3 caíram em 24 h". */
+export function fell24h(n: number): string {
+  if (n === 0) return 'Nenhuma queda em 24 h';
+  return n === 1 ? '1 caiu em 24 h' : `${n} caíram em 24 h`;
 }
 
 const PP = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });

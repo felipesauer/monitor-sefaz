@@ -3,6 +3,7 @@ import {
   brasiliaMidnight,
   compareWithYesterday,
   computeTrends,
+  fell24h,
   shortList,
 } from '../src/lib/trends.js';
 import {
@@ -22,7 +23,7 @@ const p = (h: number, state: string, latencyMs = 100) => ({
 });
 
 describe('computeTrends', () => {
-  it('conta só hoje, no horário de Brasília, e ignora "sem dados"', () => {
+  it('separa hoje de ontem no horário de Brasília, conta quedas em 24 h e ignora "sem dados"', () => {
     const t = computeTrends(
       {
         'NFe:SP': [p(30, 'DOWN'), p(5, 'SLOWDOWN'), p(1, 'OPERATIONAL')],
@@ -31,8 +32,9 @@ describe('computeTrends', () => {
       } as never,
       END
     );
-    // 13h atrás é 23h do dia 14 em Brasília: queda de ontem, não de hoje.
-    expect(t.failedToday).toBe(1);
+    // 13h atrás é 23h do dia 14 em Brasília: entra nas 24 h (como na barra de
+    // horas), mas a disponibilidade dela conta para ontem. 30h atrás fica fora.
+    expect(t.failed24h).toBe(2);
     expect(t.availabilityToday).toBeCloseTo(75);
     expect(t.availabilityYesterday).toBe(0);
     expect(t.hourly).toHaveLength(24);
@@ -65,11 +67,17 @@ describe('computeTrends', () => {
     const t = computeTrends({}, END);
     expect(t.availabilityToday).toBeNull();
     expect(t.latency7d).toBeNull();
-    expect(t.failedToday).toBe(0);
+    expect(t.failed24h).toBe(0);
   });
 });
 
 describe('textos de contexto', () => {
+  it('quedas em 24 h', () => {
+    expect(fell24h(0)).toBe('Nenhuma queda em 24 h');
+    expect(fell24h(1)).toBe('1 caiu em 24 h');
+    expect(fell24h(4)).toBe('4 caíram em 24 h');
+  });
+
   it('meia-noite de Brasília', () => {
     expect(new Date(brasiliaMidnight(END)).toISOString()).toBe('2026-12-15T03:00:00.000Z');
   });
