@@ -1,12 +1,14 @@
 import { Activity, Moon, Pause, Play, RefreshCw, Sun } from 'lucide-react';
 import { GitHubStarButton } from './GitHubStarButton.js';
 import { SiteNav, type SiteTab } from './SiteNav.js';
+import { UfSearch } from './UfSearch.js';
 
 /** Modos de layout do painel (espelha o monitorsefaz). */
 interface HeaderProps {
   onToggleTheme: () => void;
-  /** Modos de layout do painel. As páginas por UF não têm: sem eles, o seletor some. */
+  /** Hora da leitura: a faixa do topo de cada página já mostra, o cabeçalho não. */
   generatedAt?: string;
+  /** Rótulo da atualização automática (o botão de pausa diz o mesmo no título). */
   refreshLabel: string;
   paused: boolean;
   onTogglePause: () => void;
@@ -23,8 +25,6 @@ interface HeaderProps {
 /** Cabeçalho: marca, modos de layout, atualização e controles. */
 export function Header({
   onToggleTheme,
-  generatedAt,
-  refreshLabel,
   paused,
   onTogglePause,
   onRefresh,
@@ -70,19 +70,9 @@ export function Header({
         />
 
         <div className="flex shrink-0 items-center gap-2">
-          {/* atualização */}
-          <div className="hidden text-right text-xs xl:block" style={{ color: 'var(--text-dim)' }}>
-            {generatedAt && (
-              <div>
-                Atualizado:{' '}
-                <span className="font-medium">
-                  {new Date(generatedAt).toLocaleTimeString('pt-BR')}
-                </span>
-              </div>
-            )}
-            <div className="text-[11px]">{refreshLabel}</div>
-          </div>
-
+          {/* Entre md e lg as abas descem para a linha de baixo e sobra espaço;
+              em lg elas dividem a linha com tudo, e a busca só volta em xl. */}
+          <UfSearch className="hidden w-56 md:block lg:hidden xl:block xl:w-60" />
           <GitHubStarButton />
 
           {/* controles */}

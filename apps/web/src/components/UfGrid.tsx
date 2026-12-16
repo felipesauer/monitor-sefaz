@@ -98,7 +98,6 @@ function Card({
   return (
     <a
       href={pageHref({ kind: 'uf', uf })}
-      aria-label={`${name}: ${chip}`}
       className="flex h-full flex-col gap-3 rounded-2xl border p-4 transition-shadow hover:shadow-[var(--shadow-lift)]"
       style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)', color: 'var(--text)' }}
     >

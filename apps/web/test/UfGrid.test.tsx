@@ -39,10 +39,8 @@ describe('UfGrid', () => {
       />
     );
     const links = screen.getAllByRole('link');
-    expect(links.map((l) => l.getAttribute('aria-label'))).toEqual([
-      'Amazonas: Indisponível',
-      'São Paulo: Operacional',
-    ]);
+    expect(links[0]).toHaveTextContent(/Amazonas.*Indisponível/);
+    expect(links[1]).toHaveTextContent(/São Paulo.*Operacional/);
     expect(links[1]).toHaveAttribute('href', '/sefaz-sp/');
     expect(within(links[1]!).getByText('300 ms')).toBeInTheDocument();
     // O documento sem leitura continua com o chip, apagado.
@@ -59,7 +57,7 @@ describe('UfGrid', () => {
       />
     );
     expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(screen.getByRole('link')).toHaveAccessibleName('Bahia: Contingência');
+    expect(screen.getByRole('link')).toHaveTextContent(/Bahia.*Contingência/);
   });
 
   it('avisa quando nenhum estado tem problema', () => {
