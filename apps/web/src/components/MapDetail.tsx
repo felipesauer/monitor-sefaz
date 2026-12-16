@@ -1,9 +1,8 @@
 import type { DocumentType, UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { isUp } from '@monitor-sefaz/contracts/lite';
-import { STATE_META, STATE_SEVERITY, stateTextColor } from './serviceState.js';
-import { authorizerLabel, DOC_LABEL, formatLatency, UF_NAME } from '../lib/labels.js';
-import { ufAuthorizations } from '../lib/ufFacts.js';
+import { STATE_META, STATE_PHRASE, STATE_SEVERITY, stateTextColor } from './serviceState.js';
+import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
 
 interface MapDetailProps {
   /** O estado em foco no mapa (mouse ou teclado). */
@@ -19,21 +18,6 @@ const worstOf = (list: ServiceStatusDTO[]): ServiceStateValue | null =>
     null
   );
 
-function Pill({ state, children }: { state: ServiceStateValue; children: string }) {
-  const color = STATE_META[state].color;
-  return (
-    <span
-      className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
-      style={{
-        background: `color-mix(in srgb, ${color} 14%, transparent)`,
-        color: stateTextColor(color),
-      }}
-    >
-      {children}
-    </span>
-  );
-}
-
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -41,86 +25,107 @@ function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
+/** Os documentos com problema, em uma frase: "NFC-e instável; MDF-e fora do ar". */
+export function problemsOf(own: readonly ServiceStatusDTO[]): string | null {
+  const groups = new Map<ServiceStateValue, string[]>();
+  for (const s of own) {
+    if (s.state === 'OPERATIONAL' || s.state === 'ERROR') continue;
+    groups.set(s.state, [...(groups.get(s.state) ?? []), DOC_LABEL[s.document] ?? s.document]);
+  }
+  if (groups.size === 0) return null;
+  return [...groups.entries()]
+    .sort(([a], [b]) => STATE_SEVERITY[b] - STATE_SEVERITY[a])
+    .map(([state, docs]) => `${docs.join(', ')} ${STATE_PHRASE[state]}`)
+    .join('; ');
+}
+
 /**
- * O detalhe ao lado do mapa, enquanto um estado está sob o mouse ou o foco:
- * cada documento, o autorizador e o estado. Os links ficam no próprio mapa
- * (cada estado leva à página dele).
+ * O cartão que flutua sobre o mapa enquanto um estado está sob o mouse ou o
+ * foco: a bandeira, o resumo e um ponto por documento. Os documentos com
+ * problema vêm por extenso embaixo. É só uma prévia: o clique no estado abre
+ * a página dele.
  */
 export function MapDetail({ uf, services, documents, loading }: MapDetailProps) {
-  if (loading) {
-    return (
-      <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
-        Carregando o status dos estados…
-      </p>
-    );
-  }
-
   const name = UF_NAME[uf] ?? uf;
   const own = services.filter((s) => s.uf === uf);
   const worst = worstOf(own);
   const failing = own.filter((s) => !isUp(s.state)).length;
   const latency = median(own.map((s) => s.latencyMs).filter((v) => v >= 0));
-  const authorizers = new Map(ufAuthorizations(uf).map((a) => [a.document, a.authorizer]));
+  const problems = problemsOf(own);
+  const pillState: ServiceStateValue = failing && worst ? worst : 'OPERATIONAL';
+  const pillColor = STATE_META[pillState].color;
 
   return (
-    <div className="flex flex-col gap-3" aria-live="polite">
-      <div className="flex items-center gap-3">
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start gap-3">
         <img
           src={`${import.meta.env.BASE_URL}flags/${uf.toLowerCase()}.png`}
-          alt={`Bandeira de ${name}`}
-          width={40}
-          height={28}
-          className="h-7 w-10 shrink-0 rounded object-cover"
+          alt=""
+          width={36}
+          height={25}
+          className="mt-0.5 h-[25px] w-9 shrink-0 rounded-[4px] object-cover"
           style={{ boxShadow: '0 0 0 1px var(--border)' }}
         />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-base font-bold leading-tight">{name}</h3>
+          <h3 className="text-[15px] font-bold leading-snug">{name}</h3>
           <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
             {uf}
-            {latency !== null &&
-              ` · acesso mediano ${formatLatency(latency).value} ${formatLatency(latency).unit}`}
+            {latency !== null && ` · acesso mediano ${Math.round(latency)} ms`}
           </p>
         </div>
-        {worst && (
-          <Pill state={failing ? worst : 'OPERATIONAL'}>
+        {!loading && worst && (
+          <span
+            className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold"
+            style={{
+              background: `color-mix(in srgb, ${pillColor} 14%, transparent)`,
+              color: stateTextColor(pillColor),
+            }}
+          >
             {failing ? `${failing} com problema` : 'Tudo no ar'}
-          </Pill>
+          </span>
         )}
       </div>
 
-      <ul
-        className="flex flex-col divide-y rounded-xl border"
-        style={{ borderColor: 'var(--border)' }}
-      >
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[13px]">
         {documents.map((document) => {
-          const s = own.find((x) => x.document === document);
+          const s = loading ? undefined : own.find((x) => x.document === document);
           const meta = s ? STATE_META[s.state] : null;
           return (
             <li
               key={document}
-              className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
+              className="flex items-center gap-2 whitespace-nowrap"
+              style={{ color: meta ? 'var(--text)' : 'var(--text-dim)' }}
             >
-              <span className="flex min-w-0 items-center gap-2">
-                <span
-                  className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ background: meta ? meta.color : 'var(--border)' }}
-                  aria-hidden="true"
-                />
-                <span className="font-semibold">{DOC_LABEL[document] ?? document}</span>
-                <span className="truncate text-[11px]" style={{ color: 'var(--text-dim)' }}>
-                  {authorizerLabel(s?.authorizer ?? authorizers.get(document) ?? uf)}
-                </span>
-              </span>
               <span
-                className="shrink-0 text-xs font-semibold"
-                style={{ color: meta ? stateTextColor(meta.color) : 'var(--text-dim)' }}
-              >
-                {meta ? meta.label : 'Sem leitura'}
-              </span>
+                className="inline-block h-2 w-2 shrink-0 rounded-full"
+                style={
+                  meta
+                    ? { background: meta.color }
+                    : { boxShadow: 'inset 0 0 0 1.5px var(--border)' }
+                }
+                aria-hidden="true"
+              />
+              <span className="font-semibold">{DOC_LABEL[document] ?? document}</span>
+              {!loading && !meta && <span className="text-[11px]">sem leitura</span>}
             </li>
           );
         })}
       </ul>
+
+      {!loading && problems && (
+        <p
+          className="rounded-lg px-2.5 py-1.5 text-xs font-medium"
+          style={{
+            background: `color-mix(in srgb, ${pillColor} 10%, transparent)`,
+            color: stateTextColor(pillColor),
+          }}
+        >
+          {problems}
+        </p>
+      )}
+      <p className="text-[11px]" style={{ color: 'var(--text-dim)' }}>
+        {loading ? 'Lendo o status ao vivo…' : 'Clique no estado para abrir a página dele.'}
+      </p>
     </div>
   );
 }

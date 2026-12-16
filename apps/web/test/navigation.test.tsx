@@ -40,7 +40,7 @@ describe('pageFromKnownPath', () => {
 });
 
 describe('internalLink', () => {
-  const click = (a: HTMLAnchorElement, extra: Partial<MouseEvent> = {}) =>
+  const click = (a: Element, extra: Partial<MouseEvent> = {}) =>
     internalLink(
       {
         target: a,
@@ -65,6 +65,17 @@ describe('internalLink', () => {
 
   it('troca por dentro um clique simples num link de página', () => {
     expect(click(link('/sefaz-mt/'))?.page).toEqual({ kind: 'uf', uf: 'MT' });
+  });
+
+  it('troca por dentro o clique num estado do mapa (link de SVG)', () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const a = document.createElementNS('http://www.w3.org/2000/svg', 'a');
+    a.setAttribute('href', '/sefaz-ba/');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    a.append(path);
+    svg.append(a);
+    document.body.append(svg);
+    expect(click(path)?.page).toEqual({ kind: 'uf', uf: 'BA' });
   });
 
   it('deixa o navegador seguir em nova aba, arquivo, outro site e âncora', () => {
