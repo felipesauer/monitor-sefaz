@@ -47,7 +47,7 @@ test.describe('Página da UF', () => {
     ).toBeVisible();
     await expect(page.getByText(/Há serviços com problema/)).toBeVisible();
     await expect(page.getByText('CT-e (Indisponível)')).toBeVisible();
-    await expect(page.getByText('3 de 4 serviços no ar')).toBeVisible();
+    await expect(page.getByText(/: 3 de 4 no ar$/)).toBeVisible();
   });
 });
 

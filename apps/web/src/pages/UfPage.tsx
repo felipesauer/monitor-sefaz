@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { DocumentType, type UF } from '@monitor-sefaz/catalog';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { isUp } from '@monitor-sefaz/contracts/lite';
 import {
   POLL_INTERVAL_MS,
   useHistorySeries,
@@ -14,11 +12,10 @@ import {
 } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
-import { UpdateInfo } from '../components/UpdateInfo.js';
+import { UfHero } from '../components/UfHero.js';
 import { StatusLegend } from '../components/StatusLegend.js';
 import { PushToggle } from '../components/PushToggle.js';
 import { UfSections } from '../components/UfSections.js';
-import { LoadingBanner } from '../components/GlobalBanner.js';
 import { ServiceDetailPanel } from '../components/ServiceDetailPanel.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { UfDirectory } from '../components/UfDirectory.js';
@@ -31,7 +28,6 @@ import { filterIncidents } from '../lib/incidentArchive.js';
 import { feedPath } from '../lib/feed.js';
 import { ButtonLink } from '../components/ButtonLink.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
-import { STATE_META, STATE_SEVERITY, stateTextColor } from '../components/serviceState.js';
 import {
   AUTHORIZER_NAME,
   DOC_DESCRIPTION,
@@ -81,57 +77,6 @@ function NfeSharing({ uf }: { uf: UF }) {
       {others.length > 1 ? 'estados' : 'estado'}. Quando o {label} cai, todos eles ficam sem NF-e ao
       mesmo tempo.
     </>
-  );
-}
-
-/** Resumo do momento, só com os serviços da UF. */
-function UfBanner({ uf, services }: { uf: UF; services: ServiceStatusDTO[] }) {
-  // Mesmo critério do banner da home: contingência está no ar, não é problema.
-  const failing = services.filter((s) => !isUp(s.state));
-  const worst = failing.reduce<ServiceStatusDTO | undefined>(
-    (w, s) => (!w || STATE_SEVERITY[s.state] > STATE_SEVERITY[w.state] ? s : w),
-    undefined
-  );
-  const { color, title, Icon } = worst
-    ? {
-        color: STATE_META[worst.state].color,
-        title: `Há serviços com problema ${inUf(uf)} agora`,
-        Icon: worst.state === 'DOWN' ? XCircle : AlertTriangle,
-      }
-    : {
-        color: 'var(--ok)',
-        title: `Todos os serviços ${ofUf(uf)} estão no ar`,
-        Icon: CheckCircle2,
-      };
-
-  return (
-    <div
-      className="flex items-start gap-3 rounded-xl border p-4"
-      role="status"
-      style={{
-        background: `color-mix(in srgb, ${color} 8%, var(--surface))`,
-        borderColor: `color-mix(in srgb, ${color} 40%, var(--border))`,
-      }}
-    >
-      <Icon className="mt-0.5 h-6 w-6 shrink-0" style={{ color }} />
-      <div className="min-w-0">
-        <strong className="block text-sm font-semibold">{title}</strong>
-        <span className="text-xs" style={{ color: 'var(--text-dim)' }}>
-          {services.length - failing.length} de {services.length} serviços no ar
-        </span>
-        {failing.length > 0 && (
-          <p className="mt-1 text-xs" style={{ color: 'var(--text-dim)' }}>
-            Com problema:{' '}
-            <span style={{ color: stateTextColor(color) }}>
-              {failing
-                .map((s) => `${DOC_LABEL[s.document] ?? s.document} (${STATE_META[s.state].label})`)
-                .join(', ')}
-            </span>
-            .
-          </p>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -187,6 +132,11 @@ export function UfPage({ uf }: { uf: UF }) {
 
   const sefaz = `SEFAZ-${uf}`;
   const svc = nfeContingency(uf);
+  // A última queda é a que começou por último; sem o arquivo ainda, fica em aberto.
+  const lastIncidentAt =
+    archive.data && archiveNow > 0
+      ? ufIncidents.reduce<number | null>((m, i) => (m === null || i.start > m ? i.start : m), null)
+      : undefined;
   const nfeAuth = ufAuthorizations(uf).find((a) => a.document === DocumentType.NFe);
   const nfeSharing = nfeAuth && !nfeAuth.own ? ufsSharingAuthorizer(DocumentType.NFe, uf) : [];
   const homeHref = pageHref(HOME);
@@ -203,36 +153,40 @@ export function UfPage({ uf }: { uf: UF }) {
         onRefresh={() => void queryClient.invalidateQueries()}
       />
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
-        <nav
-          aria-label="Trilha de navegação"
-          className="text-xs"
-          style={{ color: 'var(--text-dim)' }}
-        >
-          <a href={homeHref} className="hover:underline" style={{ color: 'var(--link)' }}>
-            Monitor SEFAZ
-          </a>
-          <span aria-hidden="true"> / </span>
-          <span aria-current="page">{sefaz}</span>
-        </nav>
-
-        <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-bold leading-tight">Status da {sefaz} agora</h1>
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--text-dim)' }}>
+      <UfHero
+        uf={uf}
+        breadcrumb={
+          <nav
+            aria-label="Trilha de navegação"
+            className="text-xs"
+            style={{ color: 'var(--text-dim)' }}
+          >
+            <a href={homeHref} className="hover:underline" style={{ color: 'var(--link)' }}>
+              Monitor SEFAZ
+            </a>
+            <span aria-hidden="true"> / </span>
+            <span aria-current="page">{sefaz}</span>
+          </nav>
+        }
+        intro={
+          <>
             A SEFAZ {ofUf(uf)} está fora do ar ou instável? Acompanhe ao vivo a disponibilidade da
             NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e {inUf(uf)}, com o status lido das
             fontes públicas da SEFAZ (sem certificado digital) e atualizado a cada minuto. Quando um
             documento não tem leitura no estado, a tabela abaixo avisa.
-          </p>
-        </div>
+          </>
+        }
+        services={services}
+        loading={!status.data && !status.isError}
+        error={!status.data && status.isError}
+        generatedAt={status.data?.generatedAt}
+        refreshIntervalMs={POLL_INTERVAL_MS}
+        lastIncidentAt={lastIncidentAt}
+        now={archiveNow}
+        nfeContingency={svc}
+      />
 
-        {status.data
-          ? services.length > 0 && <UfBanner uf={uf} services={services} />
-          : status.isLoading && <LoadingBanner title="Carregando o status ao vivo…" />}
-        {(status.data || status.isLoading) && (
-          <UpdateInfo generatedAt={status.data?.generatedAt} refreshIntervalMs={POLL_INTERVAL_MS} />
-        )}
-
+      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
         <PushToggle uf={uf} />
 
         <StatusLegend />
