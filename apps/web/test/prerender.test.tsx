@@ -58,7 +58,7 @@ describe('prerender', () => {
 
   it('gera a home, as abas e uma página por UF', () => {
     const pages = files.filter((f) => f.path.endsWith('index.html')).map((f) => f.path);
-    expect(pages).toHaveLength(33);
+    expect(pages).toHaveLength(34);
     expect(pages).toContain('contingencia/index.html');
     expect(pages).toContain('noticias/index.html');
     expect(pages).toContain('disponibilidade/index.html');
@@ -145,11 +145,11 @@ describe('prerender', () => {
 
   it('gera o sitemap com todas as páginas e lastmod', () => {
     const sitemap = file(files, 'sitemap.xml');
-    expect(sitemap.match(/<url>/g)).toHaveLength(33);
+    expect(sitemap.match(/<url>/g)).toHaveLength(34);
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/contingencia/</loc>');
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/</loc>');
     expect(sitemap).toContain('<loc>https://exemplo.com.br/monitor/sefaz-sp/</loc>');
-    expect(sitemap.match(new RegExp(`<lastmod>${LASTMOD}</lastmod>`, 'g'))).toHaveLength(33);
+    expect(sitemap.match(new RegExp(`<lastmod>${LASTMOD}</lastmod>`, 'g'))).toHaveLength(34);
   });
 
   it('entrega a aba de contingência no HTML, com a referência que não depende de JS', () => {
@@ -187,6 +187,15 @@ describe('prerender', () => {
     expect(html).not.toMatch(/<h1 class="[^"]*">\s*Monitor SEFAZ\s*<\/h1>/);
   });
 
+  it('entrega a página da NFS-e Nacional no HTML', () => {
+    const html = file(files, 'nfse-nacional/index.html');
+    expect(html).toContain('data-page="nfse-nacional"');
+    expect(html).toContain('A NFS-e Nacional está no ar?');
+    expect(html).toContain(
+      '<link rel="canonical" href="https://exemplo.com.br/monitor/nfse-nacional/" />'
+    );
+  });
+
   it('não cai no painel em nenhuma página além da home', () => {
     const home = /<h1 class="[^"]*">\s*Monitor SEFAZ\s*<\/h1>/;
     const others = files
@@ -217,7 +226,7 @@ describe('prerender', () => {
       verification: { google: '<meta name="google-site-verification" content="g-123" />' },
     });
     const pages = verified.filter((f) => f.path.endsWith('index.html'));
-    expect(pages).toHaveLength(33);
+    expect(pages).toHaveLength(34);
     for (const page of pages) {
       expect(page.content).toContain('<meta name="google-site-verification" content="g-123" />');
     }

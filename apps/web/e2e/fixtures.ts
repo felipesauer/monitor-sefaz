@@ -49,6 +49,40 @@ export function incidentsFixture(now = new Date()) {
   };
 }
 
+/** NFS-e Nacional fixa: a Sefin Nacional fora do ar há 20 minutos, o ADN no ar. */
+export function nfseFixture(now = new Date()) {
+  const step = 15 * 60_000;
+  const end = Math.floor(now.getTime() / step) * step + step;
+  const api = (id: string, name: string, environment: string, down: boolean) => ({
+    id,
+    name,
+    role: 'Teste.',
+    environment,
+    url: `https://${id}.nfse.gov.br/docs`,
+    status: down ? 'offline' : 'online',
+    httpStatus: down ? null : 200,
+    handshakeMs: down ? null : 180,
+    responseMs: down ? null : 420,
+    ...(down ? { detail: 'sem resposta em 15 s' } : {}),
+    since: new Date(now.getTime() - 20 * 60_000).toISOString(),
+    uptime24h: down ? 0.98 : 1,
+    uptime7d: down ? 0.995 : 1,
+    strip: 'o'.repeat(94) + (down ? 'xx' : 'oo'),
+    latency: Array.from({ length: 96 }, () => (down ? null : 420)),
+  });
+  return {
+    v: 1,
+    measuredAt: now.toISOString(),
+    start: new Date(end - 24 * 60 * 60_000).toISOString(),
+    stepMinutes: 15,
+    services: [
+      api('sefin', 'Sefin Nacional', 'producao', true),
+      api('adn', 'ADN (Ambiente de Dados Nacional)', 'producao', false),
+      api('sefin-restrita', 'Sefin Nacional', 'producao-restrita', false),
+    ],
+  };
+}
+
 /**
  * `page` com o status fixo e com a lista de erros de JavaScript não tratados da
  * página, que todo teste confere no fim: nenhuma tela pode quebrar.
@@ -62,6 +96,7 @@ export const test = base.extend<{ pageErrors: Error[] }>({
       await page.route('**/data/incidents.json', (route) =>
         route.fulfill({ json: incidentsFixture() })
       );
+      await page.route('**/data/nfse.json', (route) => route.fulfill({ json: nfseFixture() }));
       await use(errors);
       expect(errors.map((e) => e.message)).toEqual([]);
     },

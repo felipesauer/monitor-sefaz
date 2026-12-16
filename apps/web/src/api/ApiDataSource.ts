@@ -13,6 +13,7 @@ import type {
   BrazilLatencyDTO,
   IncidentArchiveDTO,
   UptimeDailyDTO,
+  NfseFileDTO,
 } from '@monitor-sefaz/contracts';
 import {
   expandAllSeries,
@@ -170,6 +171,11 @@ export class ApiDataSource implements DataSource {
 
   /** A latência de São Paulo idem (brazil-latency.json no Pages). */
   public async getBrazilLatency(): Promise<BrazilLatencyDTO | null> {
+    return null;
+  }
+
+  /** A NFS-e Nacional idem (nfse.json no Pages). */
+  public async getNfse(): Promise<NfseFileDTO | null> {
     return null;
   }
 }

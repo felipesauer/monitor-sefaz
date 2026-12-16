@@ -5,6 +5,7 @@ import { NewsPage } from './pages/NewsPage.js';
 import { RankingPage } from './pages/RankingPage.js';
 import { IncidentsPage } from './pages/IncidentsPage.js';
 import { IntegrationsPage } from './pages/IntegrationsPage.js';
+import { NfsePage } from './pages/NfsePage.js';
 import type { Page } from './lib/pages.js';
 
 /**
@@ -25,6 +26,8 @@ export function StaticPageView({ page }: { page: Page }) {
       return <IncidentsPage />;
     case 'integrations':
       return <IntegrationsPage />;
+    case 'nfse':
+      return <NfsePage />;
     default:
       return <DashboardPage />;
   }

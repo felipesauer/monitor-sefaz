@@ -56,6 +56,7 @@ import {
   probeUrlFrom,
 } from './brazilLatency.js';
 import { measureFromBrazil } from './globalping.js';
+import { checkNfse, describeNfse, nfseFile, parseNfseWindow, recordNfse } from './nfse.js';
 import { hostKey, probeHosts } from './latencyProbe.js';
 import { applyBrazilLatency, applyServerLatency } from './serverLatency.js';
 import {
@@ -478,6 +479,27 @@ async function main(): Promise<void> {
         );
       }
     }
+  }
+
+  // NFS-e Nacional: as APIs do Sistema Nacional (Sefin e ADN) ficam fora do
+  // catálogo dos autorizadores; a coleta abre a página pública de cada uma e
+  // publica o estado e as últimas 24 h em nfse.json. Falha aqui não para a coleta.
+  try {
+    const nfseWindowPath = join(outDir, 'nfse-window.json');
+    const samples = await checkNfse();
+    console.log(describeNfse(samples));
+    const nfseWindow = recordNfse(
+      parseNfseWindow(readJsonOrNull(nfseWindowPath)),
+      generatedAt,
+      samples
+    );
+    writeFileSync(nfseWindowPath, JSON.stringify(nfseWindow));
+    writeFileSync(
+      join(outDir, 'nfse.json'),
+      JSON.stringify(nfseFile(nfseWindow, samples, generatedAt))
+    );
+  } catch (err) {
+    console.warn(`NFS-e Nacional: medição falhou (${err instanceof Error ? err.message : err}).`);
   }
 
   // Nos cards, a medida de São Paulo, mais perto de quem emite; a da coleta

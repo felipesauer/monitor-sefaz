@@ -7,6 +7,7 @@ import type {
   BrazilLatencyDTO,
   IncidentArchiveDTO,
   NewsFileDTO,
+  NfseFileDTO,
   StatusSnapshotDTO,
   SummaryDTO,
   TechnicalNotesFileDTO,
@@ -46,6 +47,8 @@ export interface DataSource {
   getIncidentArchive(): Promise<IncidentArchiveDTO>;
   /** Latência medida de São Paulo (o brazil-latency.json da coleta); null sem medida. */
   getBrazilLatency(): Promise<BrazilLatencyDTO | null>;
+  /** As APIs da NFS-e Nacional (o nfse.json da coleta); null sem medida. */
+  getNfse(): Promise<NfseFileDTO | null>;
 }
 
 /** Snapshot de detalhe vazio: a seção do painel simplesmente não aparece. */

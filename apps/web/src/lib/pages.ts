@@ -3,7 +3,7 @@ import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 /**
  * As páginas do site: o painel com todas as UFs, a aba de contingência, a aba
  * de notícias, o arquivo de ocorrências, o ranking de disponibilidade, a aba
- * de integrações e uma página por UF.
+ * de integrações, a NFS-e Nacional e uma página por UF.
  */
 export type Page =
   | { kind: 'home' }
@@ -12,6 +12,7 @@ export type Page =
   | { kind: 'ranking' }
   | { kind: 'incidents' }
   | { kind: 'integrations' }
+  | { kind: 'nfse' }
   | { kind: 'uf'; uf: UF };
 
 export const HOME: Page = { kind: 'home' };
@@ -20,6 +21,7 @@ export const NEWS: Page = { kind: 'news' };
 export const RANKING: Page = { kind: 'ranking' };
 export const INCIDENTS: Page = { kind: 'incidents' };
 export const INTEGRATIONS: Page = { kind: 'integrations' };
+export const NFSE: Page = { kind: 'nfse' };
 
 /** Slug das abas fixas: é ao mesmo tempo o caminho e o `data-page`. */
 const TAB_SLUG = {
@@ -28,6 +30,7 @@ const TAB_SLUG = {
   ranking: 'disponibilidade',
   incidents: 'ocorrencias',
   integrations: 'integracoes',
+  nfse: 'nfse-nacional',
 } as const;
 
 export const ALL_PAGES: readonly Page[] = [
@@ -37,6 +40,7 @@ export const ALL_PAGES: readonly Page[] = [
   RANKING,
   INCIDENTS,
   INTEGRATIONS,
+  NFSE,
   ...ALL_UFS.map((uf): Page => ({ kind: 'uf', uf })),
 ];
 
@@ -88,6 +92,7 @@ function tabFromSlug(slug: string): Page | null {
   if (slug === TAB_SLUG.ranking) return RANKING;
   if (slug === TAB_SLUG.incidents) return INCIDENTS;
   if (slug === TAB_SLUG.integrations) return INTEGRATIONS;
+  if (slug === TAB_SLUG.nfse) return NFSE;
   return null;
 }
 

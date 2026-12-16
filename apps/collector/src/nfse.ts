@@ -1,0 +1,337 @@
+import https from 'node:https';
+import { performance } from 'node:perf_hooks';
+import type { NfseFileDTO, NfseServiceDTO, NfseStatus } from '@monitor-sefaz/contracts';
+
+/**
+ * As APIs do Sistema Nacional da NFS-e. A coleta não emite nota (a API pede
+ * certificado A1): abre a página pública de documentação de cada uma, no mesmo
+ * servidor que atende as chamadas, e cronometra a conexão, o TLS e a resposta.
+ * Endereços da página "APIs: Prod. Restrita e Produção" da documentação técnica
+ * em gov.br/nfse.
+ */
+export interface NfseApi {
+  readonly id: string;
+  readonly name: string;
+  readonly role: string;
+  readonly environment: NfseServiceDTO['environment'];
+  readonly url: string;
+}
+
+export const NFSE_APIS: readonly NfseApi[] = [
+  {
+    id: 'sefin',
+    name: 'Sefin Nacional',
+    role: 'Recebe a DPS e emite a NFS-e, e registra cancelamentos e outros eventos.',
+    environment: 'producao',
+    url: 'https://sefin.nfse.gov.br/SefinNacional/docs/index',
+  },
+  {
+    id: 'adn',
+    name: 'ADN (Ambiente de Dados Nacional)',
+    role: 'Guarda e distribui as NFS-e: consulta e download por contribuintes e municípios.',
+    environment: 'producao',
+    url: 'https://adn.nfse.gov.br/contribuintes/docs/index.html',
+  },
+  {
+    id: 'sefin-restrita',
+    name: 'Sefin Nacional',
+    role: 'O mesmo serviço de emissão, no ambiente de testes.',
+    environment: 'producao-restrita',
+    url: 'https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional/docs/index',
+  },
+  {
+    id: 'adn-restrita',
+    name: 'ADN (Ambiente de Dados Nacional)',
+    role: 'O mesmo serviço de consulta e distribuição, no ambiente de testes.',
+    environment: 'producao-restrita',
+    url: 'https://adn.producaorestrita.nfse.gov.br/contribuintes/docs/index.html',
+  },
+];
+
+/** Acima disso até a resposta, a API conta como lenta. */
+export const NFSE_SLOW_MS = 5000;
+export const NFSE_TIMEOUT_MS = 15_000;
+/** A janela guardada entre as coletas. */
+export const NFSE_WINDOW_MS = 7 * 24 * 60 * 60_000;
+/** O resumo de 24 h publicado, em intervalos deste tamanho. */
+export const NFSE_STEP_MINUTES = 15;
+const DAY_MS = 24 * 60 * 60_000;
+
+export interface NfseSample {
+  readonly id: string;
+  readonly status: NfseStatus;
+  readonly httpStatus: number | null;
+  readonly handshakeMs: number | null;
+  readonly responseMs: number | null;
+  readonly detail?: string;
+}
+
+/** O resultado cru de uma requisição: o que a sonda viu, antes de dar o estado. */
+export interface NfseProbeResult {
+  readonly httpStatus: number | null;
+  readonly handshakeMs: number | null;
+  readonly responseMs: number | null;
+  readonly error?: string;
+}
+
+/** Dá o estado: resposta abaixo de 500 está no ar (lenta acima de `NFSE_SLOW_MS`). */
+export function classifyNfse(id: string, r: NfseProbeResult): NfseSample {
+  const base = {
+    id,
+    httpStatus: r.httpStatus,
+    handshakeMs: r.handshakeMs,
+    responseMs: r.responseMs,
+  };
+  if (r.httpStatus === null) {
+    return { ...base, status: 'offline', detail: r.error ?? 'sem resposta' };
+  }
+  if (r.httpStatus >= 500) {
+    return { ...base, status: 'offline', detail: `o servidor respondeu HTTP ${r.httpStatus}` };
+  }
+  if (r.responseMs !== null && r.responseMs > NFSE_SLOW_MS) {
+    return { ...base, status: 'slow', detail: `resposta em ${r.responseMs} ms` };
+  }
+  return { ...base, status: 'online' };
+}
+
+function describe(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const code = (err as { code?: string }).code;
+  return code ? `${code} ${err.message}`.slice(0, 160) : err.message.slice(0, 160);
+}
+
+/**
+ * Um GET na página, cronometrado a partir da conexão TCP aberta (DNS e novas
+ * tentativas de conexão ficam de fora, como na latência dos autorizadores).
+ */
+export function probeNfseUrl(url: string, timeoutMs = NFSE_TIMEOUT_MS): Promise<NfseProbeResult> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let start: number | null = null;
+    let handshakeMs: number | null = null;
+    const elapsed = (): number | null =>
+      start === null ? null : Math.max(0, Math.round(performance.now() - start));
+    const done = (r: NfseProbeResult): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      req.destroy();
+      resolve(r);
+    };
+    const req = https.get(
+      url,
+      {
+        // Algumas páginas do governo servem cadeias incompletas; nada é enviado.
+        rejectUnauthorized: false,
+        headers: {
+          'user-agent': 'monitor-sefaz-collector (+https://github.com/felipesauer/monitor-sefaz)',
+          accept: 'text/html,application/json;q=0.9,*/*;q=0.8',
+        },
+      },
+      (res) => {
+        const responseMs = elapsed();
+        res.resume();
+        done({ httpStatus: res.statusCode ?? null, handshakeMs, responseMs });
+      }
+    );
+    req.on('socket', (socket) => {
+      socket.once('connect', () => {
+        start = performance.now();
+      });
+      socket.once('secureConnect', () => {
+        handshakeMs = elapsed();
+      });
+    });
+    req.on('error', (err) =>
+      done({ httpStatus: null, handshakeMs, responseMs: null, error: describe(err) })
+    );
+    const timer = setTimeout(
+      () =>
+        done({
+          httpStatus: null,
+          handshakeMs,
+          responseMs: null,
+          error: `sem resposta em ${Math.round(timeoutMs / 1000)} s`,
+        }),
+      timeoutMs
+    );
+    timer.unref();
+  });
+}
+
+/** Mede todas as APIs ao mesmo tempo (são poucas) e dá o estado de cada uma. */
+export async function checkNfse(
+  apis: readonly NfseApi[] = NFSE_APIS,
+  probe: (url: string) => Promise<NfseProbeResult> = (u) => probeNfseUrl(u)
+): Promise<NfseSample[]> {
+  return Promise.all(
+    apis.map(async (api) => {
+      const r = await probe(api.url).catch((err): NfseProbeResult => ({
+        httpStatus: null,
+        handshakeMs: null,
+        responseMs: null,
+        error: describe(err),
+      }));
+      return classifyNfse(api.id, r);
+    })
+  );
+}
+
+/**
+ * A janela de 7 dias guardada no cache do Actions (`nfse-window.json`): por
+ * rodada, a hora e, por API, o estado (`o`, `s`, `x`) e o tempo de resposta.
+ */
+export interface NfseWindowFile {
+  v: 1;
+  rounds: { at: string; s: Record<string, string>; ms: Record<string, number | null> }[];
+}
+
+const CODE: Record<NfseStatus, string> = { online: 'o', slow: 's', offline: 'x' };
+
+export function parseNfseWindow(raw: unknown): NfseWindowFile {
+  const empty: NfseWindowFile = { v: 1, rounds: [] };
+  if (!raw || typeof raw !== 'object') return empty;
+  const file = raw as Partial<NfseWindowFile>;
+  if (file.v !== 1 || !Array.isArray(file.rounds)) return empty;
+  const rounds = file.rounds.filter(
+    (r) =>
+      r &&
+      typeof r.at === 'string' &&
+      Number.isFinite(Date.parse(r.at)) &&
+      r.s &&
+      typeof r.s === 'object' &&
+      r.ms &&
+      typeof r.ms === 'object'
+  );
+  return { v: 1, rounds };
+}
+
+/** Acrescenta a rodada e descarta o que passou de 7 dias. */
+export function recordNfse(
+  file: NfseWindowFile,
+  at: string,
+  samples: readonly NfseSample[],
+  windowMs = NFSE_WINDOW_MS
+): NfseWindowFile {
+  const cutoff = Date.parse(at) - windowMs;
+  const rounds = file.rounds.filter((r) => Date.parse(r.at) >= cutoff && r.at !== at);
+  rounds.push({
+    at,
+    s: Object.fromEntries(samples.map((x) => [x.id, CODE[x.status]])),
+    ms: Object.fromEntries(
+      samples.map((x) => [x.id, x.status === 'offline' ? null : x.responseMs])
+    ),
+  });
+  rounds.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return { v: 1, rounds };
+}
+
+function median(values: number[]): number | null {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)]!;
+}
+
+/** Pior estado do intervalo: uma queda dentro dos 15 min aparece no resumo. */
+function worst(codes: string[]): string {
+  if (!codes.length) return '-';
+  if (codes.includes('x')) return 'x';
+  if (codes.includes('s')) return 's';
+  return 'o';
+}
+
+function uptime(rounds: NfseWindowFile['rounds'], id: string, from: number): number | null {
+  const codes = rounds.filter((r) => Date.parse(r.at) >= from && r.s[id]).map((r) => r.s[id]!);
+  if (!codes.length) return null;
+  return Math.round((codes.filter((c) => c !== 'x').length / codes.length) * 10_000) / 10_000;
+}
+
+/** Desde quando a API está do mesmo lado (no ar ou fora), olhando a janela. */
+function since(rounds: NfseWindowFile['rounds'], id: string): string | null {
+  const own = rounds.filter((r) => r.s[id]);
+  const last = own[own.length - 1];
+  if (!last) return null;
+  const down = last.s[id] === 'x';
+  let first = last;
+  for (let i = own.length - 1; i >= 0; i -= 1) {
+    if ((own[i]!.s[id] === 'x') !== down) break;
+    first = own[i]!;
+  }
+  return first.at;
+}
+
+/** O arquivo publicado: a rodada de agora e o resumo das últimas 24 h e 7 dias. */
+export function nfseFile(
+  window: NfseWindowFile,
+  samples: readonly NfseSample[],
+  measuredAt: string,
+  apis: readonly NfseApi[] = NFSE_APIS,
+  stepMinutes = NFSE_STEP_MINUTES
+): NfseFileDTO {
+  const stepMs = stepMinutes * 60_000;
+  const end = Math.floor(Date.parse(measuredAt) / stepMs) * stepMs + stepMs;
+  const start = end - DAY_MS;
+  const steps = DAY_MS / stepMs;
+  const now = Date.parse(measuredAt);
+  const byId = new Map(samples.map((s) => [s.id, s]));
+  const services: NfseServiceDTO[] = [];
+  for (const api of apis) {
+    const sample = byId.get(api.id);
+    if (!sample) continue;
+    const buckets = Array.from({ length: steps }, () => ({
+      codes: [] as string[],
+      ms: [] as number[],
+    }));
+    for (const r of window.rounds) {
+      const t = Date.parse(r.at);
+      const i = Math.floor((t - start) / stepMs);
+      if (i < 0 || i >= steps || !r.s[api.id]) continue;
+      buckets[i]!.codes.push(r.s[api.id]!);
+      const ms = r.ms[api.id];
+      if (typeof ms === 'number' && Number.isFinite(ms) && ms >= 0) buckets[i]!.ms.push(ms);
+    }
+    services.push({
+      id: api.id,
+      name: api.name,
+      role: api.role,
+      environment: api.environment,
+      url: api.url,
+      status: sample.status,
+      httpStatus: sample.httpStatus,
+      handshakeMs: sample.handshakeMs,
+      responseMs: sample.responseMs,
+      ...(sample.detail ? { detail: sample.detail } : {}),
+      since: since(window.rounds, api.id),
+      uptime24h: uptime(window.rounds, api.id, now - DAY_MS),
+      uptime7d: uptime(window.rounds, api.id, now - NFSE_WINDOW_MS),
+      strip: buckets.map((b) => worst(b.codes)).join(''),
+      latency: buckets.map((b) => {
+        const m = median(b.ms);
+        return m === null ? null : Math.round(m);
+      }),
+    });
+  }
+  return {
+    v: 1,
+    measuredAt,
+    start: new Date(start).toISOString(),
+    stepMinutes,
+    services,
+  };
+}
+
+/** Linha de log da rodada. */
+export function describeNfse(samples: readonly NfseSample[]): string {
+  return (
+    'NFS-e Nacional: ' +
+    samples
+      .map(
+        (s) =>
+          `${s.id} ${s.status}` +
+          (s.httpStatus !== null ? ` HTTP ${s.httpStatus}` : '') +
+          (s.responseMs !== null ? ` ${s.responseMs} ms` : '') +
+          (s.detail && s.status === 'offline' ? ` (${s.detail})` : '')
+      )
+      .join(' · ')
+  );
+}

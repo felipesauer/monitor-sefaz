@@ -1,0 +1,311 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { ExternalLink, Info } from 'lucide-react';
+import type { NfseFileDTO, NfseServiceDTO } from '@monitor-sefaz/contracts';
+import { useNfse } from '../hooks/useStatus.js';
+import { useTheme } from '../hooks/useTheme.js';
+import { Header } from '../components/Header.js';
+import { PageHero } from '../components/PageHero.js';
+import { Footer } from '../components/Footer.js';
+import { Kpi, KpiStrip } from '../components/Kpi.js';
+import { StatusBadge } from '../components/StatusBadge.js';
+import { SkeletonLines } from '../components/Skeleton.js';
+import { STATE_META } from '../components/serviceState.js';
+import { NO_DATA } from '../lib/labels.js';
+import { HOME, pageHref } from '../lib/pages.js';
+import { formatDuration, formatTime, formatTimeFrom } from '../lib/time.js';
+import {
+  NFSE_LABEL,
+  NFSE_STATE,
+  formatNfseUptime,
+  isNfseStale,
+  nfseGroups,
+  nfseHeadline,
+  nfseStrip,
+  shortName,
+} from '../lib/nfse.js';
+
+const dim = { color: 'var(--text-dim)' };
+const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
+const DOCS_URL =
+  'https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/apis-prod-restrita-e-producao';
+
+/** As 24 h de uma API: uma faixa por 15 minutos, na cor do pior estado dela. */
+function Strip({ file, service }: { file: NfseFileDTO; service: NfseServiceDTO }) {
+  const cells = nfseStrip(file, service);
+  const empty = cells.filter((c) => c.state === null).length;
+  const first = cells[0]?.start;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div
+        className="flex h-8 items-stretch gap-px"
+        role="img"
+        aria-label={`Últimas 24 horas de ${shortName(service)} em faixas de ${file.stepMinutes} minutos${empty ? `, ${empty} sem medida` : ''}`}
+      >
+        {cells.map((c) => (
+          <span
+            key={c.start}
+            data-state={c.state ?? 'EMPTY'}
+            className="min-w-0 flex-1 rounded-[2px]"
+            style={{ background: c.state ? STATE_META[c.state].color : 'var(--border)' }}
+            title={`${formatTime(c.start)}: ${c.state ? STATE_META[c.state].label : 'sem medida'}`}
+          />
+        ))}
+      </div>
+      <div className="flex justify-between text-xs" style={dim}>
+        <span>{first !== undefined ? formatTime(first) : ''}</span>
+        <span>agora</span>
+      </div>
+    </div>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-xs" style={dim}>
+        {label}
+      </dt>
+      <dd className="font-mono text-sm font-semibold tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function ServiceCard({
+  file,
+  service,
+  now,
+}: {
+  file: NfseFileDTO;
+  service: NfseServiceDTO;
+  now: number;
+}) {
+  const since = service.since ? Date.parse(service.since) : NaN;
+  return (
+    <article
+      className="flex flex-col gap-4 rounded-2xl border p-5 sm:p-6"
+      style={card}
+      aria-labelledby={`nfse-${service.id}`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3 id={`nfse-${service.id}`} className="text-lg font-semibold">
+            {service.name}
+          </h3>
+          <p className="text-sm leading-relaxed" style={dim}>
+            {service.role}
+          </p>
+        </div>
+        <StatusBadge state={NFSE_STATE[service.status]} />
+      </div>
+      {service.status !== 'online' && service.detail && (
+        <p className="text-sm">
+          {NFSE_LABEL[service.status]}: {service.detail}.
+        </p>
+      )}
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Fact
+          label="Resposta"
+          value={service.responseMs !== null ? `${service.responseMs} ms` : NO_DATA}
+        />
+        <Fact
+          label="Conexão e TLS"
+          value={service.handshakeMs !== null ? `${service.handshakeMs} ms` : NO_DATA}
+        />
+        <Fact label="No ar em 24 h" value={formatNfseUptime(service.uptime24h) ?? NO_DATA} />
+        <Fact label="No ar em 7 dias" value={formatNfseUptime(service.uptime7d) ?? NO_DATA} />
+      </dl>
+      <Strip file={file} service={service} />
+      <p className="flex flex-wrap items-center justify-between gap-2 text-xs" style={dim}>
+        <span>
+          {Number.isFinite(since)
+            ? `${service.status === 'offline' ? 'Fora' : 'No ar'} desde ${formatTimeFrom(since, now)} (há ${formatDuration(now - since)})`
+            : 'Primeira medição'}
+          {service.httpStatus !== null ? ` · HTTP ${service.httpStatus}` : ''}
+        </span>
+        <a
+          href={service.url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 font-semibold hover:underline"
+          style={{ color: 'var(--link)' }}
+        >
+          Página medida
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+        </a>
+      </p>
+    </article>
+  );
+}
+
+/**
+ * NFS-e Nacional: se a emissão (Sefin Nacional) e a consulta (ADN) do Sistema
+ * Nacional da NFS-e respondem, medido pela coleta a cada rodada. Fica fora do
+ * painel dos autorizadores porque a NFS-e não passa pela SEFAZ dos estados.
+ */
+export function NfsePage() {
+  const { toggle } = useTheme();
+  const queryClient = useQueryClient();
+  const [paused, setPaused] = useState(false);
+  const nfse = useNfse();
+  const file = nfse.data ?? null;
+  const loading = nfse.isLoading;
+  const now = file ? Math.max(Date.now(), Date.parse(file.measuredAt)) : Date.now();
+  const groups = file ? nfseGroups(file) : { production: [], restricted: [] };
+  const headline = file ? nfseHeadline(file) : null;
+  const stale = file ? isNfseStale(file, now) : false;
+  const byId = new Map(groups.production.map((s) => [s.id, s] as const));
+  const sefin = byId.get('sefin');
+  const adn = byId.get('adn');
+
+  return (
+    <div style={{ minHeight: '100vh' }}>
+      <Header
+        homeHref={pageHref(HOME)}
+        onToggleTheme={toggle}
+        refreshLabel={paused ? 'Atualização pausada' : 'Atualização automática'}
+        paused={paused}
+        onTogglePause={() => setPaused((v) => !v)}
+        onRefresh={() => void queryClient.invalidateQueries()}
+      />
+
+      <PageHero
+        eyebrow="NFS-e Nacional"
+        title="A NFS-e Nacional está no ar?"
+        intro={
+          <>
+            Se a emissão (Sefin Nacional) e a consulta (ADN) do Sistema Nacional da NFS-e estão
+            respondendo, com o tempo de resposta e as últimas 24 horas. A NFS-e não passa pela SEFAZ
+            dos estados, por isso fica numa página própria.
+          </>
+        }
+      >
+        <KpiStrip>
+          {[sefin, adn].map((s, i) => (
+            <Kpi
+              key={i}
+              label={i === 0 ? 'Emissão (Sefin)' : 'Consulta (ADN)'}
+              small
+              text
+              loading={loading}
+              tone={
+                s
+                  ? s.status === 'online'
+                    ? 'ok'
+                    : s.status === 'slow'
+                      ? 'warn'
+                      : 'bad'
+                  : undefined
+              }
+              context={
+                s && (
+                  <span>{s.responseMs !== null ? `resposta em ${s.responseMs} ms` : s.detail}</span>
+                )
+              }
+            >
+              {s ? NFSE_LABEL[s.status] : NO_DATA}
+            </Kpi>
+          ))}
+          {[sefin, adn].map((s, i) => (
+            <Kpi
+              key={`u${i}`}
+              label={i === 0 ? 'Sefin no ar em 7 dias' : 'ADN no ar em 7 dias'}
+              loading={loading}
+              context={<span>24 h: {formatNfseUptime(s?.uptime24h ?? null) ?? NO_DATA}</span>}
+            >
+              {formatNfseUptime(s?.uptime7d ?? null) ?? NO_DATA}
+            </Kpi>
+          ))}
+        </KpiStrip>
+      </PageHero>
+
+      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
+        {loading && <SkeletonLines lines={4} label="Carregando a NFS-e Nacional…" />}
+        {!loading && !file && (
+          <section className="rounded-2xl border p-5 sm:p-6" style={card}>
+            <p className="text-sm" style={dim}>
+              Ainda não há medição da NFS-e Nacional. Ela aparece depois da próxima coleta.
+            </p>
+          </section>
+        )}
+        {file && headline && (
+          <p className="text-base font-semibold" role="status">
+            {headline.text}{' '}
+            <span className="font-normal" style={dim}>
+              Medido às {formatTime(Date.parse(file.measuredAt))} (horário de Brasília).
+            </span>
+          </p>
+        )}
+        {file && stale && (
+          <p className="text-sm" style={{ color: 'var(--slow)' }}>
+            A última medição tem mais de 3 horas: a coleta pode estar atrasada.
+          </p>
+        )}
+        {file && groups.production.length > 0 && (
+          <section aria-labelledby="nfse-producao" className="flex flex-col gap-4">
+            <h2 id="nfse-producao" className="text-xl font-semibold">
+              Produção
+            </h2>
+            <div className="grid gap-4 lg:grid-cols-2">
+              {groups.production.map((s) => (
+                <ServiceCard key={s.id} file={file} service={s} now={now} />
+              ))}
+            </div>
+          </section>
+        )}
+        {file && groups.restricted.length > 0 && (
+          <section aria-labelledby="nfse-restrita" className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 id="nfse-restrita" className="text-xl font-semibold">
+                Produção restrita (testes)
+              </h2>
+              <p className="text-sm" style={dim}>
+                O ambiente onde sistemas emissores testam a integração. Não vale para notas reais.
+              </p>
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              {groups.restricted.map((s) => (
+                <ServiceCard key={s.id} file={file} service={s} now={now} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section
+          id="como-medimos"
+          className="flex gap-3 rounded-2xl border p-5 sm:p-6"
+          style={card}
+        >
+          <Info className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--link)' }} aria-hidden />
+          <div className="flex flex-col gap-2 text-sm leading-relaxed">
+            <h2 className="text-xl font-semibold">Como medimos</h2>
+            <p style={dim}>
+              A cada coleta, um servidor do GitHub Actions (fora do Brasil) abre a página pública de
+              documentação de cada API, no mesmo servidor que recebe as notas, e mede a conexão, o
+              TLS e a resposta. Resposta abaixo de HTTP 500 conta como no ar; acima de 5 segundos,
+              como lenta; erro 5xx, recusa ou 15 segundos sem resposta, como fora do ar. Nenhuma
+              nota é emitida: as chamadas da API exigem certificado digital, então uma falha só na
+              emissão com certificado não aparece aqui.
+            </p>
+            <p style={dim}>
+              Os emissores dos municípios que não aderiram ao padrão nacional não estão nesta
+              página.
+            </p>
+            <a
+              href={DOCS_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 self-start font-semibold hover:underline"
+              style={{ color: 'var(--link)' }}
+            >
+              Endereços oficiais das APIs (gov.br/nfse)
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            </a>
+          </div>
+        </section>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
