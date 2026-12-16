@@ -99,7 +99,7 @@ describe('list_sefaz_incidents', () => {
 
   it('olha mais para trás com days e filtra por UF', async () => {
     const r = await call('list_sefaz_incidents', { uf: 'SP', days: 90 });
-    expect(r.text).toContain('NF-e Instável no SP (SP)');
+    expect(r.text).toContain('NF-e Instável no SP:');
   });
 
   it('mostra só as em andamento', async () => {
