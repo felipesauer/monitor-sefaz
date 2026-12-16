@@ -1,5 +1,12 @@
 # @monitor-sefaz/core
 
+## 0.8.1
+
+### Patch Changes
+
+- Updated dependencies [f9c6a10]
+  - @monitor-sefaz/catalog@0.6.0
+
 ## 0.8.0
 
 ### Minor Changes
