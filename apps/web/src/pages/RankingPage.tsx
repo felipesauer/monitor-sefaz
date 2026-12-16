@@ -6,7 +6,7 @@ import { useIncidentArchive, useUptimeDaily } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
-import { Kpi } from '../components/Kpi.js';
+import { Kpi, KpiStrip, MiniLine, toneColor } from '../components/Kpi.js';
 import { Footer } from '../components/Footer.js';
 import { DOC_LABEL, UF_NAME, NO_DATA } from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
@@ -20,6 +20,7 @@ import { uptimeDay } from '@monitor-sefaz/contracts/lite';
 import { SkeletonLines } from '../components/Skeleton.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
+const PP = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const dim = { color: 'var(--text-dim)' };
 
 /** Colunas por documento: os quatro que quase toda empresa emite. A nota geral soma todos. */
@@ -138,8 +139,46 @@ export function RankingPage() {
   const archiveSince = archive.data ? Date.parse(archive.data.since) : 0;
   const archiveMonth = archiveSince > 0 ? uptimeDay(archiveSince).slice(0, 7) : null;
   const covered = !!(ranking?.month && archiveMonth && ranking.month >= archiveMonth);
-  const outages =
+  const outages: Map<string, UfIncidentStats> =
     covered && ranking?.month ? incidentStatsByUf(incidents, ranking.month, DOCUMENTS) : new Map();
+
+  // O contexto dos números: dias medidos, a média dia a dia e o mês anterior.
+  const measuredDays = ranking
+    ? Math.max(0, ...ranking.rows.map((r) => r.perDay.filter((d) => d.ratio !== null).length))
+    : 0;
+  const dailyAverage = useMemo(() => {
+    if (!ranking || ranking.rows.length === 0) return [];
+    const length = Math.max(...ranking.rows.map((r) => r.perDay.length));
+    return Array.from({ length }, (_, i) => {
+      const ratios = ranking.rows
+        .map((r) => r.perDay[i]?.ratio)
+        .filter((v): v is number => v != null);
+      return ratios.length ? (ratios.reduce((a, b) => a + b, 0) / ratios.length) * 100 : null;
+    });
+  }, [ranking]);
+  const previousMonth =
+    ranking?.month && daily.data
+      ? ranking.months[ranking.months.indexOf(ranking.month) + 1]
+      : undefined;
+  const versusPrevious = useMemo(() => {
+    if (!previousMonth || !daily.data || !ranking?.rows.length) return null;
+    const prev = buildRanking(daily.data, DOCUMENTS, previousMonth);
+    if (prev.rows.length === 0) return null;
+    const prevAverage = prev.rows.reduce((sum, r) => sum + r.overall.percent, 0) / prev.rows.length;
+    const diff = average - prevAverage;
+    const name = formatMonth(previousMonth);
+    if (Math.abs(diff) < 0.005) return { text: `igual a ${name}`, tone: 'neutral' as const };
+    const amount = `${PP.format(Math.abs(diff))} pp`;
+    return diff > 0
+      ? { text: `${amount} acima de ${name}`, tone: 'ok' as const }
+      : { text: `${amount} abaixo de ${name}`, tone: 'bad' as const };
+  }, [previousMonth, daily.data, ranking, average]);
+  const ufContext = (row: RankingRow): string => {
+    const percent = formatUptime(row.overall.percent);
+    if (!covered) return `${percent} no mês`;
+    const n = outages.get(row.uf)?.count ?? 0;
+    return `${percent}, ${n === 0 ? 'nenhuma queda' : n === 1 ? '1 queda' : `${n} quedas`}`;
+  };
 
   return (
     <div style={{ minHeight: '100vh' }}>
@@ -164,24 +203,60 @@ export function RankingPage() {
           </>
         }
       >
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Mês" small loading={rankingLoading}>
+        <KpiStrip>
+          <Kpi
+            label="Mês"
+            small
+            loading={rankingLoading}
+            context={
+              <span>
+                {measuredDays > 0
+                  ? `${measuredDays} ${measuredDays === 1 ? 'dia medido' : 'dias medidos'}`
+                  : 'Sem leitura no mês'}
+              </span>
+            }
+          >
             {ranking?.month ? formatMonth(ranking.month) : NO_DATA}
           </Kpi>
-          <Kpi label="Média dos estados" loading={rankingLoading}>
+          <Kpi
+            label="Média dos estados"
+            loading={rankingLoading}
+            context={
+              <>
+                <MiniLine values={dailyAverage} label="Média dos estados dia a dia no mês" />
+                {versusPrevious && (
+                  <span
+                    style={
+                      versusPrevious.tone === 'neutral'
+                        ? undefined
+                        : { color: toneColor(versusPrevious.tone) }
+                    }
+                  >
+                    {versusPrevious.text}
+                  </span>
+                )}
+              </>
+            }
+          >
             {best ? formatUptime(average) : NO_DATA}
           </Kpi>
-          <Kpi label="Mais disponível" small loading={rankingLoading}>
-            {best
-              ? `${UF_NAME[best.uf] ?? best.uf} (${formatUptime(best.overall.percent)})`
-              : NO_DATA}
+          <Kpi
+            label="Mais disponível"
+            small
+            loading={rankingLoading}
+            context={best && <span>{ufContext(best)}</span>}
+          >
+            {best ? (UF_NAME[best.uf] ?? best.uf) : NO_DATA}
           </Kpi>
-          <Kpi label="Menos disponível" small loading={rankingLoading}>
-            {worst
-              ? `${UF_NAME[worst.uf] ?? worst.uf} (${formatUptime(worst.overall.percent)})`
-              : NO_DATA}
+          <Kpi
+            label="Menos disponível"
+            small
+            loading={rankingLoading}
+            context={worst && <span>{ufContext(worst)}</span>}
+          >
+            {worst ? (UF_NAME[worst.uf] ?? worst.uf) : NO_DATA}
           </Kpi>
-        </dl>
+        </KpiStrip>
       </PageHero>
 
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">

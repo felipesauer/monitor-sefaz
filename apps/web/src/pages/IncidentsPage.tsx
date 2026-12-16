@@ -7,7 +7,7 @@ import { useTheme } from '../hooks/useTheme.js';
 import { Select } from '../components/Select.js';
 import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
-import { Kpi } from '../components/Kpi.js';
+import { Kpi, KpiStrip } from '../components/Kpi.js';
 import { Footer } from '../components/Footer.js';
 import { IncidentList } from '../components/IncidentList.js';
 import { DOC_LABEL, UF_NAME, NO_DATA } from '../lib/labels.js';
@@ -18,9 +18,13 @@ import {
   filterIncidents,
   incidentsCsv,
   incidentsPerDay,
+  longestIncident,
+  medianRecoveryMs,
   mostAffectedUf,
+  previousPeriodCount,
   summarizeIncidents,
 } from '../lib/incidentArchive.js';
+import { shortList } from '../lib/trends.js';
 import { IncidentDayChart, IncidentDayLegend } from '../components/IncidentDayChart.js';
 import { formatDuration } from '../lib/time.js';
 import { SkeletonLines } from '../components/Skeleton.js';
@@ -54,6 +58,12 @@ function download(name: string, text: string, type: string): void {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+const shortDate = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  timeZone: 'America/Sao_Paulo',
+});
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
@@ -94,6 +104,31 @@ export function IncidentsPage() {
   const summary = summarizeIncidents(shown, now);
   const since = archive.data ? Date.parse(archive.data.since) : 0;
   const hasArchive = archive.data !== undefined && since > 0;
+  const median = medianRecoveryMs(shown);
+  const longest = longestIncident(shown, now);
+  // Comparação com os mesmos dias logo antes, com os mesmos filtros.
+  const previous = archive.data
+    ? previousPeriodCount(
+        all.filter((i) => kind === 'ALL' || i.state === kind),
+        {
+          uf: ufFilter === 'ALL' ? undefined : ufFilter,
+          document: docFilter === 'ALL' ? undefined : docFilter,
+        },
+        now,
+        days,
+        since
+      )
+    : null;
+  const countContext =
+    summary.ongoing > 0
+      ? `${summary.ongoing} em andamento agora`
+      : previous === null
+        ? 'Nenhuma em andamento'
+        : previous === summary.count
+          ? `Igual aos ${days} dias anteriores`
+          : previous < summary.count
+            ? `${summary.count - previous} a mais que nos ${days} dias anteriores`
+            : `${previous - summary.count} a menos que nos ${days} dias anteriores`;
 
   return (
     <div style={{ minHeight: '100vh' }}>
@@ -119,24 +154,71 @@ export function IncidentsPage() {
           </>
         }
       >
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Ocorrências no período" loading={archiveLoading}>
+        <KpiStrip>
+          <Kpi
+            label="Ocorrências no período"
+            loading={archiveLoading}
+            tone={archive.data && summary.ongoing > 0 ? 'bad' : undefined}
+            context={<span>{countContext}</span>}
+          >
             {archive.data ? summary.count : NO_DATA}
           </Kpi>
-          <Kpi label="Tempo médio até voltar" small loading={archiveLoading}>
+          <Kpi
+            label="Tempo médio até voltar"
+            small
+            loading={archiveLoading}
+            context={
+              <span>
+                {median !== null
+                  ? `Metade voltou em até ${formatDuration(median)}`
+                  : 'Nenhuma voltou ainda'}
+              </span>
+            }
+          >
             {archive.data && summary.meanRecoveryMs !== null
               ? formatDuration(summary.meanRecoveryMs)
               : NO_DATA}
           </Kpi>
-          <Kpi label="A mais longa" small loading={archiveLoading}>
+          <Kpi
+            label="A mais longa"
+            small
+            loading={archiveLoading}
+            context={
+              longest ? (
+                <span className="truncate">
+                  {DOC_LABEL[longest.document] ?? longest.document} em {shortList(longest.ufs, 2)},{' '}
+                  {shortDate.format(longest.start)}
+                  {longest.end === null && ', ainda aberta'}
+                </span>
+              ) : (
+                <span>Nenhuma no período</span>
+              )
+            }
+          >
             {archive.data && summary.longestMs !== null
               ? formatDuration(summary.longestMs)
               : NO_DATA}
           </Kpi>
-          <Kpi label="Estado com mais" small loading={archiveLoading}>
-            {!archive.data ? NO_DATA : top ? `${top.uf} · ${top.count}` : 'Nenhum'}
+          <Kpi
+            label="Estado com mais"
+            small
+            loading={archiveLoading}
+            tone={archive.data && !top ? 'ok' : undefined}
+            context={
+              top ? (
+                <span>
+                  {top.count} de {summary.count}{' '}
+                  {summary.count === 1 ? 'ocorrência' : 'ocorrências'} (
+                  {Math.round((top.count / Math.max(1, summary.count)) * 100)}%)
+                </span>
+              ) : (
+                <span>Nenhum estado com queda</span>
+              )
+            }
+          >
+            {!archive.data ? NO_DATA : top ? (UF_NAME[top.uf] ?? top.uf) : 'Nenhum'}
           </Kpi>
-        </dl>
+        </KpiStrip>
       </PageHero>
 
       <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">

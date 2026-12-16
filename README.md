@@ -367,8 +367,13 @@ Cada coleta publica, junto com o site:
 ## O site
 
 Cada aba abre com uma faixa escura no topo: o caminho de volta ao painel ("Painel / Ocorrências"), o
-título e, quando a aba tem, os números do momento em caixas (em contingência agora, quantas
-ocorrências e quanto demoraram para voltar, o estado mais e o menos disponível do mês). No
+título e, quando a aba tem, uma faixa de números sem caixas, cada um com o seu contexto embaixo:
+em contingência agora (e quantos entraram nos últimos 7 dias), quantas ocorrências comparado com
+o mesmo período anterior, em quanto tempo a metade voltou, o estado mais e o menos disponível do
+mês com as quedas, e a média dos estados com a linha dia a dia e a comparação com o mês anterior.
+Na home, a faixa mostra as últimas 24 horas hora a hora, quantos serviços caíram hoje, a
+disponibilidade de hoje contra a de ontem, o tempo de acesso hora a hora com a média de 7 dias e,
+em "Com problema agora", "Nenhum" em verde ou os estados com link. No
 cabeçalho, a busca leva direto à página de um estado pelo nome ou pela sigla (a tecla `/` põe o
 cursor nela).
 
@@ -404,8 +409,9 @@ código.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e os estados que dividem o
   autorizador. No topo, o caminho "Painel / Estados / São Paulo", a bandeira do estado com um
-  ponto da cor do momento, quatro números (serviços no ar, tempo médio de acesso, última queda e
-  a contingência da NF-e) e os botões **Copiar link do estado** e **Alertar quando o SP cair**,
+  ponto da cor do momento, a mesma faixa de números (serviços no ar com as últimas 24 horas,
+  tempo médio de acesso com a média de 7 dias, última queda com o documento e quanto durou, e a
+  contingência da NF-e) e os botões **Copiar link do estado** e **Alertar quando o SP cair**,
   que leva aos avisos no navegador. Logo abaixo, um cartão por documento com o estado, o tempo de
   acesso, a linha das últimas leituras e a barra dos últimos 30 dias (verde com tudo no ar,
   amarelo acima de 99%, vermelho abaixo); as últimas ocorrências e o que fazer quando a SEFAZ cai
