@@ -7,7 +7,7 @@ import { bucketTimeline, computeUptime } from '../lib/uptime.js';
 import { DOC_LABEL, formatPercent } from '../lib/labels.js';
 import { formatTime, formatWeekdayHour } from '../lib/time.js';
 
-const CARD = 'flex min-w-0 flex-col gap-3.5 rounded-2xl border p-5 sm:p-6';
+const CARD = 'flex w-full min-w-0 flex-col gap-3.5 rounded-2xl border p-5 sm:p-6';
 const CARD_STYLE = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const NO_READING =
   'repeating-linear-gradient(135deg, var(--surface-2) 0 3px, var(--border) 3px 4px)';
