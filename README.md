@@ -347,7 +347,7 @@ Cada coleta publica, junto com o site:
 - **Calendário da manutenção do SVRS** (`data/manutencao-svrs.ics`): um evento semanal,
   domingo das 7h às 9h (Brasília), a janela em que o SVRS faz as paradas programadas. Não
   marca o horário como ocupado. Para assinar, use o endereço
-  `https://felipesauer.github.io/monitor-sefaz/data/manutencao-svrs.ics`: no Google Agenda,
+  [felipesauer.github.io/monitor-sefaz/data/manutencao-svrs.ics](https://felipesauer.github.io/monitor-sefaz/data/manutencao-svrs.ics): no Google Agenda,
   em Outras agendas, "Do URL"; no Outlook, em Adicionar calendário, "Assinar da Web"; no
   Apple Calendário, em Arquivo, "Nova Assinatura de Calendário".
 - **No terminal** ([`@monitor-sefaz/cli`](packages/cli)): o estado de uma UF, ou a lista
