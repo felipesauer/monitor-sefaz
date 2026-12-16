@@ -123,7 +123,11 @@ export {
   type TechnicalNotesSource,
   type TechnicalNotesResult,
 } from './technical-notes/TechnicalNotesProvider.js';
-export { createHttpTechnicalNotesFetcher } from './technical-notes/httpFetcher.js';
+export {
+  createHttpTechnicalNotesFetcher,
+  createHttpPdfFetcher,
+  type PdfFetcher,
+} from './technical-notes/httpFetcher.js';
 
 // Camada de detalhe por autorizador × ambiente × serviço
 export {

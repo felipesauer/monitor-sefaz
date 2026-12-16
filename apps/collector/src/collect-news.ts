@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { createHttpTechnicalNotesFetcher } from '@monitor-sefaz/core';
+import { createHttpPdfFetcher, createHttpTechnicalNotesFetcher } from '@monitor-sefaz/core';
 import {
   newsFileSchema,
   technicalNotesFileSchema,
@@ -15,6 +15,7 @@ import {
   technicalNotesToNews,
 } from './news.js';
 import { fetchNewsSources } from './newsSources.js';
+import { syncPdfCopies } from './pdfCopies.js';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 
 /** Minutos entre duas atualizações do feed; ajustável por env. */
@@ -56,26 +57,40 @@ async function main(): Promise<void> {
   const known = loadNews(path);
   const now = new Date();
 
-  if (!shouldRefreshNews(known.updatedAt, now.getTime(), REFRESH_MS)) {
+  let file = known;
+  if (shouldRefreshNews(known.updatedAt, now.getTime(), REFRESH_MS)) {
+    const notes = loadTechnicalNotes(join(dataDir, 'technical-notes.json'));
+    const { candidates, failures } = await fetchNewsSources(createHttpTechnicalNotesFetcher());
+    for (const f of failures) {
+      console.warn(`Notícias: fonte ${f.source} falhou (${f.error})`);
+    }
+    file = reconcileNews(
+      known,
+      [...technicalNotesToNews(notes.notes), ...candidates],
+      now.toISOString()
+    );
+    const fresh = file.items.filter((item) => item.firstSeenAt === file.updatedAt).length;
+    console.log(`Notícias: ${file.items.length} publicações no feed (${fresh} novas)`);
+  } else {
     console.log(`Notícias: feed de ${known.updatedAt} ainda vale; nada a buscar.`);
-    return;
   }
 
-  const notes = loadTechnicalNotes(join(dataDir, 'technical-notes.json'));
-  const { candidates, failures } = await fetchNewsSources(createHttpTechnicalNotesFetcher());
-  for (const f of failures) {
-    console.warn(`Notícias: fonte ${f.source} falhou (${f.error})`);
+  // Toda rodada, e não só quando o feed é atualizado: o que não baixou numa
+  // rodada (limite por rodada, portal fora do ar) vem nas seguintes.
+  const copies = await syncPdfCopies(file, join(dataDir, 'pdf'), createHttpPdfFetcher());
+  if (copies.added || copies.removed || copies.failed) {
+    console.log(
+      `Notícias: cópias de PDF, ${copies.added} novas, ${copies.removed} apagadas, ${copies.failed} falharam`
+    );
   }
+  file = copies.feed;
 
-  const file = reconcileNews(
-    known,
-    [...technicalNotesToNews(notes.notes), ...candidates],
-    now.toISOString()
-  );
-  writeFileSync(path, JSON.stringify(file, null, 2));
-  const fresh = file.items.filter((item) => item.firstSeenAt === file.updatedAt).length;
-  console.log(`Notícias: ${file.items.length} publicações no feed (${fresh} novas) → ${path}`);
-  await notifyPublications(known, file);
+  const before = JSON.stringify(known, null, 2);
+  const after = JSON.stringify(file, null, 2);
+  if (after !== before) writeFileSync(path, after);
+  if (file !== known && file.updatedAt !== known.updatedAt) {
+    await notifyPublications(known, file);
+  }
 }
 
 /**

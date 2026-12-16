@@ -4,49 +4,63 @@ import { useModalDialog } from '../hooks/useModalDialog.js';
 
 interface Props {
   title: string;
-  /** O PDF pelo Worker, para abrir na página. */
-  viewUrl: string;
+  /**
+   * De onde ler o PDF, na ordem de tentativa: a cópia no site e o Worker. O
+   * primeiro que entregar um PDF é o que aparece.
+   */
+  sources: readonly string[];
   /** O link original no portal, que baixa o arquivo. */
   downloadUrl: string;
   onClose: () => void;
 }
 
-type Load = { kind: 'loading' } | { kind: 'ready'; src: string } | { kind: 'error' };
+type Load = { kind: 'loading' } | { kind: 'ready'; src: string; from: string } | { kind: 'error' };
 
 /**
- * Visualizador de PDF das publicações: lê o arquivo pelo Worker e mostra no
+ * Visualizador de PDF das publicações: lê o arquivo (a cópia no site ou o
+ * Worker, o que responder primeiro na ordem) e mostra no
  * leitor de PDF do próprio navegador, com Baixar (direto do portal) e Abrir em
  * nova aba à parte. Se o arquivo não vier, diz isso e deixa os dois botões.
  */
-export function PdfViewer({ title, viewUrl, downloadUrl, onClose }: Props) {
+export function PdfViewer({ title, sources, downloadUrl, onClose }: Props) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   useModalDialog(panelRef, closeRef, onClose);
 
+  const key = sources.join('\n');
   useEffect(() => {
     let objectUrl: string | null = null;
     let alive = true;
     const controller = new AbortController();
-    fetch(viewUrl, { signal: controller.signal })
-      .then(async (res) => {
-        const type = res.headers.get('Content-Type') ?? '';
-        if (!res.ok || !type.includes('pdf')) throw new Error(String(res.status));
-        const blob = await res.blob();
-        if (!alive) return;
-        objectUrl = URL.createObjectURL(blob);
-        setLoad({ kind: 'ready', src: objectUrl });
-      })
-      .catch(() => {
-        if (alive) setLoad({ kind: 'error' });
-      });
+    setLoad({ kind: 'loading' });
+    const open = async () => {
+      for (const url of key.split('\n')) {
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          const type = res.headers.get('Content-Type') ?? '';
+          if (!res.ok || !type.includes('pdf')) continue;
+          const blob = await res.blob();
+          if (!alive) return;
+          objectUrl = URL.createObjectURL(blob);
+          setLoad({ kind: 'ready', src: objectUrl, from: url });
+          return;
+        } catch {
+          if (!alive) return;
+        }
+      }
+      if (alive) setLoad({ kind: 'error' });
+    };
+    void open();
     return () => {
       alive = false;
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [viewUrl]);
+  }, [key]);
+
+  const newTab = load.kind === 'ready' ? load.from : (sources[0] ?? downloadUrl);
 
   const button =
     'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold hover:opacity-80';
@@ -78,7 +92,7 @@ export function PdfViewer({ title, viewUrl, downloadUrl, onClose }: Props) {
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Baixar PDF
           </a>
-          <a href={viewUrl} target="_blank" rel="noopener noreferrer" className={button}>
+          <a href={newTab} target="_blank" rel="noopener noreferrer" className={button}>
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             Abrir em nova aba
           </a>

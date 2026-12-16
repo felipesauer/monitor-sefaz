@@ -33,6 +33,15 @@ export const newsItemSchema = z.object({
   publishedAt: z.string().nullable(),
   /** ISO 8601, quando a coleta viu a publicação pela primeira vez. */
   firstSeenAt: z.string(),
+  /**
+   * Nome do arquivo em `data/pdf/` com uma cópia do PDF, quando a coleta guardou
+   * uma (ver `PDF_COPY_HOSTS`). O site abre a cópia no visualizador; o link
+   * original continua sendo o de baixar.
+   */
+  pdfCopy: z
+    .string()
+    .regex(/^[a-z0-9-]{1,64}\.pdf$/)
+    .optional(),
 });
 export type NewsItemDTO = z.infer<typeof newsItemSchema>;
 
@@ -111,6 +120,26 @@ export const PORTAL_FILE_HOSTS: readonly string[] = [
   'www.cte.fazenda.gov.br',
   'dfe-portal.svrs.rs.gov.br',
 ];
+
+/**
+ * Portais cujos PDFs a coleta copia para o Pages (`data/pdf/`). O Worker não
+ * alcança o Portal da NF-e: o certificado dele vem de uma raiz (ISRG Root YR)
+ * que o `fetch` do Cloudflare ainda não reconhece, e lá não dá para acrescentar
+ * uma. A coleta, em Node, confia nessa raiz e guarda os arquivos.
+ */
+export const PDF_COPY_HOSTS: readonly string[] = ['www.nfe.fazenda.gov.br'];
+
+/** Host de um link http(s), em minúsculas, sem depender de `URL`. */
+function linkHost(link: string | null | undefined): string | null {
+  const match = link ? /^https?:\/\/([^/?#:@]+)/i.exec(link) : null;
+  return match ? match[1]!.toLowerCase() : null;
+}
+
+/** Se a coleta guarda uma cópia do PDF deste link (arquivo de um dos `PDF_COPY_HOSTS`). */
+export function wantsPdfCopy(link: string | null | undefined): boolean {
+  const host = linkHost(link);
+  return host !== null && PDF_COPY_HOSTS.includes(host) && isPortalFileLink(link);
+}
 
 /**
  * Se o link é um arquivo de um dos portais (o "exibirArquivo" do Portal da

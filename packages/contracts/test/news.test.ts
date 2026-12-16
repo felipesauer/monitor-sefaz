@@ -3,6 +3,7 @@ import {
   actYear,
   compareNewsItems,
   isPortalFileLink,
+  wantsPdfCopy,
   newsFileSchema,
   newsSortKey,
   newsYear,
@@ -115,5 +116,39 @@ describe('isPortalFileLink', () => {
     expect(isPortalFileLink('https://www.confaz.fazenda.gov.br/legislacao/a.pdf')).toBe(false);
     expect(isPortalFileLink('javascript:alert(1)')).toBe(false);
     expect(isPortalFileLink(null)).toBe(false);
+  });
+});
+
+describe('wantsPdfCopy e pdfCopy', () => {
+  it('a coleta copia só os arquivos do Portal da NF-e', () => {
+    expect(
+      wantsPdfCopy('https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=a')
+    ).toBe(true);
+    expect(
+      wantsPdfCopy('https://www.cte.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=a')
+    ).toBe(false);
+    expect(wantsPdfCopy('https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx')).toBe(false);
+    expect(wantsPdfCopy(null)).toBe(false);
+  });
+
+  it('o nome da cópia não pode sair da pasta data/pdf', () => {
+    const base = { updatedAt: SEEN, items: [] };
+    const item = {
+      id: 'x',
+      title: 'NT',
+      link: null,
+      source: 'Portal da NF-e',
+      category: 'technical-note',
+      documents: [],
+      publishedAt: null,
+      firstSeenAt: SEEN,
+    };
+    expect(
+      newsFileSchema.safeParse({ ...base, items: [{ ...item, pdfCopy: 'ab12.pdf' }] }).success
+    ).toBe(true);
+    expect(
+      newsFileSchema.safeParse({ ...base, items: [{ ...item, pdfCopy: '../x.pdf' }] }).success
+    ).toBe(false);
+    expect(newsFileSchema.safeParse({ ...base, items: [item] }).success).toBe(true);
   });
 });

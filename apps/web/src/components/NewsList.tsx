@@ -14,7 +14,7 @@ import {
   type NewsFilter,
 } from '../lib/news.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
-import { opensInViewer, pdfViewUrl } from '../lib/pdf.js';
+import { opensInViewer, pdfSources } from '../lib/pdf.js';
 import { PdfViewer } from './PdfViewer.js';
 
 interface Props {
@@ -100,7 +100,7 @@ function MaybeLink({
 /** A publicação mais recente do filtro, em destaque. */
 function Featured({ item, onView }: { item: NewsItemDTO; onView: (item: NewsItemDTO) => void }) {
   const href = safeNewsLink(item.link);
-  const pdf = pdfViewUrl(href);
+  const pdf = pdfSources(item, href)[0] ?? null;
   return (
     <MaybeLink
       href={href}
@@ -156,7 +156,7 @@ function Featured({ item, onView }: { item: NewsItemDTO; onView: (item: NewsItem
 
 function Row({ item, onView }: { item: NewsItemDTO; onView: (item: NewsItemDTO) => void }) {
   const href = safeNewsLink(item.link);
-  const pdf = pdfViewUrl(href);
+  const pdf = pdfSources(item, href)[0] ?? null;
   const { day, month } = newsDay(item);
   return (
     <li className="border-t first:border-t-0">
@@ -224,7 +224,7 @@ export function NewsList({ items, pageSize = 30 }: Props) {
   const [shown, setShown] = useState(pageSize);
   const [viewing, setViewing] = useState<NewsItemDTO | null>(null);
   const viewingHref = viewing ? safeNewsLink(viewing.link) : null;
-  const viewingPdf = pdfViewUrl(viewingHref);
+  const viewingPdf = viewing ? pdfSources(viewing, viewingHref) : [];
 
   const categories = useMemo(
     () => NEWS_CATEGORIES.filter((c) => items.some((i) => i.category === c)),
@@ -331,10 +331,10 @@ export function NewsList({ items, pageSize = 30 }: Props) {
         </button>
       )}
 
-      {viewing && viewingHref && viewingPdf && (
+      {viewing && viewingHref && viewingPdf.length > 0 && (
         <PdfViewer
           title={viewing.title}
-          viewUrl={viewingPdf}
+          sources={viewingPdf}
           downloadUrl={viewingHref}
           onClose={() => setViewing(null)}
         />
