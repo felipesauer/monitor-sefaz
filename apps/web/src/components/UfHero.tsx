@@ -16,7 +16,7 @@ import { UpdateInfo } from './UpdateInfo.js';
 import { HourStrip, Kpi, KpiStrip, KpiUnit, MiniLine } from './Kpi.js';
 import type { HistorySeries } from '../api/DataSource.js';
 import type { Incident } from '../lib/incidents.js';
-import { brasiliaMidnight, computeTrends, fell24h } from '../lib/trends.js';
+import { brasiliaMidnight, computeTrends, problems24h } from '../lib/trends.js';
 import { formatDuration } from '../lib/time.js';
 
 interface UfHeroProps {
@@ -199,7 +199,7 @@ export function UfHero({
                     states={trends.hourly}
                     label={`Pior estado de cada hora ${inUf(uf)} nas últimas 24 horas`}
                   />
-                  <span>{fell24h(trends.failed24h)}</span>
+                  <span>{problems24h(trends.failed24h)}</span>
                 </>
               ) : (
                 <span>Últimas 24 horas</span>
