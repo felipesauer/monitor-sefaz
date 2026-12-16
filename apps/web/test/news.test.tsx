@@ -2,7 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { NewsItemDTO } from '@monitor-sefaz/contracts';
 import { NewsList } from '../src/components/NewsList.js';
-import { filterNews, formatNewsDate, newsDateLabel, safeNewsLink } from '../src/lib/news.js';
+import {
+  filterNews,
+  formatNewsDate,
+  newsDateLabel,
+  newsDay,
+  safeNewsLink,
+} from '../src/lib/news.js';
 
 const item = (title: string, overrides: Partial<NewsItemDTO> = {}): NewsItemDTO => ({
   id: title,
@@ -49,6 +55,19 @@ describe('datas do feed', () => {
   });
 });
 
+describe('newsDay', () => {
+  it('dá o dia e o mês abreviado, da publicação ou de quando foi visto', () => {
+    expect(newsDay({ publishedAt: '2026-12-05', firstSeenAt: '' })).toEqual({
+      day: '05',
+      month: 'dez',
+    });
+    expect(newsDay({ publishedAt: null, firstSeenAt: '2026-01-12T01:00:00.000Z' })).toEqual({
+      day: '11',
+      month: 'jan',
+    });
+  });
+});
+
 describe('NewsList', () => {
   it('mostra título, fonte e link externo seguro', () => {
     render(
@@ -84,6 +103,21 @@ describe('NewsList', () => {
     fireEvent.click(screen.getByRole('button', { name: 'CT-e' }));
     expect(screen.getByText('Nota do CT-e')).toBeInTheDocument();
     expect(screen.queryByText('Ajuste SINIEF')).not.toBeInTheDocument();
+  });
+
+  it('põe a primeira publicação do filtro em destaque e as outras com o quadro de data', () => {
+    render(
+      <NewsList
+        items={[
+          item('Primeira', { publishedAt: '2026-12-12' }),
+          item('Segunda', { publishedAt: '2026-11-03' }),
+        ]}
+      />
+    );
+    expect(screen.getByText('Em destaque')).toBeInTheDocument();
+    expect(screen.getByText('03')).toBeInTheDocument();
+    expect(screen.getByText('nov')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
   it('pagina com "Mostrar mais"', () => {

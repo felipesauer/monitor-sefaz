@@ -64,3 +64,16 @@ export function newsDateLabel(item: Pick<NewsItemDTO, 'publishedAt' | 'firstSeen
     ? formatNewsDate(item.publishedAt)
     : `visto em ${formatNewsDate(item.firstSeenAt)}`;
 }
+
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** Dia e mês abreviado da publicação (ou de quando o monitor a viu), para o quadro de data. */
+export function newsDay(item: Pick<NewsItemDTO, 'publishedAt' | 'firstSeenAt'>): {
+  day: string;
+  month: string;
+} {
+  const [, m, d] = formatNewsDate(item.publishedAt ?? item.firstSeenAt)
+    .split('/')
+    .reverse();
+  return { day: d ?? '—', month: MONTHS[Number(m) - 1] ?? '' };
+}
