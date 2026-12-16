@@ -35,6 +35,18 @@ describe('BrazilLatencyCard', () => {
     expect(screen.getByText('(estimado)')).toBeInTheDocument();
   });
 
+  it('marca o número medido pela Globalping', () => {
+    render(
+      <BrazilLatencyCard
+        uf="SP"
+        services={[service('NFe:SP', 300)]}
+        file={{ ...file, globalping: ['NFe:SP'] }}
+        now={at + 1}
+      />
+    );
+    expect(screen.getByText('(Globalping)')).toBeInTheDocument();
+  });
+
   it('desenha as 24 h do documento escolhido', () => {
     const withHistory = {
       ...file,

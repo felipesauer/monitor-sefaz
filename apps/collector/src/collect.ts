@@ -47,12 +47,15 @@ import {
   BRAZIL_STALE_AFTER_MS,
   brazilLatencyFile,
   brazilProbeStaleEvent,
+  applyGlobalping,
   estimateFromConnect,
+  hostsWithoutFirstByte,
   describeComparison,
   fetchBrazilProbe,
   lastBrazilMeasuredAt,
   probeUrlFrom,
 } from './brazilLatency.js';
+import { measureFromBrazil } from './globalping.js';
 import { hostKey, probeHosts } from './latencyProbe.js';
 import { applyBrazilLatency, applyServerLatency } from './serverLatency.js';
 import {
@@ -412,7 +415,23 @@ async function main(): Promise<void> {
   let answeredFromBrazil = new Set<string>();
   if (probeUrl) {
     const fetched = await fetchBrazilProbe(probeUrl);
-    const result = fetched.report ? { report: estimateFromConnect(fetched.report) } : fetched;
+    // Os servidores que recusam a Cloudflare: uma sonda Globalping no Brasil
+    // mede esses antes da estimativa pela conexão (GLOBALPING=off desliga).
+    let withGlobalping = fetched.report;
+    const missing = withGlobalping ? hostsWithoutFirstByte(withGlobalping) : [];
+    if (withGlobalping && missing.length && process.env.GLOBALPING !== 'off') {
+      const gp = await measureFromBrazil(missing, { token: process.env.GLOBALPING_TOKEN });
+      const ok = gp.measures.filter((m) => m.outcome === 'ok').length;
+      console.log(
+        `Globalping: ${ok} de ${missing.length} servidores medidos por sonda no Brasil` +
+          (gp.reason ? ` (${gp.reason})` : '')
+      );
+      for (const m of gp.measures.filter((x) => x.outcome !== 'ok')) {
+        console.log(`  ${m.host}: ${m.detail}`);
+      }
+      withGlobalping = applyGlobalping(withGlobalping, gp.measures);
+    }
+    const result = withGlobalping ? { report: estimateFromConnect(withGlobalping) } : fetched;
     if (result.report) {
       for (const line of describeComparison(result.report, measuredNow)) console.log(line);
       brazilWindow = recordBrazilProbe(brazilWindow, result.report);

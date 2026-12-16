@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyGlobalping,
   BRAZIL_REMIND_EVERY_MS,
   BRAZIL_STALE_AFTER_MS,
   brazilLatencyFile,
@@ -215,6 +216,21 @@ describe('estimateFromConnect', () => {
     expect(file.estimated).toEqual(['NFe:MS']);
     expect(describeComparison(out, new Map())[0]).toContain(
       '5 de 7 hosts responderam e 1 só aceitou a conexão'
+    );
+  });
+
+  it('o arquivo publicado lista os serviços medidos pela Globalping', () => {
+    const out = applyGlobalping(base, [
+      { host: 'ms:443', connectMs: 30, firstByteMs: 70, outcome: 'ok', detail: 'Globalping, X' },
+    ]);
+    const file = brazilLatencyFile(out, ['NFe:MS', 'NFe:SP'], (id) =>
+      id === 'NFe:MS' ? 'ms:443' : 'a:443'
+    );
+    expect(file.services).toEqual({ 'NFe:MS': 70, 'NFe:SP': 60 });
+    expect(file.globalping).toEqual(['NFe:MS']);
+    expect(file.estimated).toBeUndefined();
+    expect(describeComparison(out, new Map())[0]).toContain(
+      '5 de 7 hosts responderam, 1 medido por uma sonda Globalping'
     );
   });
 });

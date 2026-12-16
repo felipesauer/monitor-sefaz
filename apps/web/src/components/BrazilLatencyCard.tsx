@@ -162,6 +162,15 @@ export function BrazilLatencyCard({
                     (estimado)
                   </span>
                 )}
+                {row.globalping && row.fromBrazilMs !== null && (
+                  <span
+                    className="ml-1 text-xs"
+                    style={{ color: 'var(--text-dim)' }}
+                    title="O servidor recusa a Cloudflare; o número vem de uma sonda da rede Globalping no Brasil, com a conexão e o TLS completos."
+                  >
+                    (Globalping)
+                  </span>
+                )}
               </td>
               <td className="py-2 text-right">
                 <Ms ms={row.fromCollectorMs} empty={NO_DATA} />
@@ -176,8 +185,10 @@ export function BrazilLatencyCard({
         que o servidor não respondeu à conexão de teste a tempo, em geral por bloquear os endereços
         da Cloudflare; não indica que a SEFAZ esteja fora do ar. "Estimado" quer dizer que o
         servidor aceitou a conexão mas não respondeu ao teste, e o número vem do tempo da conexão,
-        na proporção dos outros servidores. Nos documentos sem leitura de status, a resposta mostra
-        que o servidor está acessível, não que esteja autorizando notas.
+        na proporção dos outros servidores. "Globalping" quer dizer que o servidor recusa a
+        Cloudflare e foi medido por uma sonda da rede aberta Globalping no Brasil, da conexão ao fim
+        do TLS, um pouco acima da medida do Worker. Nos documentos sem leitura de status, a resposta
+        mostra que o servidor está acessível, não que esteja autorizando notas.
       </p>
       <BrazilHistory file={file} rows={rows} />
     </section>

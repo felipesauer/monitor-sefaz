@@ -205,7 +205,12 @@ opcional e desativada por padrão.
   também desenha as últimas 24 h de São Paulo de cada documento (mediana de cada 15 minutos).
   Servidores que aceitam a conexão mas não respondem ao ClientHello ganham um número
   estimado pelo tempo da conexão, na proporção que os outros mostraram na mesma rodada, e
-  aparecem marcados como estimados (`estimated` no `brazil-latency.json`).
+  aparecem marcados como estimados (`estimated` no `brazil-latency.json`). Antes da
+  estimativa, a coleta pede esses servidores (os que recusam a Cloudflare) a uma sonda da
+  rede aberta [Globalping](https://globalping.io) no Brasil: um HEAD em HTTPS, da conexão
+  ao fim do handshake TLS, no máximo 12 servidores por rodada, dentro do limite gratuito
+  sem conta (`GLOBALPING_TOKEN` é opcional e sobe o limite; `GLOBALPING=off` desliga).
+  Esses aparecem marcados como Globalping (`globalping` no `brazil-latency.json`).
 - **Cadência.** O Worker pede uma coleta a cada 5 minutos, mas o Actions não garante
   nenhuma: uma rodada pode atrasar ou falhar, e uma instabilidade mais curta que o
   intervalo pode não aparecer no histórico.

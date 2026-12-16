@@ -1,4 +1,5 @@
 import type { BrazilLatencyDTO, NotificationEventDTO } from '@monitor-sefaz/contracts';
+import type { GlobalpingMeasure } from './globalping.js';
 
 /**
  * A latência medida pelo Worker posicionado perto de São Paulo
@@ -27,6 +28,8 @@ interface HostMeasure {
   readonly detail?: string;
   /** Marcado aqui: `firstByteMs` estimado pela conexão TCP (`estimateFromConnect`). */
   readonly estimated?: boolean;
+  /** Marcado aqui: medido por uma sonda Globalping no Brasil (`applyGlobalping`). */
+  readonly via?: 'globalping';
 }
 
 export interface BrazilProbeReport {
@@ -99,7 +102,7 @@ export const MIN_RATIO_HOSTS = 5;
  */
 export function estimateFromConnect(report: BrazilProbeReport): BrazilProbeReport {
   const ratios = Object.values(report.hosts)
-    .filter((m) => m.outcome === 'ok' && m.firstByteMs !== null && (m.connectMs ?? 0) > 0)
+    .filter((m) => m.outcome === 'ok' && m.firstByteMs !== null && !m.via && (m.connectMs ?? 0) > 0)
     .map((m) => m.firstByteMs! / m.connectMs!);
   if (ratios.length < MIN_RATIO_HOSTS) return report;
   const ratio = [...ratios].sort((a, b) => a - b)[Math.floor(ratios.length / 2)]!;
@@ -113,6 +116,41 @@ export function estimateFromConnect(report: BrazilProbeReport): BrazilProbeRepor
             outcome: 'ok',
             estimated: true,
             detail: `estimada pela conexão TCP, ${m.connectMs} ms × ${ratio.toFixed(2)}`,
+          }
+        : m;
+  }
+  return { ...report, hosts };
+}
+
+/** Hosts que o Worker não conseguiu medir: candidatos à sonda Globalping. */
+export function hostsWithoutFirstByte(report: BrazilProbeReport): string[] {
+  return Object.entries(report.hosts)
+    .filter(([, m]) => m.firstByteMs === null)
+    .map(([host]) => host)
+    .sort();
+}
+
+/**
+ * Põe no relatório do Worker as medidas da Globalping, só nos hosts que ficaram
+ * sem o tempo até o 1º byte. Uma sonda que também falhou não muda nada: o host
+ * segue para a estimativa pela conexão (`estimateFromConnect`).
+ */
+export function applyGlobalping(
+  report: BrazilProbeReport,
+  measures: readonly GlobalpingMeasure[]
+): BrazilProbeReport {
+  const byHost = new Map(measures.map((m) => [m.host, m] as const));
+  const hosts: Record<string, HostMeasure> = {};
+  for (const [host, m] of Object.entries(report.hosts)) {
+    const g = byHost.get(host);
+    hosts[host] =
+      m.firstByteMs === null && g?.outcome === 'ok' && g.firstByteMs !== null
+        ? {
+            firstByteMs: g.firstByteMs,
+            ...(g.connectMs !== null ? { connectMs: g.connectMs } : {}),
+            outcome: 'ok',
+            detail: g.detail,
+            via: 'globalping',
           }
         : m;
   }
@@ -154,6 +192,11 @@ export function brazilLatencyFile(
     return host ? report.hosts[host]?.estimated === true : false;
   });
   if (estimated.length) file.estimated = estimated;
+  const globalping = Object.keys(services).filter((id) => {
+    const host = hostOf(id);
+    return host ? report.hosts[host]?.via === 'globalping' : false;
+  });
+  if (globalping.length) file.globalping = globalping;
   if (collector) {
     file.collector = Object.fromEntries(
       Object.keys(services).map((id) => [id, collector[id] ?? null])
@@ -169,15 +212,19 @@ export function describeComparison(
 ): string[] {
   const entries = Object.entries(report.hosts);
   const ok = entries.filter(
-    ([, m]) => m.outcome === 'ok' && m.firstByteMs !== null && !m.estimated
+    ([, m]) => m.outcome === 'ok' && m.firstByteMs !== null && !m.estimated && !m.via
   );
   const estimated = entries.filter(([, m]) => m.estimated).length;
+  const globalping = entries.filter(([, m]) => m.via === 'globalping').length;
   const both = ok.filter(([host]) => actions.has(host));
   const lines = [
     `Latência no Brasil (datacenter ${report.colo ?? '?'}, ${report.country ?? '?'}): ` +
       `${ok.length} de ${entries.length} hosts responderam` +
       (estimated
         ? ` e ${estimated} ${estimated === 1 ? 'só aceitou' : 'só aceitaram'} a conexão (estimado por ela)`
+        : '') +
+      (globalping
+        ? `, ${globalping} ${globalping === 1 ? 'medido' : 'medidos'} por uma sonda Globalping`
         : '') +
       `; mediana até o 1º byte ` +
       `${median(ok.map(([, m]) => m.firstByteMs!)) ?? 'n/d'} ms. Nos ${both.length} hosts ` +
