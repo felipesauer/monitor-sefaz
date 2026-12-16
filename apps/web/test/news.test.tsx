@@ -10,7 +10,7 @@ import {
   newsDay,
   safeNewsLink,
 } from '../src/lib/news.js';
-import { opensInViewer, pdfViewUrl } from '../src/lib/pdf.js';
+import { opensInViewer, pdfCopyUrl, pdfViewUrl } from '../src/lib/pdf.js';
 
 const item = (title: string, overrides: Partial<NewsItemDTO> = {}): NewsItemDTO => ({
   id: title,
@@ -195,6 +195,13 @@ describe('pdfViewUrl', () => {
     expect(pdfViewUrl(null, 'https://w.example')).toBeNull();
   });
 
+  it('a cópia guardada pela coleta fica em data/pdf do site, e só com nome válido', () => {
+    expect(pdfCopyUrl('ab12.pdf', '/monitor-sefaz/')).toBe('/monitor-sefaz/data/pdf/ab12.pdf');
+    expect(pdfCopyUrl('ab12.pdf', '/x')).toBe('/x/data/pdf/ab12.pdf');
+    expect(pdfCopyUrl('../segredo.pdf', '/')).toBeNull();
+    expect(pdfCopyUrl(undefined, '/')).toBeNull();
+  });
+
   it('Ctrl, Cmd, Shift e o botão do meio seguem para a nova aba', () => {
     const click = { button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
     expect(opensInViewer(click)).toBe(true);
@@ -256,5 +263,31 @@ describe('visualizador de PDF nas notícias', () => {
     render(<NewsList items={[item('NT 2026.005', { link: NT })]} />);
     fireEvent.click(screen.getByText('NT 2026.005').closest('a')!, { ctrlKey: true });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('com cópia no site, abre a cópia; se ela faltar, tenta o Worker', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://w.example');
+    const copy = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}data/pdf/ab12.pdf`;
+    const viaWorker = `https://w.example/pdf?url=${encodeURIComponent(NT)}`;
+    const fetchMock = vi.fn(async (url: string) =>
+      url === copy
+        ? new Response('', { status: 404, headers: { 'Content-Type': 'text/html' } })
+        : new Response('%PDF-1.7', { headers: { 'Content-Type': 'application/pdf' } })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    URL.createObjectURL = vi.fn(() => 'blob:pdf');
+    URL.revokeObjectURL = vi.fn();
+
+    render(<NewsList items={[item('NT 2026.005', { link: NT, pdfCopy: 'ab12.pdf' })]} />);
+    const anchor = screen.getByText('NT 2026.005').closest('a')!;
+    expect(anchor).toHaveAttribute('href', copy);
+    fireEvent.click(anchor);
+    const dialog = screen.getByRole('dialog', { name: 'NT 2026.005' });
+    expect(await within(dialog).findByTitle('NT 2026.005')).toHaveAttribute('src', 'blob:pdf');
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([copy, viaWorker]);
+    expect(within(dialog).getByRole('link', { name: 'Abrir em nova aba' })).toHaveAttribute(
+      'href',
+      viaWorker
+    );
   });
 });

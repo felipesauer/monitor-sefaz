@@ -87,6 +87,12 @@ documentos fiscais (filtradas por termos como NF-e, CT-e, SPED, CBS/IBS). O feed
 GitHub Actions pelo `collect.yml` (`pnpm --filter @monitor-sefaz/collector news`), sem repetir
 publicação que aparece em mais de uma fonte, e guarda as 150 mais recentes em `news.json`.
 
+Os PDFs das Notas Técnicas abrem num leitor dentro da própria página, com o botão de baixar
+direto da fonte ao lado. Os do portal do CT-e passam pela rota `/pdf` do Worker. Os do portal
+da NF-e não: o certificado dele vem de uma raiz (ISRG Root YR) que o Cloudflare ainda não
+reconhece. Para esses, a mesma coleta guarda uma cópia dos 40 mais recentes em `data/pdf/`, e
+o leitor abre a cópia.
+
 ## Status por estado
 
 Cada UF tem uma página com o status ao vivo dos oito documentos, quem autoriza
