@@ -81,6 +81,44 @@ describe('checkFreshness', () => {
     expect(init.body).toContain('há 31 min');
   });
 
+  it('parada há 30 min: pede ao Actions a issue de coleta parada', async () => {
+    const fetchImpl = vi.fn(async () => ({ ok: true, status: 204, text: async () => '' }));
+    const result = await checkFreshness(
+      {
+        HISTORY: kvWith(round(GENERATED)),
+        GITHUB_DISPATCH_TOKEN: 'tok',
+        GITHUB_REPOSITORY: 'dono/repo',
+      },
+      T0 + STALE_AFTER_MS + MIN,
+      fetchImpl
+    );
+
+    expect(result).toMatchObject({ stale: true, alerted: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, { body: string }];
+    expect(url).toBe(
+      'https://api.github.com/repos/dono/repo/actions/workflows/coleta-parada.yml/dispatches'
+    );
+    expect(JSON.parse(init.body)).toEqual({
+      ref: 'main',
+      inputs: { last_collection_at: GENERATED, minutes_since: '31' },
+    });
+  });
+
+  it('fora do marco não pede a issue de novo', async () => {
+    const fetchImpl = vi.fn(async () => ({ ok: true, status: 204 }));
+    await checkFreshness(
+      {
+        HISTORY: kvWith(round(GENERATED)),
+        GITHUB_DISPATCH_TOKEN: 'tok',
+        GITHUB_REPOSITORY: 'dono/repo',
+      },
+      T0 + STALE_AFTER_MS + 20 * MIN,
+      fetchImpl
+    );
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('ainda parada, fora do marco: só registra, sem repetir o aviso', async () => {
     const fetchImpl = vi.fn(async () => ({ ok: true, status: 204 }));
     const result = await checkFreshness(

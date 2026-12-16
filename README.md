@@ -289,14 +289,23 @@ O aviso de coleta parada sai do Worker, que roda a cada 5 minutos com
 regularidade (o cron do Actions não garante isso). Quando a última rodada no KV
 passa de 30 minutos, ele manda `COLLECTION_STALE` uma vez e repete a cada 6 horas
 enquanto a coleta seguir parada; o painel também passa a mostrar que os status
-podem estar desatualizados. O aviso de medida de São Paulo parada
-(`BRAZIL_PROBE_STALE`) sai da coleta, pelos mesmos canais, com a mesma cadência;
+podem estar desatualizados. No mesmo momento, ele pede ao Actions o
+`coleta-parada.yml`, que abre uma issue com o rótulo `coleta-parada`, atribuída
+ao dono do repositório, e comenta nela a cada novo aviso. Assim o aviso chega
+por e-mail do GitHub mesmo sem nenhum canal configurado. A issue diz onde olhar
+(token do despachante ou do KV vencido) e o `collect.yml` a fecha sozinho na
+primeira rodada boa. Se o próprio token do despachante venceu, o Worker não
+consegue pedir nada; para esse caso o `coleta-parada.yml` também roda pelo cron
+do Actions a cada 3 horas, lê a idade da rodada no Worker (ou a hora da última
+coleta boa, se o Worker não responder) e abre a issue.
+
+O aviso de medida de São Paulo parada (`BRAZIL_PROBE_STALE`) sai da coleta, pelos mesmos canais, com a mesma cadência;
 a página da UF passa a dizer desde quando a medida não chega. Para o Worker usar
 os mesmos canais, grave as variáveis dele como secrets:
 
     pnpm --filter @monitor-sefaz/worker exec wrangler secret put NOTIFY_DISCORD_WEBHOOK_URL
 
-Sem nenhum `NOTIFY_*` no Worker, o aviso fica só no log dele.
+Sem nenhum `NOTIFY_*` no Worker, o aviso fica no log dele e na issue.
 
 Os avisos da NFS-e Nacional (`NFSE_DOWN` e `NFSE_RECOVERED`) valem para as duas APIs de
 produção, a Sefin Nacional e o ADN; a produção restrita é de testes e fica de fora. A queda

@@ -1,0 +1,138 @@
+name: Aviso de coleta parada
+
+# Abre uma issue quando a coleta para, para o aviso chegar por e-mail do GitHub
+# mesmo sem nenhum canal NOTIFY_* configurado. A issue sai atribuída ao dono do
+# repositório e com o rótulo `coleta-parada`; o `collect.yml` a fecha sozinho na
+# primeira rodada boa.
+#
+# Dois disparos:
+# - workflow_dispatch: o vigia do Worker (apps/worker/src/watchdog.ts) pede este
+#   workflow no mesmo marco em que manda COLLECTION_STALE (30 min parada e depois
+#   a cada 6 h), com a hora da última rodada. Abre a issue ou comenta na aberta.
+# - schedule: rede de segurança para quando o próprio token do despachante
+#   venceu, que é justamente uma das causas de coleta parada. Lê a idade da
+#   rodada no Worker; só abre a issue (não comenta) e fecha a issue se a coleta
+#   já voltou. O cron do Actions atrasa, então isto é reserva, não o caminho
+#   principal.
+on:
+  workflow_dispatch:
+    inputs:
+      last_collection_at:
+        description: 'Hora (ISO) da última rodada gravada no KV'
+        required: false
+        type: string
+      minutes_since:
+        description: 'Minutos desde a última rodada'
+        required: false
+        type: string
+  schedule:
+    - cron: '43 */3 * * *'
+
+permissions:
+  issues: write
+  # Para a reserva: ler quando o collect.yml passou pela última vez.
+  actions: read
+
+concurrency:
+  group: coleta-parada
+  cancel-in-progress: false
+
+jobs:
+  aviso:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Abrir, comentar ou fechar a issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          OWNER: ${{ github.repository_owner }}
+          LAST_INPUT: ${{ inputs.last_collection_at }}
+          MINUTES_INPUT: ${{ inputs.minutes_since }}
+          WORKER_URL: ${{ vars.WORKER_URL || 'https://monitor-sefaz.felipe-sauer77.workers.dev' }}
+          RUNS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/collect.yml
+          STALE_AFTER_MIN: '30'
+        run: |
+          set -euo pipefail
+          label=coleta-parada
+
+          # Hora da última rodada: do vigia, quando ele pediu; senão, do Worker.
+          if [ "$EVENT" = "workflow_dispatch" ] && [ -n "$LAST_INPUT" ]; then
+            last="$LAST_INPUT"
+          else
+            last=$(curl -fsS --max-time 20 "$WORKER_URL/summary" | jq -r '.generatedAt // empty' || true)
+            # O runner às vezes não alcança o workers.dev. Antes de dar a coleta
+            # como parada, usa a última execução boa do collect.yml.
+            if [ -z "$last" ]; then
+              last=$(gh run list --workflow collect.yml --status success --limit 1 --json updatedAt --jq '.[0].updatedAt // empty' || true)
+            fi
+          fi
+          # Só aceita uma data ISO; qualquer outra coisa vira "desconhecida".
+          if ! printf '%s' "$last" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'; then
+            last=""
+          fi
+
+          if [ -n "$last" ]; then
+            minutes=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 60 ))
+            when=$(TZ=America/Sao_Paulo date -d "$last" '+%d/%m às %H:%M')
+          elif printf '%s' "$MINUTES_INPUT" | grep -Eq '^[0-9]+$'; then
+            minutes="$MINUTES_INPUT"
+            when=""
+          else
+            # Sem como medir a idade (nem o Worker nem o histórico do Actions
+            # responderam): isso já é motivo de aviso.
+            minutes=""
+            when=""
+          fi
+
+          open=$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')
+
+          if [ -n "$minutes" ] && [ "$minutes" -lt "$STALE_AFTER_MIN" ]; then
+            echo "Coleta em dia: última rodada há $minutes min."
+            if [ -n "$open" ]; then
+              gh issue close "$open" --comment "A coleta voltou: última rodada há $minutes min."
+              echo "Issue #$open fechada."
+            fi
+            exit 0
+          fi
+
+          if [ -n "$when" ]; then
+            since="a última rodada gravada foi em $when (horário de Brasília), há $minutes min"
+            title="Coleta parada desde $when"
+          elif [ -n "$minutes" ]; then
+            since="a última rodada gravada foi há $minutes min"
+            title="Coleta parada há $minutes min"
+          else
+            since="não deu para ler a última rodada no Worker"
+            title="Coleta parada"
+          fi
+          if [ -n "$open" ]; then
+            if [ "$EVENT" = "workflow_dispatch" ]; then
+              gh issue comment "$open" --body "A coleta segue parada: $since."
+              echo "Comentário na issue #$open."
+            else
+              echo "Issue #$open já aberta; o agendado não repete o aviso."
+            fi
+            exit 0
+          fi
+
+          gh label create "$label" --color F17425 --description "Aviso automático: a coleta parou" --force >/dev/null
+          body_file=$(mktemp)
+          {
+            echo "A coleta do monitor-sefaz parou: $since."
+            echo
+            echo "Enquanto isso, o site mostra os últimos status conhecidos e avisa que eles podem estar desatualizados."
+            echo
+            echo "Onde olhar:"
+            echo
+            echo "1. As últimas execuções do [Coletar status SEFAZ]($RUNS_URL): falhou ou nem rodou?"
+            echo "2. Se nem rodou, o token \`GITHUB_DISPATCH_TOKEN\` do Worker pode ter vencido. Gere outro (fine-grained, só este repositório, Actions: read and write) e grave com \`pnpm --filter @monitor-sefaz/worker exec wrangler secret put GITHUB_DISPATCH_TOKEN\`."
+            echo "3. Se rodou e passou, veja o passo \"Gravar a rodada e o histórico no KV do Worker\": o token \`CLOUDFLARE_KV_TOKEN\` pode ter vencido."
+            echo
+            echo "Esta issue fecha sozinha na primeira coleta boa."
+          } > "$body_file"
+          gh issue create \
+            --title "$title" \
+            --label "$label" \
+            --assignee "$OWNER" \
+            --body-file "$body_file"
