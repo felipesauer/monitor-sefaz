@@ -1,4 +1,4 @@
-import { type CSSProperties, memo, useState } from 'react';
+import { type CSSProperties, memo, useLayoutEffect, useRef, useState } from 'react';
 import type { DocumentType, UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { isUp } from '@monitor-sefaz/contracts/lite';
@@ -85,6 +85,30 @@ function anchorOf(uf: string): { x: number; y: number; above: boolean } | null {
   return { x, y, above: y > 50 };
 }
 
+/**
+ * Posição do cartão (em px) dentro do mapa de largura `W` e altura `H`: centrado
+ * no estado, abre embaixo ou em cima de onde couber, e nunca sai do quadro.
+ */
+export function placeCard(
+  at: { x: number; y: number; above: boolean },
+  W: number,
+  H: number,
+  w: number,
+  h: number
+): { left: number; top: number } {
+  const GAP = 14;
+  const x = (at.x / 100) * W;
+  const y = (at.y / 100) * H;
+  const left = Math.min(Math.max(x - w / 2, 0), Math.max(W - w, 0));
+  const below = y + GAP;
+  const above = y - GAP - h;
+  let top = at.above ? above : below;
+  if (top + h > H) top = above;
+  if (top < 0) top = below;
+  top = Math.min(Math.max(top, 0), Math.max(H - h, 0));
+  return { left: Math.round(left), top: Math.round(top) };
+}
+
 /** Estilo do glyph da sigla: branco com halo escuro não-escalante, legível sobre os 5 status. */
 const LABEL_STYLE = {
   fill: 'var(--text)',
@@ -137,6 +161,20 @@ function BrazilMapImpl({
   };
   const anchor = focus ? anchorOf(focus.uf) : null;
 
+  // Onde o cartão fica, medido no próprio mapa: perto do estado e sempre dentro
+  // do quadro do mapa, em qualquer largura (o mapa encolhe, o cartão não).
+  const boxRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const focusUf = focus?.uf;
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const card = cardRef.current;
+    const at = focusUf ? anchorOf(focusUf) : null;
+    if (!box || !card || !at) return;
+    setPos(placeCard(at, box.clientWidth, box.clientHeight, card.offsetWidth, card.offsetHeight));
+  }, [focusUf]);
+
   return (
     <section
       className="flex min-w-0 flex-col gap-4 rounded-2xl border p-5 sm:p-6"
@@ -155,153 +193,156 @@ function BrazilMapImpl({
         </div>
         <DocFilterGroup value={docFilter} onChange={onDocFilter} />
       </div>
-      <div className="grid items-start gap-5 sm:grid-cols-[minmax(0,1fr)_200px]">
-        <div className="relative mx-auto w-full max-w-[460px]">
-          <svg
-            viewBox={BR_VIEWBOX}
-            className="block h-auto w-full"
-            role="group"
-            aria-label="Mapa de disponibilidade por estado"
-            onMouseLeave={hide}
-          >
-            {/* Camada 1: um link por estado, para a página dele. */}
-            {Object.entries(paths).map(([uf, d]) => {
-              const color = colorOf(uf);
-              return (
-                <a
-                  key={uf}
-                  href={pageHref({ kind: 'uf', uf: uf as UF })}
-                  aria-label={labelOf(uf)}
-                  className="outline-none"
-                  onMouseEnter={() => show(uf)}
-                  onFocus={() => show(uf)}
-                  onBlur={hide}
-                >
-                  <path
-                    d={d}
-                    className="cursor-pointer transition-[fill,stroke] duration-200 ease-out motion-reduce:transition-none"
-                    style={{
-                      // Em foco, o estado acende e os outros recuam um pouco.
-                      fill: `color-mix(in srgb, ${color} ${hovered === uf ? '85%' : hovered ? '28%' : '45%'}, transparent)`,
-                      stroke: hovered === uf ? 'var(--text)' : 'var(--surface)',
-                      strokeWidth: hovered === uf ? 1.6 : 0.8,
-                    }}
-                  />
-                </a>
-              );
-            })}
-
-            {/* Camada 2: leader lines dos estados pequenos (atrás dos badges). */}
-            {Object.entries(EXTERNAL).map(([uf, g]) => {
-              if (!paths[uf]) return null;
-              const pts = `${g.anchor[0]},${g.anchor[1]} ${g.elbow[0]},${g.elbow[1]} ${g.label[0]},${g.label[1]}`;
-              return (
-                <polyline
-                  key={`lead-${uf}`}
-                  points={pts}
-                  fill="none"
-                  stroke="var(--text-dim)"
-                  strokeWidth={0.6}
-                  style={{ vectorEffect: 'non-scaling-stroke', pointerEvents: 'none' }}
-                />
-              );
-            })}
-
-            {/* Camada 3: badges internos (sigla + bolinha no centróide). */}
-            {Object.entries(INTERNAL).map(([uf, p]) => {
-              if (!paths[uf]) return null;
-              return (
-                <g key={`in-${uf}`} style={{ pointerEvents: 'none' }} aria-hidden="true">
-                  <circle
-                    cx={p.tx - 9}
-                    cy={p.ty}
-                    r={DOT_R}
-                    fill={colorOf(uf)}
-                    stroke="var(--surface)"
-                    strokeWidth={1.3}
-                    style={{ vectorEffect: 'non-scaling-stroke' }}
-                  />
-                  <text
-                    x={p.tx - 3}
-                    y={p.ty}
-                    textAnchor="start"
-                    dominantBaseline="central"
-                    fontSize={FONT_INTERNAL}
-                    style={LABEL_STYLE}
-                  >
-                    {uf}
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* Camada 4: badges externos (bolinha + sigla, alinhados à direita do rótulo). */}
-            {Object.entries(EXTERNAL).map(([uf, g]) => {
-              if (!paths[uf]) return null;
-              const [lx, ly] = g.label;
-              // texto right-aligned em lx; bolinha à esquerda do texto (recuo p/ caber a sigla de 2 letras).
-              const dotCx = lx - 19;
-              return (
-                <g key={`out-${uf}`} style={{ pointerEvents: 'none' }} aria-hidden="true">
-                  <circle
-                    cx={dotCx}
-                    cy={ly}
-                    r={DOT_R_EXT}
-                    fill={colorOf(uf)}
-                    stroke="var(--surface)"
-                    strokeWidth={1.3}
-                    style={{ vectorEffect: 'non-scaling-stroke' }}
-                  />
-                  <text
-                    x={lx}
-                    y={ly}
-                    textAnchor="end"
-                    dominantBaseline="central"
-                    fontSize={FONT_EXTERNAL}
-                    style={LABEL_STYLE}
-                  >
-                    {uf}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-          {focus && anchor && (
-            // O cartão flutua sobre o mapa, perto do estado, sem empurrar nada da
-            // página. Desliza de um estado ao outro e some com um fade.
-            <div
-              aria-hidden="true"
-              data-testid="map-card"
-              data-shown={focus.shown}
-              className="pointer-events-none absolute z-10 w-[272px] max-w-full transition-[left,top] duration-200 ease-out motion-reduce:transition-none"
-              style={{
-                left: `clamp(0px, calc(${anchor.x}% - 136px), calc(100% - 272px))`,
-                top: anchor.above ? `calc(${anchor.y}% - 14px)` : `calc(${anchor.y}% + 14px)`,
-                transform: anchor.above ? 'translateY(-100%)' : undefined,
-              }}
+      {/* A legenda só fica ao lado quando sobra espaço; senão vai para baixo e o
+          mapa usa a largura toda do quadro. */}
+      <div className="@container">
+        <div className="grid items-start gap-5 @min-[600px]:grid-cols-[minmax(0,1fr)_200px]">
+          <div ref={boxRef} className="relative mx-auto w-full max-w-[460px]">
+            <svg
+              viewBox={BR_VIEWBOX}
+              className="block h-auto w-full"
+              role="group"
+              aria-label="Mapa de disponibilidade por estado"
+              onMouseLeave={hide}
             >
+              {/* Camada 1: um link por estado, para a página dele. */}
+              {Object.entries(paths).map(([uf, d]) => {
+                const color = colorOf(uf);
+                return (
+                  <a
+                    key={uf}
+                    href={pageHref({ kind: 'uf', uf: uf as UF })}
+                    aria-label={labelOf(uf)}
+                    className="outline-none"
+                    onMouseEnter={() => show(uf)}
+                    onFocus={() => show(uf)}
+                    onBlur={hide}
+                  >
+                    <path
+                      d={d}
+                      className="cursor-pointer transition-[fill,stroke] duration-200 ease-out motion-reduce:transition-none"
+                      style={{
+                        // Em foco, o estado acende e os outros recuam um pouco.
+                        fill: `color-mix(in srgb, ${color} ${hovered === uf ? '85%' : hovered ? '28%' : '45%'}, transparent)`,
+                        stroke: hovered === uf ? 'var(--text)' : 'var(--surface)',
+                        strokeWidth: hovered === uf ? 1.6 : 0.8,
+                      }}
+                    />
+                  </a>
+                );
+              })}
+
+              {/* Camada 2: leader lines dos estados pequenos (atrás dos badges). */}
+              {Object.entries(EXTERNAL).map(([uf, g]) => {
+                if (!paths[uf]) return null;
+                const pts = `${g.anchor[0]},${g.anchor[1]} ${g.elbow[0]},${g.elbow[1]} ${g.label[0]},${g.label[1]}`;
+                return (
+                  <polyline
+                    key={`lead-${uf}`}
+                    points={pts}
+                    fill="none"
+                    stroke="var(--text-dim)"
+                    strokeWidth={0.6}
+                    style={{ vectorEffect: 'non-scaling-stroke', pointerEvents: 'none' }}
+                  />
+                );
+              })}
+
+              {/* Camada 3: badges internos (sigla + bolinha no centróide). */}
+              {Object.entries(INTERNAL).map(([uf, p]) => {
+                if (!paths[uf]) return null;
+                return (
+                  <g key={`in-${uf}`} style={{ pointerEvents: 'none' }} aria-hidden="true">
+                    <circle
+                      cx={p.tx - 9}
+                      cy={p.ty}
+                      r={DOT_R}
+                      fill={colorOf(uf)}
+                      stroke="var(--surface)"
+                      strokeWidth={1.3}
+                      style={{ vectorEffect: 'non-scaling-stroke' }}
+                    />
+                    <text
+                      x={p.tx - 3}
+                      y={p.ty}
+                      textAnchor="start"
+                      dominantBaseline="central"
+                      fontSize={FONT_INTERNAL}
+                      style={LABEL_STYLE}
+                    >
+                      {uf}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Camada 4: badges externos (bolinha + sigla, alinhados à direita do rótulo). */}
+              {Object.entries(EXTERNAL).map(([uf, g]) => {
+                if (!paths[uf]) return null;
+                const [lx, ly] = g.label;
+                // texto right-aligned em lx; bolinha à esquerda do texto (recuo p/ caber a sigla de 2 letras).
+                const dotCx = lx - 19;
+                return (
+                  <g key={`out-${uf}`} style={{ pointerEvents: 'none' }} aria-hidden="true">
+                    <circle
+                      cx={dotCx}
+                      cy={ly}
+                      r={DOT_R_EXT}
+                      fill={colorOf(uf)}
+                      stroke="var(--surface)"
+                      strokeWidth={1.3}
+                      style={{ vectorEffect: 'non-scaling-stroke' }}
+                    />
+                    <text
+                      x={lx}
+                      y={ly}
+                      textAnchor="end"
+                      dominantBaseline="central"
+                      fontSize={FONT_EXTERNAL}
+                      style={LABEL_STYLE}
+                    >
+                      {uf}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+            {focus && anchor && (
+              // O cartão flutua sobre o mapa, perto do estado, sem empurrar nada da
+              // página. Desliza de um estado ao outro e some com um fade.
               <div
-                className="rounded-xl border p-3.5 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none"
-                style={{
-                  background: 'var(--surface)',
-                  boxShadow: 'var(--shadow-lift)',
-                  opacity: focus.shown ? 1 : 0,
-                  transform: focus.shown ? 'none' : 'translateY(4px) scale(0.98)',
-                }}
+                aria-hidden="true"
+                data-testid="map-card"
+                data-shown={focus.shown}
+                ref={cardRef}
+                className="pointer-events-none absolute z-10 w-[272px] max-w-full transition-[left,top] duration-200 ease-out motion-reduce:transition-none"
+                // Antes da primeira medida fica invisível e sem posição, para não
+                // deslizar do canto ao aparecer.
+                style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }}
               >
-                <MapDetail
-                  uf={focus.uf as UF}
-                  services={services}
-                  documents={documents}
-                  loading={loading}
-                />
+                <div
+                  className="rounded-xl border p-3.5 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none"
+                  style={{
+                    background: 'var(--surface)',
+                    boxShadow: 'var(--shadow-lift)',
+                    opacity: focus.shown ? 1 : 0,
+                    transform: focus.shown ? 'none' : 'translateY(4px) scale(0.98)',
+                  }}
+                >
+                  <MapDetail
+                    uf={focus.uf as UF}
+                    services={services}
+                    documents={documents}
+                    loading={loading}
+                  />
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-        <div className="flex flex-col gap-3 text-sm">
-          <MapLegend />
-          <AttentionNow services={services} loading={loading} />
+            )}
+          </div>
+          <div className="grid gap-3 text-sm @min-[420px]:grid-cols-2 @min-[600px]:grid-cols-1">
+            <MapLegend />
+            <AttentionNow services={services} loading={loading} />
+          </div>
         </div>
       </div>
     </section>

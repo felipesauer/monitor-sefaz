@@ -59,11 +59,11 @@ export function Header({
     >
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 lg:flex-nowrap lg:gap-6">
         {homeHref ? (
-          <a href={homeHref} className="flex min-w-0 items-center gap-3">
+          <a href={homeHref} className="flex min-w-0 shrink-0 items-center gap-3">
             {brand}
           </a>
         ) : (
-          <div className="flex min-w-0 items-center gap-3">{brand}</div>
+          <div className="flex min-w-0 shrink-0 items-center gap-3">{brand}</div>
         )}
 
         {/* No desktop as abas ficam na mesma linha da marca; no celular a linha
@@ -94,7 +94,8 @@ export function Header({
           >
             {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
           </button>
-          {/* No celular a estrela sai: o rodapé já leva ao código. */}
+          {/* No celular a estrela sai: o rodapé já leva ao código. Em lg, quando as
+              abas dividem a linha, ela fica só com o ícone e o número. */}
           <span className="hidden sm:contents">
             <GitHubStarButton />
           </span>

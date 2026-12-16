@@ -4,7 +4,7 @@ import { DocumentType } from '@monitor-sefaz/catalog';
 
 vi.mock('../src/hooks/useHydrated.js', () => ({ useHydrated: () => true }));
 
-const { BrazilMap } = await import('../src/components/BrazilMap.js');
+const { BrazilMap, placeCard } = await import('../src/components/BrazilMap.js');
 
 const svc = (document: string, uf: string, state = 'OPERATIONAL') =>
   ({
@@ -66,5 +66,28 @@ describe('BrazilMap', () => {
   it('não usa a dica nativa do navegador (o <title>) nos estados', () => {
     const { container } = renderMap();
     expect(container.querySelector('path title')).toBeNull();
+  });
+});
+
+describe('placeCard', () => {
+  it('centra no estado e abre embaixo quando cabe', () => {
+    expect(placeCard({ x: 50, y: 20, above: false }, 400, 400, 200, 100)).toEqual({
+      left: 100,
+      top: 94,
+    });
+  });
+
+  it('abre em cima quando embaixo não cabe', () => {
+    expect(placeCard({ x: 50, y: 70, above: false }, 400, 400, 200, 150)).toEqual({
+      left: 100,
+      top: 116,
+    });
+  });
+
+  it('nunca sai do quadro, nem num mapa pequeno', () => {
+    const pos = placeCard({ x: 95, y: 50, above: false }, 300, 280, 272, 230);
+    expect(pos.left).toBe(28);
+    expect(pos.top).toBeGreaterThanOrEqual(0);
+    expect(pos.top + 230).toBeLessThanOrEqual(280);
   });
 });

@@ -29,7 +29,7 @@ export function GitHubStarButton() {
         style={{ color: 'var(--star)', fill: 'var(--star)' }}
         aria-hidden="true"
       />
-      <span className="sr-only sm:not-sr-only">Star no GitHub</span>
+      <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">Star no GitHub</span>
       {/* O nome acessível sai do próprio conteúdo ("Star no GitHub 42 estrelas"),
           então contém o texto visível, como pede o WCAG 2.5.3. O espaço explícito
           separa o número no texto lido; o "estrelas" só existe para o leitor de tela. */}
