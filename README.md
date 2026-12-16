@@ -327,6 +327,14 @@ Cada coleta publica, junto com o site:
       ![SEFAZ-SP](https://img.shields.io/endpoint?url=https://felipesauer.github.io/monitor-sefaz/badges/sp.json)
       ![NF-e SP](https://img.shields.io/endpoint?url=https://felipesauer.github.io/monitor-sefaz/badges/nfe-sp.json)
 
+  O Worker também desenha o selo por conta própria, em SVG, sem passar pelo shields.io:
+  `/api/v1/badge/<UF>.svg` com o pior estado da UF e `/api/v1/badge/<documento>/<UF>.svg`
+  por documento (`NFe`, `NFCe`, `CTe`, `MDFe`…, maiúsculas ou minúsculas). Ele lê a
+  última rodada do KV e fica em cache por 5 minutos. Com a URL do Worker em `$API`:
+
+      ![SEFAZ-MT]($API/api/v1/badge/MT.svg)
+      ![NF-e MT]($API/api/v1/badge/NFe/MT.svg)
+
 - **Quadro para sistemas** (`embed.html`): um quadro pequeno com o estado de cada documento
   de uma UF, para pôr num ERP ou emissor de notas. Se atualiza sozinho a cada 5 minutos;
   `tema=escuro` troca as cores:
@@ -408,7 +416,9 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/stream`               | **SSE** — deltas de mudança de estado em tempo real                                             |
 
 O Cloudflare Worker expõe um subconjunto (`/status`, `/summary`, `/health` e o
-histórico acumulado em `/history` e `/services/:id/history`), mais as rotas dos avisos no
+histórico acumulado em `/history` e `/services/:id/history`), o selo em SVG
+(`/badge/:uf.svg` e `/badge/:documento/:uf.svg`, veja [Feed RSS e selos](#feed-rss-e-selos)),
+mais as rotas dos avisos no
 navegador (`GET /push/key`, `POST /push/subscribe` e `POST /push/unsubscribe`, veja
 [Avisos no navegador](#avisos-no-navegador)). Ele não coleta:
 serve a última rodada e o histórico que a coleta do Actions grava no Workers KV,
