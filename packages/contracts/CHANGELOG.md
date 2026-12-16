@@ -1,5 +1,18 @@
 # @monitor-sefaz/contracts
 
+## 0.18.0
+
+### Minor Changes
+
+- daf4681: Novo `nfseFileSchema` (`nfse.json`): a disponibilidade das APIs do Sistema Nacional da NFS-e (Sefin Nacional e ADN), com as últimas 24 h e o uptime de 7 dias.
+- 99e8e8f: Novos schemas do relatório mensal (`monthlyReportsFileSchema`, `monthlyReportSchema` e os tipos `MonthlyReportsFileDTO`, `MonthlyReportDTO`, `MonthlyReportUfDTO`, `MonthlyReportIncidentDTO` e `UptimeCountDTO`), para o `monthly-reports.json` que a coleta grava no dia 1º de cada mês com o retrato do mês que fechou.
+- caf207e: `brazil-latency.json` ganha `globalping`: os serviços cujo servidor recusa a Cloudflare e foi medido por uma sonda da rede Globalping no Brasil.
+
+### Patch Changes
+
+- Updated dependencies [f9c6a10]
+  - @monitor-sefaz/catalog@0.6.0
+
 ## 0.17.0
 
 ### Minor Changes

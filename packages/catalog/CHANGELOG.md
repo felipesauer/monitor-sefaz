@@ -1,5 +1,11 @@
 # @monitor-sefaz/catalog
 
+## 0.6.0
+
+### Minor Changes
+
+- f9c6a10: Mapeia a contingência do CT-e por UF: `resolveContingency(DocumentType.CTe, uf)` devolve `SVCRS` para AP, MS, MT, PE, RR e SP e o novo `SVCSP` para as demais UFs, com os endpoints do SVC-SP nos dois ambientes.
+
 ## 0.5.0
 
 ### Minor Changes
