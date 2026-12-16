@@ -3,7 +3,7 @@ import type { ServiceStatusDTO, SummaryDTO } from '@monitor-sefaz/contracts';
 import { isUp } from '@monitor-sefaz/contracts/lite';
 import type { HistorySeries } from '../api/DataSource.js';
 import { DOC_LABEL, formatLatency, formatPercent, NO_DATA } from '../lib/labels.js';
-import { compareWithYesterday, computeTrends, fell24h } from '../lib/trends.js';
+import { compareWithYesterday, computeTrends, problems24h } from '../lib/trends.js';
 import { HourStrip, Kpi, KpiStrip, KpiUnit, MiniLine, toneColor } from './Kpi.js';
 import { UpdateInfo } from './UpdateInfo.js';
 
@@ -165,7 +165,7 @@ export function HomeHero({
                     states={trends.hourly}
                     label="Pior estado de cada hora nas últimas 24 horas"
                   />
-                  <span>{fell24h(trends.failed24h)}</span>
+                  <span>{problems24h(trends.failed24h)}</span>
                 </>
               ) : (
                 <span>Últimas 24 horas</span>

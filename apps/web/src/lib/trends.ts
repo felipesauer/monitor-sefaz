@@ -15,7 +15,7 @@ export function brasiliaMidnight(ms: number): number {
  * O contexto dos números do topo, tirado do histórico de 7 dias numa passada
  * só (são ~200 séries com até 2.000 leituras cada):
  * - o pior estado de cada uma das últimas 24 horas;
- * - quantos serviços caíram nessas 24 horas;
+ * - quantos serviços tiveram problema (queda ou instabilidade) nessas 24 horas;
  * - a disponibilidade de hoje e a de ontem, no horário de Brasília;
  * - o tempo de acesso médio de cada hora das últimas 24 e o dos últimos 7 dias.
  *
@@ -117,10 +117,14 @@ export function computeTrends(
   };
 }
 
-/** "Nenhuma queda em 24 h", "1 caiu em 24 h", "3 caíram em 24 h". */
-export function fell24h(n: number): string {
-  if (n === 0) return 'Nenhuma queda em 24 h';
-  return n === 1 ? '1 caiu em 24 h' : `${n} caíram em 24 h`;
+/**
+ * "Nenhum problema em 24 h", "1 com problema em 24 h", "3 com problema em 24 h".
+ * Conta queda e instabilidade juntas, como as horas laranja e vermelhas da
+ * barra ao lado: "caíram" ficaria errado quando a barra só tem laranja.
+ */
+export function problems24h(n: number): string {
+  if (n === 0) return 'Nenhum problema em 24 h';
+  return `${n} com problema em 24 h`;
 }
 
 const PP = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });

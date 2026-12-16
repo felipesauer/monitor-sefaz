@@ -68,7 +68,7 @@ describe('HomeHero', () => {
     );
     const up = screen.getByText('Serviços no ar').parentElement!;
     // A queda de 20 h atrás entra na conta das 24 h, como na barra de horas.
-    expect(up).toHaveTextContent('1 caiu em 24 h');
+    expect(up).toHaveTextContent('1 com problema em 24 h');
     expect(
       screen.getByRole('img', { name: 'Pior estado de cada hora nas últimas 24 horas' })
     ).toBeInTheDocument();

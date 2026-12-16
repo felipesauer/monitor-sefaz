@@ -3,7 +3,7 @@ import {
   brasiliaMidnight,
   compareWithYesterday,
   computeTrends,
-  fell24h,
+  problems24h,
   shortList,
 } from '../src/lib/trends.js';
 import {
@@ -72,10 +72,10 @@ describe('computeTrends', () => {
 });
 
 describe('textos de contexto', () => {
-  it('quedas em 24 h', () => {
-    expect(fell24h(0)).toBe('Nenhuma queda em 24 h');
-    expect(fell24h(1)).toBe('1 caiu em 24 h');
-    expect(fell24h(4)).toBe('4 caíram em 24 h');
+  it('problemas em 24 h', () => {
+    expect(problems24h(0)).toBe('Nenhum problema em 24 h');
+    expect(problems24h(1)).toBe('1 com problema em 24 h');
+    expect(problems24h(4)).toBe('4 com problema em 24 h');
   });
 
   it('meia-noite de Brasília', () => {
