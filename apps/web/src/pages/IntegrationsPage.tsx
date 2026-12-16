@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { useTheme } from '../hooks/useTheme.js';
@@ -108,8 +107,6 @@ function NoApi() {
  */
 export function IntegrationsPage() {
   const { toggle } = useTheme();
-  const queryClient = useQueryClient();
-  const [paused, setPaused] = useState(false);
   const [uf, setUf] = useState<UF>('SP');
   const [document, setDocument] = useState('');
   const [dark, setDark] = useState(false);
@@ -119,15 +116,7 @@ export function IntegrationsPage() {
 
   return (
     <div style={{ minHeight: '100vh' }}>
-      <Header
-        homeHref={pageHref(HOME)}
-        currentTab="integrations"
-        onToggleTheme={toggle}
-        refreshLabel={paused ? 'Atualização pausada' : 'Atualização automática'}
-        paused={paused}
-        onTogglePause={() => setPaused((v) => !v)}
-        onRefresh={() => void queryClient.invalidateQueries()}
-      />
+      <Header homeHref={pageHref(HOME)} currentTab="integrations" onToggleTheme={toggle} />
 
       <PageHero
         eyebrow="Integrações"

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { ALL_UFS, DocumentType, type UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import {
@@ -89,14 +88,11 @@ function NfeSharing({ uf }: { uf: UF }) {
  */
 export function UfPage({ uf }: { uf: UF }) {
   const { toggle } = useTheme();
-  const queryClient = useQueryClient();
-
-  const [paused, setPaused] = useState(false);
   const [selected, setSelected] = useState<ServiceStatusDTO | null>(null);
 
   // O mesmo snapshot da home, filtrado aqui: o Worker ignora ?uf= e coleta
   // tudo de qualquer jeito, e repetir a URL aproveita o cache HTTP.
-  const refresh = paused ? false : POLL_INTERVAL_MS;
+  const refresh = POLL_INTERVAL_MS;
   const status = useStatusSnapshot(refresh);
   const series = useHistorySeries();
   const uptimeDaily = useUptimeDaily();
@@ -156,15 +152,7 @@ export function UfPage({ uf }: { uf: UF }) {
 
   return (
     <div style={{ minHeight: '100vh' }}>
-      <Header
-        homeHref={homeHref}
-        onToggleTheme={toggle}
-        generatedAt={status.data?.generatedAt}
-        refreshLabel={paused ? 'Atualização pausada' : 'Atualização automática'}
-        paused={paused}
-        onTogglePause={() => setPaused((v) => !v)}
-        onRefresh={() => void queryClient.invalidateQueries()}
-      />
+      <Header homeHref={homeHref} onToggleTheme={toggle} generatedAt={status.data?.generatedAt} />
 
       <UfHero
         uf={uf}
