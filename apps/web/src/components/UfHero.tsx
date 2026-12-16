@@ -29,6 +29,8 @@ interface UfHeroProps {
   now: number;
   /** SVC para onde vai a NF-e da UF em contingência (código do catálogo). */
   nfeContingency: string | null;
+  /** Botões ao lado da hora da leitura (copiar o link, ir para o que fazer). */
+  actions?: ReactNode;
 }
 
 const flagSrc = (uf: string) => `${import.meta.env.BASE_URL}flags/${uf.toLowerCase()}.png`;
@@ -58,6 +60,7 @@ export function UfHero({
   lastIncidentAt,
   now,
   nfeContingency,
+  actions,
 }: UfHeroProps) {
   const name = UF_NAME[uf] ?? uf;
   // Mesmo critério do banner da home: contingência está no ar, não é problema.
@@ -125,7 +128,10 @@ export function UfHero({
               </p>
             </div>
           </div>
-          <UpdateInfo generatedAt={generatedAt} refreshIntervalMs={refreshIntervalMs} />
+          <div className="flex flex-col items-start gap-2 sm:items-end">
+            {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+            <UpdateInfo generatedAt={generatedAt} refreshIntervalMs={refreshIntervalMs} />
+          </div>
         </div>
 
         {worst && (

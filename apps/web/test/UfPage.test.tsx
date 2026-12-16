@@ -42,8 +42,9 @@ describe('UfPage', () => {
       </QueryClientProvider>
     );
     // 5 cards reais e um "sem leitura" para cada documento que a leitura não trouxe.
-    const sp = screen.getByRole('region', { name: 'São Paulo' });
+    const sp = screen.getByRole('region', { name: 'Documentos' });
     expect(within(sp).getAllByRole('button')).toHaveLength(5);
+    expect(within(sp).getAllByRole('listitem')).toHaveLength(DOCUMENTS.length);
     expect(within(sp).getAllByText('Sem leitura')).toHaveLength(DOCUMENTS.length - 5);
     expect(screen.queryByText('Carregando…')).toBeNull();
   });

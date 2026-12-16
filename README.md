@@ -365,8 +365,9 @@ pela sigla (a tecla `/` põe o cursor nela).
 - **Aba Ocorrências** (`/ocorrencias/`): cada queda ou instabilidade dos últimos 90 dias, com
   início, fim e duração, filtrável por estado, documento, tipo (fora do ar ou instável) e
   período (7, 30 ou 90 dias), com a média de tempo até voltar, o estado com mais ocorrências,
-  um gráfico por dia e o botão **Baixar CSV** com o que o filtro mostra. Sai do `incidents.json`, que a coleta mantém a cada rodada; a
-  página de cada estado mostra as 10 últimas.
+  um gráfico por dia e o botão **Baixar CSV** com o que o filtro mostra. Sai do
+  `incidents.json`, que a coleta mantém a cada rodada; a página de cada estado mostra as 10
+  últimas.
 - **Aba Disponibilidade** (`/disponibilidade/`): o ranking das 27 UFs no mês, da mais
   disponível para a menos, no geral e na NF-e, NFC-e, CT-e e MDF-e, com quantas quedas cada
   UF teve e o tempo médio até voltar, e os últimos 6 meses para escolher. Sai do mesmo
@@ -375,8 +376,12 @@ pela sigla (a tecla `/` põe o cursor nela).
   notícias da Receita, com filtro por tipo e por documento.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e os estados que dividem o
-  autorizador. No topo, a bandeira do estado com um ponto da cor do momento e quatro
-  números: serviços no ar, tempo médio de acesso, última queda e a contingência da NF-e.
+  autorizador. No topo, a bandeira do estado com um ponto da cor do momento, quatro números
+  (serviços no ar, tempo médio de acesso, última queda e a contingência da NF-e) e os botões
+  **Copiar link do estado** e **O que fazer se cair**. Logo abaixo, um cartão por documento com
+  o estado, o tempo de acesso, a linha das últimas leituras e a barra dos últimos 30 dias (verde
+  com tudo no ar, amarelo acima de 99%, vermelho abaixo); as últimas ocorrências e o que fazer
+  quando a SEFAZ cai ficam lado a lado.
 - **Disponibilidade por mês** em cada página de estado: a parcela das leituras em que cada
   documento estava no ar, nos últimos 6 meses. A coleta soma um par de contadores por
   serviço e por dia em `uptime-daily.json` (200 dias de retenção, uns 4 KB por dia); na

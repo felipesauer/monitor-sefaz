@@ -15,7 +15,8 @@ import { Header } from '../components/Header.js';
 import { UfHero } from '../components/UfHero.js';
 import { StatusLegend } from '../components/StatusLegend.js';
 import { PushToggle } from '../components/PushToggle.js';
-import { UfSections } from '../components/UfSections.js';
+import { UfDocCards } from '../components/UfDocCards.js';
+import { CopyLinkButton } from '../components/CopyLinkButton.js';
 import { ServiceDetailPanel } from '../components/ServiceDetailPanel.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { UfDirectory } from '../components/UfDirectory.js';
@@ -184,6 +185,12 @@ export function UfPage({ uf }: { uf: UF }) {
         lastIncidentAt={lastIncidentAt}
         now={archiveNow}
         nfeContingency={svc}
+        actions={
+          <>
+            <CopyLinkButton label="Copiar link do estado" />
+            <ButtonLink href="#o-que-fazer">O que fazer se cair</ButtonLink>
+          </>
+        }
       />
 
       <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
@@ -191,41 +198,34 @@ export function UfPage({ uf }: { uf: UF }) {
 
         <StatusLegend />
 
-        {status.isLoading && (
-          <UfSections
-            loading
-            services={[]}
-            documents={DOCUMENTS}
-            ufs={[uf]}
-            series={{}}
-            onSelect={() => {}}
-            linkToUf={false}
-            headingLevel={2}
-          />
-        )}
-        <NoScriptNotice />
-        {status.isError && (
-          <p className="py-10 text-center text-sm" style={{ color: 'var(--down)' }}>
-            Não foi possível carregar o status. Tente novamente.
-          </p>
-        )}
-        {status.data &&
-          (services.length > 0 ? (
-            <UfSections
-              services={services}
-              documents={DOCUMENTS}
-              ufs={[uf]}
-              series={series.data ?? {}}
-              onSelect={setSelected}
-              linkToUf={false}
-              headingLevel={2}
-              brazil={brazilLatency.data}
-            />
-          ) : (
-            <p className="py-10 text-center text-sm" style={{ color: 'var(--text-dim)' }}>
-              A última leitura não trouxe serviços {ofUf(uf)}.
+        <section aria-labelledby="docs-title" className="flex flex-col gap-3.5">
+          <h2 id="docs-title" className="text-xl font-semibold">
+            Documentos
+          </h2>
+          <NoScriptNotice />
+          {status.isError && (
+            <p className="py-10 text-center text-sm" style={{ color: 'var(--down)' }}>
+              Não foi possível carregar o status. Tente novamente.
             </p>
-          ))}
+          )}
+          {status.isLoading && (
+            <UfDocCards loading documents={DOCUMENTS} services={[]} onSelect={() => {}} />
+          )}
+          {status.data &&
+            (services.length > 0 ? (
+              <UfDocCards
+                documents={DOCUMENTS}
+                services={services}
+                series={series.data ?? {}}
+                daily={uptimeDaily.data}
+                onSelect={setSelected}
+              />
+            ) : (
+              <p className="py-10 text-center text-sm" style={{ color: 'var(--text-dim)' }}>
+                A última leitura não trouxe serviços {ofUf(uf)}.
+              </p>
+            ))}
+        </section>
 
         {status.data && <BrazilLatencyCard uf={uf} services={services} file={brazilLatency.data} />}
 
@@ -233,30 +233,86 @@ export function UfPage({ uf }: { uf: UF }) {
           <MonthlyUptimeTable uf={uf} daily={uptimeDaily.data} documents={DOCUMENTS} />
         )}
 
-        {archive.data && archiveNow > 0 && (
+        <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+          {archive.data && archiveNow > 0 && (
+            <section
+              className="rounded-2xl border p-5 sm:p-6"
+              style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
+            >
+              <h2 className="mb-3 text-xl font-semibold">Últimas ocorrências {ofUf(uf)}</h2>
+              <IncidentList
+                incidents={ufIncidents}
+                showService
+                now={archiveNow}
+                limit={10}
+                emptyText={`Nenhuma queda registrada ${inUf(uf)} nos últimos 90 dias.`}
+              />
+              <p className="mt-3 text-sm">
+                <a
+                  href={pageHref(INCIDENTS)}
+                  className="hover:underline"
+                  style={{ color: 'var(--link)' }}
+                >
+                  Ver todas as ocorrências dos últimos 90 dias
+                </a>
+              </p>
+            </section>
+          )}
+
           <section
-            className="rounded-2xl border p-5 sm:p-6"
-            style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
+            id="o-que-fazer"
+            className="scroll-mt-20 rounded-2xl border p-5 sm:p-6"
+            style={{
+              background: 'color-mix(in srgb, var(--slow) 6%, var(--surface))',
+              borderColor: 'color-mix(in srgb, var(--slow) 30%, var(--border))',
+              boxShadow: 'var(--shadow)',
+            }}
           >
-            <h2 className="mb-3 text-lg font-semibold">Últimas ocorrências {ofUf(uf)}</h2>
-            <IncidentList
-              incidents={ufIncidents}
-              showService
-              now={archiveNow}
-              limit={10}
-              emptyText={`Nenhuma queda registrada ${inUf(uf)} nos últimos 90 dias.`}
-            />
-            <p className="mt-3 text-sm">
+            <h2 className="text-xl font-semibold">O que fazer quando a {sefaz} cai</h2>
+            <ol className="mt-3 flex list-decimal flex-col gap-2 pl-5 text-sm leading-relaxed">
+              <li>
+                <strong>Confirme se o problema é da SEFAZ.</strong> Se o status acima está verde, a
+                falha tende a estar no certificado digital, na conexão ou no emissor.
+              </li>
+              <li>
+                <strong>Instabilidade costuma passar rápido.</strong> Com o serviço instável (cStat
+                108), espere alguns minutos e reenvie. Não cancele nem reemita a nota por causa da
+                demora: isso pode gerar duplicidade.
+              </li>
+              {svc && (
+                <li>
+                  <strong>
+                    Na NF-e, a contingência {ofUf(uf)} é o {authorizerLabel(svc)}.
+                  </strong>{' '}
+                  Numa paralisação longa, a SEFAZ ativa a emissão pelo {authorizerLabel(svc)}{' '}
+                  (tpEmis {SVC_TP_EMIS[svc]}): acompanhe o aviso e ajuste o emissor. Sem SVC ativa,
+                  dá para emitir em EPEC ou FS-DA.
+                </li>
+              )}
+              <li>
+                <strong>A NFC-e não usa SVC.</strong> A saída é a contingência off-line (tpEmis 9):
+                emita e transmita as notas assim que o serviço voltar, dentro do prazo da legislação{' '}
+                {ofUf(uf)}.
+              </li>
+              <li>
+                <strong>CT-e e MDF-e têm contingência própria:</strong> SVC, EPEC ou FS-DA no CT-e,
+                e emissão off-line no MDF-e.
+              </li>
+            </ol>
+            <p className="mt-3 text-sm leading-relaxed">
+              Para saber quando a {sefaz} cair ou voltar, assine o{' '}
               <a
-                href={pageHref(INCIDENTS)}
                 className="hover:underline"
+                href={`${import.meta.env.BASE_URL}${feedPath(uf)}`}
+                type="application/rss+xml"
                 style={{ color: 'var(--link)' }}
               >
-                Ver todas as ocorrências dos últimos 90 dias
-              </a>
+                RSS das ocorrências {ofUf(uf)}
+              </a>{' '}
+              num leitor de RSS ou no Slack.
             </p>
           </section>
-        )}
+        </div>
 
         <section
           className="rounded-2xl border p-5 sm:p-6"
@@ -306,56 +362,6 @@ export function UfPage({ uf }: { uf: UF }) {
               <UfChipLinks ufs={nfeSharing} label="Estados que dividem o autorizador da NF-e" />
             </div>
           )}
-        </section>
-
-        <section
-          id="o-que-fazer"
-          className="rounded-2xl border p-5 sm:p-6"
-          style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
-        >
-          <h2 className="text-lg font-semibold">O que fazer quando a {sefaz} cai</h2>
-          <ol className="mt-3 flex list-decimal flex-col gap-2 pl-5 text-sm leading-relaxed">
-            <li>
-              <strong>Confirme se o problema é da SEFAZ.</strong> Se o status acima está verde, a
-              falha tende a estar no certificado digital, na conexão ou no emissor.
-            </li>
-            <li>
-              <strong>Instabilidade costuma passar rápido.</strong> Com o serviço instável (cStat
-              108), espere alguns minutos e reenvie. Não cancele nem reemita a nota por causa da
-              demora: isso pode gerar duplicidade.
-            </li>
-            {svc && (
-              <li>
-                <strong>
-                  Na NF-e, a contingência {ofUf(uf)} é o {authorizerLabel(svc)}.
-                </strong>{' '}
-                Numa paralisação longa, a SEFAZ ativa a emissão pelo {authorizerLabel(svc)} (tpEmis{' '}
-                {SVC_TP_EMIS[svc]}): acompanhe o aviso e ajuste o emissor. Sem SVC ativa, dá para
-                emitir em EPEC ou FS-DA.
-              </li>
-            )}
-            <li>
-              <strong>A NFC-e não usa SVC.</strong> A saída é a contingência off-line (tpEmis 9):
-              emita e transmita as notas assim que o serviço voltar, dentro do prazo da legislação{' '}
-              {ofUf(uf)}.
-            </li>
-            <li>
-              <strong>CT-e e MDF-e têm contingência própria:</strong> SVC, EPEC ou FS-DA no CT-e, e
-              emissão off-line no MDF-e.
-            </li>
-          </ol>
-          <p className="mt-3 text-sm leading-relaxed">
-            Para saber quando a {sefaz} cair ou voltar, assine o{' '}
-            <a
-              className="hover:underline"
-              href={`${import.meta.env.BASE_URL}${feedPath(uf)}`}
-              type="application/rss+xml"
-              style={{ color: 'var(--link)' }}
-            >
-              RSS das ocorrências {ofUf(uf)}
-            </a>{' '}
-            num leitor de RSS ou no Slack.
-          </p>
         </section>
 
         <section
