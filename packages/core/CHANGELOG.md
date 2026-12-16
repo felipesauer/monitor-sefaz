@@ -1,5 +1,17 @@
 # @monitor-sefaz/core
 
+## 0.8.0
+
+### Minor Changes
+
+- 7fb641e: Os PDFs do Portal da NF-e passam a abrir no leitor do site. O Worker não alcança esse portal (a raiz do certificado dele, ISRG Root YR, ainda não é reconhecida pelo `fetch` do Cloudflare), então a coleta, que confia nessa raiz, guarda uma cópia dos PDFs recentes. Novos em `@monitor-sefaz/contracts`: o campo opcional `pdfCopy` das publicações, `PDF_COPY_HOSTS` e `wantsPdfCopy`. Novo em `@monitor-sefaz/core`: `createHttpPdfFetcher`, que baixa um PDF dos portais e só devolve os bytes quando a resposta é mesmo um PDF.
+
+### Patch Changes
+
+- 72d3d9c: README revisado: o notifier lista o evento `BRAZIL_PROBE_STALE`; o contracts explica que o histórico vai junto com a rodada em `KV_ROUND_KEY` e completa a lista da entrada `lite`; o core não diz mais que o Worker coleta; o exemplo do cli mostra os seis documentos que o monitor lê no MT, com o cStat 109 para "Indisponível". Nenhuma mudança de código.
+- 33f55c9: Valores ausentes passam a sair como "n/d" no lugar do travessão: o `xMotivo` vazio na consulta SOAP
+  do core e os campos sem número no resumo do notificador.
+
 ## 0.7.0
 
 ### Minor Changes

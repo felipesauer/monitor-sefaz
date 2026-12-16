@@ -1,6 +1,6 @@
 {
   "name": "@monitor-sefaz/mcp",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Servidor MCP do Monitor SEFAZ: o Claude, o ChatGPT e outros assistentes respondem se a SEFAZ de uma UF está no ar, com os dados do monitor.",
   "keywords": [
     "sefaz",

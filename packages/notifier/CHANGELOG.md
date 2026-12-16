@@ -1,5 +1,24 @@
 # @monitor-sefaz/notifier
 
+## 0.4.0
+
+### Minor Changes
+
+- 07180c0: Webhook genérico assinado: com `NOTIFY_WEBHOOK_SECRET`, cada envio leva os headers `X-Monitor-Sefaz-Timestamp` e `X-Monitor-Sefaz-Signature` (HMAC-SHA256 de `timestamp.corpo`). Novas funções `verifyWebhookSignature` e `signWebhookBody` para quem recebe.
+- d2e0000: Evento novo `OFFICIAL_PUBLICATION`: um Ajuste SINIEF ou Informe Técnico novo no Portal da NF-e. O payload traz `category` (`legislation` ou `technical-report`), `title`, `link`, `documents` e `publishedAt`, e todos os canais o descrevem como `[Ajuste SINIEF · NF-e, NFC-e] Ajuste SINIEF 12/2026`.
+- a92f95a: Dois canais novos: Microsoft Teams (`NOTIFY_TEAMS_WEBHOOK_URL`, webhook de um fluxo do Workflows, com um Adaptive Card por evento) e Google Chat (`NOTIFY_GOOGLE_CHAT_WEBHOOK_URL`, webhook do espaço). Os formatadores `toTeamsPayload` e `toGoogleChatPayload` e as classes `TeamsChannel` e `GoogleChatChannel` também ficam exportados.
+
+### Patch Changes
+
+- 72d3d9c: README revisado: o notifier lista o evento `BRAZIL_PROBE_STALE`; o contracts explica que o histórico vai junto com a rodada em `KV_ROUND_KEY` e completa a lista da entrada `lite`; o core não diz mais que o Worker coleta; o exemplo do cli mostra os seis documentos que o monitor lê no MT, com o cStat 109 para "Indisponível". Nenhuma mudança de código.
+- 33f55c9: Valores ausentes passam a sair como "n/d" no lugar do travessão: o `xMotivo` vazio na consulta SOAP
+  do core e os campos sem número no resumo do notificador.
+- Updated dependencies [d2e0000]
+- Updated dependencies [72d3d9c]
+- Updated dependencies [9f81750]
+- Updated dependencies [7fb641e]
+  - @monitor-sefaz/contracts@0.17.0
+
 ## 0.3.4
 
 ### Patch Changes

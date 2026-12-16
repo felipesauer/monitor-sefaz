@@ -1,5 +1,17 @@
 # @monitor-sefaz/contracts
 
+## 0.17.0
+
+### Minor Changes
+
+- d2e0000: Evento novo `OFFICIAL_PUBLICATION`: um Ajuste SINIEF ou Informe Técnico novo no Portal da NF-e. O payload traz `category` (`legislation` ou `technical-report`), `title`, `link`, `documents` e `publishedAt`, e todos os canais o descrevem como `[Ajuste SINIEF · NF-e, NFC-e] Ajuste SINIEF 12/2026`.
+- 9f81750: O feed de publicações não põe mais um ato antigo no topo só porque a coleta o viu hoje: sem data de publicação, `newsSortKey` usa o ano do ato ("Ajuste SINIEF 01/20" fica em 2020). Novos `actYear` e `newsYear` dão esse ano, e `isPortalFileLink` com `PORTAL_FILE_HOSTS` dizem se um link é um arquivo dos portais oficiais (o que o Worker repassa em `GET /pdf` para abrir no navegador).
+- 7fb641e: Os PDFs do Portal da NF-e passam a abrir no leitor do site. O Worker não alcança esse portal (a raiz do certificado dele, ISRG Root YR, ainda não é reconhecida pelo `fetch` do Cloudflare), então a coleta, que confia nessa raiz, guarda uma cópia dos PDFs recentes. Novos em `@monitor-sefaz/contracts`: o campo opcional `pdfCopy` das publicações, `PDF_COPY_HOSTS` e `wantsPdfCopy`. Novo em `@monitor-sefaz/core`: `createHttpPdfFetcher`, que baixa um PDF dos portais e só devolve os bytes quando a resposta é mesmo um PDF.
+
+### Patch Changes
+
+- 72d3d9c: README revisado: o notifier lista o evento `BRAZIL_PROBE_STALE`; o contracts explica que o histórico vai junto com a rodada em `KV_ROUND_KEY` e completa a lista da entrada `lite`; o core não diz mais que o Worker coleta; o exemplo do cli mostra os seis documentos que o monitor lê no MT, com o cStat 109 para "Indisponível". Nenhuma mudança de código.
+
 ## 0.16.0
 
 ### Minor Changes
