@@ -24,7 +24,7 @@ RUN corepack enable
 ENV NODE_ENV=production
 
 # Copia o monorepo (com apps/web/dist). A API roda via tsx, resolvendo os
-# pacotes de workspace direto do TypeScript — sem bundle, o que preserva o
+# pacotes de workspace direto do TypeScript, sem bundle, o que preserva o
 # monkey-patch do axios-cookiejar-support usado no scraping da SEFAZ.
 COPY --from=build /app ./
 
