@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { History } from 'lucide-react';
+import { Download, History } from 'lucide-react';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { useIncidentArchive } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
@@ -13,7 +13,14 @@ import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
-import { filterIncidents, summarizeIncidents } from '../lib/incidentArchive.js';
+import {
+  filterIncidents,
+  incidentsCsv,
+  incidentsPerDay,
+  mostAffectedUf,
+  summarizeIncidents,
+} from '../lib/incidentArchive.js';
+import { IncidentDayChart, IncidentDayLegend } from '../components/IncidentDayChart.js';
 import { formatDuration } from '../lib/time.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
@@ -29,6 +36,23 @@ const PERIODS = [
   { days: 30, label: '30 dias' },
   { days: 90, label: '90 dias' },
 ] as const;
+
+const KINDS = [
+  { value: 'ALL', label: 'Todas' },
+  { value: 'DOWN', label: 'Fora do ar' },
+  { value: 'SLOWDOWN', label: 'Instáveis' },
+] as const;
+type Kind = (typeof KINDS)[number]['value'];
+
+/** Baixa o texto como arquivo, sem passar por servidor. */
+function download(name: string, text: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
@@ -49,6 +73,7 @@ export function IncidentsPage() {
   const [ufFilter, setUfFilter] = useState<string>('ALL');
   const [docFilter, setDocFilter] = useState<string>('ALL');
   const [days, setDays] = useState<number>(30);
+  const [kind, setKind] = useState<Kind>('ALL');
   const archive = useIncidentArchive();
   // O "agora" da página: o fim da janela e a duração das ocorrências em andamento.
   const now = archive.data ? Math.max(Date.parse(archive.data.updatedAt), 0) || Date.now() : 0;
@@ -61,7 +86,9 @@ export function IncidentsPage() {
     uf: ufFilter === 'ALL' ? undefined : ufFilter,
     document: docFilter === 'ALL' ? undefined : docFilter,
     since: now - days * 86_400_000,
-  });
+  }).filter((i) => kind === 'ALL' || i.state === kind);
+  const perDay = archive.data ? incidentsPerDay(shown, now, days) : null;
+  const top = mostAffectedUf(shown);
   const summary = summarizeIncidents(shown, now);
   const since = archive.data ? Date.parse(archive.data.since) : 0;
   const hasArchive = archive.data !== undefined && since > 0;
@@ -92,7 +119,6 @@ export function IncidentsPage() {
       >
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi label="Ocorrências no período">{archive.data ? summary.count : '—'}</Kpi>
-          <Kpi label="Em andamento agora">{archive.data ? summary.ongoing : '—'}</Kpi>
           <Kpi label="Tempo médio até voltar" small>
             {archive.data && summary.meanRecoveryMs !== null
               ? formatDuration(summary.meanRecoveryMs)
@@ -100,6 +126,9 @@ export function IncidentsPage() {
           </Kpi>
           <Kpi label="A mais longa" small>
             {archive.data && summary.longestMs !== null ? formatDuration(summary.longestMs) : '—'}
+          </Kpi>
+          <Kpi label="Estado com mais" small>
+            {!archive.data ? '—' : top ? `${top.uf} · ${top.count}` : 'Nenhum'}
           </Kpi>
         </dl>
       </PageHero>
@@ -158,6 +187,55 @@ export function IncidentsPage() {
               </button>
             ))}
           </div>
+          <label className="flex flex-col gap-1 text-xs font-semibold" style={dim}>
+            Tipo
+            <select
+              className={select}
+              style={{ background: 'var(--surface-2)', color: 'var(--text)' }}
+              value={kind}
+              onChange={(e) => setKind(e.target.value as Kind)}
+            >
+              {KINDS.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={!archive.data || shown.length === 0}
+            onClick={() =>
+              download(
+                `ocorrencias-sefaz-${days}-dias.csv`,
+                incidentsCsv(shown, now),
+                'text/csv;charset=utf-8'
+              )
+            }
+            className="ml-auto inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+            style={{ color: 'var(--text)' }}
+          >
+            <Download aria-hidden className="h-3.5 w-3.5" />
+            Baixar CSV
+          </button>
+        </section>
+
+        <section className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6" style={card}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-semibold">Ocorrências por dia</h2>
+              <p className="text-sm" style={dim}>
+                Últimos {days} dias, pelo dia em que cada uma começou.
+              </p>
+            </div>
+            <IncidentDayLegend />
+          </div>
+          {perDay ? (
+            <IncidentDayChart days={perDay} />
+          ) : (
+            // Mesmo tamanho do gráfico, para a página não pular quando o arquivo chega.
+            <div className="h-[152px]" />
+          )}
         </section>
 
         {/* Altura mínima: a lista chega depois do HTML pronto, e sem essa reserva o
