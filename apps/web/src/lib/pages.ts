@@ -99,6 +99,21 @@ export function pageFromId(id: string): Page | null {
   return uf ? { kind: 'uf', uf } : null;
 }
 
+/**
+ * Página a partir do caminho da URL, só quando o caminho é de fato uma página
+ * do site: "/monitor-sefaz/sefaz-mt/" ou ".../index.html". Arquivos (feed,
+ * JSON, embed.html) e caminhos fora do base path dão `null`. É o que decide se
+ * um clique num link troca a página por dentro ou deixa o navegador abrir.
+ */
+export function pageFromKnownPath(pathname: string, base: string): Page | null {
+  if (!pathname.startsWith(base)) return null;
+  const rest = pathname.slice(base.length);
+  if (rest === '' || rest === 'index.html') return HOME;
+  const m = /^([a-z0-9-]+)\/(index\.html)?$/.exec(rest);
+  if (!m) return null;
+  return tabFromSlug(m[1]!) ?? (ufFromSlug(m[1]!) ? { kind: 'uf', uf: ufFromSlug(m[1]!)! } : null);
+}
+
 /** Página a partir do caminho da URL, para o `vite dev`, que não pré-renderiza. */
 export function pageFromPath(pathname: string, base: string): Page {
   const rest = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.slice(1);

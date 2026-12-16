@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { App } from './App.js';
+import { Root } from './Root.js';
 import { loadPageView } from './pageViews.js';
 import { pageFromId, pageFromPath } from './lib/pages.js';
 import './styles.css';
@@ -27,7 +27,7 @@ void loadPageView(page).then((View) => {
   const app = (
     <StrictMode>
       <QueryClientProvider client={queryClient}>
-        <App page={page} View={View} />
+        <Root page={page} View={View} />
       </QueryClientProvider>
     </StrictMode>
   );

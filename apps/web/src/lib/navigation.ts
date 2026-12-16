@@ -1,0 +1,82 @@
+import { pageFromKnownPath, pageHref, type Page } from './pages.js';
+
+/**
+ * Navegação por dentro do site. Cada página continua sendo um HTML
+ * pré-renderizado (é o que o buscador e quem abre um link direto recebem), mas,
+ * com o site já aberto, um clique num link interno troca só o conteúdo: sem
+ * recarregar, sem baixar de novo os dados que já estão na tela e sem o layout
+ * pular. O Root (src/Root.tsx) é quem escuta e desenha a página nova.
+ */
+
+type Listener = (page: Page, hash: string) => void;
+
+let listener: Listener | null = null;
+
+/** O Root se registra aqui; devolve a função que tira o registro. */
+export function setNavigationListener(next: Listener): () => void {
+  listener = next;
+  return () => {
+    if (listener === next) listener = null;
+  };
+}
+
+/** Guarda a rolagem da página atual no histórico, para o "voltar" devolver ao mesmo ponto. */
+export function rememberScroll(): void {
+  const state: unknown = window.history.state;
+  window.history.replaceState(
+    { ...(state && typeof state === 'object' ? state : {}), scrollY: window.scrollY },
+    ''
+  );
+}
+
+/**
+ * Vai para uma página do site. Sem o Root ouvindo (ainda hidratando, ou em
+ * teste), cai na navegação normal do navegador.
+ */
+export function navigate(page: Page, hash = ''): void {
+  const href = `${pageHref(page)}${hash}`;
+  if (!listener) {
+    window.location.assign(href);
+    return;
+  }
+  rememberScroll();
+  window.history.pushState({ scrollY: 0 }, '', href);
+  listener(page, hash);
+}
+
+/**
+ * O link interno que este clique deve trocar por dentro, ou `null` quando o
+ * navegador deve seguir sozinho: tecla de nova aba, outro botão do mouse,
+ * `target`, `download`, outro domínio, arquivo que não é página, ou só uma
+ * âncora na mesma página.
+ */
+export function internalLink(
+  event: Pick<
+    MouseEvent,
+    'target' | 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'defaultPrevented'
+  >,
+  base: string,
+  here: Location = window.location
+): { page: Page; url: URL } | null {
+  if (event.defaultPrevented || event.button !== 0) return null;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
+  const anchor = (event.target as Element | null)?.closest?.('a[href]');
+  if (!(anchor instanceof HTMLAnchorElement)) return null;
+  return linkPage(anchor, base, here);
+}
+
+/** A página para onde um `<a>` aponta, se for uma página deste site. */
+export function linkPage(
+  anchor: HTMLAnchorElement,
+  base: string,
+  here: Location = window.location
+): { page: Page; url: URL } | null {
+  if ((anchor.target && anchor.target !== '_self') || anchor.hasAttribute('download')) return null;
+  const url = new URL(anchor.href, here.href);
+  if (url.origin !== here.origin || url.search !== here.search) return null;
+  const page = pageFromKnownPath(url.pathname, base);
+  if (!page) return null;
+  // Âncora na própria página: o navegador já rola até ela.
+  if (url.pathname === here.pathname && url.hash) return null;
+  return { page, url };
+}
