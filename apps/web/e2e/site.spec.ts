@@ -31,7 +31,7 @@ test.describe('Ocorrências', () => {
     await expect(
       page.getByRole('heading', { level: 2, name: '2 ocorrências no período' })
     ).toBeVisible();
-    await page.getByLabel('Estado').selectOption('MT');
+    await page.getByLabel('Estado', { exact: true }).selectOption('MT');
     await expect(
       page.getByRole('heading', { level: 2, name: '1 ocorrência no período' })
     ).toBeVisible();
