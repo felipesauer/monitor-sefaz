@@ -237,8 +237,8 @@ export function ContingencyPage() {
         intro={
           <>
             Veja quais serviços estão operando em contingência agora, como está cada documento em
-            cada UF, para qual SVC a NF-e de cada estado vai e como emitir em contingência a{' '}
-            <DocNames names={ALL_DOC_NAMES} />.
+            cada UF, para qual SVC vão a NF-e e o CT-e de cada estado e como emitir em contingência
+            a <DocNames names={ALL_DOC_NAMES} />.
           </>
         }
       >

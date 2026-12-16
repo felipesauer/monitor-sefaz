@@ -160,12 +160,12 @@ function tabMeta(
   };
 }
 
-/** Aba de contingência: mira "sefaz em contingência", "svc-an ativo", "epec". */
+/** Aba de contingência: mira "sefaz em contingência", "svc-an ativo", "svc-sp cte", "epec". */
 export function contingencyMeta(siteUrl: string, lastmod: string): PageMeta {
   return tabMeta({ kind: 'contingency' }, siteUrl, lastmod, {
-    title: 'SEFAZ em contingência hoje? SVC-AN, SVC-RS e EPEC por estado',
+    title: 'SEFAZ em contingência hoje? SVC-AN, SVC-RS, SVC-SP e EPEC',
     description:
-      'Quais serviços da SEFAZ estão em contingência agora, por documento e estado, para qual SVC vai a NF-e de cada UF e como emitir cada documento em contingência.',
+      'Quais serviços da SEFAZ estão em contingência agora, para qual SVC vão a NF-e e o CT-e de cada UF e como emitir cada documento em contingência.',
     ogTitle: 'Contingência da SEFAZ por documento e estado | Monitor SEFAZ',
     crumb: 'Contingência',
   });
