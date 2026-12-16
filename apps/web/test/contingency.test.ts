@@ -14,6 +14,7 @@ import {
   serviceMatrix,
   servicesInContingency,
   svcState,
+  svcUfs,
 } from '../src/lib/contingency.js';
 import { DOCUMENTS } from '../src/lib/ufFacts.js';
 
@@ -97,6 +98,27 @@ describe('nfeSvcUfs', () => {
   });
 });
 
+describe('svcUfs', () => {
+  it('reparte as 27 UFs entre o SVC-RS e o SVC-SP no CT-e', () => {
+    const groups = svcUfs(DocumentType.CTe);
+    expect(groups.map((g) => g.svc)).toEqual(['SVCRS', 'SVCSP']);
+    expect(groups.flatMap((g) => g.ufs)).toHaveLength(27);
+    expect(groups.find((g) => g.svc === 'SVCRS')?.ufs).toEqual([
+      'AP',
+      'MS',
+      'MT',
+      'PE',
+      'RR',
+      'SP',
+    ]);
+  });
+
+  it('não tem SVC nos documentos de contingência off-line', () => {
+    expect(svcUfs(DocumentType.NFCe)).toEqual([]);
+    expect(svcUfs(DocumentType.MDFe)).toEqual([]);
+  });
+});
+
 describe('svcState', () => {
   const details = (
     authorizers: Partial<DetailSnapshotDTO['authorizers'][number]>[]
@@ -140,6 +162,28 @@ describe('svcState', () => {
     ]);
     expect(svcState(homolog, 'SVCAN')).toBeNull();
     expect(svcState(homolog, 'SVCRS')).toBeNull();
+  });
+
+  it('lê o SVC do documento pedido, sem misturar NF-e e CT-e', () => {
+    const snapshot = details([
+      {
+        document: DocumentType.CTe,
+        authorizer: 'SVCRS',
+        operations: [{ operation: 'Recepção', state: 'DOWN', cStat: null }],
+      },
+      {
+        authorizer: 'SVCRS',
+        operations: [{ operation: 'Autorização4', state: 'OPERATIONAL', cStat: null }],
+      },
+    ]);
+    expect(svcState(snapshot, 'SVCRS', DocumentType.CTe)).toBe('DOWN');
+    expect(svcState(snapshot, 'SVCRS')).toBe('OPERATIONAL');
+  });
+});
+
+describe('CONTINGENCY_MODES do CT-e', () => {
+  it('não diz mais que o SVC do CT-e não é mapeado', () => {
+    expect(CONTINGENCY_MODES[DocumentType.CTe].note).toBeUndefined();
   });
 });
 

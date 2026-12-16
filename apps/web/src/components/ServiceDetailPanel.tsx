@@ -28,7 +28,7 @@ import {
   NO_DATA,
 } from '../lib/labels.js';
 import { computeUptime, maxGapMs } from '../lib/uptime.js';
-import { nfeContingency, ufsSharingAuthorizer } from '../lib/ufFacts.js';
+import { svcOf, ufsSharingAuthorizer } from '../lib/ufFacts.js';
 import { pageHref } from '../lib/pages.js';
 
 interface ServiceDetailPanelProps {
@@ -156,7 +156,8 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
   const lastLatency = points.at(-1)?.latencyMs ?? service.latencyMs;
   const latency = formatLatency(lastLatency);
   const sharing = ufsSharingAuthorizer(service.document as DocumentType, uf);
-  const svc = service.document === DocumentType.NFe ? nfeContingency(uf) : null;
+  const svc = svcOf(service.document as DocumentType, uf);
+  const docWithArticle = `${service.document === DocumentType.CTe ? 'o' : 'a'} ${docLabel}`;
   const svcDetail = svc ? view.contingency.find((d) => d.authorizer === svc) : undefined;
   const svcState: ServiceStateValue | null = svcDetail
     ? svcDetail.operations.some((o) => o.state === 'DOWN')
@@ -371,7 +372,7 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
               <div className="min-w-0 text-sm">
                 <strong>Contingência {authorizerLabel(svc)}</strong>
                 <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-                  Para onde vai a NF-e {ofUf(uf)} quando a SEFAZ ativa a contingência.
+                  Para onde vai {docWithArticle} {ofUf(uf)} quando a SEFAZ ativa a contingência.
                 </p>
               </div>
               {svcState && (

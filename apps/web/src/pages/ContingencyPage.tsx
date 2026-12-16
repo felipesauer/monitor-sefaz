@@ -30,7 +30,9 @@ import {
   nfeSvcUfs,
   serviceMatrix,
   servicesInContingency,
+  SVC_DOCUMENTS,
   svcState,
+  svcUfs,
 } from '../lib/contingency.js';
 import { SkeletonLines } from '../components/Skeleton.js';
 import { ALL_DOC_NAMES, DocNames, NoHyphenBreak } from '../components/DocNames.js';
@@ -182,11 +184,18 @@ export function ContingencyPage() {
 
   const documents = docFilter === 'ALL' ? DOCUMENTS : DOCUMENTS.filter((d) => d === docFilter);
   const ufs = ufFilter === 'ALL' ? UFS_BY_NAME : UFS_BY_NAME.filter((u) => u === ufFilter);
-  const svcs = nfeSvcUfs().map((s) => ({
-    ...s,
-    ufs: ufFilter === 'ALL' ? s.ufs : s.ufs.filter((u) => u === ufFilter),
-  }));
-  const showSvc = (docFilter === 'ALL' || docFilter === 'NFe') && svcs.some((s) => s.ufs.length);
+  // Um bloco por documento que usa SVC (NF-e e CT-e), com os filtros aplicados.
+  const svcBlocks = SVC_DOCUMENTS.filter((d) => docFilter === 'ALL' || docFilter === d)
+    .map((document) => ({
+      document,
+      totals: svcUfs(document),
+      svcs: svcUfs(document).map((s) => ({
+        ...s,
+        ufs: ufFilter === 'ALL' ? s.ufs : s.ufs.filter((u) => u === ufFilter),
+      })),
+    }))
+    .filter((b) => b.svcs.some((s) => s.ufs.length > 0));
+  const showSvc = svcBlocks.length > 0;
 
   // No país todo, sem os filtros: é o número do topo.
   const inContingency = (status.data?.services ?? []).filter(
@@ -361,52 +370,71 @@ export function ContingencyPage() {
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           {showSvc ? (
-            <section className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6" style={card}>
-              <div>
-                <h2 className="text-xl font-semibold">Para qual SVC vai a NF-e de cada estado</h2>
-                <p className="mt-1 text-sm leading-relaxed" style={dim}>
-                  Quando a SEFAZ do estado ativa a contingência da NF-e, a autorização passa para um
-                  destes ambientes virtuais. O estado de cada um vem da última coleta.
-                </p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {svcs
-                  .filter((s) => s.ufs.length > 0)
-                  .map(({ svc, ufs: svcUfs }) => {
-                    const state = details.data ? svcState(details.data, svc) : null;
-                    const total = nfeSvcUfs().find((s) => s.svc === svc)?.ufs.length ?? 0;
-                    return (
-                      <div
-                        key={svc}
-                        className="flex flex-col gap-3 rounded-xl p-4"
-                        style={{ background: 'var(--surface-2)' }}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="font-display text-lg font-bold">{authorizerLabel(svc)}</h3>
-                          {state ? (
-                            <StateChip
-                              state={state}
-                              label={state === 'OPERATIONAL' ? 'Operando' : STATE_META[state].label}
-                            />
-                          ) : (
-                            <span className="text-xs" style={dim}>
-                              Sem leitura agora
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[13px]" style={dim}>
-                          {AUTHORIZER_NAME[svc]}. Atende {total}{' '}
-                          {total === 1 ? 'estado' : 'estados'}.
-                        </p>
-                        <UfChipLinks
-                          ufs={svcUfs}
-                          label={`Estados que usam o ${authorizerLabel(svc)}`}
-                        />
-                      </div>
-                    );
-                  })}
-              </div>
-            </section>
+            <div className="flex flex-col gap-6">
+              {svcBlocks.map(({ document, totals, svcs }) => {
+                const doc = DOC_LABEL[document] ?? document;
+                const article = document === 'CTe' ? 'o' : 'a';
+                return (
+                  <section
+                    key={document}
+                    className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6"
+                    style={card}
+                  >
+                    <div>
+                      <h2 className="text-xl font-semibold">
+                        Para qual SVC vai {article} {doc} de cada estado
+                      </h2>
+                      <p className="mt-1 text-sm leading-relaxed" style={dim}>
+                        Quando a SEFAZ do estado ativa a contingência d{article} {doc}, a
+                        autorização passa para um destes ambientes virtuais. O estado de cada um vem
+                        da última coleta.
+                      </p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {svcs
+                        .filter((s) => s.ufs.length > 0)
+                        .map(({ svc, ufs: svcUfList }) => {
+                          const state = details.data ? svcState(details.data, svc, document) : null;
+                          const total = totals.find((s) => s.svc === svc)?.ufs.length ?? 0;
+                          return (
+                            <div
+                              key={svc}
+                              className="flex flex-col gap-3 rounded-xl p-4"
+                              style={{ background: 'var(--surface-2)' }}
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="font-display text-lg font-bold">
+                                  {authorizerLabel(svc)}
+                                </h3>
+                                {state ? (
+                                  <StateChip
+                                    state={state}
+                                    label={
+                                      state === 'OPERATIONAL' ? 'Operando' : STATE_META[state].label
+                                    }
+                                  />
+                                ) : (
+                                  <span className="text-xs" style={dim}>
+                                    Sem leitura agora
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[13px]" style={dim}>
+                                {AUTHORIZER_NAME[svc]}. Atende {total}{' '}
+                                {total === 1 ? 'estado' : 'estados'} n{article} {doc}.
+                              </p>
+                              <UfChipLinks
+                                ufs={svcUfList}
+                                label={`Estados que usam o ${authorizerLabel(svc)} n${article} ${doc}`}
+                              />
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
           ) : (
             <div className="hidden lg:block" />
           )}

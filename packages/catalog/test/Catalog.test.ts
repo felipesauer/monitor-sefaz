@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { Catalog } from '../src/Catalog.js';
 import { DocumentType, Environment } from '../src/types.js';
+import { ALL_UFS } from '../src/uf-info.js';
+import { ENDPOINTS } from '../src/endpoints.js';
 
 describe('Catalog', () => {
   const catalog = new Catalog();
@@ -122,8 +124,38 @@ describe('Catalog', () => {
     }
   });
 
+  it('resolve a contingência SVC do CT-e por UF', () => {
+    const svcrs = ALL_UFS.filter(
+      (uf) => catalog.resolveContingency(DocumentType.CTe, uf) === 'SVCRS'
+    ).sort();
+    expect(svcrs).toEqual(['AP', 'MS', 'MT', 'PE', 'RR', 'SP']);
+    const svcsp = ALL_UFS.filter(
+      (uf) => catalog.resolveContingency(DocumentType.CTe, uf) === 'SVCSP'
+    );
+    expect(svcsp).toHaveLength(21);
+    expect(svcsp).toEqual(expect.arrayContaining(['PR', 'RS', 'MG', 'BA', 'ES']));
+  });
+
+  it('nunca manda o CT-e para um SVC na mesma infraestrutura de quem autoriza', () => {
+    // O SVC-RS roda no SVRS e o SVC-SP na SEFAZ-SP, que também hospeda a SVSP.
+    for (const { uf, authorizer } of catalog.list(DocumentType.CTe, Environment.Production)) {
+      const svc = catalog.resolveContingency(DocumentType.CTe, uf);
+      if (authorizer === 'SVRS' || authorizer === 'RS') expect(svc, uf).toBe('SVCSP');
+      if (authorizer === 'SVSP' || authorizer === 'SP') expect(svc, uf).toBe('SVCRS');
+    }
+  });
+
+  it('tem endpoint para os dois SVC do CT-e, nos dois ambientes', () => {
+    for (const env of [Environment.Production, Environment.Homologation]) {
+      const key = env === Environment.Production ? 'production' : 'homologation';
+      expect(ENDPOINTS[DocumentType.CTe][key].SVCRS, key).toMatch(/^https:\/\//);
+      expect(ENDPOINTS[DocumentType.CTe][key].SVCSP, key).toMatch(/^https:\/\//);
+    }
+  });
+
   it('não inventa SVC para documento sem contingência mapeada', () => {
     expect(catalog.resolveContingency(DocumentType.NFCe, 'SP')).toBeNull();
+    expect(catalog.resolveContingency(DocumentType.MDFe, 'SP')).toBeNull();
   });
 
   it('resolve o BP-e nos cinco autorizadores próprios e manda o resto, inclusive o RS, ao SVRS', () => {

@@ -168,14 +168,32 @@ function buildNFeContingencyMap(): Record<UF, AuthorizerCode> {
 }
 
 /**
- * Mapa documento → UF → ambiente de contingência (SVC). Por ora só a NF-e está
- * mapeada: a NFC-e não usa SVC (a contingência dela é off-line) e o CT-e usa
- * SVC-RS/SVC-SP, que o catálogo ainda não modela.
+ * UFs cujo CT-e vai para o SVC-RS (tpEmis 7) quando a contingência é ativada;
+ * as demais, inclusive as que autorizam no SVRS, vão para o SVC-SP (tpEmis 8).
+ * Fontes, conferidas em 2026-12-16: guia de webservices do CT-e da FlexDocs
+ * (flexdocs.net/guiaCTe/WS.html), o artigo de contingência do CT-e da NS
+ * Tecnologia (blog.nstecnologia.com.br/contingencia-ct-e) e a Receita Estadual
+ * do RS, que manda quem usa o SVRS para o SVC-SP.
+ */
+const CTE_SVCRS_UFS: UF[] = ['AP', 'MS', 'MT', 'PE', 'RR', 'SP'];
+
+function buildCTeContingencyMap(): Record<UF, AuthorizerCode> {
+  const map = {} as Record<UF, AuthorizerCode>;
+  for (const uf of ALL_UFS) {
+    map[uf] = CTE_SVCRS_UFS.includes(uf) ? 'SVCRS' : 'SVCSP';
+  }
+  return map;
+}
+
+/**
+ * Mapa documento → UF → ambiente de contingência (SVC). Só NF-e e CT-e usam
+ * SVC: os demais documentos têm contingência off-line ou EPEC.
  */
 export const UF_CONTINGENCY_AUTHORIZERS: Readonly<
   Partial<Record<DocumentType, Partial<Record<UF, AuthorizerCode>>>>
 > = {
   [DocumentType.NFe]: buildNFeContingencyMap(),
+  [DocumentType.CTe]: buildCTeContingencyMap(),
 };
 
 /**

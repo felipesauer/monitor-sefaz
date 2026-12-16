@@ -69,6 +69,13 @@ describe('DetailCollector', () => {
     expect(svcrs.ufs).toEqual(expect.arrayContaining(['AM', 'BA', 'PR']));
   });
 
+  it('liga os SVC do CT-e às UFs que vão para cada um', () => {
+    const ufs = (svc: 'SVCRS' | 'SVCSP') =>
+      collector.ufsOf(DocumentType.CTe, svc, Environment.Production).sort();
+    expect(ufs('SVCRS')).toEqual(['AP', 'MS', 'MT', 'PE', 'RR', 'SP']);
+    expect(ufs('SVCSP')).toHaveLength(21);
+  });
+
   it('não repete operações com o nome de outro documento', () => {
     const details = collector.fromPages(roundPages());
     // O DC-e usa a página do MDF-e no SVRS; a NFC-e usa a da NF-e na Receita.

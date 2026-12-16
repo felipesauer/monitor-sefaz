@@ -45,9 +45,13 @@ catalog.listAll(Environment.Production); // 216 entradas
 // Para onde vai a NF-e de SP quando a contingência é ativada?
 catalog.resolveContingency(DocumentType.NFe, 'SP'); // 'SVCAN'
 catalog.resolveContingency(DocumentType.NFe, 'PR'); // 'SVCRS'
+
+// E o CT-e? SVC-RS para AP, MS, MT, PE, RR e SP; SVC-SP para os demais.
+catalog.resolveContingency(DocumentType.CTe, 'SP'); // 'SVCRS'
+catalog.resolveContingency(DocumentType.CTe, 'PR'); // 'SVCSP'
 ```
 
-Por ora só a NF-e tem contingência mapeada; para os demais documentos
+Só NF-e e CT-e usam SVC; para os demais documentos, que têm contingência off-line ou EPEC,
 `resolveContingency` devolve `null`.
 
 Dados e constantes também são exportados diretamente:
@@ -61,7 +65,7 @@ import {
   CSTAT_DOWN, // 109
   REGIONS, // as 5 regiões, na ordem do IBGE
   UF_AUTHORIZERS, // mapa documento → UF → autorizador
-  UF_CONTINGENCY_AUTHORIZERS, // mapa documento → UF → SVC (só NF-e)
+  UF_CONTINGENCY_AUTHORIZERS, // mapa documento → UF → SVC (NF-e e CT-e)
   UF_INFO, // nome, código IBGE e região de cada UF
 } from '@monitor-sefaz/catalog';
 ```
