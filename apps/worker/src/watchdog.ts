@@ -25,6 +25,7 @@ export interface WatchdogEnv {
   NOTIFY_TEAMS_WEBHOOK_URL?: string;
   NOTIFY_GOOGLE_CHAT_WEBHOOK_URL?: string;
   NOTIFY_WEBHOOK_URL?: string;
+  NOTIFY_WEBHOOK_SECRET?: string;
 }
 
 /**
@@ -108,6 +109,7 @@ export async function checkFreshness(
           NOTIFY_TEAMS_WEBHOOK_URL: env.NOTIFY_TEAMS_WEBHOOK_URL,
           NOTIFY_GOOGLE_CHAT_WEBHOOK_URL: env.NOTIFY_GOOGLE_CHAT_WEBHOOK_URL,
           NOTIFY_WEBHOOK_URL: env.NOTIFY_WEBHOOK_URL,
+          NOTIFY_WEBHOOK_SECRET: env.NOTIFY_WEBHOOK_SECRET,
         },
         fetchImpl ? { fetchImpl } : {}
       )

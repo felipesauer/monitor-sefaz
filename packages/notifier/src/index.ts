@@ -14,6 +14,7 @@ export {
   type Channel,
   type FetchLike,
   type DeliveryOptions,
+  type BodyHeaders,
 } from './channels/Channel.js';
 export { DiscordChannel } from './channels/DiscordChannel.js';
 export { SlackChannel } from './channels/SlackChannel.js';
@@ -21,6 +22,17 @@ export { TelegramChannel } from './channels/TelegramChannel.js';
 export { TeamsChannel } from './channels/TeamsChannel.js';
 export { GoogleChatChannel } from './channels/GoogleChatChannel.js';
 export { WebhookChannel } from './channels/WebhookChannel.js';
+
+// Assinatura do webhook genérico (HMAC-SHA256; quem recebe usa verifyWebhookSignature)
+export {
+  signWebhookBody,
+  verifyWebhookSignature,
+  webhookSignatureHeaders,
+  WEBHOOK_SIGNATURE_HEADER,
+  WEBHOOK_TIMESTAMP_HEADER,
+  WEBHOOK_DEFAULT_TOLERANCE_S,
+  type VerifyWebhookOptions,
+} from './signature.js';
 
 // Config + orquestrador
 export { parseNotifierConfig, type Env, type NotifierConfig } from './config.js';

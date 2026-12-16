@@ -44,7 +44,8 @@ await notifier.notify(events);
 
 Variáveis reconhecidas: `NOTIFY_DISCORD_WEBHOOK_URL`, `NOTIFY_SLACK_WEBHOOK_URL`,
 `NOTIFY_TELEGRAM_BOT_TOKEN` + `NOTIFY_TELEGRAM_CHAT_ID`, `NOTIFY_TEAMS_WEBHOOK_URL`,
-`NOTIFY_GOOGLE_CHAT_WEBHOOK_URL`, `NOTIFY_WEBHOOK_URL`, `NOTIFY_EVENTS` (filtro) e
+`NOTIFY_GOOGLE_CHAT_WEBHOOK_URL`, `NOTIFY_WEBHOOK_URL` + `NOTIFY_WEBHOOK_SECRET` (assinatura),
+`NOTIFY_EVENTS` (filtro) e
 `NOTIFY_DIGEST_HOUR`.
 
 ## Teams e Google Chat
@@ -60,6 +61,39 @@ Variáveis reconhecidas: `NOTIFY_DISCORD_WEBHOOK_URL`, `NOTIFY_SLACK_WEBHOOK_URL
 
 As duas URLs dão acesso de escrita ao canal: guarde-as como segredo (secret do
 repositório ou `wrangler secret put`), nunca no código.
+
+## Assinatura do webhook
+
+Com `NOTIFY_WEBHOOK_SECRET` definido, o webhook genérico assina cada envio com
+HMAC-SHA256 e manda dois headers:
+
+| Header                      | Valor                                                             |
+| --------------------------- | ----------------------------------------------------------------- |
+| `X-Monitor-Sefaz-Timestamp` | Segundos Unix do envio.                                           |
+| `X-Monitor-Sefaz-Signature` | `sha256=` + hex do HMAC de `${timestamp}.${corpo}` com o segredo. |
+
+Quem recebe confere a assinatura com o corpo cru (antes do `JSON.parse`) e recusa
+timestamps com mais de 5 minutos, para barrar reenvios antigos:
+
+```ts
+import { verifyWebhookSignature } from '@monitor-sefaz/notifier';
+
+const body = await request.text();
+const ok = await verifyWebhookSignature(
+  process.env.NOTIFY_WEBHOOK_SECRET!,
+  body,
+  request.headers.get('X-Monitor-Sefaz-Timestamp'),
+  request.headers.get('X-Monitor-Sefaz-Signature')
+);
+if (!ok) return new Response('assinatura inválida', { status: 401 });
+const event = JSON.parse(body);
+```
+
+Em outra linguagem, a conta é a mesma: HMAC-SHA256 de `timestamp + "." + corpo` com o
+segredo, em hexadecimal, comparado em tempo constante. Use um segredo longo e aleatório
+(por exemplo `openssl rand -hex 32`) e grave o mesmo valor no receptor, no secret
+`NOTIFY_WEBHOOK_SECRET` do repositório e no Worker (`wrangler secret put`). Sem o segredo,
+o webhook sai sem assinatura, como antes.
 
 Os formatadores são funções puras (evento → payload) e ficam exportados, caso
 você queira montar a entrega por conta própria:
