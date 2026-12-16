@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
+  cleanHref,
   parseSvrsTechnicalNotes,
   parseTechnicalNotes,
   publishedAtFromTitle,
@@ -90,6 +91,47 @@ describe('parseTechnicalNotes no portal do CT-e', () => {
       'https://www.cte.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=41lDzlbw3co='
     );
     expect(first.publishedAt).toBe('2026-12-07');
+  });
+
+  it('devolve o "+" que o portal escreve como espaço no código do arquivo', () => {
+    const notes = parseTechnicalNotes(cteFixture, 'https://www.cte.fazenda.gov.br/portal/');
+    const links = notes.map((n) => n.link ?? '');
+    expect(links).toContain(
+      'https://www.cte.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=Fa+ynqmiRww='
+    );
+    expect(links).toContain(
+      'https://www.cte.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=S8+Hzz5L3/I='
+    );
+    // Todo código de arquivo sai com o tamanho de um base64 inteiro.
+    const codes = links
+      .map((link) => /[?&]conteudo=([^&]+)/.exec(link)?.[1])
+      .filter((code): code is string => Boolean(code));
+    expect(codes.length).toBeGreaterThan(100);
+    expect(codes.filter((code) => code.length % 4 !== 0)).toEqual([]);
+  });
+});
+
+describe('cleanHref', () => {
+  it('troca por "+" o espaço que encurtaria o código em base64', () => {
+    expect(cleanHref('exibirArquivo.aspx?conteudo=tPfSKHC 1jQ=')).toBe(
+      'exibirArquivo.aspx?conteudo=tPfSKHC+1jQ='
+    );
+    expect(cleanHref('exibirArquivo.aspx?conteudo=9hgG cH8 gA=')).toBe(
+      'exibirArquivo.aspx?conteudo=9hgG+cH8+gA='
+    );
+  });
+
+  it('tira a quebra de linha do HTML sem inventar "+"', () => {
+    expect(cleanHref('  exibirArquivo.aspx?conteudo=\n   YtdheW9Fohk=  ')).toBe(
+      'exibirArquivo.aspx?conteudo=YtdheW9Fohk='
+    );
+    expect(cleanHref('lista aspx?a=1&b= 2')).toBe('listaaspx?a=1&b=2');
+  });
+
+  it('mantém o "+" que já veio no link', () => {
+    expect(cleanHref('listaSubMenu.aspx?Id=tW+YMyk/50s=')).toBe(
+      'listaSubMenu.aspx?Id=tW+YMyk/50s='
+    );
   });
 });
 

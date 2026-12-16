@@ -9,6 +9,7 @@ import {
 } from '@monitor-sefaz/contracts';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { publishedAtFromTitle } from '@monitor-sefaz/core';
+import { isLinkWithoutPlus } from './technicalNotes.js';
 
 /** Uma publicação lida de uma fonte, antes de entrar no feed. */
 export interface NewsCandidate {
@@ -128,14 +129,22 @@ export function reconcileNews(
   now: string,
   maxItems = NEWS_MAX_ITEMS
 ): NewsFileDTO {
-  const byId = new Map<string, NewsItemDTO>(known.items.map((item) => [item.id, item]));
+  // Uma NT salva com o link sem o "+" (ver `isLinkWithoutPlus`) passa a usar o
+  // link certo, guardando quando apareceu no feed: não volta como novidade.
+  const fixedItems = known.items.map((item) => {
+    const fixed = candidates.find(
+      (c) => c.title === item.title && isLinkWithoutPlus(item.link, c.link)
+    );
+    return fixed?.link ? { ...item, id: newsId(fixed), link: fixed.link } : item;
+  });
+  const byId = new Map<string, NewsItemDTO>(fixedItems.map((item) => [item.id, item]));
   // A mesma publicação vinda de duas fontes tem o mesmo título. Mas NTs de
   // documentos diferentes também podem ter ("Nota Técnica 2026.004 v1.02" sai
   // na lista da NF3e e na da NFCom): o documento entra na chave, senão uma
   // delas sumia do feed.
   const titleKey = (title: string, documents: readonly DocumentType[]) =>
     `${normalizeTitle(title)}|${[...documents].sort().join(',')}`;
-  const titles = new Set(known.items.map((item) => titleKey(item.title, item.documents)));
+  const titles = new Set(fixedItems.map((item) => titleKey(item.title, item.documents)));
 
   for (const candidate of candidates) {
     const id = newsId(candidate);
