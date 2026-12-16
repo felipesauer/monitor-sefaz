@@ -34,6 +34,12 @@ import { ALL_UFS, type DocumentType } from '@monitor-sefaz/catalog';
 const NO_SERVICES: ServiceStatusDTO[] = [];
 const NO_SERIES: HistorySeries = {};
 const noop = (): void => {};
+/** O rodapé não depende de nada da página: o mesmo elemento sempre. */
+const LATER_FOOTER = (
+  <HydrateLater>
+    <Footer />
+  </HydrateLater>
+);
 
 /** Estado agregado (pior) de uma UF entre os serviços visíveis, colore o chip. */
 function aggregateUfStates(
@@ -125,6 +131,169 @@ export function DashboardPage() {
   );
   const shownUfs = ALL_UFS;
 
+  // Cada pedaço abaixo do topo hidrata depois, em fatias (HydrateLater). O
+  // elemento é memorizado com os valores adiados: quando o status chega, o
+  // React re-renderiza a página com urgência, e um pedaço ainda não hidratado
+  // que recebesse props novas teria de ser hidratado ali mesmo, de uma vez.
+  // Com o mesmo elemento, ele fica para a passada lenta.
+  const mapPart = useMemo(
+    () => (
+      <HydrateLater>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <BrazilMap
+            ufStates={ufStates}
+            docFilter={docFilter}
+            onDocFilter={setDocFilter}
+            services={docScoped}
+            documents={shownDocuments}
+            loading={statusLoading}
+          />
+          <div ref={docsRef} className="flex min-w-0">
+            <DocTimelineCard
+              series={docsNear ? seriesData : undefined}
+              documents={shownDocuments}
+              end={statusData ? Date.parse(statusData.generatedAt) : undefined}
+            />
+          </div>
+        </div>
+      </HydrateLater>
+    ),
+    [
+      ufStates,
+      docFilter,
+      docScoped,
+      shownDocuments,
+      statusLoading,
+      docsRef,
+      docsNear,
+      seriesData,
+      statusData,
+    ]
+  );
+  const lowerPart = useMemo(
+    () => (
+      <HydrateLater>
+        <div
+          ref={lowerRef}
+          className="overview-deferred grid gap-6 [content-visibility:auto] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
+        >
+          <RecentIncidents
+            incidents={incidents}
+            now={statusData ? Date.parse(statusData.generatedAt) : Date.now()}
+            loading={!(seriesData && statusData && lowerNear)}
+          />
+          <ProblemsCard
+            series={lowerNear ? seriesData : undefined}
+            end={statusData ? Date.parse(statusData.generatedAt) : undefined}
+          />
+        </div>
+      </HydrateLater>
+    ),
+    [lowerRef, incidents, statusData, seriesData, lowerNear]
+  );
+  const statusError = status.isError;
+  const statesPart = useMemo(
+    () => (
+      <HydrateLater>
+        {!tv && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="todos-os-estados" className="font-display text-xl font-semibold">
+              Todos os estados
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={onlyProblems}
+                onClick={() => setOnlyProblems((v) => !v)}
+                className="rounded-lg border px-3 py-1.5 text-xs font-semibold"
+                style={
+                  onlyProblems
+                    ? { borderColor: 'var(--accent)', color: 'var(--text)' }
+                    : { color: 'var(--text-dim)' }
+                }
+              >
+                Só com problema
+              </button>
+              <ButtonLink
+                href="#tv"
+                title="Visão para tela de NOC: só o essencial, atualizando sozinha"
+              >
+                Modo TV
+              </ButtonLink>
+              <div
+                className="flex gap-1 rounded-lg p-0.5"
+                style={{ background: 'var(--surface-2)' }}
+                role="group"
+                aria-label="Como mostrar os estados"
+              >
+                {(
+                  [
+                    ['grid', 'Estados'],
+                    ['cards', 'Serviços'],
+                    ['compact', 'Lista compacta'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={ufView === value}
+                    onClick={() => setUfView(value)}
+                    className="rounded-md px-3 py-1 text-xs font-semibold transition-colors"
+                    style={
+                      ufView === value
+                        ? {
+                            background: 'var(--surface)',
+                            color: 'var(--text)',
+                            boxShadow: 'var(--shadow)',
+                          }
+                        : { color: 'var(--text-dim)' }
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+        {!tv && ufView === 'grid' && !statusError && (
+          <UfGrid
+            services={visible}
+            documents={shownDocuments}
+            ufs={shownUfs}
+            loading={statusLoading}
+            onlyProblems={onlyProblems}
+          />
+        )}
+        {statusData && (tv || ufView !== 'grid') && (
+          <UfSections
+            deferOffscreen
+            compact={tv || ufView === 'compact'}
+            services={
+              onlyProblems && !tv ? visible.filter((s) => STATE_SEVERITY[s.state] > 0) : visible
+            }
+            documents={shownDocuments}
+            ufs={shownUfs}
+            series={seriesData ?? NO_SERIES}
+            onSelect={setSelected}
+          />
+        )}
+      </HydrateLater>
+    ),
+    [
+      tv,
+      onlyProblems,
+      ufView,
+      statusError,
+      visible,
+      shownDocuments,
+      shownUfs,
+      statusLoading,
+      statusData,
+      seriesData,
+    ]
+  );
+
   return (
     <div style={{ minHeight: '100vh' }}>
       <Header currentTab="home" onToggleTheme={toggle} generatedAt={status.data?.generatedAt} />
@@ -148,45 +317,12 @@ export function DashboardPage() {
 
         <MaintenanceNotice />
 
-        <HydrateLater>
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-            <BrazilMap
-              ufStates={ufStates}
-              docFilter={docFilter}
-              onDocFilter={setDocFilter}
-              services={docScoped}
-              documents={shownDocuments}
-              loading={statusLoading}
-            />
-            <div ref={docsRef} className="flex min-w-0">
-              <DocTimelineCard
-                series={docsNear ? seriesData : undefined}
-                documents={shownDocuments}
-                end={statusData ? Date.parse(statusData.generatedAt) : undefined}
-              />
-            </div>
-          </div>
-        </HydrateLater>
+        {mapPart}
 
         {/* Fora da tela, ocorrências e gráfico não são desenhados (content-visibility):
             o Chrome contava como salto o gráfico sendo montado lá embaixo, e a nota de
             estabilidade (CLS) da home subia. */}
-        <HydrateLater>
-          <div
-            ref={lowerRef}
-            className="overview-deferred grid gap-6 [content-visibility:auto] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
-          >
-            <RecentIncidents
-              incidents={incidents}
-              now={statusData ? Date.parse(statusData.generatedAt) : Date.now()}
-              loading={!(seriesData && statusData && lowerNear)}
-            />
-            <ProblemsCard
-              series={lowerNear ? seriesData : undefined}
-              end={statusData ? Date.parse(statusData.generatedAt) : undefined}
-            />
-          </div>
-        </HydrateLater>
+        {lowerPart}
 
         {uncovered.length > 0 && docFilter !== 'ALL' && (
           <p className="text-xs leading-relaxed" style={{ color: 'var(--text-dim)' }}>
@@ -214,98 +350,10 @@ export function DashboardPage() {
             Não foi possível carregar o status. Tente novamente.
           </p>
         )}
-        <HydrateLater>
-          {!tv && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="todos-os-estados" className="font-display text-xl font-semibold">
-                Todos os estados
-              </h2>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  aria-pressed={onlyProblems}
-                  onClick={() => setOnlyProblems((v) => !v)}
-                  className="rounded-lg border px-3 py-1.5 text-xs font-semibold"
-                  style={
-                    onlyProblems
-                      ? { borderColor: 'var(--accent)', color: 'var(--text)' }
-                      : { color: 'var(--text-dim)' }
-                  }
-                >
-                  Só com problema
-                </button>
-                <ButtonLink
-                  href="#tv"
-                  title="Visão para tela de NOC: só o essencial, atualizando sozinha"
-                >
-                  Modo TV
-                </ButtonLink>
-                <div
-                  className="flex gap-1 rounded-lg p-0.5"
-                  style={{ background: 'var(--surface-2)' }}
-                  role="group"
-                  aria-label="Como mostrar os estados"
-                >
-                  {(
-                    [
-                      ['grid', 'Estados'],
-                      ['cards', 'Serviços'],
-                      ['compact', 'Lista compacta'],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={ufView === value}
-                      onClick={() => setUfView(value)}
-                      className="rounded-md px-3 py-1 text-xs font-semibold transition-colors"
-                      style={
-                        ufView === value
-                          ? {
-                              background: 'var(--surface)',
-                              color: 'var(--text)',
-                              boxShadow: 'var(--shadow)',
-                            }
-                          : { color: 'var(--text-dim)' }
-                      }
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-          {!tv && ufView === 'grid' && !status.isError && (
-            <UfGrid
-              services={visible}
-              documents={shownDocuments}
-              ufs={shownUfs}
-              loading={statusLoading}
-              onlyProblems={onlyProblems}
-            />
-          )}
-          {statusData && (tv || ufView !== 'grid') && (
-            <UfSections
-              deferOffscreen
-              compact={tv || ufView === 'compact'}
-              services={
-                onlyProblems && !tv ? visible.filter((s) => STATE_SEVERITY[s.state] > 0) : visible
-              }
-              documents={shownDocuments}
-              ufs={shownUfs}
-              series={seriesData ?? NO_SERIES}
-              onSelect={setSelected}
-            />
-          )}
-        </HydrateLater>
+        {statesPart}
       </main>
 
-      {!tv && (
-        <HydrateLater>
-          <Footer />
-        </HydrateLater>
-      )}
+      {!tv && LATER_FOOTER}
 
       {selectedLive && (
         <ServiceDetailPanel service={selectedLive} onClose={() => setSelected(null)} />
