@@ -102,6 +102,7 @@ jobs:
           NOTIFY_TEAMS_WEBHOOK_URL: ${{ secrets.NOTIFY_TEAMS_WEBHOOK_URL }}
           NOTIFY_GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.NOTIFY_GOOGLE_CHAT_WEBHOOK_URL }}
           NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+          NOTIFY_WEBHOOK_SECRET: ${{ secrets.NOTIFY_WEBHOOK_SECRET }}
           NOTIFY_EVENTS: ${{ vars.NOTIFY_EVENTS }}
 
       - name: Gravar a rodada e o histórico no KV do Worker
