@@ -32,6 +32,12 @@ const svc = (document: string, uf: string, state = 'OPERATIONAL') =>
   }) as never;
 
 describe('DocTimelineCard ("Por documento")', () => {
+  it('ocupa a largura toda da coluna, mesmo dentro de um contêiner flex', () => {
+    render(<DocTimelineCard end={end} documents={[DocumentType.NFe]} />);
+    const card = screen.getByRole('region', { name: 'Por documento' });
+    expect(card.className).toMatch(/\bw-full\b/);
+  });
+
   it('mostra 24 blocos de 1 hora e a disponibilidade de cada documento', () => {
     render(
       <DocTimelineCard
