@@ -46,7 +46,7 @@ describe('UfPage', () => {
     expect(within(sp).getAllByRole('button')).toHaveLength(5);
     expect(within(sp).getAllByRole('listitem')).toHaveLength(5);
     expect(within(sp).getByText('Sem leitura neste estado:')).toBeInTheDocument();
-    expect(screen.queryByText('Carregando…')).toBeNull();
+    expect(within(sp).queryByText('Carregando…')).toBeNull();
   });
 
   it('abre com o caminho do protótipo, o botão de alerta e os outros estados em bandeiras', () => {

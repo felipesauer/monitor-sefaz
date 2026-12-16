@@ -31,6 +31,7 @@ import {
   servicesInContingency,
   svcState,
 } from '../lib/contingency.js';
+import { SkeletonLines } from '../components/Skeleton.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const dim = { color: 'var(--text-dim)' };
@@ -216,7 +217,7 @@ export function ContingencyPage() {
         }
       >
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Em contingência agora">
+          <Kpi label="Em contingência agora" loading={status.isLoading}>
             {status.data ? (
               <>
                 {inContingency}
@@ -290,11 +291,7 @@ export function ContingencyPage() {
             Em contingência agora
           </h2>
           <NoScriptNotice />
-          {status.isLoading && (
-            <p className="text-sm" style={dim} aria-busy="true">
-              Carregando o status ao vivo…
-            </p>
-          )}
+          {status.isLoading && <SkeletonLines lines={3} label="Carregando o status ao vivo…" />}
           {status.isError && (
             <p className="text-sm" style={{ color: 'var(--down)' }}>
               Não foi possível carregar o status. Tente novamente.

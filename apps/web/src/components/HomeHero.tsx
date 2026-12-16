@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { ServiceStatusDTO, SummaryDTO } from '@monitor-sefaz/contracts';
 import { isUp } from '@monitor-sefaz/contracts/lite';
+import { Skeleton } from './Skeleton.js';
 import { DOC_LABEL, formatLatency, formatPercent, NO_DATA } from '../lib/labels.js';
 import { UpdateInfo } from './UpdateInfo.js';
 
@@ -140,11 +141,11 @@ export function HomeHero({
                 <Unit> / {summary.total}</Unit>
               </>
             ) : (
-              NO_DATA
+              <KpiSkeleton />
             )}
           </Kpi>
           <Kpi label="Disponibilidade agora">
-            {summary ? formatPercent(summary.availability) : NO_DATA}
+            {summary ? formatPercent(summary.availability) : <KpiSkeleton />}
           </Kpi>
           <Kpi label="Tempo médio de acesso">
             {latency ? (
@@ -152,15 +153,22 @@ export function HomeHero({
                 {latency.value}
                 <Unit> {latency.unit}</Unit>
               </>
-            ) : (
+            ) : summary ? (
               NO_DATA
+            ) : (
+              <KpiSkeleton />
             )}
           </Kpi>
-          <Kpi label="Com problema agora">{summary ? summary.failing : NO_DATA}</Kpi>
+          <Kpi label="Com problema agora">{summary ? summary.failing : <KpiSkeleton />}</Kpi>
         </dl>
       </div>
     </section>
   );
+}
+
+/** No lugar do número enquanto o resumo não chega: mesma altura, sem "n/d". */
+function KpiSkeleton() {
+  return <Skeleton className="h-[0.85em] w-[3.2em]" />;
 }
 
 function Kpi({ label, children }: { label: string; children: ReactNode }) {

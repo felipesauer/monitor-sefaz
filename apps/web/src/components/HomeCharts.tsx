@@ -6,6 +6,7 @@ import { STATE_META } from './serviceState.js';
 import { bucketTimeline, computeUptime } from '../lib/uptime.js';
 import { DOC_LABEL, formatPercent, NO_DATA } from '../lib/labels.js';
 import { formatTime, formatWeekdayHour } from '../lib/time.js';
+import { Skeleton } from './Skeleton.js';
 
 const CARD = 'flex w-full min-w-0 flex-col gap-3.5 rounded-2xl border p-5 sm:p-6';
 const CARD_STYLE = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
@@ -103,7 +104,13 @@ function DocTimelineCardImpl({
                   className="w-[62px] pl-3 text-right font-mono text-[13px] tabular-nums"
                   style={{ color: 'var(--text-dim)' }}
                 >
-                  {loading || uptime === null ? NO_DATA : formatPercent(uptime)}
+                  {loading ? (
+                    <Skeleton className="h-3 w-9" />
+                  ) : uptime === null ? (
+                    NO_DATA
+                  ) : (
+                    formatPercent(uptime)
+                  )}
                 </td>
               </tr>
             );
@@ -147,11 +154,13 @@ function ProblemsCardImpl({ series, end = Date.now() }: ChartProps) {
           Serviços com problema
         </h2>
         <p className="mt-1 text-sm" style={{ color: 'var(--text-dim)' }}>
-          {loading
-            ? 'Carregando o histórico…'
-            : max === 0
-              ? 'Nenhum serviço com problema nas últimas 72 horas.'
-              : `Quantos ao mesmo tempo, nas últimas 72 horas. O pico foi de ${max} ${max === 1 ? 'serviço' : 'serviços'}.`}
+          {loading ? (
+            <Skeleton className="h-3.5 w-56 max-w-full" label="Carregando o histórico…" />
+          ) : max === 0 ? (
+            'Nenhum serviço com problema nas últimas 72 horas.'
+          ) : (
+            `Quantos ao mesmo tempo, nas últimas 72 horas. O pico foi de ${max} ${max === 1 ? 'serviço' : 'serviços'}.`
+          )}
         </p>
       </div>
       <div
@@ -167,7 +176,7 @@ function ProblemsCardImpl({ series, end = Date.now() }: ChartProps) {
         {counts.map((n, i) => (
           <span
             key={i}
-            className={`min-w-0 flex-1 rounded-t-[3px] ${loading ? 'animate-pulse' : ''}`}
+            className={`min-w-0 flex-1 rounded-t-[3px] ${loading ? 'skeleton' : ''}`}
             title={
               loading
                 ? undefined
@@ -175,7 +184,7 @@ function ProblemsCardImpl({ series, end = Date.now() }: ChartProps) {
             }
             style={{
               height: !loading && n ? `${Math.max(8, (n / max) * 100)}%` : '3%',
-              background: !loading && n ? 'var(--slow)' : 'var(--border)',
+              background: loading ? undefined : n ? 'var(--slow)' : 'var(--border)',
             }}
           />
         ))}

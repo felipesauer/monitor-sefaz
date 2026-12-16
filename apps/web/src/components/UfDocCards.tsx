@@ -3,6 +3,7 @@ import { uptimeDay } from '@monitor-sefaz/contracts/lite';
 import { Sparkline } from './Sparkline.js';
 import { STATE_META, stateTextColor } from './serviceState.js';
 import { DOC_LABEL, formatLatency } from '../lib/labels.js';
+import { Skeleton } from './Skeleton.js';
 
 const DAY_MS = 86_400_000;
 const PERCENT = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
@@ -178,11 +179,15 @@ function PlaceholderCard({ document, loading }: { document: string; loading: boo
           className="rounded-full px-2 py-0.5 text-xs font-semibold"
           style={{ background: 'var(--surface-2)', ...dim }}
         >
-          {loading ? 'Carregando…' : 'Sem leitura'}
+          {loading ? <Skeleton className="h-3 w-14" /> : 'Sem leitura'}
         </span>
       </span>
       <span className="text-[13px]" style={dim}>
-        {loading ? 'Lendo o status ao vivo.' : 'A fonte pública não traz este documento no estado.'}
+        {loading ? (
+          <Skeleton className="h-3 w-40 max-w-full" label="" />
+        ) : (
+          'A fonte pública não traz este documento no estado.'
+        )}
       </span>
     </div>
   );

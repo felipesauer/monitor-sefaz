@@ -104,7 +104,8 @@ describe('prerender', () => {
     // Um cartão por estado, à espera do status; é também o caminho da home
     // para as páginas por UF.
     expect(new Set(html.match(/href="\/sefaz-[a-z]{2}\/"/g)).size).toBe(27);
-    expect(html).toMatch(/São Paulo<\/span><\/span><\/span><span[^>]*>Carregando…/);
+    expect(html).toMatch(/São Paulo<\/span><\/span><\/span><span[^>]*>(<[^>]+>)*Carregando…/);
+    expect(html).toContain('class="skeleton');
     expect(html.match(/aria-busy="true"/g)).toHaveLength(2);
   });
 

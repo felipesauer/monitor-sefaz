@@ -159,7 +159,7 @@ export function UfHero({
         </p>
 
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Serviços no ar">
+          <Kpi label="Serviços no ar" loading={loading}>
             {loading || services.length === 0 ? (
               NO_DATA
             ) : (
@@ -169,7 +169,7 @@ export function UfHero({
               </>
             )}
           </Kpi>
-          <Kpi label="Tempo médio de acesso">
+          <Kpi label="Tempo médio de acesso" loading={loading}>
             {latency && !loading ? (
               <>
                 {latency.value}
@@ -179,7 +179,7 @@ export function UfHero({
               NO_DATA
             )}
           </Kpi>
-          <Kpi label="Última queda" small>
+          <Kpi label="Última queda" small loading={lastIncidentAt === undefined}>
             {lastIncidentAt === undefined
               ? NO_DATA
               : lastIncidentAt === null

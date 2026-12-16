@@ -57,7 +57,9 @@ describe('HomeHero', () => {
     expect(
       screen.getByRole('heading', { name: 'Lendo o status ao vivo da SEFAZ' })
     ).toBeInTheDocument();
-    expect(screen.getByText('Disponibilidade agora').nextSibling).toHaveTextContent('n/d');
+    const kpi = screen.getByText('Disponibilidade agora').nextSibling;
+    expect(kpi).toHaveTextContent('Carregando…');
+    expect(kpi).not.toHaveTextContent('n/d');
   });
 
   it('no modo TV deixa de fora o texto de apresentação', () => {

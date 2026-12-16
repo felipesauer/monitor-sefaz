@@ -58,9 +58,11 @@ describe('DocTimelineCard ("Por documento")', () => {
     expect(screen.getByRole('row', { name: /CT-e/ })).toHaveTextContent('100%');
   });
 
-  it('reserva as linhas enquanto o histórico carrega', () => {
+  it('reserva as linhas enquanto o histórico carrega, com esqueleto no lugar do número', () => {
     render(<DocTimelineCard documents={[DocumentType.NFe]} />);
-    expect(screen.getByRole('row', { name: /NF-e/ })).toHaveTextContent('n/d');
+    const row = screen.getByRole('row', { name: /NF-e/ });
+    expect(row).toHaveTextContent('Carregando…');
+    expect(row).not.toHaveTextContent('n/d');
   });
 });
 

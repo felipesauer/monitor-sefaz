@@ -9,6 +9,7 @@ import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
 import { INCIDENTS, pageHref } from '../lib/pages.js';
 import { BR_PATHS, BR_VIEWBOX } from '../lib/brazilGeo.js';
 import { useHydrated } from '../hooks/useHydrated.js';
+import { SkeletonLines } from './Skeleton.js';
 
 interface BrazilMapProps {
   /** Estado agregado (pior) de cada UF. */
@@ -396,7 +397,7 @@ export function AttentionNow({
   if (loading) {
     return (
       <div className="rounded-xl border p-3.5" style={{ borderColor: 'var(--border)' }}>
-        <p style={{ color: 'var(--text-dim)' }}>Carregando o status dos estados…</p>
+        <SkeletonLines lines={2} label="Carregando o status dos estados…" />
       </div>
     );
   }
