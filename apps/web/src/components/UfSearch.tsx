@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { ALL_UFS, UF_INFO, type UF } from '@monitor-sefaz/catalog';
-import { pageHref } from '../lib/pages.js';
+import { navigate } from '../lib/navigation.js';
 
 const OPTIONS = [...ALL_UFS]
   .sort((a, b) => UF_INFO[a].nome.localeCompare(UF_INFO[b].nome, 'pt-BR'))
@@ -61,7 +61,7 @@ export function UfSearch({
 
   const go = (text: string): boolean => {
     const uf = matchUf(text);
-    if (uf) window.location.assign(pageHref({ kind: 'uf', uf }));
+    if (uf) navigate({ kind: 'uf', uf });
     return uf !== null;
   };
 

@@ -1,0 +1,121 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { App } from './App.js';
+import { loadPageView, type PageView } from './pageViews.js';
+import { internalLink, linkPage, navigate, setNavigationListener } from './lib/navigation.js';
+import { pageFromKnownPath, pagePath, type Page } from './lib/pages.js';
+
+interface Shown {
+  page: Page;
+  View: PageView;
+  /** Para onde rolar depois de desenhar: uma âncora, uma posição salva ou o topo. */
+  scroll: { hash: string; y: number } | null;
+}
+
+/**
+ * A raiz no navegador: desenha a página aberta e troca de página por dentro
+ * quando alguém clica num link do site ou usa voltar/avançar. O primeiro
+ * desenho é o mesmo do HTML pré-renderizado, então a hidratação bate.
+ */
+export function Root({ page, View }: { page: Page; View: PageView }) {
+  const [shown, setShown] = useState<Shown>({ page, View, scroll: null });
+  const seq = useRef(0);
+  const siteUrl = useRef<string | null>(null);
+
+  useEffect(() => {
+    const base = import.meta.env.BASE_URL;
+    // A URL pública sai do canonical que o prerender escreveu; no `vite dev`
+    // não há canonical, e a origem local serve.
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+    const own = pagePath(page);
+    siteUrl.current =
+      canonical && canonical.endsWith(own)
+        ? canonical.slice(0, canonical.length - own.length)
+        : `${window.location.origin}${base}`;
+    if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+
+    const show = (next: Page, hash: string, y: number) => {
+      const n = ++seq.current;
+      void loadPageView(next).then((NextView) => {
+        if (n !== seq.current) return;
+        setShown({ page: next, View: NextView, scroll: { hash, y } });
+        void updateHead(next, siteUrl.current ?? '');
+      });
+    };
+
+    const stop = setNavigationListener((next, hash) => show(next, hash, 0));
+    const onClick = (e: MouseEvent) => {
+      const link = internalLink(e, base);
+      if (!link) return;
+      e.preventDefault();
+      navigate(link.page, link.url.hash);
+    };
+    const onPop = (e: PopStateEvent) => {
+      const next = pageFromKnownPath(window.location.pathname, base);
+      if (!next) {
+        window.location.reload();
+        return;
+      }
+      const y = (e.state as { scrollY?: number } | null)?.scrollY ?? 0;
+      show(next, window.location.hash, y);
+    };
+    // Começa a baixar o código da página quando o mouse passa no link.
+    const onIntent = (e: Event) => {
+      const anchor = (e.target as Element | null)?.closest?.('a[href]');
+      if (anchor instanceof HTMLAnchorElement) {
+        const link = linkPage(anchor, base);
+        if (link) void loadPageView(link.page);
+      }
+    };
+    document.addEventListener('click', onClick);
+    document.addEventListener('pointerover', onIntent, { passive: true });
+    document.addEventListener('focusin', onIntent);
+    window.addEventListener('popstate', onPop);
+    return () => {
+      stop();
+      document.removeEventListener('click', onClick);
+      document.removeEventListener('pointerover', onIntent);
+      document.removeEventListener('focusin', onIntent);
+      window.removeEventListener('popstate', onPop);
+    };
+    // A página inicial só conta para achar a URL pública, uma vez.
+  }, []);
+
+  useLayoutEffect(() => {
+    const scroll = shown.scroll;
+    if (!scroll) return;
+    const target = scroll.hash
+      ? document.getElementById(decodeURIComponent(scroll.hash.slice(1)))
+      : null;
+    if (target) target.scrollIntoView();
+    else window.scrollTo(0, scroll.y);
+    // Leitor de tela e teclado começam pelo título da página nova.
+    if (!scroll.hash) {
+      const h1 = document.querySelector<HTMLElement>('h1');
+      if (h1) {
+        if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1');
+        h1.focus({ preventScroll: true });
+      }
+    }
+  }, [shown]);
+
+  return <App page={shown.page} View={shown.View} />;
+}
+
+/** Título, descrição, canonical e Open Graph da página nova, como o prerender os escreve. */
+async function updateHead(page: Page, siteUrl: string): Promise<void> {
+  const { pageMeta } = await import('./lib/seo.js');
+  const ld = document.querySelector('script[type="application/ld+json"]');
+  const lastmod = /"dateModified":"([^"]+)"/.exec(ld?.textContent ?? '')?.[1] ?? '';
+  const meta = pageMeta(page, siteUrl, lastmod);
+  document.title = meta.title;
+  const set = (selector: string, attr: string, value: string) =>
+    document.querySelector(selector)?.setAttribute(attr, value);
+  set('meta[name="description"]', 'content', meta.description);
+  set('link[rel="canonical"]', 'href', meta.url);
+  set('meta[property="og:url"]', 'content', meta.url);
+  set('meta[property="og:title"]', 'content', meta.ogTitle);
+  set('meta[property="og:description"]', 'content', meta.ogDescription);
+  set('meta[name="twitter:title"]', 'content', meta.ogTitle);
+  set('meta[name="twitter:description"]', 'content', meta.twitterDescription);
+  if (ld) ld.textContent = JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c');
+}
