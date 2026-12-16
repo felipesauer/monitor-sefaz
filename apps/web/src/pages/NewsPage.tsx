@@ -15,6 +15,7 @@ import { TIME_ZONE } from '../lib/time.js';
 import { NO_DATA } from '../lib/labels.js';
 import { SkeletonLines } from '../components/Skeleton.js';
 import { DocNames } from '../components/DocNames.js';
+import { PushToggle } from '../components/PushToggle.js';
 
 const dim = { color: 'var(--text-dim)' };
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
@@ -154,6 +155,7 @@ export function NewsPage() {
         </section>
 
         <aside className="flex flex-col gap-6">
+          <PushToggle topic="NT" of="de Nota Técnica nova" when="sair uma Nota Técnica nova" />
           <FeedCard />
           <NextMaintenance />
           <section className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6" style={card}>

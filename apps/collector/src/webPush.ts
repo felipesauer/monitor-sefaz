@@ -14,8 +14,8 @@ import type { KvRestConfig } from './kvHistory.js';
 /**
  * Entrega dos avisos no navegador (Web Push). O Worker guarda as assinaturas
  * no KV (`push:sub:*`); aqui, depois da coleta, cada transição de estado vira um
- * aviso para quem acompanha a UF (ou a NFS-e Nacional). Só lê o KV quando há o
- * que avisar.
+ * aviso para quem acompanha a UF (ou a NFS-e Nacional), e cada Nota Técnica nova
+ * vira aviso para quem pediu. Só lê o KV quando há o que avisar.
  */
 
 const DOC_LABEL: Record<string, string> = {
@@ -107,9 +107,39 @@ export function nfseMessage(events: readonly NotificationEventDTO[]): PushMessag
   };
 }
 
+/** A chave das assinaturas que querem saber de Nota Técnica nova. */
+export const NT_PUSH_TOPIC = 'NT';
+
 /**
- * Um aviso por UF, com as mudanças daquela UF nesta coleta, e um da NFS-e
- * Nacional na chave `NFSE`, quando ela mudou.
+ * O aviso de Nota Técnica nova: as NTs que a coleta viu pela primeira vez. Uma
+ * só leva o título dela no corpo; várias, a contagem e o título da primeira.
+ * Sem NT nova, `null`.
+ */
+export function ntMessage(events: readonly NotificationEventDTO[]): PushMessageDTO | null {
+  const titles = [
+    ...new Set(
+      events
+        .filter((e) => e.type === 'TECHNICAL_NOTE')
+        .map((e) => e.payload?.title)
+        .filter((t): t is string => typeof t === 'string' && t.trim() !== '')
+        .map((t) => t.trim())
+    ),
+  ];
+  if (!titles.length) return null;
+  const single = titles.length === 1;
+  const clip = (t: string) => (t.length > 140 ? `${t.slice(0, 139).trimEnd()}…` : t);
+  return {
+    title: single ? 'Nota Técnica nova' : `${titles.length} Notas Técnicas novas`,
+    body: single ? clip(titles[0]!) : `${clip(titles[0]!)} e mais ${titles.length - 1}.`,
+    path: 'noticias/',
+    tag: 'notas-tecnicas',
+  };
+}
+
+/**
+ * Um aviso por UF, com as mudanças daquela UF nesta coleta, um da NFS-e
+ * Nacional na chave `NFSE`, quando ela mudou, e um de Nota Técnica nova na
+ * chave `NT`, quando saiu alguma.
  */
 export function messagesByUf(events: readonly NotificationEventDTO[]): Map<string, PushMessageDTO> {
   const byUf = new Map<string, NotificationEventDTO[]>();
@@ -134,6 +164,8 @@ export function messagesByUf(events: readonly NotificationEventDTO[]): Map<strin
   }
   const nfse = nfseMessage(events);
   if (nfse) messages.set(NFSE_PUSH_TOPIC, nfse);
+  const nt = ntMessage(events);
+  if (nt) messages.set(NT_PUSH_TOPIC, nt);
   return messages;
 }
 

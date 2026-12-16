@@ -7,21 +7,36 @@ import { useHydrated } from '../hooks/useHydrated.js';
 import { PushToggle } from './PushToggle.js';
 import { Select, type SelectOption } from './Select.js';
 
-/** A chave da assinatura da NFS-e Nacional (a mesma do PushToggle da página dela). */
-const NFSE_TOPIC = 'NFSE';
+/**
+ * Os assuntos que não são de UF: a NFS-e Nacional e as Notas Técnicas novas. As
+ * chaves são as mesmas do PushToggle das páginas deles.
+ */
+const TOPICS: Record<string, { name: string; of: string; when: string }> = {
+  NFSE: {
+    name: 'NFS-e Nacional',
+    of: 'da NFS-e Nacional',
+    when: 'a NFS-e Nacional cair ou voltar',
+  },
+  NT: {
+    name: 'Notas Técnicas novas',
+    of: 'de Nota Técnica nova',
+    when: 'sair uma Nota Técnica nova',
+  },
+};
 
 const OPTIONS: readonly SelectOption[] = [
   ...[...ALL_UFS]
     .sort((a, b) => UF_INFO[a].nome.localeCompare(UF_INFO[b].nome, 'pt-BR'))
     .map((uf) => ({ value: uf, label: `${UF_INFO[uf].nome} (${uf})` })),
-  { value: NFSE_TOPIC, label: 'NFS-e Nacional (Sefin e ADN)' },
+  { value: 'NFSE', label: 'NFS-e Nacional (Sefin e ADN)' },
+  { value: 'NT', label: 'Notas Técnicas novas (NF-e, CT-e e outros)' },
 ];
 
 const KNOWN = new Set(OPTIONS.map((o) => o.value));
 
 /**
  * "Receber alertas", o botão do cabeçalho do protótipo. Abre um painel em que
- * se escolhe o estado (ou a NFS-e Nacional) e liga os avisos no navegador ali
+ * se escolhe o estado (ou a NFS-e Nacional, ou as Notas Técnicas novas) e liga os avisos no navegador ali
  * mesmo, sem precisar achar a página do estado. Quem já tem avisos ligados vê
  * um ponto verde no botão, e o painel abre no primeiro assunto ligado.
  */
@@ -130,19 +145,19 @@ export function AlertsMenu() {
           </div>
 
           <Select
-            label="Estado"
+            label="Assunto"
             value={choice}
             options={OPTIONS}
             onChange={setChoice}
-            placeholder="Escolha o estado"
+            placeholder="Escolha o estado ou o assunto"
           />
 
-          {choice === NFSE_TOPIC ? (
+          {TOPICS[choice] ? (
             <PushToggle
               key={choice}
-              topic={NFSE_TOPIC}
-              name="NFS-e Nacional"
-              events="cair ou voltar"
+              topic={choice}
+              of={TOPICS[choice].of}
+              when={TOPICS[choice].when}
             />
           ) : choice ? (
             <PushToggle key={choice} uf={choice} />
@@ -150,8 +165,7 @@ export function AlertsMenu() {
 
           {on && (
             <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-              Ligados neste navegador:{' '}
-              {active.map((v) => (v === NFSE_TOPIC ? 'NFS-e Nacional' : v)).join(', ')}.
+              Ligados neste navegador: {active.map((v) => TOPICS[v]?.name ?? v).join(', ')}.
             </p>
           )}
 

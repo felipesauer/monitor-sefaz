@@ -310,7 +310,11 @@ export function NfsePage() {
         )}
         {file && (
           <div id="avisos" className="scroll-mt-20">
-            <PushToggle topic="NFSE" name="NFS-e Nacional" events="cair ou voltar" />
+            <PushToggle
+              topic="NFSE"
+              of="da NFS-e Nacional"
+              when="a NFS-e Nacional cair ou voltar"
+            />
           </div>
         )}
         {file && <Incidents file={file} now={now} />}

@@ -66,6 +66,13 @@ describe('Worker /push', () => {
     expect(JSON.parse(store.get(await pushKeyFor(endpoint))!).ufs).toEqual(['NFSE', 'SP']);
   });
 
+  it('aceita as Notas Técnicas novas, pela chave NT', async () => {
+    const { env, store } = kvEnv();
+    const res = await post('/push/subscribe', { subscription, ufs: ['NT', 'MT'] }, env);
+    expect(res.status).toBe(201);
+    expect(JSON.parse(store.get(await pushKeyFor(endpoint))!).ufs).toEqual(['MT', 'NT']);
+  });
+
   it('recusa corpo grande demais', async () => {
     const { env } = kvEnv();
     const res = await post(

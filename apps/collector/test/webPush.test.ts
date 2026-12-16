@@ -8,6 +8,7 @@ import {
   deliverPush,
   ensureVapidKeys,
   messagesByUf,
+  ntMessage,
   pushableEvents,
   type PushStore,
 } from '../src/webPush.js';
@@ -126,6 +127,54 @@ describe('aviso da NFS-e Nacional', () => {
     });
     const send = vi.fn(async () => 201);
     const result = await deliverPush([nfseDown], store, send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect((send.mock.calls[0] as unknown[])[0]).toMatchObject({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/b',
+    });
+    expect(result.sent).toBe(1);
+  });
+});
+
+describe('aviso de Nota Técnica nova', () => {
+  const nt = (title: string): NotificationEventDTO => ({
+    type: 'TECHNICAL_NOTE',
+    occurredAt: at,
+    payload: { title, link: 'https://www.nfe.fazenda.gov.br/x', document: 'NFe' },
+  });
+
+  it('uma NT vai na chave NT, com o título dela e o caminho das notícias', () => {
+    expect(messagesByUf([nt('NT 2026.002 v1.10')]).get('NT')).toEqual({
+      title: 'Nota Técnica nova',
+      body: 'NT 2026.002 v1.10',
+      path: 'noticias/',
+      tag: 'notas-tecnicas',
+    });
+  });
+
+  it('várias NTs viram um aviso só, com a contagem, e não entram no aviso das UFs', () => {
+    const messages = messagesByUf([nt('NT A'), nt('NT B'), nt('NT A'), event({})]);
+    expect(messages.get('NT')).toMatchObject({
+      title: '2 Notas Técnicas novas',
+      body: 'NT A e mais 1.',
+    });
+    expect([...messages.keys()].sort()).toEqual(['MT', 'NT']);
+  });
+
+  it('sem NT, ou sem título, não há aviso; título longo é cortado', () => {
+    expect(ntMessage([event({})])).toBeNull();
+    expect(ntMessage([nt('  ')])).toBeNull();
+    const body = ntMessage([nt('x'.repeat(300))])!.body;
+    expect(body.length).toBe(140);
+    expect(body.endsWith('…')).toBe(true);
+  });
+
+  it('entrega só a quem pediu aviso de Nota Técnica', async () => {
+    const store = memoryStore({
+      [`${PUSH_KEY_PREFIX}a`]: record('https://fcm.googleapis.com/fcm/send/a', ['MT', 'NFSE']),
+      [`${PUSH_KEY_PREFIX}b`]: record('https://fcm.googleapis.com/fcm/send/b', ['NT']),
+    });
+    const send = vi.fn(async () => 201);
+    const result = await deliverPush([nt('NT 2026.002')], store, send);
     expect(send).toHaveBeenCalledTimes(1);
     expect((send.mock.calls[0] as unknown[])[0]).toMatchObject({
       endpoint: 'https://fcm.googleapis.com/fcm/send/b',
