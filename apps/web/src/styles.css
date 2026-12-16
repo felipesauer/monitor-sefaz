@@ -161,13 +161,14 @@ h2 {
   animation: fade-in 0.3s ease both;
 }
 
-/* O panorama fica abaixo da dobra: altura reservada enquanto não é desenhado. */
+/* Ocorrências e o gráfico de 72 h ficam abaixo da dobra: altura reservada enquanto
+   não são desenhados. */
 .overview-deferred {
-  contain-intrinsic-size: auto 640px;
+  contain-intrinsic-size: auto 600px;
 }
 @media (min-width: 1024px) {
   .overview-deferred {
-    contain-intrinsic-size: auto 380px;
+    contain-intrinsic-size: auto 300px;
   }
 }
 

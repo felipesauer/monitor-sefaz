@@ -56,3 +56,12 @@ export const STATE_SEVERITY: Record<ServiceStateValue, number> = {
 export function stateTextColor(color: string): string {
   return `color-mix(in oklch, ${color} 50%, var(--text))`;
 }
+
+/** O estado em minúsculas, para frases ("NF-e fora do ar", "CT-e instável"). */
+export const STATE_PHRASE: Record<ServiceStateValue, string> = {
+  OPERATIONAL: 'no ar',
+  SLOWDOWN: 'instável',
+  DOWN: 'fora do ar',
+  CONTINGENCY: 'em contingência',
+  ERROR: 'sem leitura',
+};

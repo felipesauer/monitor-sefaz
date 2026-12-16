@@ -26,7 +26,7 @@ Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felip
 
 | Página                                                                          | Para que serve                                                                                      |
 | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| [Painel](https://felipesauer.github.io/monitor-sefaz/)                          | O Brasil agora: mapa por estado, cada documento nas últimas horas e ocorrências recentes.           |
+| [Painel](https://felipesauer.github.io/monitor-sefaz/)                          | O Brasil agora: mapa por estado, cada documento nas últimas 24 horas e ocorrências recentes.        |
 | [Página do estado](https://felipesauer.github.io/monitor-sefaz/sefaz-mt/)       | Status da SEFAZ de uma UF, quem autoriza cada documento e o que fazer quando ela cai.               |
 | [Contingência](https://felipesauer.github.io/monitor-sefaz/contingencia/)       | Quem está em contingência, para qual SVC vai a NF-e de cada estado e como emitir em cada documento. |
 | [Ocorrências](https://felipesauer.github.io/monitor-sefaz/ocorrencias/)         | Cada queda ou lentidão dos últimos 90 dias, com início, fim e duração.                              |
@@ -407,12 +407,15 @@ código.
   documento estava no ar, nos últimos 6 meses. A coleta soma um par de contadores por
   serviço e por dia em `uptime-daily.json` (200 dias de retenção, uns 4 KB por dia); na
   primeira vez, os dias anteriores vêm dos 7 dias do `history.json`.
-- **Mapa do Brasil** clicável, cada UF colorida pelo pior estado agregado, com um painel ao
-  lado: o resumo do país ("Brasil agora") ou, com um estado em foco, cada documento dele.
-- **Panorama** da janela (6h/24h/72h): o estado de cada documento no tempo, a mediana do
-  tempo de acesso e quantos serviços tiveram problema.
-- **Ocorrências recentes** (72h), tiradas do histórico: serviços do mesmo autorizador que
-  caíram juntos viram uma ocorrência só, com início, fim e duração.
+- **Mapa do Brasil**, cada UF colorida pelo pior estado agregado e com link para a página dela.
+  No cabeçalho do mapa fica o filtro por documento (Todos, NF-e, NFC-e, CT-e, MDF-e e, em
+  "Mais", os outros); ao lado, a legenda e o **Atenção agora**, com os estados fora do normal
+  (ou, com um estado sob o mouse, cada documento dele).
+- **Por documento**, ao lado do mapa: as últimas 24 horas de cada documento em blocos de 1 hora,
+  na cor do pior estado entre as UFs, e a disponibilidade do dia.
+- **Ocorrências recentes**: as três mais recentes das últimas 72 horas, tiradas do histórico
+  (serviços do mesmo autorizador que caíram juntos viram uma ocorrência só), com o link para a
+  aba Ocorrências. Ao lado, **Serviços com problema**: quantos ao mesmo tempo nas 72 horas.
 - **Todos os estados** em uma grade de cartões, um por UF, com a bandeira, o pior estado, um chip
   por documento, o autorizador da NF-e e o tempo médio de acesso; cada cartão abre a página do
   estado, e "Só com problema" deixa só os que precisam de atenção. Dá para trocar para os
@@ -424,10 +427,8 @@ código.
   Brasília.
 - **Faixa do topo** da home com o estado do país numa frase, a hora da última leitura e quatro
   números: serviços no ar, disponibilidade, tempo médio de acesso e quantos estão com problema.
-- **Filtros** por documento e por UF.
 - **Modo TV** (`/#tv`): a visão para tela de NOC, só o essencial e atualizando sozinha; e
   **tema claro/escuro**.
-- **Últimas Notas Técnicas** e um FAQ explicando cStat, autorizadores e contingência.
 
 ## Assistentes de IA (MCP)
 
