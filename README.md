@@ -445,8 +445,10 @@ código.
   bandeira, a posição (ouro, prata e bronze para as três primeiras) e um quadradinho por dia do
   mês na cor do dia. Ao lado, a disponibilidade de cada documento somando todos os estados e
   como a medida é feita; a barra de cada documento começa um ponto abaixo do pior valor, e a
-  escala fica escrita embaixo. Sai do mesmo `uptime-daily.json` do relatório de cada estado e do
-  `incidents.json`.
+  escala fica escrita embaixo. Embaixo, o **Horário que mais cai**: em que hora do dia (horário
+  de Brasília) começaram as quedas, num gráfico de 24 colunas para o Brasil todo e numa faixa de
+  24 casas por estado, mais vermelha nas horas com mais quedas. Sai do mesmo `uptime-daily.json`
+  do relatório de cada estado e do `incidents.json`.
 - **Aba Notícias** (`/noticias/`): Notas Técnicas, Informes Técnicos, Ajustes SINIEF e
   notícias da Receita, com filtro por tipo e por documento (cada filtro mostra quantas
   publicações tem). A mais recente do filtro aparece em destaque; as outras vêm com o dia e o

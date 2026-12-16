@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Info } from 'lucide-react';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { useIncidentArchive, useUptimeDaily } from '../hooks/useStatus.js';
+import { IncidentHoursCard } from '../components/IncidentHoursCard.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
@@ -468,6 +469,10 @@ export function RankingPage() {
             </section>
           )}
         </div>
+
+        {archive.data && archiveSince > 0 && (
+          <IncidentHoursCard incidents={incidents} since={archiveSince} />
+        )}
 
         <section
           id="como-medimos"
