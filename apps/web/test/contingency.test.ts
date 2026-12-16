@@ -10,6 +10,7 @@ import {
   CONTINGENCY_MODES,
   cellKey,
   contingencySince,
+  lastContingencyStart,
   nfeSvcUfs,
   serviceMatrix,
   servicesInContingency,
@@ -194,5 +195,30 @@ describe('CONTINGENCY_MODES', () => {
       expect(entry.modes.length > 0 || Boolean(entry.note), document).toBe(true);
     }
     expect(CONTINGENCY_MODES[DocumentType.NFCe].modes[0]?.tpEmis).toBe('9');
+  });
+});
+
+describe('lastContingencyStart', () => {
+  it('acha a entrada em contingência mais recente entre todos os serviços', () => {
+    const series = {
+      'NFE:SP': [
+        point('2026-12-12T10:00:00Z', 'CONTINGENCY'),
+        point('2026-12-12T10:05:00Z', 'OPERATIONAL'),
+      ],
+      'NFE:BA': [
+        point('2026-12-13T10:20:00Z', 'CONTINGENCY'),
+        point('2026-12-13T10:10:00Z', 'CONTINGENCY'),
+        point('2026-12-13T10:05:00Z', 'OPERATIONAL'),
+        point('2026-12-13T10:25:00Z', 'OPERATIONAL'),
+      ],
+    };
+    expect(lastContingencyStart(series)).toEqual({ id: 'NFE:BA', since: '2026-12-13T10:10:00Z' });
+  });
+
+  it('é null sem série ou sem contingência no período', () => {
+    expect(lastContingencyStart(undefined)).toBeNull();
+    expect(
+      lastContingencyStart({ 'NFE:SP': [point('2026-12-12T10:00:00Z', 'OPERATIONAL')] })
+    ).toBeNull();
   });
 });

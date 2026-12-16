@@ -18,6 +18,7 @@ import { INCIDENTS } from '../lib/pages.js';
 import { formatDuration } from '../lib/time.js';
 import { uptimeDay } from '@monitor-sefaz/contracts/lite';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { UptimeMap } from '../components/UptimeMap.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const PP = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
@@ -142,6 +143,8 @@ export function RankingPage() {
   const outages: Map<string, UfIncidentStats> =
     covered && ranking?.month ? incidentStatsByUf(incidents, ranking.month, DOCUMENTS) : new Map();
 
+  // Piso da cor do mapa: o pior estado do mês, arredondado como nas barras.
+  const mapFloor = uptimeBarFloor(ranking ? ranking.rows.map((row) => row.overall.percent) : []);
   const barFloor = uptimeBarFloor(
     ranking
       ? DOCUMENTS.flatMap((d) => {
@@ -416,6 +419,19 @@ export function RankingPage() {
           {ranking && ranking.rows.length > 0 && (
             <section className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6" style={card}>
               <div>
+                <h2 className="text-xl font-semibold">Disponibilidade no mapa</h2>
+                <p className="mt-1 text-xs" style={dim}>
+                  Cada estado pela parcela do mês em que ficou no ar. Clique para abrir a página
+                  dele.
+                </p>
+              </div>
+              <UptimeMap rows={ranking.rows} floor={mapFloor} />
+            </section>
+          )}
+
+          {ranking && ranking.rows.length > 0 && (
+            <section className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6" style={card}>
+              <div>
                 <h2 className="text-xl font-semibold">Por documento</h2>
                 <p className="mt-1 text-xs" style={dim}>
                   Todos os estados somados no mês. A barra vai de {barFloor}% a 100%.
@@ -462,34 +478,30 @@ export function RankingPage() {
               </ul>
             </section>
           )}
-
-          <section
-            id="como-medimos"
-            className="flex scroll-mt-20 items-start gap-4 rounded-2xl border p-5 sm:p-6"
-            style={card}
-          >
-            <Info
-              className="mt-0.5 h-5 w-5 shrink-0"
-              style={{ color: 'var(--link)' }}
-              aria-hidden
-            />
-            <div className="flex flex-col gap-2 text-sm leading-relaxed">
-              <h2 className="text-xl font-semibold">Como medimos</h2>
-              <p style={dim}>
-                A cada 5 minutos a coleta lê o status que cada autorizador publica, sem certificado
-                digital, e soma um par de contadores por serviço e por dia: quantas leituras vieram
-                e em quantas o serviço estava no ar. O ranking é a conta desses contadores no mês.
-              </p>
-              <a
-                href="https://github.com/felipesauer/monitor-sefaz#como-obt%C3%A9m-os-dados"
-                className="self-start font-semibold hover:underline"
-                style={{ color: 'var(--link)' }}
-              >
-                Ler como os dados são obtidos
-              </a>
-            </div>
-          </section>
         </div>
+
+        <section
+          id="como-medimos"
+          className="flex scroll-mt-20 items-start gap-4 rounded-2xl border p-5 sm:p-6"
+          style={card}
+        >
+          <Info className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--link)' }} aria-hidden />
+          <div className="flex flex-col gap-2 text-sm leading-relaxed">
+            <h2 className="text-xl font-semibold">Como medimos</h2>
+            <p style={dim}>
+              A cada 5 minutos a coleta lê o status que cada autorizador publica, sem certificado
+              digital, e soma um par de contadores por serviço e por dia: quantas leituras vieram e
+              em quantas o serviço estava no ar. O ranking é a conta desses contadores no mês.
+            </p>
+            <a
+              href="https://github.com/felipesauer/monitor-sefaz#como-obt%C3%A9m-os-dados"
+              className="self-start font-semibold hover:underline"
+              style={{ color: 'var(--link)' }}
+            >
+              Ler como os dados são obtidos
+            </a>
+          </div>
+        </section>
       </main>
 
       <Footer />

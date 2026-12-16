@@ -27,6 +27,7 @@ import {
   CONTINGENCY_MODES,
   cellKey,
   contingencySince,
+  lastContingencyStart,
   nfeSvcUfs,
   serviceMatrix,
   servicesInContingency,
@@ -36,6 +37,13 @@ import {
 } from '../lib/contingency.js';
 import { SkeletonLines } from '../components/Skeleton.js';
 import { ALL_DOC_NAMES, DocNames, NoHyphenBreak } from '../components/DocNames.js';
+
+const weekdayTime = new Intl.DateTimeFormat('pt-BR', {
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'America/Sao_Paulo',
+});
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const dim = { color: 'var(--text-dim)' };
@@ -217,6 +225,12 @@ export function ContingencyPage() {
     [series.data]
   );
 
+  // A entrada em contingência mais recente, para o protótipo "Última ativação".
+  const lastStart = useMemo(() => lastContingencyStart(series.data), [series.data]);
+  const lastService = lastStart
+    ? status.data?.services.find((s) => s.id === lastStart.id)
+    : undefined;
+
   return (
     <div style={{ minHeight: '100vh' }}>
       <Header
@@ -282,8 +296,24 @@ export function ContingencyPage() {
               <KpiUnit> estados</KpiUnit>
             </Kpi>
           ))}
-          <Kpi label="Documentos acompanhados" context={<span>Nos 27 estados</span>}>
-            {DOCUMENTS.length}
+          <Kpi
+            label="Última ativação"
+            loading={series.isLoading}
+            context={
+              <span className="truncate">
+                {lastStart
+                  ? lastService
+                    ? `${DOC_LABEL[lastService.document] ?? lastService.document} em ${lastService.uf}`
+                    : 'Nos últimos 7 dias'
+                  : 'Nenhuma nos últimos 7 dias'}
+              </span>
+            }
+          >
+            {lastStart
+              ? weekdayTime.format(new Date(lastStart.since))
+              : series.data
+                ? 'Nenhuma'
+                : NO_DATA}
           </Kpi>
         </KpiStrip>
       </PageHero>

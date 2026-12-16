@@ -49,6 +49,9 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number]['value'];
 
+/** Quantas ocorrências a lista mostra de cada vez, como no protótipo. */
+const PAGE_SIZE = 40;
+
 /** Baixa o texto como arquivo, sem passar por servidor. */
 function download(name: string, text: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -85,6 +88,10 @@ export function IncidentsPage() {
   const [docFilter, setDocFilter] = useState<string>('ALL');
   const [days, setDays] = useState<number>(30);
   const [kind, setKind] = useState<Kind>('ALL');
+  // Quantas linhas a lista mostra; volta ao começo quando um filtro muda.
+  const filterKey = `${ufFilter}|${docFilter}|${days}|${kind}`;
+  const [page, setPage] = useState({ key: filterKey, size: PAGE_SIZE });
+  const visible = page.key === filterKey ? page.size : PAGE_SIZE;
   const archive = useIncidentArchive();
   const archiveLoading = !archive.data && !archive.isError;
   // O "agora" da página: o fim da janela e a duração das ocorrências em andamento.
@@ -315,7 +322,8 @@ export function IncidentsPage() {
               incidents={shown}
               showService
               now={now}
-              limit={200}
+              limit={visible}
+              onMore={() => setPage({ key: filterKey, size: visible + PAGE_SIZE })}
               emptyText={
                 hasArchive
                   ? 'Nenhuma ocorrência no período com esses filtros.'
