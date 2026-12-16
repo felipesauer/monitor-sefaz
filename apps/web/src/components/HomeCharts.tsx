@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import type { DocumentType } from '@monitor-sefaz/catalog';
 import { isUp, PERIOD_MS } from '@monitor-sefaz/contracts/lite';
 import type { HistorySeries } from '../api/DataSource.js';
@@ -10,6 +10,8 @@ import { Skeleton } from './Skeleton.js';
 
 const CARD = 'flex w-full min-w-0 flex-col gap-3.5 rounded-2xl border p-5 sm:p-6';
 const CARD_STYLE = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
+/** Quantos documentos a linha do tempo mostra no celular antes do "Ver os 8". */
+const MOBILE_DOCS = 4;
 const NO_READING =
   'repeating-linear-gradient(135deg, var(--surface-2) 0 3px, var(--border) 3px 4px)';
 
@@ -46,6 +48,12 @@ function DocTimelineCardImpl({
       };
     });
   }, [series, documents, end]);
+  // No celular, como no protótipo: os quatro primeiros e um botão para o resto.
+  // Um documento com problema nas 24 horas aparece sempre, mesmo fora dos quatro.
+  const [expanded, setExpanded] = useState(false);
+  const folded = rows.filter(
+    ({ buckets }, i) => i >= MOBILE_DOCS && !buckets.some((b) => b.state && !isUp(b.state))
+  ).length;
 
   return (
     <section className={CARD} style={CARD_STYLE} aria-labelledby="por-documento-title">
@@ -66,11 +74,12 @@ function DocTimelineCardImpl({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ document, buckets, uptime }) => {
+          {rows.map(({ document, buckets, uptime }, i) => {
             const label = DOC_LABEL[document] ?? document;
             const bad = buckets.filter((b) => b.state && !isUp(b.state)).length;
+            const fold = !expanded && i >= MOBILE_DOCS && bad === 0;
             return (
-              <tr key={document}>
+              <tr key={document} className={fold ? 'max-sm:hidden' : undefined}>
                 <th scope="row" className="w-16 pr-3 text-left text-sm font-semibold">
                   {label}
                 </th>
@@ -117,6 +126,17 @@ function DocTimelineCardImpl({
           })}
         </tbody>
       </table>
+      {(folded > 0 || expanded) && rows.length > MOBILE_DOCS && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="-mt-2 self-start text-sm font-semibold hover:underline sm:hidden"
+          style={{ color: 'var(--link)' }}
+        >
+          {expanded ? 'Ver menos' : `Ver os ${rows.length} documentos`}
+        </button>
+      )}
     </section>
   );
 }

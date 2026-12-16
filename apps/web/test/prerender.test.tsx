@@ -47,7 +47,7 @@ describe('prerender', () => {
     const html = file(files, 'index.html');
     expect(html).not.toContain('<!--app-html-->');
     expect(html).toMatch(/<h1 class="[^"]*">\s*Monitor SEFAZ\s*<\/h1>/);
-    expect(html).toContain('Acompanhe em tempo real a disponibilidade');
+    expect(html).toContain('Acompanhe em tempo real a autorização de NF-e');
     // O status ao vivo ainda depende do fetch: no HTML vai o estado de espera.
     expect(html).toContain('Carregando…');
   });

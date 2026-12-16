@@ -99,6 +99,27 @@ test.describe('Integrações', () => {
   });
 });
 
+test.describe('Receber alertas', () => {
+  test('o botão do topo cabe na tela em toda largura e abre o painel', async ({ page }) => {
+    await page.goto('./');
+    const button = page.getByRole('button', { name: /^Receber alertas/ });
+    for (const width of [390, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect(overflow, `rolagem lateral em ${width}px`).toBe(0);
+      await expect(button, `botão fora da tela em ${width}px`).toBeInViewport();
+    }
+    await button.click();
+    const panel = page.getByRole('dialog', { name: 'Receber alertas' });
+    await expect(panel).toBeVisible();
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+  });
+});
+
 test.describe('NFS-e Nacional', () => {
   test('mostra a Sefin fora do ar e o ADN no ar, sem rolagem lateral', async ({ page }) => {
     await page.goto('nfse-nacional/');

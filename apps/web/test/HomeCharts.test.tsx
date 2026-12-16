@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import type { HistoryPointDTO } from '@monitor-sefaz/contracts';
 import { DocTimelineCard, ProblemsCard } from '../src/components/HomeCharts.js';
@@ -32,6 +32,43 @@ const svc = (document: string, uf: string, state = 'OPERATIONAL') =>
   }) as never;
 
 describe('DocTimelineCard ("Por documento")', () => {
+  it('no celular dobra do quinto documento em diante, menos os que tiveram problema', () => {
+    const docs = [
+      DocumentType.NFe,
+      DocumentType.NFCe,
+      DocumentType.CTe,
+      DocumentType.MDFe,
+      DocumentType.DCe,
+      DocumentType.BPe,
+    ];
+    render(
+      <DocTimelineCard
+        end={end}
+        documents={docs}
+        series={{
+          'DCe:SP': [at(60, 'OPERATIONAL'), at(30, 'DOWN'), at(5, 'OPERATIONAL')],
+          'BPe:SP': [at(60, 'OPERATIONAL'), at(5, 'OPERATIONAL')],
+        }}
+      />
+    );
+    expect(screen.getByRole('row', { name: /DC-e/ })).not.toHaveClass('max-sm:hidden');
+    expect(screen.getByRole('row', { name: /BP-e/ })).toHaveClass('max-sm:hidden');
+    expect(screen.getByRole('row', { name: /MDF-e/ })).not.toHaveClass('max-sm:hidden');
+    const more = screen.getByRole('button', { name: 'Ver os 6 documentos' });
+    expect(more).toHaveClass('sm:hidden');
+    fireEvent.click(more);
+    expect(screen.getByRole('row', { name: /BP-e/ })).not.toHaveClass('max-sm:hidden');
+    expect(screen.getByRole('button', { name: 'Ver menos' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+  });
+
+  it('com até quatro documentos não mostra o botão', () => {
+    render(<DocTimelineCard end={end} documents={[DocumentType.NFe, DocumentType.CTe]} />);
+    expect(screen.queryByRole('button', { name: /Ver os/ })).toBeNull();
+  });
+
   it('ocupa a largura toda da coluna, mesmo dentro de um contêiner flex', () => {
     render(<DocTimelineCard end={end} documents={[DocumentType.NFe]} />);
     const card = screen.getByRole('region', { name: 'Por documento' });

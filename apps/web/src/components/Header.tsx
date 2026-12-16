@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Activity, Moon, Pause, Play, RefreshCw, Search, Sun, X } from 'lucide-react';
+import { AlertsMenu } from './AlertsMenu.js';
 import { GitHubStarButton } from './GitHubStarButton.js';
 import { SiteNav, type SiteTab } from './SiteNav.js';
 import { UfSearch } from './UfSearch.js';
@@ -82,8 +83,9 @@ export function Header({
 
         <div className="flex shrink-0 items-center gap-2">
           {/* Entre md e xl as abas descem para a linha de baixo e sobra espaço;
-              em xl elas dividem a linha com tudo, e a busca só volta em 1400px. */}
-          <UfSearch className="hidden w-56 md:block xl:hidden min-[1400px]:block min-[1400px]:w-60" />
+              em xl elas dividem a linha com tudo e a busca sai para dar lugar ao
+              Receber alertas. */}
+          <UfSearch className="hidden w-56 md:block xl:hidden" />
           <button
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
@@ -95,9 +97,9 @@ export function Header({
           >
             {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
           </button>
-          {/* No celular a estrela sai: o rodapé já leva ao código. Em xl, quando as
-              abas dividem a linha, ela fica só com o ícone e o número; o texto volta a
-              partir de 1400px, junto com a busca. */}
+          {/* No celular a estrela sai: o rodapé já leva ao código. O texto "Star no
+              GitHub" só aparece entre lg e xl, onde sobra espaço; nas outras larguras
+              ela fica com o ícone e o número, e o lugar vai para o Receber alertas. */}
           <span className="hidden sm:contents">
             <GitHubStarButton />
           </span>
@@ -136,6 +138,9 @@ export function Header({
             <Sun className="hidden h-4 w-4 dark:block" />
             <Moon className="h-4 w-4 dark:hidden" />
           </button>
+          {/* O botão de destaque do protótipo: liga os avisos de qualquer estado
+              sem precisar abrir a página dele. */}
+          <AlertsMenu />
         </div>
       </div>
     </header>

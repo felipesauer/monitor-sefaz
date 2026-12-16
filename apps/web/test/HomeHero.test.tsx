@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import type { ServiceStatusDTO, SummaryDTO } from '@monitor-sefaz/contracts';
-import { HomeHero } from '../src/components/HomeHero.js';
+import { HomeHero, heroText } from '../src/components/HomeHero.js';
 
 const summary = (over: Partial<SummaryDTO>): SummaryDTO =>
   ({
@@ -119,6 +119,23 @@ describe('HomeHero', () => {
 
   it('no modo TV deixa de fora o texto de apresentação', () => {
     render(<HomeHero summary={summary({})} refreshIntervalMs={300_000} tv />);
-    expect(screen.queryByText(/Acompanhe em tempo real/)).toBeNull();
+    expect(screen.queryByText(/Autorização de NF-e/)).toBeNull();
+  });
+
+  it('diz sob o título o que o status quer dizer, como no protótipo', () => {
+    render(<HomeHero summary={summary({})} refreshIntervalMs={300_000} />);
+    expect(
+      screen.getByText(
+        'Autorização de NF-e, NFC-e, CT-e, MDF-e e demais documentos funcionando em todas as UFs.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('a frase conta os estados com problema', () => {
+    expect(heroText('warn', 1)).toBe(
+      '1 estado com algum documento fora do normal. Nos demais, a autorização segue funcionando.'
+    );
+    expect(heroText('bad', 9)).toMatch(/^Falhas em 9 estados ao mesmo tempo\./);
+    expect(heroText('loading', 0)).toMatch(/^Acompanhe em tempo real/);
   });
 });
