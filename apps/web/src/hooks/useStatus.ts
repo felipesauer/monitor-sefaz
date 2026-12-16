@@ -42,16 +42,6 @@ export function useHistorySeries() {
   });
 }
 
-/** Notas Técnicas do portal. Mudam raramente → polling lento. */
-export function useTechnicalNotes() {
-  return useQuery({
-    queryKey: ['technical-notes'],
-    queryFn: () => dataSource.getTechnicalNotes(),
-    refetchInterval: POLL_INTERVAL_MS * 5,
-    staleTime: POLL_INTERVAL_MS,
-  });
-}
-
 /** Feed da aba de notícias. Muda no máximo de hora em hora → polling lento. */
 export function useNews() {
   return useQuery({
