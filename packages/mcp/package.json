@@ -1,0 +1,67 @@
+{
+  "name": "@monitor-sefaz/mcp",
+  "version": "0.0.0",
+  "description": "Servidor MCP do Monitor SEFAZ: o Claude, o ChatGPT e outros assistentes respondem se a SEFAZ de uma UF está no ar, com os dados do monitor.",
+  "keywords": [
+    "sefaz",
+    "nfe",
+    "nfce",
+    "cte",
+    "mdfe",
+    "nota-fiscal-eletronica",
+    "brasil",
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "status"
+  ],
+  "license": "MIT",
+  "author": "Felipe Sauer",
+  "homepage": "https://github.com/felipesauer/monitor-sefaz/tree/main/packages/mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/felipesauer/monitor-sefaz.git",
+    "directory": "packages/mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/felipesauer/monitor-sefaz/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "monitor-sefaz-mcp": "./dist/stdio.js"
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.json",
+    "typecheck": "tsc -b tsconfig.json",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12"
+  }
+}

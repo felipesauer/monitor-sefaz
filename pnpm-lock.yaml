@@ -208,6 +208,9 @@ importers:
       '@monitor-sefaz/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@monitor-sefaz/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@monitor-sefaz/notifier':
         specifier: workspace:*
         version: link:../../packages/notifier
@@ -259,6 +262,12 @@ importers:
       tough-cookie:
         specifier: ^5.1.2
         version: 5.1.2
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+
+  packages/mcp:
     devDependencies:
       '@types/node':
         specifier: ^26.6.12

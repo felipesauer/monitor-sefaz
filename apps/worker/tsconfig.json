@@ -11,6 +11,7 @@
   "references": [
     { "path": "../../packages/catalog" },
     { "path": "../../packages/contracts" },
+    { "path": "../../packages/mcp" },
     { "path": "../../packages/notifier" }
   ]
 }
