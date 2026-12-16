@@ -156,7 +156,7 @@ describe('prerender', () => {
     const html = file(files, 'contingencia/index.html');
     expect(html).toContain('data-page="contingencia"');
     expect(html).toContain(
-      '<title>SEFAZ em contingência hoje? SVC-AN, SVC-RS e EPEC por estado</title>'
+      '<title>SEFAZ em contingência hoje? SVC-AN, SVC-RS, SVC-SP e EPEC</title>'
     );
     expect(html).toContain('Contingência da SEFAZ por documento e estado');
     expect(html).toContain('Para qual SVC vai a NF-e de cada estado');
