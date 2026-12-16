@@ -92,5 +92,5 @@ export function formatUptime(percent: number): string {
  */
 export function uptimeColor(percent: number): string {
   const state = percent >= 99.5 ? 'var(--ok)' : percent >= 98 ? 'var(--slow)' : 'var(--down)';
-  return `color-mix(in oklch, ${state} 50%, var(--text))`;
+  return `color-mix(in oklab, ${state} 50%, var(--text))`;
 }

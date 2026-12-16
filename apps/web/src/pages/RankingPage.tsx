@@ -60,7 +60,7 @@ function Position({ n }: { n: number }) {
       className="inline-flex h-7 w-7 items-center justify-center rounded-lg font-mono text-[13px] font-bold"
       style={{
         background: medal ? `color-mix(in srgb, ${medal} 18%, var(--surface))` : 'var(--surface-2)',
-        color: medal ? `color-mix(in oklch, ${medal} 50%, var(--text))` : 'var(--text-dim)',
+        color: medal ? `color-mix(in oklab, ${medal} 50%, var(--text))` : 'var(--text-dim)',
       }}
     >
       {n}
