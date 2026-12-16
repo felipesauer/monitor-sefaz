@@ -178,6 +178,19 @@ describe('MapDetail', () => {
       />
     );
     expect(screen.getByRole('heading', { name: 'Bahia' })).toBeInTheDocument();
-    expect(screen.getByText('Sem leitura')).toBeInTheDocument();
+    expect(screen.getByText('sem leitura')).toBeInTheDocument();
+    expect(screen.getByText('Tudo no ar')).toBeInTheDocument();
+  });
+
+  it('escreve por extenso os documentos com problema', () => {
+    render(
+      <MapDetail
+        uf="MG"
+        documents={[DocumentType.NFe, DocumentType.NFCe, DocumentType.CTe]}
+        services={[svc('NFe', 'MG'), svc('NFCe', 'MG', 'SLOWDOWN'), svc('CTe', 'MG', 'DOWN')]}
+      />
+    );
+    expect(screen.getByText('2 com problema')).toBeInTheDocument();
+    expect(screen.getByText('CT-e fora do ar; NFC-e instável')).toBeInTheDocument();
   });
 });

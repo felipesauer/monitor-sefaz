@@ -61,18 +61,22 @@ export function internalLink(
   if (event.defaultPrevented || event.button !== 0) return null;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
   const anchor = (event.target as Element | null)?.closest?.('a[href]');
-  if (!(anchor instanceof HTMLAnchorElement)) return null;
+  // Os estados do mapa são <a> de SVG: também navegam sem recarregar.
+  if (!anchor || anchor.localName !== 'a') return null;
   return linkPage(anchor, base, here);
 }
 
 /** A página para onde um `<a>` aponta, se for uma página deste site. */
 export function linkPage(
-  anchor: HTMLAnchorElement,
+  anchor: Element,
   base: string,
   here: Location = window.location
 ): { page: Page; url: URL } | null {
-  if ((anchor.target && anchor.target !== '_self') || anchor.hasAttribute('download')) return null;
-  const url = new URL(anchor.href, here.href);
+  const target = anchor.getAttribute('target');
+  if ((target && target !== '_self') || anchor.hasAttribute('download')) return null;
+  const href = anchor.getAttribute('href');
+  if (href == null) return null;
+  const url = new URL(href, here.href);
   if (url.origin !== here.origin || url.search !== here.search) return null;
   const page = pageFromKnownPath(url.pathname, base);
   if (!page) return null;
