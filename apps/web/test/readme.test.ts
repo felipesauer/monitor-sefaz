@@ -22,10 +22,10 @@ describe('README', () => {
       ...README.matchAll(/https:\/\/felipesauer\.github\.io\/monitor-sefaz\/[^\s)"'<>]*/g),
     ].map((m) => m[0]);
     // Arquivos que o prerender também publica: openapi.json (openapi.test.ts), embed.html
-    // (embed.test.ts) e, quando
-    // há dados da coleta, o feed e os selos (feed.test.ts).
+    // (embed.test.ts), quando
+    // há dados da coleta, o feed e os selos (feed.test.ts), e o calendário do SVRS que a coleta grava.
     const outputs =
-      /^https:\/\/felipesauer\.github\.io\/monitor-sefaz\/(openapi\.json|embed\.html\?uf=[A-Z]{2}|(sefaz-[a-z]{2}\/)?feed\.xml|badges\/[a-z0-9-]+\.json)$/;
+      /^https:\/\/felipesauer\.github\.io\/monitor-sefaz\/(openapi\.json|embed\.html\?uf=[A-Z]{2}|(sefaz-[a-z]{2}\/)?feed\.xml|badges\/[a-z0-9-]+\.json|data\/manutencao-svrs\.ics)$/;
     const pages = links.filter((link) => !outputs.test(link));
     // Toda página que o prerender gera aparece no README: as abas e as 27 UFs.
     expect(new Set(pages).size).toBe(ALL_PAGES.length);
