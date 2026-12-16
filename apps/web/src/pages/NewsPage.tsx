@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useNews } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
@@ -113,8 +112,6 @@ export function FeedCard() {
  */
 export function NewsPage() {
   const { toggle } = useTheme();
-  const queryClient = useQueryClient();
-  const [paused, setPaused] = useState(false);
   const news = useNews();
   const items = news.data?.items ?? [];
   const sources = useMemo(() => {
@@ -126,15 +123,7 @@ export function NewsPage() {
 
   return (
     <div style={{ minHeight: '100vh' }}>
-      <Header
-        homeHref={pageHref(HOME)}
-        currentTab="news"
-        onToggleTheme={toggle}
-        refreshLabel={paused ? 'Atualização pausada' : 'Atualização automática'}
-        paused={paused}
-        onTogglePause={() => setPaused((v) => !v)}
-        onRefresh={() => void queryClient.invalidateQueries()}
-      />
+      <Header homeHref={pageHref(HOME)} currentTab="news" onToggleTheme={toggle} />
 
       <PageHero
         eyebrow="Notícias"

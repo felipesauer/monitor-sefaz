@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, Moon, Pause, Play, RefreshCw, Search, Sun, X } from 'lucide-react';
+import { Activity, Moon, Search, Sun, X } from 'lucide-react';
 import { AlertsMenu } from './AlertsMenu.js';
 import { GitHubStarButton } from './GitHubStarButton.js';
 import { SiteNav, type SiteTab } from './SiteNav.js';
@@ -10,11 +10,6 @@ interface HeaderProps {
   onToggleTheme: () => void;
   /** Hora da leitura: a faixa do topo de cada página já mostra, o cabeçalho não. */
   generatedAt?: string;
-  /** Rótulo da atualização automática (o botão de pausa diz o mesmo no título). */
-  refreshLabel: string;
-  paused: boolean;
-  onTogglePause: () => void;
-  onRefresh: () => void;
   /**
    * Nas páginas internas, a marca vira link para o painel e deixa o <h1> para
    * o assunto da página.
@@ -24,15 +19,8 @@ interface HeaderProps {
   currentTab?: SiteTab;
 }
 
-/** Cabeçalho: marca, modos de layout, atualização e controles. */
-export function Header({
-  onToggleTheme,
-  paused,
-  onTogglePause,
-  onRefresh,
-  homeHref,
-  currentTab,
-}: HeaderProps) {
+/** Cabeçalho: marca, abas, busca, tema e alertas. */
+export function Header({ onToggleTheme, homeHref, currentTab }: HeaderProps) {
   const Title = homeHref ? 'p' : 'h1';
   // No celular a busca não cabe na linha da marca: um botão abre uma linha só
   // para ela, logo abaixo, já com o cursor.
@@ -104,27 +92,8 @@ export function Header({
             <GitHubStarButton />
           </span>
 
-          {/* controles */}
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="hidden h-9 w-9 items-center justify-center rounded-[10px] border sm:flex transition-colors hover:opacity-80"
-            style={{ background: 'var(--surface)' }}
-            title="Atualizar agora"
-            aria-label="Atualizar agora"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onTogglePause}
-            className="hidden h-9 w-9 items-center justify-center rounded-[10px] border sm:flex transition-colors hover:opacity-80"
-            style={{ background: 'var(--surface)' }}
-            title={paused ? 'Retomar atualização' : 'Pausar atualização'}
-            aria-label={paused ? 'Retomar' : 'Pausar'}
-          >
-            {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-          </button>
+          {/* A página busca os dados novos sozinha a cada minuto: sem botões de atualizar
+              ou pausar (rodada 10). */}
           <button
             type="button"
             onClick={onToggleTheme}

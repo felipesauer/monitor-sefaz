@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { Download, History } from 'lucide-react';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { useIncidentArchive } from '../hooks/useStatus.js';
@@ -82,8 +81,6 @@ const dateFmt = new Intl.DateTimeFormat('pt-BR', {
  */
 export function IncidentsPage() {
   const { toggle } = useTheme();
-  const queryClient = useQueryClient();
-  const [paused, setPaused] = useState(false);
   const [ufFilter, setUfFilter] = useState<string>('ALL');
   const [docFilter, setDocFilter] = useState<string>('ALL');
   const [days, setDays] = useState<number>(30);
@@ -139,15 +136,7 @@ export function IncidentsPage() {
 
   return (
     <div style={{ minHeight: '100vh' }}>
-      <Header
-        homeHref={pageHref(HOME)}
-        currentTab="incidents"
-        onToggleTheme={toggle}
-        refreshLabel={paused ? 'Atualização pausada' : 'Atualização automática'}
-        paused={paused}
-        onTogglePause={() => setPaused((v) => !v)}
-        onRefresh={() => void queryClient.invalidateQueries()}
-      />
+      <Header homeHref={pageHref(HOME)} currentTab="incidents" onToggleTheme={toggle} />
 
       <PageHero
         eyebrow="Ocorrências"

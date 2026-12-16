@@ -1,5 +1,3 @@
-import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, Info, Rss } from 'lucide-react';
 import type { NfseFileDTO, NfseIncidentDTO, NfseServiceDTO } from '@monitor-sefaz/contracts';
 import { useNfse } from '../hooks/useStatus.js';
@@ -211,8 +209,6 @@ function Incidents({ file, now }: { file: NfseFileDTO; now: number }) {
  */
 export function NfsePage() {
   const { toggle } = useTheme();
-  const queryClient = useQueryClient();
-  const [paused, setPaused] = useState(false);
   const nfse = useNfse();
   const file = nfse.data ?? null;
   const loading = nfse.isLoading;
@@ -226,14 +222,7 @@ export function NfsePage() {
 
   return (
     <div style={{ minHeight: '100vh' }}>
-      <Header
-        homeHref={pageHref(HOME)}
-        onToggleTheme={toggle}
-        refreshLabel={paused ? 'Atualização pausada' : 'Atualização automática'}
-        paused={paused}
-        onTogglePause={() => setPaused((v) => !v)}
-        onRefresh={() => void queryClient.invalidateQueries()}
-      />
+      <Header homeHref={pageHref(HOME)} onToggleTheme={toggle} />
 
       <PageHero
         eyebrow="NFS-e Nacional"

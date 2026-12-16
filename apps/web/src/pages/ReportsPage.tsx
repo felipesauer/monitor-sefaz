@@ -1,5 +1,3 @@
-import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Info, Rss } from 'lucide-react';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import type {
@@ -66,22 +64,13 @@ function incidentWord(n: number): string {
  */
 export function ReportsPage({ month }: { month: string | null }) {
   const { toggle } = useTheme();
-  const queryClient = useQueryClient();
-  const [paused, setPaused] = useState(false);
   const reports = useMonthlyReports();
   const file = reports.data ?? null;
   const loading = reports.isLoading;
 
   return (
     <div style={{ minHeight: '100vh' }}>
-      <Header
-        homeHref={pageHref(HOME)}
-        onToggleTheme={toggle}
-        refreshLabel={paused ? 'Atualização pausada' : 'Atualização automática'}
-        paused={paused}
-        onTogglePause={() => setPaused((v) => !v)}
-        onRefresh={() => void queryClient.invalidateQueries()}
-      />
+      <Header homeHref={pageHref(HOME)} onToggleTheme={toggle} />
       {month === null ? (
         <ReportIndex file={file} loading={loading} />
       ) : (

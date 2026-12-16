@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { Info } from 'lucide-react';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { useIncidentArchive, useUptimeDaily } from '../hooks/useStatus.js';
@@ -119,8 +118,6 @@ function Recovery({ stats, covered }: { stats: UfIncidentStats | undefined; cove
  */
 export function RankingPage() {
   const { toggle } = useTheme();
-  const queryClient = useQueryClient();
-  const [paused, setPaused] = useState(false);
   const [month, setMonth] = useState<string | undefined>(undefined);
   const daily = useUptimeDaily();
   const rankingLoading = !daily.data && !daily.isError;
@@ -194,15 +191,7 @@ export function RankingPage() {
 
   return (
     <div style={{ minHeight: '100vh' }}>
-      <Header
-        homeHref={pageHref(HOME)}
-        currentTab="ranking"
-        onToggleTheme={toggle}
-        refreshLabel={paused ? 'Atualização pausada' : 'Atualização automática'}
-        paused={paused}
-        onTogglePause={() => setPaused((v) => !v)}
-        onRefresh={() => void queryClient.invalidateQueries()}
-      />
+      <Header homeHref={pageHref(HOME)} currentTab="ranking" onToggleTheme={toggle} />
 
       <PageHero
         eyebrow="Disponibilidade"

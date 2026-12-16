@@ -1,5 +1,4 @@
 import { useDeferredValue, useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import type { ServiceStatusDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
 import type { HistorySeries } from '../api/DataSource.js';
 import {
@@ -54,16 +53,14 @@ function aggregateUfStates(
 /** Página principal: status page de disponibilidade da SEFAZ (produção). */
 export function DashboardPage() {
   const { toggle } = useTheme();
-  const queryClient = useQueryClient();
 
   const tv = useTvMode();
-  const [paused, setPaused] = useState(false);
   const [docFilter, setDocFilter] = useState<DocumentFilter>('ALL');
   const [selected, setSelected] = useState<ServiceStatusDTO | null>(null);
   const [ufView, setUfView] = useState<'grid' | 'cards' | 'compact'>('grid');
   const [onlyProblems, setOnlyProblems] = useState(false);
 
-  const refresh = paused ? false : POLL_INTERVAL_MS;
+  const refresh = POLL_INTERVAL_MS;
   const status = useStatusSnapshot(refresh);
   const summary = useSummary(refresh);
   const series = useHistorySeries();
@@ -127,21 +124,9 @@ export function DashboardPage() {
   );
   const shownUfs = ALL_UFS;
 
-  const refetchAll = (): void => {
-    void queryClient.invalidateQueries();
-  };
-
   return (
     <div style={{ minHeight: '100vh' }}>
-      <Header
-        currentTab="home"
-        onToggleTheme={toggle}
-        generatedAt={status.data?.generatedAt}
-        refreshLabel={paused ? 'Atualização pausada' : 'Atualização automática'}
-        paused={paused}
-        onTogglePause={() => setPaused((v) => !v)}
-        onRefresh={refetchAll}
-      />
+      <Header currentTab="home" onToggleTheme={toggle} generatedAt={status.data?.generatedAt} />
 
       <HomeHero
         summary={summary.data}

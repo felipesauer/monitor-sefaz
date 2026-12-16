@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import {
@@ -163,12 +162,10 @@ const BEFORE_STEPS = [
  */
 export function ContingencyPage() {
   const { toggle } = useTheme();
-  const queryClient = useQueryClient();
-  const [paused, setPaused] = useState(false);
   const [docFilter, setDocFilter] = useState<string>('ALL');
   const [ufFilter, setUfFilter] = useState<string>('ALL');
 
-  const status = useStatusSnapshot(paused ? false : POLL_INTERVAL_MS);
+  const status = useStatusSnapshot(POLL_INTERVAL_MS);
   const series = useHistorySeries();
   const details = useDetails();
 
@@ -238,10 +235,6 @@ export function ContingencyPage() {
         currentTab="contingency"
         onToggleTheme={toggle}
         generatedAt={status.data?.generatedAt}
-        refreshLabel={paused ? 'Atualização pausada' : 'Atualização automática'}
-        paused={paused}
-        onTogglePause={() => setPaused((v) => !v)}
-        onRefresh={() => void queryClient.invalidateQueries()}
       />
 
       <PageHero
