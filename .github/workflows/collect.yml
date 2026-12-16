@@ -77,6 +77,8 @@ jobs:
           PUSH_EVENTS_FILE: ${{ runner.temp }}/push-events.json
           # Experimento: compara no log a latência medida do Brasil pelo Worker.
           WORKER_URL: ${{ vars.WORKER_URL }}
+          # Opcional: sem ele, a sonda Globalping usa o limite anônimo (250 testes/h).
+          GLOBALPING_TOKEN: ${{ secrets.GLOBALPING_TOKEN }}
           # A coleta grava a rodada no KV assim que o status fica pronto, antes do
           # detalhe e das Notas Técnicas; o passo "Gravar a rodada" vira reserva.
           CLOUDFLARE_KV_TOKEN: ${{ secrets.CLOUDFLARE_KV_TOKEN }}

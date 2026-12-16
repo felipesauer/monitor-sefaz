@@ -36,6 +36,12 @@ export const brazilLatencySchema = z.object({
    */
   estimated: z.array(z.string()).optional(),
   /**
+   * Serviços cujo servidor recusa a Cloudflare e foi medido por uma sonda da
+   * rede Globalping no Brasil: o número é a conexão TCP mais o handshake TLS
+   * completo, um pouco acima da medida do Worker, que para no 1º byte.
+   */
+  globalping: z.array(z.string()).optional(),
+  /**
    * As últimas 24 h da medida de São Paulo, em intervalos de `stepMinutes`
    * (mediana de cada intervalo, `null` sem medida). Uma série por servidor em
    * `series`; `index` diz qual série é a de cada serviço (vários serviços

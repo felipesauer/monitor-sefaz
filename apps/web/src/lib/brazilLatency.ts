@@ -44,6 +44,8 @@ export interface BrazilLatencyRow {
   readonly noStatus?: boolean;
   /** O servidor só aceitou a conexão: `fromBrazilMs` é estimado por ela. */
   readonly estimated?: boolean;
+  /** O servidor recusa a Cloudflare: `fromBrazilMs` veio de uma sonda Globalping no Brasil. */
+  readonly globalping?: boolean;
 }
 
 /**
@@ -59,6 +61,7 @@ export function brazilLatencyRows(
 ): BrazilLatencyRow[] {
   if (!file || isBrazilLatencyStale(file, now)) return [];
   const estimated = new Set(file.estimated ?? []);
+  const globalping = new Set(file.globalping ?? []);
   const rows: BrazilLatencyRow[] = [];
   for (const s of services) {
     if (!(s.id in file.services)) continue;
@@ -68,6 +71,7 @@ export function brazilLatencyRows(
       fromBrazilMs: file.services[s.id] ?? null,
       fromCollectorMs: collectorMs(file, s),
       ...(estimated.has(s.id) ? { estimated: true } : {}),
+      ...(globalping.has(s.id) ? { globalping: true } : {}),
     });
   }
   if (uf) {
@@ -82,6 +86,7 @@ export function brazilLatencyRows(
         fromCollectorMs: file.collector?.[id] ?? null,
         noStatus: true,
         ...(estimated.has(id) ? { estimated: true } : {}),
+        ...(globalping.has(id) ? { globalping: true } : {}),
       });
     }
   }

@@ -67,6 +67,15 @@ describe('brazilLatencyRows', () => {
     expect(rows.map((r) => r.estimated)).toEqual([undefined, true]);
   });
 
+  it('marca a linha medida pela Globalping', () => {
+    const rows = brazilLatencyRows(
+      { ...file, services: { 'NFe:SP': 53, 'NFe:MS': 80 }, globalping: ['NFe:MS'] },
+      [service('NFe:SP', 351), { ...service('NFe:MS', 300), uf: 'MS' } as ServiceStatusDTO],
+      at
+    );
+    expect(rows.map((r) => r.globalping)).toEqual([undefined, true]);
+  });
+
   it('sem a medida da coleta no arquivo, não repete a de São Paulo do card', () => {
     const sp = { ...service('NFe:SP', 53), latencyFrom: 'sao-paulo' } as ServiceStatusDTO;
     expect(brazilLatencyRows(file, [sp], at)[0]?.fromCollectorMs).toBeNull();
