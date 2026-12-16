@@ -23,6 +23,7 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 | `DAILY_DIGEST`                               | Resumo diário de saúde                    |
 | `COLLECTION_STALE`                           | A coleta parou há tempo demais            |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou   |
+| `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN caiu / voltou   |
 
 Contingência é tratada à parte de queda de propósito: em SVC o serviço continua
 emitindo, então entrar em contingência **não** é um `SERVICE_DOWN`.

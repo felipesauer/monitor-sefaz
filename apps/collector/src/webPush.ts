@@ -14,7 +14,8 @@ import type { KvRestConfig } from './kvHistory.js';
 /**
  * Entrega dos avisos no navegador (Web Push). O Worker guarda as assinaturas
  * no KV (`push:sub:*`); aqui, depois da coleta, cada transição de estado vira um
- * aviso para quem acompanha a UF. Só lê o KV quando há o que avisar.
+ * aviso para quem acompanha a UF (ou a NFS-e Nacional). Só lê o KV quando há o
+ * que avisar.
  */
 
 const DOC_LABEL: Record<string, string> = {
@@ -73,7 +74,43 @@ function brasiliaTime(iso: string): string {
   }).format(new Date(iso));
 }
 
-/** Um aviso por UF, com as mudanças daquela UF nesta coleta. */
+/** A chave das assinaturas que acompanham a NFS-e Nacional. */
+export const NFSE_PUSH_TOPIC = 'NFSE';
+
+/**
+ * O aviso da NFS-e Nacional: uma ou mais APIs de produção (Sefin, ADN) caíram
+ * ou voltaram nesta coleta. Sem evento da NFS-e, `null`.
+ */
+export function nfseMessage(events: readonly NotificationEventDTO[]): PushMessageDTO | null {
+  const list = events.filter((e) => e.type === 'NFSE_DOWN' || e.type === 'NFSE_RECOVERED');
+  if (!list.length) return null;
+  const nfsePhrase = (e: NotificationEventDTO): string => {
+    const raw = e.payload?.name;
+    const name = typeof raw === 'string' && raw ? raw.replace(/ \(.*\)$/, '') : 'API';
+    return e.type === 'NFSE_DOWN' ? `${name} fora do ar` : `${name} voltou ao normal`;
+  };
+  const phrases = [...new Set(list.map(nfsePhrase))];
+  const first = list[0]!;
+  const single = phrases.length === 1;
+  const since = first.payload?.since;
+  const seen =
+    single && first.type === 'NFSE_DOWN' && typeof since === 'string'
+      ? `Fora desde as ${brasiliaTime(since)}`
+      : `Visto às ${brasiliaTime(first.occurredAt)}`;
+  return {
+    title: single ? `NFS-e Nacional: ${phrases[0]}` : `NFS-e Nacional: ${phrases.length} mudanças`,
+    body: single
+      ? `${seen} (horário de Brasília).`
+      : `${phrases.join('; ')}. ${seen} (horário de Brasília).`,
+    path: 'nfse-nacional/',
+    tag: 'nfse-nacional',
+  };
+}
+
+/**
+ * Um aviso por UF, com as mudanças daquela UF nesta coleta, e um da NFS-e
+ * Nacional na chave `NFSE`, quando ela mudou.
+ */
 export function messagesByUf(events: readonly NotificationEventDTO[]): Map<string, PushMessageDTO> {
   const byUf = new Map<string, NotificationEventDTO[]>();
   for (const event of pushableEvents(events)) {
@@ -95,6 +132,8 @@ export function messagesByUf(events: readonly NotificationEventDTO[]): Map<strin
       tag: `sefaz-${uf.toLowerCase()}`,
     });
   }
+  const nfse = nfseMessage(events);
+  if (nfse) messages.set(NFSE_PUSH_TOPIC, nfse);
   return messages;
 }
 
@@ -242,8 +281,8 @@ export async function deliverPush(
     } catch {
       return;
     }
-    for (const uf of record.ufs) {
-      const message = messages.get(uf);
+    for (const topic of record.ufs) {
+      const message = messages.get(topic);
       if (!message) continue;
       try {
         const status = await send(record.subscription, JSON.stringify(message));

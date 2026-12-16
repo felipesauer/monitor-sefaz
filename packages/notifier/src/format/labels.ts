@@ -19,7 +19,21 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   DAILY_DIGEST: { title: '📊 Resumo diário', color: 0x00_99_ff },
   COLLECTION_STALE: { title: '⏸️ Coleta parada', color: 0xf1_74_25 },
   BRAZIL_PROBE_STALE: { title: '📡 Medida de São Paulo parada', color: 0xf1_74_25 },
+  NFSE_DOWN: { title: '🔴 NFS-e Nacional fora do ar', color: 0xe4_3f_52 },
+  NFSE_RECOVERED: { title: '🟢 NFS-e Nacional normalizada', color: 0x2e_ca_8b },
 };
+
+/** Hora de Brasília, "14:05", para os eventos da NFS-e. Vazio se a data não vale. */
+function hourInBrasilia(iso: unknown): string {
+  if (typeof iso !== 'string') return '';
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+  return new Intl.DateTimeFormat('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+  }).format(at);
+}
 
 /** Sigla de exibição de cada documento, com hífen como o público espera. */
 const DOC_LABEL: Record<string, string> = {
@@ -93,6 +107,19 @@ export function describeEvent(event: NotificationEventDTO): string {
     const since = minutes === null ? 'há tempo demais' : `há ${minutes} min`;
     const reason = typeof p.reason === 'string' && p.reason ? ` (último erro: ${p.reason})` : '';
     return `O Worker de São Paulo não entrega medida de latência ${since}${reason}`;
+  }
+  if (event.type === 'NFSE_DOWN' || event.type === 'NFSE_RECOVERED') {
+    const p = event.payload ?? {};
+    const name = typeof p.name === 'string' && p.name ? p.name : 'API da NFS-e Nacional';
+    const since = hourInBrasilia(p.since);
+    if (event.type === 'NFSE_DOWN') {
+      const from = since ? ` desde as ${since} (horário de Brasília)` : '';
+      const why = typeof p.detail === 'string' && p.detail ? `: ${p.detail}` : '';
+      return `${name} fora do ar${from}${why}`;
+    }
+    const minutes = typeof p.minutes === 'number' ? p.minutes : null;
+    const span = minutes === null ? '' : `, depois de ${minutes} min fora`;
+    return `${name} voltou a responder${span}`;
   }
   return labelFor(event.type).title;
 }

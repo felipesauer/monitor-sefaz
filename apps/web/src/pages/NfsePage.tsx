@@ -1,18 +1,20 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, Info } from 'lucide-react';
-import type { NfseFileDTO, NfseServiceDTO } from '@monitor-sefaz/contracts';
+import { ExternalLink, Info, Rss } from 'lucide-react';
+import type { NfseFileDTO, NfseIncidentDTO, NfseServiceDTO } from '@monitor-sefaz/contracts';
 import { useNfse } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
 import { Footer } from '../components/Footer.js';
+import { PushToggle } from '../components/PushToggle.js';
 import { Kpi, KpiStrip } from '../components/Kpi.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { SkeletonLines } from '../components/Skeleton.js';
 import { STATE_META } from '../components/serviceState.js';
 import { NO_DATA } from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
+import { NFSE_FEED_PATH } from '../lib/feed.js';
 import { formatDuration, formatTime, formatTimeFrom } from '../lib/time.js';
 import {
   NFSE_LABEL,
@@ -138,6 +140,70 @@ function ServiceCard({
   );
 }
 
+/** Uma queda da Sefin ou do ADN: de quando a quando, e quanto durou. */
+function IncidentRow({ incident, now }: { incident: NfseIncidentDTO; now: number }) {
+  const start = Date.parse(incident.start);
+  const end = incident.end === null ? null : Date.parse(incident.end);
+  const name = incident.name.replace(/\s*\(.*\)$/, '');
+  return (
+    <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2.5 text-sm">
+      <span>
+        <strong className="font-semibold">{name}</strong>{' '}
+        {end === null
+          ? `fora do ar desde ${formatTimeFrom(start, now)}, ainda sem voltar`
+          : `fora do ar de ${formatTimeFrom(start, now)} às ${formatTimeFrom(end, start)}`}
+      </span>
+      <span
+        className="font-mono text-xs tabular-nums"
+        style={{ color: end === null ? 'var(--down)' : 'var(--text-dim)' }}
+      >
+        {formatDuration((end ?? now) - start)}
+      </span>
+    </li>
+  );
+}
+
+/** As quedas da produção nos últimos 7 dias, com o RSS delas. */
+function Incidents({ file, now }: { file: NfseFileDTO; now: number }) {
+  const incidents = file.incidents ?? [];
+  return (
+    <section
+      aria-labelledby="nfse-quedas"
+      className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6"
+      style={card}
+    >
+      <h2 id="nfse-quedas" className="text-xl font-semibold">
+        Quedas nos últimos 7 dias
+      </h2>
+      {incidents.length ? (
+        <ol className="divide-y" style={{ borderColor: 'var(--border)' }}>
+          {incidents.map((x) => (
+            <IncidentRow key={`${x.id}:${x.start}`} incident={x} now={now} />
+          ))}
+        </ol>
+      ) : (
+        <p className="text-sm" style={dim}>
+          Nenhuma queda da Sefin Nacional ou do ADN nos últimos 7 dias.
+        </p>
+      )}
+      <p className="text-sm leading-relaxed" style={dim}>
+        Conta como queda quando a API fica fora em duas medições seguidas, uns 10 minutos: uma
+        medição sozinha costuma ser a rede de quem mede. Para saber quando cair ou voltar, assine o{' '}
+        <a
+          className="inline-flex items-center gap-1 font-semibold hover:underline"
+          href={`${import.meta.env.BASE_URL}${NFSE_FEED_PATH}`}
+          type="application/rss+xml"
+          style={{ color: 'var(--link)' }}
+        >
+          <Rss className="h-3.5 w-3.5" aria-hidden />
+          RSS das quedas da NFS-e
+        </a>{' '}
+        num leitor de RSS ou no Slack, ou ligue o aviso no navegador acima.
+      </p>
+    </section>
+  );
+}
+
 /**
  * NFS-e Nacional: se a emissão (Sefin Nacional) e a consulta (ADN) do Sistema
  * Nacional da NFS-e respondem, medido pela coleta a cada rodada. Fica fora do
@@ -253,6 +319,12 @@ export function NfsePage() {
             </div>
           </section>
         )}
+        {file && (
+          <div id="avisos" className="scroll-mt-20">
+            <PushToggle topic="NFSE" name="NFS-e Nacional" events="cair ou voltar" />
+          </div>
+        )}
+        {file && <Incidents file={file} now={now} />}
         {file && groups.restricted.length > 0 && (
           <section aria-labelledby="nfse-restrita" className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">

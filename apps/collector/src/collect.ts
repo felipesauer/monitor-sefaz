@@ -23,6 +23,7 @@ import {
   type SourceHealthDTO,
   notifierStateSchema,
   type NotifierStateDTO,
+  type NotificationEventDTO,
   type StatusSnapshotDTO,
   type SummaryDTO,
   type TechnicalNoteDTO,
@@ -64,7 +65,14 @@ import {
   recentGlobalping,
   rememberGlobalping,
 } from './globalping.js';
-import { checkNfse, describeNfse, nfseFile, parseNfseWindow, recordNfse } from './nfse.js';
+import {
+  checkNfse,
+  describeNfse,
+  nfseEvents,
+  nfseFile,
+  parseNfseWindow,
+  recordNfse,
+} from './nfse.js';
 import { hostKey, probeHosts } from './latencyProbe.js';
 import { applyBrazilLatency, applyServerLatency } from './serverLatency.js';
 import {
@@ -510,15 +518,17 @@ async function main(): Promise<void> {
   // NFS-e Nacional: as APIs do Sistema Nacional (Sefin e ADN) ficam fora do
   // catálogo dos autorizadores; a coleta abre a página pública de cada uma e
   // publica o estado e as últimas 24 h em nfse.json. Falha aqui não para a coleta.
+  // Quedas que passaram a valer ou terminaram nesta rodada viram aviso, com os
+  // outros, lá embaixo (push e canais do notifier).
+  let nfseNotifications: NotificationEventDTO[] = [];
   try {
     const nfseWindowPath = join(outDir, 'nfse-window.json');
     const samples = await checkNfse();
     console.log(describeNfse(samples));
-    const nfseWindow = recordNfse(
-      parseNfseWindow(readJsonOrNull(nfseWindowPath)),
-      generatedAt,
-      samples
-    );
+    const previousNfse = parseNfseWindow(readJsonOrNull(nfseWindowPath));
+    const nfseWindow = recordNfse(previousNfse, generatedAt, samples);
+    nfseNotifications = nfseEvents(previousNfse, nfseWindow, generatedAt);
+    for (const e of nfseNotifications) console.log(`NFS-e Nacional: ${e.type} ${e.serviceId}`);
     writeFileSync(nfseWindowPath, JSON.stringify(nfseWindow));
     writeFileSync(
       join(outDir, 'nfse.json'),
@@ -643,7 +653,7 @@ async function main(): Promise<void> {
         summary.sources,
         generatedAt
       ).filter((e) => e.serviceId);
-      writeFileSync(pushEventsFile, JSON.stringify(transitions));
+      writeFileSync(pushEventsFile, JSON.stringify([...transitions, ...nfseNotifications]));
     } catch (err) {
       console.warn(
         `Eventos para push não gravados: ${err instanceof Error ? err.message : String(err)}`
@@ -667,6 +677,7 @@ async function main(): Promise<void> {
       const events = [
         ...buildNotificationEvents(previousHistory, services, summary.sources, generatedAt),
         ...technicalNoteEvents(freshNotes, generatedAt),
+        ...nfseNotifications,
       ];
       const { sent, failed } = await notifier.notify(events);
       console.log(`Notificações: ${events.length} eventos, ${sent} entregues, ${failed} falharam`);

@@ -153,6 +153,39 @@ describe('formatters', () => {
     expect(embed.description).toContain('HTTP 500');
   });
 
+  it('NFSE_DOWN diz qual API, desde quando (Brasília) e o motivo', () => {
+    const nfse: NotificationEventDTO = {
+      type: 'NFSE_DOWN',
+      serviceId: 'NFSe:sefin',
+      occurredAt: AT,
+      payload: {
+        api: 'sefin',
+        name: 'Sefin Nacional',
+        since: '2026-12-15T17:00:00.000Z',
+        detail: 'ECONNREFUSED',
+      },
+    };
+    const embed = toDiscordPayload(nfse).embeds[0]!;
+    expect(embed.title).toContain('NFS-e Nacional fora do ar');
+    expect(embed.description).toBe(
+      'Sefin Nacional fora do ar desde as 14:00 (horário de Brasília): ECONNREFUSED'
+    );
+    expect(toTeamsPayload(nfse).attachments[0]!.content.body[0]!.color).toBe('Attention');
+  });
+
+  it('NFSE_RECOVERED diz quanto tempo durou', () => {
+    const nfse: NotificationEventDTO = {
+      type: 'NFSE_RECOVERED',
+      serviceId: 'NFSe:adn',
+      occurredAt: AT,
+      payload: { api: 'adn', name: 'ADN', minutes: 15 },
+    };
+    expect(toDiscordPayload(nfse).embeds[0]!.description).toBe(
+      'ADN voltou a responder, depois de 15 min fora'
+    );
+    expect(toTeamsPayload(nfse).attachments[0]!.content.body[0]!.color).toBe('Good');
+  });
+
   it('Slack tolera occurredAt inválido (ts vira 0, não NaN)', () => {
     const bad: NotificationEventDTO = { ...down, occurredAt: 'não-é-data' };
     const p = toSlackPayload(bad);

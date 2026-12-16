@@ -45,6 +45,22 @@ export const nfseServiceSchema = z.object({
 });
 export type NfseServiceDTO = z.infer<typeof nfseServiceSchema>;
 
+/**
+ * Uma queda de uma API de produção nos últimos 7 dias: duas rodadas seguidas ou
+ * mais fora do ar (uma só costuma ser a rede de quem mede). `end` é a primeira
+ * rodada de volta; `null`, ainda fora.
+ */
+export const nfseIncidentSchema = z.object({
+  /** `sefin` ou `adn`. */
+  id: z.string(),
+  name: z.string(),
+  start: z.string(),
+  end: z.string().nullable(),
+  /** O motivo visto na primeira rodada fora, quando a coleta guardou. */
+  detail: z.string().optional(),
+});
+export type NfseIncidentDTO = z.infer<typeof nfseIncidentSchema>;
+
 export const nfseFileSchema = z.object({
   v: z.literal(1),
   /** Quando a coleta mediu. */
@@ -53,5 +69,7 @@ export const nfseFileSchema = z.object({
   start: z.string(),
   stepMinutes: z.number().int().positive(),
   services: z.array(nfseServiceSchema),
+  /** As quedas das APIs de produção nos últimos 7 dias, da mais nova à mais antiga. */
+  incidents: z.array(nfseIncidentSchema).optional(),
 });
 export type NfseFileDTO = z.infer<typeof nfseFileSchema>;

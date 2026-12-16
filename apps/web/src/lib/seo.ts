@@ -1,5 +1,5 @@
 import { UF_INFO, type UF } from '@monitor-sefaz/catalog';
-import { feedPath, feedTitle } from './feed.js';
+import { feedPath, feedTitle, NFSE_FEED_PATH, NFSE_FEED_TITLE } from './feed.js';
 import { inUf } from './labels.js';
 import { pagePath, reportPage, type Page } from './pages.js';
 import { monthName } from './reports.js';
@@ -218,13 +218,14 @@ export function integrationsMeta(siteUrl: string, lastmod: string): PageMeta {
 
 /** Página da NFS-e Nacional: mira "nfse nacional fora do ar", "sefin nacional instável". */
 export function nfseMeta(siteUrl: string, lastmod: string): PageMeta {
-  return tabMeta({ kind: 'nfse' }, siteUrl, lastmod, {
+  const meta = tabMeta({ kind: 'nfse' }, siteUrl, lastmod, {
     title: 'NFS-e Nacional fora do ar? Status da Sefin e do ADN',
     description:
       'Se a emissão (Sefin Nacional) e a consulta (ADN) da NFS-e Nacional estão no ar agora, com o tempo de resposta, as últimas 24 horas e 7 dias.',
     ogTitle: 'NFS-e Nacional | Monitor SEFAZ',
     crumb: 'NFS-e Nacional',
   });
+  return { ...meta, feed: { path: NFSE_FEED_PATH, title: NFSE_FEED_TITLE } };
 }
 
 /** Índice dos relatórios mensais: mira "relatório disponibilidade sefaz". */

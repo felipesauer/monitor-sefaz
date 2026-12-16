@@ -86,6 +86,54 @@ describe('messagesByUf', () => {
   });
 });
 
+describe('aviso da NFS-e Nacional', () => {
+  const nfseDown: NotificationEventDTO = {
+    type: 'NFSE_DOWN',
+    serviceId: 'NFSe:sefin',
+    occurredAt: at,
+    payload: { api: 'sefin', name: 'Sefin Nacional', since: '2026-12-15T17:00:00.000Z' },
+  };
+  const adnBack: NotificationEventDTO = {
+    type: 'NFSE_RECOVERED',
+    serviceId: 'NFSe:adn',
+    occurredAt: at,
+    payload: { api: 'adn', name: 'ADN (Ambiente de Dados Nacional)', minutes: 20 },
+  };
+
+  it('vai na chave NFSE, com a hora em que caiu', () => {
+    expect(messagesByUf([nfseDown]).get('NFSE')).toEqual({
+      title: 'NFS-e Nacional: Sefin Nacional fora do ar',
+      body: 'Fora desde as 14:00 (horário de Brasília).',
+      path: 'nfse-nacional/',
+      tag: 'nfse-nacional',
+    });
+  });
+
+  it('junta as duas APIs num aviso só e não entra no aviso das UFs', () => {
+    const messages = messagesByUf([nfseDown, adnBack, event({})]);
+    expect(messages.get('NFSE')?.title).toBe('NFS-e Nacional: 2 mudanças');
+    expect(messages.get('NFSE')?.body).toBe(
+      'Sefin Nacional fora do ar; ADN voltou ao normal. Visto às 14:05 (horário de Brasília).'
+    );
+    expect(messages.get('MT')?.title).toBe('SEFAZ-MT: NF-e fora do ar');
+    expect([...messages.keys()].sort()).toEqual(['MT', 'NFSE']);
+  });
+
+  it('entrega só a quem acompanha a NFS-e', async () => {
+    const store = memoryStore({
+      [`${PUSH_KEY_PREFIX}a`]: record('https://fcm.googleapis.com/fcm/send/a', ['MT']),
+      [`${PUSH_KEY_PREFIX}b`]: record('https://fcm.googleapis.com/fcm/send/b', ['NFSE', 'SP']),
+    });
+    const send = vi.fn(async () => 201);
+    const result = await deliverPush([nfseDown], store, send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect((send.mock.calls[0] as unknown[])[0]).toMatchObject({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/b',
+    });
+    expect(result.sent).toBe(1);
+  });
+});
+
 describe('deliverPush', () => {
   it('não lê o KV quando não há o que avisar', async () => {
     const store = memoryStore({});

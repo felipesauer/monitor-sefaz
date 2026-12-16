@@ -1,13 +1,15 @@
 import type {
   HistoryFileDTO,
   MonthlyReportsFileDTO,
+  NfseFileDTO,
+  NfseIncidentDTO,
   StatusSnapshotDTO,
 } from '@monitor-sefaz/contracts';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { STATE_META } from '../components/serviceState.js';
 import { deriveIncidents, type Incident } from './incidents.js';
 import { authorizerLabel, DOC_LABEL } from './labels.js';
-import { pagePath } from './pages.js';
+import { NFSE, pagePath } from './pages.js';
 import { reportFeedItem } from './reports.js';
 
 /** O feed cobre o mesmo período do history.json publicado. */
@@ -71,6 +73,80 @@ export function feedTitle(uf?: UF): string {
   return uf ? `Monitor SEFAZ: ocorrências na SEFAZ-${uf}` : 'Monitor SEFAZ: ocorrências';
 }
 
+/** Caminho do RSS só da NFS-e Nacional: "nfse-nacional/feed.xml". */
+export const NFSE_FEED_PATH = `${pagePath(NFSE)}feed.xml`;
+export const NFSE_FEED_TITLE = 'Monitor SEFAZ: quedas da NFS-e Nacional';
+
+/** Um item de RSS com a hora em que começou, para ordenar junto com os outros. */
+interface FeedItem {
+  readonly at: number;
+  readonly xml: string;
+}
+
+/**
+ * As quedas da NFS-e Nacional (Sefin Nacional e ADN, produção) que começaram
+ * nos últimos 7 dias, como itens de RSS. A coleta só conta uma queda depois de
+ * duas rodadas seguidas fora do ar. O `guid` é fixo pelo começo, como nas
+ * ocorrências da SEFAZ.
+ */
+export function nfseFeedItems(file: NfseFileDTO | null | undefined, siteUrl: string): FeedItem[] {
+  if (!file) return [];
+  const now = Date.parse(file.measuredAt);
+  const link = `${siteUrl}${pagePath(NFSE)}`;
+  return (file.incidents ?? [])
+    .filter((x: NfseIncidentDTO) => {
+      const start = Date.parse(x.start);
+      return Number.isFinite(start) && start > now - FEED_WINDOW_MS && start <= now;
+    })
+    .map((x) => {
+      const start = Date.parse(x.start);
+      const end = x.end === null ? null : Date.parse(x.end);
+      const title = `[NFS-e] ${x.name}: fora do ar${end === null ? '' : ', já normalizado'}`;
+      const since = `Desde ${formatTime(start)} (horário de Brasília)`;
+      const until =
+        end === null ? ', ainda sem normalizar.' : `, normalizado às ${formatTime(end)}.`;
+      const why = x.detail ? ` Erro na primeira rodada fora: ${x.detail}.` : '';
+      return {
+        at: start,
+        xml: [
+          '    <item>',
+          `      <title>${escapeXml(title)}</title>`,
+          `      <link>${escapeXml(link)}</link>`,
+          `      <guid isPermaLink="false">${escapeXml(`NFSe:${x.id}:${x.start}`)}</guid>`,
+          `      <pubDate>${new Date(start).toUTCString()}</pubDate>`,
+          `      <description>${escapeXml(`${since}${until}${why}`)}</description>`,
+          '    </item>',
+        ].join('\n'),
+      };
+    });
+}
+
+/**
+ * Feed RSS 2.0 só das quedas da NFS-e Nacional dos últimos 7 dias, para quem
+ * emite NFS-e e não quer as ocorrências da SEFAZ.
+ */
+export function renderNfseFeed(file: NfseFileDTO, siteUrl: string): string {
+  const items = nfseFeedItems(file, siteUrl)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, FEED_MAX_ITEMS);
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+    '  <channel>',
+    `    <title>${escapeXml(NFSE_FEED_TITLE)}</title>`,
+    `    <link>${escapeXml(`${siteUrl}${pagePath(NFSE)}`)}</link>`,
+    `    <atom:link href="${escapeXml(`${siteUrl}${NFSE_FEED_PATH}`)}" rel="self" type="application/rss+xml" />`,
+    `    <description>${escapeXml('Quedas da emissão (Sefin Nacional) e da consulta (ADN) da NFS-e Nacional nos últimos 7 dias.')}</description>`,
+    '    <language>pt-BR</language>',
+    `    <lastBuildDate>${new Date(Date.parse(file.measuredAt)).toUTCString()}</lastBuildDate>`,
+    '    <ttl>5</ttl>',
+    ...items.map((i) => i.xml),
+    '  </channel>',
+    '</rss>',
+    '',
+  ].join('\n');
+}
+
 /**
  * Feed RSS 2.0 das ocorrências dos últimos 7 dias: cada trecho fora do ar ou
  * instável de um autorizador num documento, mais recentes primeiro. O `guid`
@@ -82,14 +158,16 @@ export function feedTitle(uf?: UF): string {
  * página dela.
  *
  * Sem `uf`, o feed também anuncia o relatório mensal gravado nos últimos 7
- * dias (`reports`), no dia 1 de cada mês.
+ * dias (`reports`), no dia 1 de cada mês, e traz as quedas da NFS-e Nacional
+ * (`nfse`) junto com as da SEFAZ, na ordem de quando começaram.
  */
 export function renderIncidentFeed(
   history: HistoryFileDTO,
   status: StatusSnapshotDTO,
   siteUrl: string,
   uf?: UF,
-  reports?: MonthlyReportsFileDTO
+  reports?: MonthlyReportsFileDTO,
+  nfse?: NfseFileDTO | null
 ): string {
   const now = Date.parse(status.generatedAt);
   const authorizer = new Map(status.services.map((s) => [s.id, s.authorizer]));
@@ -101,9 +179,9 @@ export function renderIncidentFeed(
     .filter((incident) => !uf || incident.ufs.includes(uf))
     .slice(0, FEED_MAX_ITEMS);
 
-  const items = incidents.map((incident) => {
+  const sefazItems: FeedItem[] = incidents.map((incident) => {
     const guid = `${incident.document}:${incident.authorizer}:${new Date(incident.start).toISOString()}`;
-    return [
+    const xml = [
       '    <item>',
       `      <title>${escapeXml(incidentTitle(incident))}</title>`,
       `      <link>${escapeXml(incidentLink(incident, siteUrl, uf))}</link>`,
@@ -112,7 +190,12 @@ export function renderIncidentFeed(
       `      <description>${escapeXml(incidentDescription(incident))}</description>`,
       '    </item>',
     ].join('\n');
+    return { at: incident.start, xml };
   });
+  const items = [...sefazItems, ...(uf ? [] : nfseFeedItems(nfse, siteUrl))]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, FEED_MAX_ITEMS)
+    .map((i) => i.xml);
 
   const announced = uf
     ? []

@@ -14,11 +14,13 @@ import {
 } from './lib/seo.js';
 import { renderRobots, renderSitemap } from './lib/sitemap.js';
 import { renderBadges } from './lib/badges.js';
-import { feedPath, renderIncidentFeed } from './lib/feed.js';
+import { feedPath, NFSE_FEED_PATH, renderIncidentFeed, renderNfseFeed } from './lib/feed.js';
 import {
   monthlyReportsFileSchema,
+  nfseFileSchema,
   type HistoryFileDTO,
   type MonthlyReportsFileDTO,
+  type NfseFileDTO,
   type StatusSnapshotDTO,
 } from '@monitor-sefaz/contracts';
 import { REPORTS_FEED_PATH, REPORTS_SEED_ID, renderReportsFeed } from './lib/reports.js';
@@ -59,6 +61,11 @@ export interface PrerenderOptions {
    * primeiro mês fechado.
    */
   reports?: unknown;
+  /**
+   * A medição da NFS-e Nacional (`nfse.json`). Com ela, as quedas da NFS-e
+   * entram no feed geral e saem no feed próprio, `nfse-nacional/feed.xml`.
+   */
+  nfse?: unknown;
   /**
    * O manifesto do `vite build` (`.vite/manifest.json`). Com ele, cada página
    * pede com `<link rel="modulepreload">` o código dela, que o navegador baixa
@@ -160,6 +167,7 @@ export function prerender({
   apiBaseUrl,
   data,
   reports: rawReports,
+  nfse: rawNfse,
   manifest,
 }: PrerenderOptions): PrerenderedFile[] {
   const siteUrl = resolveSiteUrl(rawSiteUrl);
@@ -167,6 +175,7 @@ export function prerender({
   // O arquivo principal já vem no index.html; os da página entram depois dele.
   const entryFiles = new Set(entryAssets(template));
   const reports = parseReports(rawReports);
+  const nfse = parseNfse(rawNfse);
   const allPages = [...ALL_PAGES, ...(reports?.months ?? []).map((r) => reportPage(r.month))];
   const pages = allPages.map((page) => ({
     path: `${pagePath(page)}index.html`,
@@ -198,7 +207,14 @@ export function prerender({
       ? [
           {
             path: feedPath(),
-            content: renderIncidentFeed(data.history, data.status, siteUrl, undefined, reports),
+            content: renderIncidentFeed(
+              data.history,
+              data.status,
+              siteUrl,
+              undefined,
+              reports,
+              nfse
+            ),
           },
           ...ALL_UFS.map((uf) => ({
             path: feedPath(uf),
@@ -208,7 +224,17 @@ export function prerender({
         ]
       : []),
     ...(reports ? [{ path: REPORTS_FEED_PATH, content: renderReportsFeed(reports, siteUrl) }] : []),
+    ...(nfse ? [{ path: NFSE_FEED_PATH, content: renderNfseFeed(nfse, siteUrl) }] : []),
   ];
+}
+
+/** A medição da NFS-e lida do disco, validada; inválida, fica de fora (com aviso). */
+function parseNfse(raw: unknown): NfseFileDTO | undefined {
+  if (raw === undefined) return undefined;
+  const parsed = nfseFileSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  console.warn('prerender: nfse.json inválido; feed da NFS-e fica de fora');
+  return undefined;
 }
 
 /** Os relatórios lidos do disco, validados; inválidos, ficam de fora (com aviso). */

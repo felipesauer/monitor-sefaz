@@ -85,6 +85,19 @@ function monthlyReports() {
   }
 }
 
+/**
+ * A medição da NFS-e Nacional (nfse.json), para as quedas dela no feed geral e
+ * no nfse-nacional/feed.xml. Sem o arquivo, os dois feeds saem sem elas.
+ */
+function nfseFile() {
+  try {
+    return JSON.parse(readFileSync(join(distDir, 'data', 'nfse.json'), 'utf8'));
+  } catch {
+    console.warn('prerender: sem nfse.json em dist/data; feed da NFS-e fica de fora');
+    return undefined;
+  }
+}
+
 /** O manifesto do vite build, para os modulepreload de cada página. */
 function viteManifest() {
   const path = join(distDir, '.vite', 'manifest.json');
@@ -103,6 +116,7 @@ const lastmod = contentLastModified();
 const manifest = viteManifest();
 const data = collectedData();
 const reports = monthlyReports();
+const nfse = nfseFile();
 let files;
 try {
   const { prerender } = await import(pathToFileURL(join(ssrDir, 'entry-server.js')).href);
@@ -117,6 +131,7 @@ try {
     apiBaseUrl: process.env.VITE_API_BASE_URL,
     data,
     reports,
+    nfse,
     manifest,
   });
 } finally {

@@ -39,9 +39,11 @@ export interface TeamsPayload {
 function teamsColor(event: NotificationEventDTO): TeamsTextBlock['color'] {
   switch (event.type) {
     case 'SERVICE_DOWN':
+    case 'NFSE_DOWN':
       return 'Attention';
     case 'SERVICE_RECOVERED':
     case 'CONTINGENCY_EXITED':
+    case 'NFSE_RECOVERED':
       return 'Good';
     case 'TECHNICAL_NOTE':
     case 'OFFICIAL_PUBLICATION':
