@@ -4,6 +4,7 @@ import { Download, History } from 'lucide-react';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { useIncidentArchive } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
+import { Select } from '../components/Select.js';
 import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
 import { Kpi } from '../components/Kpi.js';
@@ -25,7 +26,6 @@ import { formatDuration } from '../lib/time.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const dim = { color: 'var(--text-dim)' };
-const select = 'rounded-md border px-2 py-1.5 text-sm';
 
 const UFS_BY_NAME: readonly UF[] = [...ALL_UFS].sort((a, b) =>
   (UF_NAME[a] ?? a).localeCompare(UF_NAME[b] ?? b, 'pt-BR')
@@ -138,38 +138,24 @@ export function IncidentsPage() {
           className="flex flex-wrap items-end gap-3 rounded-2xl border p-4 sm:p-5"
           style={card}
         >
-          <label className="flex flex-col gap-1 text-xs font-semibold" style={dim}>
-            Estado
-            <select
-              className={select}
-              style={{ background: 'var(--surface-2)', color: 'var(--text)' }}
-              value={ufFilter}
-              onChange={(e) => setUfFilter(e.target.value)}
-            >
-              <option value="ALL">Todos</option>
-              {UFS_BY_NAME.map((uf) => (
-                <option key={uf} value={uf}>
-                  {UF_NAME[uf]} ({uf})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold" style={dim}>
-            Documento
-            <select
-              className={select}
-              style={{ background: 'var(--surface-2)', color: 'var(--text)' }}
-              value={docFilter}
-              onChange={(e) => setDocFilter(e.target.value)}
-            >
-              <option value="ALL">Todos</option>
-              {DOCUMENTS.map((d) => (
-                <option key={d} value={d}>
-                  {DOC_LABEL[d]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Estado"
+            value={ufFilter}
+            options={[
+              { value: 'ALL', label: 'Todos' },
+              ...UFS_BY_NAME.map((uf) => ({ value: uf, label: `${UF_NAME[uf]} (${uf})` })),
+            ]}
+            onChange={(v) => setUfFilter(v)}
+          />
+          <Select
+            label="Documento"
+            value={docFilter}
+            options={[
+              { value: 'ALL', label: 'Todos' },
+              ...DOCUMENTS.map((d) => ({ value: d, label: DOC_LABEL[d] ?? d })),
+            ]}
+            onChange={(v) => setDocFilter(v)}
+          />
           <div role="group" aria-label="Período" className="flex gap-1">
             {PERIODS.map((p) => (
               <button
@@ -187,21 +173,7 @@ export function IncidentsPage() {
               </button>
             ))}
           </div>
-          <label className="flex flex-col gap-1 text-xs font-semibold" style={dim}>
-            Tipo
-            <select
-              className={select}
-              style={{ background: 'var(--surface-2)', color: 'var(--text)' }}
-              value={kind}
-              onChange={(e) => setKind(e.target.value as Kind)}
-            >
-              {KINDS.map((k) => (
-                <option key={k.value} value={k.value}>
-                  {k.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select label="Tipo" value={kind} options={KINDS} onChange={(v) => setKind(v as Kind)} />
           <button
             type="button"
             disabled={!archive.data || shown.length === 0}
