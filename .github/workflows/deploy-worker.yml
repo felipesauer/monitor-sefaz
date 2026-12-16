@@ -41,3 +41,13 @@ jobs:
         run: pnpm --filter @monitor-sefaz/worker exec wrangler deploy --env probe
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Conferir o Worker no ar (status, selo e MCP)
+        # O selo e o /mcp só tinham testes de unidade; isto chama o Worker de
+        # verdade logo depois do deploy, inclusive a busca das ocorrências e
+        # notícias no site, que o /mcp faz a cada chamada.
+        env:
+          WORKER_URL: ${{ vars.WORKER_URL }}
+        run: |
+          origin=$(node -e "console.log(new URL(process.env.WORKER_URL || 'https://monitor-sefaz.felipe-sauer77.workers.dev').origin)")
+          bash .github/scripts/worker-smoke.sh "$origin"
