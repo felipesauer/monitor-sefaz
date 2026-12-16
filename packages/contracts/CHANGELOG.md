@@ -1,5 +1,12 @@
 # @monitor-sefaz/contracts
 
+## 0.20.0
+
+### Minor Changes
+
+- ba6e803: As assinaturas de aviso no navegador aceitam a chave `NT`, para quem quer saber quando sai uma Nota Técnica nova.
+- 33825ec: O relatório mensal ganha o campo opcional `nfse`: a disponibilidade de cada API da NFS-e Nacional (Sefin e ADN) no mês, com as quedas que começaram nele e os dias medidos.
+
 ## 0.19.0
 
 ### Minor Changes
