@@ -29,11 +29,22 @@ export function matchUf(text: string): UF | null {
  * Busca do cabeçalho: digite o estado (nome ou sigla) e vá direto para a
  * página dele. A tecla "/" põe o cursor na busca, como no protótipo.
  */
-export function UfSearch({ className }: { className?: string }) {
+export function UfSearch({
+  className,
+  autoFocus,
+}: {
+  className?: string;
+  /** No celular a busca abre por um botão: já entra com o cursor nela. */
+  autoFocus?: boolean;
+}) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState('');
   const [miss, setMiss] = useState(false);
+
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

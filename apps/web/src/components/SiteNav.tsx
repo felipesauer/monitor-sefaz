@@ -19,7 +19,7 @@ export type SiteTab = 'home' | 'contingency' | 'news' | 'ranking' | 'incidents';
 export function SiteNav({ current, className }: { current?: SiteTab; className?: string }) {
   return (
     <nav aria-label="Seções do site" className={className}>
-      <ul className="flex gap-1 overflow-x-auto">
+      <ul className="no-scrollbar flex gap-1 overflow-x-auto">
         {TABS.map(({ page, label }) => {
           const active = page.kind === current;
           return (

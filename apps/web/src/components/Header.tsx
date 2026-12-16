@@ -1,4 +1,5 @@
-import { Activity, Moon, Pause, Play, RefreshCw, Sun } from 'lucide-react';
+import { useState } from 'react';
+import { Activity, Moon, Pause, Play, RefreshCw, Search, Sun, X } from 'lucide-react';
 import { GitHubStarButton } from './GitHubStarButton.js';
 import { SiteNav, type SiteTab } from './SiteNav.js';
 import { UfSearch } from './UfSearch.js';
@@ -32,6 +33,9 @@ export function Header({
   currentTab,
 }: HeaderProps) {
   const Title = homeHref ? 'p' : 'h1';
+  // No celular a busca não cabe na linha da marca: um botão abre uma linha só
+  // para ela, logo abaixo, já com o cursor.
+  const [searchOpen, setSearchOpen] = useState(false);
   const brand = (
     <>
       {/* Quadrado escuro com o pulso verde: a marca nova (rodada 9). Fica escuro
@@ -64,6 +68,12 @@ export function Header({
 
         {/* No desktop as abas ficam na mesma linha da marca; no celular a linha
             quebra e elas descem para baixo de tudo (order-last). */}
+        {searchOpen && (
+          <div id="busca-celular" className="order-last w-full md:hidden">
+            <UfSearch autoFocus />
+          </div>
+        )}
+
         <SiteNav
           current={currentTab}
           className="order-last -mx-1 w-[calc(100%+0.5rem)] lg:order-none lg:mx-0 lg:mr-auto lg:w-auto"
@@ -73,7 +83,21 @@ export function Header({
           {/* Entre md e lg as abas descem para a linha de baixo e sobra espaço;
               em lg elas dividem a linha com tudo, e a busca só volta em xl. */}
           <UfSearch className="hidden w-56 md:block lg:hidden xl:block xl:w-60" />
-          <GitHubStarButton />
+          <button
+            type="button"
+            onClick={() => setSearchOpen((v) => !v)}
+            className="flex h-9 w-9 items-center justify-center rounded-[10px] border transition-colors hover:opacity-80 md:hidden"
+            style={{ background: 'var(--surface)' }}
+            aria-expanded={searchOpen}
+            aria-controls="busca-celular"
+            aria-label={searchOpen ? 'Fechar a busca' : 'Buscar estado'}
+          >
+            {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+          </button>
+          {/* No celular a estrela sai: o rodapé já leva ao código. */}
+          <span className="hidden sm:contents">
+            <GitHubStarButton />
+          </span>
 
           {/* controles */}
           <button

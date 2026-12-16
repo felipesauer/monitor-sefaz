@@ -198,3 +198,12 @@ p a[href] {
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
+
+/* Faixas que rolam de lado (as abas do cabeçalho no celular): rolam com o
+   dedo, mas sem a barra de rolagem por baixo, como no protótipo. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
