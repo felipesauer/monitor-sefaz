@@ -30,7 +30,7 @@ export interface NotifierConfig {
  * - NOTIFY_TELEGRAM_BOT_TOKEN + NOTIFY_TELEGRAM_CHAT_ID (ambos obrigatórios)
  * - NOTIFY_TEAMS_WEBHOOK_URL (webhook de um fluxo do Workflows do Teams)
  * - NOTIFY_GOOGLE_CHAT_WEBHOOK_URL (webhook de um espaço do Google Chat)
- * - NOTIFY_WEBHOOK_URL
+ * - NOTIFY_WEBHOOK_URL (+ NOTIFY_WEBHOOK_SECRET opcional, para assinar com HMAC-SHA256)
  * - NOTIFY_EVENTS (ex.: "SERVICE_DOWN,SERVICE_RECOVERED")
  */
 export function parseNotifierConfig(env: Env, opts: DeliveryOptions = {}): NotifierConfig {
@@ -53,7 +53,8 @@ export function parseNotifierConfig(env: Env, opts: DeliveryOptions = {}): Notif
   if (googleChat) channels.push(new GoogleChatChannel(googleChat, opts));
 
   const webhook = env.NOTIFY_WEBHOOK_URL;
-  if (webhook) channels.push(new WebhookChannel(webhook, opts));
+  const webhookSecret = env.NOTIFY_WEBHOOK_SECRET?.trim() || undefined;
+  if (webhook) channels.push(new WebhookChannel(webhook, opts, webhookSecret));
 
   const rawFilter = env.NOTIFY_EVENTS?.trim();
   const eventFilter =

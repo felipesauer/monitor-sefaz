@@ -19,7 +19,12 @@ export interface DeliveryOptions {
   readonly timeoutMs?: number;
   /** Sleeper injetável do retry (não dorme nos testes). */
   readonly sleep?: (ms: number) => Promise<void>;
+  /** Relógio injetável em ms (usado na assinatura do webhook; padrão `Date.now`). */
+  readonly now?: () => number;
 }
+
+/** Gera headers extras a partir do corpo já serializado (ex.: assinatura HMAC). */
+export type BodyHeaders = (body: string) => Promise<Record<string, string>>;
 
 const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -34,18 +39,24 @@ const defaultFetch: FetchLike = async (url, init) => {
  * POST JSON com timeout e UMA retentativa. Robustez que falta a scrapers ingênuos:
  * uma falha transitória de rede não perde a notificação, mas também não trava (o
  * timeout aborta) nem repete infinitamente. Lança se ambas as tentativas falharem
- * — quem orquestra (Notifier) isola cada canal com allSettled.
+ * — quem orquestra (Notifier) isola cada canal com allSettled. `bodyHeaders`, se
+ * vier, é chamado uma vez com o corpo serializado e seus headers vão nas duas
+ * tentativas (o webhook genérico usa isso para assinar).
  */
 export async function postJson(
   url: string,
   payload: unknown,
-  opts: DeliveryOptions = {}
+  opts: DeliveryOptions = {},
+  bodyHeaders?: BodyHeaders
 ): Promise<void> {
   const doFetch = opts.fetchImpl ?? defaultFetch;
   const sleep = opts.sleep ?? defaultSleep;
   const timeoutMs = opts.timeoutMs ?? 10_000;
   const body = JSON.stringify(payload);
-  const headers = { 'Content-Type': 'application/json' };
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(bodyHeaders ? await bodyHeaders(body) : {}),
+  };
 
   let lastError: unknown;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
