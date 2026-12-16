@@ -12,9 +12,10 @@ import { PageHero } from '../components/PageHero.js';
 import { Footer } from '../components/Footer.js';
 import { Kpi, KpiStrip } from '../components/Kpi.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { NfseMonth } from '../components/NfseMonth.js';
 import { STATE_META } from '../components/serviceState.js';
 import { authorizerLabel, DOC_LABEL, NO_DATA, UF_NAME } from '../lib/labels.js';
-import { HOME, pageHref, REPORTS, reportPage, INCIDENTS, RANKING } from '../lib/pages.js';
+import { HOME, pageHref, REPORTS, reportPage, INCIDENTS, NFSE, RANKING } from '../lib/pages.js';
 import { formatUptime, uptimeColor } from '../lib/monthlyReport.js';
 import { formatDate, formatDuration, formatTime } from '../lib/time.js';
 import {
@@ -297,6 +298,15 @@ function MonthReport({
             <DocumentsSection report={report} />
             <UfTable report={report} />
             <LongestIncidents report={report} />
+            <NfseMonth report={report} id="nfse" title="NFS-e Nacional">
+              <a
+                href={pageHref(NFSE)}
+                className="self-start font-semibold hover:underline"
+                style={link}
+              >
+                A NFS-e Nacional agora
+              </a>
+            </NfseMonth>
           </>
         )}
         <nav
@@ -509,6 +519,9 @@ function HowItWorks({ report }: { report?: MonthlyReportDTO | null }) {
           no estado. Uma ocorrência é um trecho fora do ar ou instável de um autorizador num
           documento; uma queda do SVRS que atinge vários estados conta uma vez para cada estado.
           Leituras sem dados da fonte não contam.
+          {report?.nfse?.length
+            ? ' A NFS-e Nacional não passa pela SEFAZ dos estados, então fica fora dessas contas e tem a sua própria parte.'
+            : ''}
         </p>
         <p style={dim}>
           O relatório é gravado no dia 1º do mês seguinte, no horário de Brasília, e não é

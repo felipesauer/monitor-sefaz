@@ -6,6 +6,7 @@ import {
   coversWholeMonth,
   daysInMonth,
   incidentDurationMs,
+  latestNfseReport,
   monthName,
   monthTitle,
   nextReport,
@@ -160,5 +161,65 @@ describe('ReportsPage', () => {
       'href',
       '/relatorios/'
     );
+  });
+
+  it('com a NFS-e Nacional no relatório, mostra a parte dela', () => {
+    const file: MonthlyReportsFileDTO = {
+      v: 1,
+      months: [
+        reportFixture('2026-11', {
+          nfse: [
+            {
+              id: 'sefin',
+              name: 'Sefin Nacional',
+              uptime: [9_990, 10_000],
+              incidents: 1,
+              days: 30,
+            },
+            {
+              id: 'adn',
+              name: 'ADN (Ambiente de Dados Nacional)',
+              uptime: [10_000, 10_000],
+              incidents: 0,
+              days: 12,
+            },
+          ],
+        }),
+      ],
+    };
+    renderPage('2026-11', file);
+    const section = screen.getByRole('region', { name: 'NFS-e Nacional' });
+    expect(within(section).getByText('Emissão (Sefin Nacional)')).toBeInTheDocument();
+    expect(within(section).getByText('99,90%')).toBeInTheDocument();
+    expect(within(section).getByText('1 queda, mês inteiro medido')).toBeInTheDocument();
+    expect(within(section).getByText('nenhuma queda, 12 de 30 dias medidos')).toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: 'A NFS-e Nacional agora' })).toHaveAttribute(
+      'href',
+      '/nfse-nacional/'
+    );
+  });
+
+  it('sem a NFS-e no relatório (meses antigos), não mostra a parte dela', () => {
+    renderPage('2026-11', reportsFileFixture(['2026-11']));
+    expect(screen.queryByRole('region', { name: 'NFS-e Nacional' })).toBeNull();
+  });
+});
+
+describe('latestNfseReport', () => {
+  it('acha o mês mais novo com a NFS-e', () => {
+    const nfse = [
+      { id: 'sefin', name: 'Sefin', uptime: [1, 1] as [number, number], incidents: 0, days: 1 },
+    ];
+    const file: MonthlyReportsFileDTO = {
+      v: 1,
+      months: [
+        reportFixture('2026-10', { nfse }),
+        reportFixture('2026-11', { nfse }),
+        reportFixture('2026-12'),
+      ],
+    };
+    expect(latestNfseReport(file)?.month).toBe('2026-11');
+    expect(latestNfseReport(reportsFileFixture(['2026-11']))).toBeNull();
+    expect(latestNfseReport(null)).toBeNull();
   });
 });

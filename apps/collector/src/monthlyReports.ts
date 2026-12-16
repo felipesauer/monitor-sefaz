@@ -6,11 +6,14 @@ import {
   type IncidentArchiveDTO,
   type MonthlyReportDTO,
   type MonthlyReportIncidentDTO,
+  type MonthlyReportNfseApiDTO,
   type MonthlyReportsFileDTO,
   type ServiceStateValue,
   type UptimeCountDTO,
   type UptimeDailyDTO,
 } from '@monitor-sefaz/contracts';
+import { NFSE_APIS, type NfseApi } from './nfse.js';
+import type { NfseDailyFile } from './nfseDaily.js';
 
 /**
  * Relatórios mensais: no primeiro dia de cada mês, a coleta grava o retrato do
@@ -106,6 +109,40 @@ const add = (acc: Map<string, UptimeCountDTO>, key: string, up: number, total: n
 const ratio = ([up, total]: UptimeCountDTO) => (total > 0 ? up / total : 0);
 
 /**
+ * A NFS-e Nacional no mês: uma linha por API de produção com leitura no mês,
+ * ou `undefined` quando o mês não tem nenhuma (meses de antes do nfse-daily.json).
+ */
+export function nfseMonth(
+  nfseDaily: NfseDailyFile | undefined,
+  month: string,
+  apis: readonly NfseApi[] = NFSE_APIS
+): MonthlyReportNfseApiDTO[] | undefined {
+  if (!nfseDaily) return undefined;
+  const days = Object.keys(nfseDaily.days).filter((day) => day.startsWith(`${month}-`));
+  const out: MonthlyReportNfseApiDTO[] = [];
+  for (const api of apis) {
+    if (api.environment !== 'producao') continue;
+    const row: MonthlyReportNfseApiDTO = {
+      id: api.id,
+      name: api.name,
+      uptime: [0, 0],
+      incidents: 0,
+      days: 0,
+    };
+    for (const day of days) {
+      const c = nfseDaily.days[day]![api.id];
+      if (!c) continue;
+      row.uptime[0] += c[0];
+      row.uptime[1] += c[1];
+      row.incidents += c[2];
+      if (c[1] > 0) row.days += 1;
+    }
+    if (row.uptime[1] > 0) out.push(row);
+  }
+  return out.length ? out : undefined;
+}
+
+/**
  * O retrato de `month` (`AAAA-MM`), ou `null` quando o mês não tem leitura.
  * `monthEnd` é o fim do mês, para medir as ocorrências que ainda não tinham
  * voltado quando ele fechou.
@@ -114,7 +151,8 @@ export function buildMonthlyReport(
   daily: UptimeDailyDTO,
   archive: IncidentArchiveDTO,
   month: string,
-  generatedAt: string
+  generatedAt: string,
+  nfseDaily?: NfseDailyFile
 ): MonthlyReportDTO | null {
   const days = Object.keys(daily.days)
     .filter((day) => day.startsWith(`${month}-`))
@@ -164,6 +202,7 @@ export function buildMonthlyReport(
       end: r.end === null ? null : new Date(r.end).toISOString(),
     }));
   const archiveSince = Date.parse(archive.since);
+  const nfse = nfseMonth(nfseDaily, month);
 
   const ufs = [...byUf.entries()]
     .map(([uf, uptime]) => ({
@@ -191,6 +230,7 @@ export function buildMonthlyReport(
     longestIncidents: longest,
     incidentsSince:
       Number.isFinite(archiveSince) && archiveSince > monthStart ? archive.since : null,
+    ...(nfse ? { nfse } : {}),
   };
 }
 
@@ -203,7 +243,8 @@ export function updateMonthlyReports(
   previous: MonthlyReportsFileDTO,
   daily: UptimeDailyDTO,
   archive: IncidentArchiveDTO,
-  generatedAt: string
+  generatedAt: string,
+  nfseDaily?: NfseDailyFile
 ): { file: MonthlyReportsFileDTO; added: string[] } {
   const current = uptimeDay(generatedAt).slice(0, 7);
   const done = new Set(previous.months.map((r) => r.month));
@@ -212,7 +253,7 @@ export function updateMonthlyReports(
     .sort();
   const added: MonthlyReportDTO[] = [];
   for (const month of candidates) {
-    const report = buildMonthlyReport(daily, archive, month, generatedAt);
+    const report = buildMonthlyReport(daily, archive, month, generatedAt, nfseDaily);
     if (report) added.push(report);
   }
   if (added.length === 0) return { file: previous, added: [] };

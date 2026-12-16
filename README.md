@@ -92,7 +92,9 @@ erro 5xx, recusa ou 15 s sem resposta como fora do ar. O ADN pede certificado di
 no handshake: a recusa por falta de certificado mostra que o servidor respondeu e conta como
 no ar. Nenhuma nota é emitida (a API pede certificado A1). O resultado vai para `nfse.json`, com as últimas 24 horas em faixas de 15
 minutos e o uptime de 24 horas e 7 dias, e aparece na página
-[NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/).
+[NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/). Por dia, a
+coleta guarda também as medições e as quedas da Sefin e do ADN de produção em
+`nfse-daily.json` (200 dias), para o relatório mensal.
 
 Também acompanha as **Notas Técnicas** de cada documento, exibidas no dashboard com filtro por
 documento: as da NF-e/NFC-e, do NF3e e da NFCom saem do portal da NF-e; as do CT-e e do BP-e, do
@@ -466,8 +468,8 @@ código.
   `uptime-daily.json` guarda 200 dias e o `incidents.json`, 90; o relatório fica). Cada mês
   tem página própria (`/relatorios/2026-12/`, já com o conteúdo no HTML; o primeiro é o de
   dezembro de 2026, medido desde o dia 8): a disponibilidade geral e por documento, o ranking
-  das UFs com a coluna de cada documento, as 10 ocorrências mais longas e o link para o mês
-  anterior e o seguinte. O índice lista os meses do mais recente ao mais antigo, com o feed
+  das UFs com a coluna de cada documento, as 10 ocorrências mais longas, a NFS-e Nacional no
+  mês (quanto a Sefin e o ADN ficaram no ar e quantas quedas tiveram, a partir de dezembro de 2026) e o link para o mês anterior e o seguinte. O índice lista os meses do mais recente ao mais antigo, com o feed
   `relatorios/feed.xml`. O link fica no rodapé de todas as páginas.
 - **Ambientes virtuais** ([SVRS](https://felipesauer.github.io/monitor-sefaz/svrs/),
   [SVAN](https://felipesauer.github.io/monitor-sefaz/svan/) e
@@ -482,7 +484,8 @@ código.
   com TLS, o uptime de 24 horas e de 7 dias e as últimas 24 horas em faixas de 15 minutos; o
   ambiente de testes (produção restrita) vem embaixo. Abaixo da produção ficam o botão de
   aviso no navegador, que avisa quando a Sefin ou o ADN cair ou voltar, e as quedas dos
-  últimos 7 dias, com o RSS delas. O link fica no rodapé de todas as páginas.
+  últimos 7 dias, com o RSS delas. Depois vem o último mês fechado da Sefin e do ADN, com o
+  link para o relatório do mês. O link fica no rodapé de todas as páginas.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e do CT-e e os estados que dividem o
   autorizador. No topo, o caminho "Painel / Estados / São Paulo", a bandeira do estado com um

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { NfseFileDTO, NfseServiceDTO } from '@monitor-sefaz/contracts';
+import type { MonthlyReportsFileDTO, NfseFileDTO, NfseServiceDTO } from '@monitor-sefaz/contracts';
+import { reportFixture } from './reportsFixture.js';
 import { NfsePage } from '../src/pages/NfsePage.js';
 
 // O nfse.json vem pré-carregado no cache; o resto dos fetches nunca resolve.
@@ -49,9 +50,10 @@ function file(services: NfseServiceDTO[], measuredAgoMs = 0): NfseFileDTO {
   };
 }
 
-function renderPage(data: NfseFileDTO | null) {
+function renderPage(data: NfseFileDTO | null, reports?: MonthlyReportsFileDTO) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   client.setQueryData(['nfse'], data);
+  if (reports) client.setQueryData(['monthly-reports'], reports);
   return render(
     <QueryClientProvider client={client}>
       <NfsePage />
@@ -192,5 +194,29 @@ describe('NfsePage', () => {
     expect(
       screen.getByText('Nenhuma queda da Sefin Nacional ou do ADN nos últimos 7 dias.')
     ).toBeInTheDocument();
+  });
+
+  it('com relatório do mês fechado, mostra a Sefin e o ADN no mês e o link do relatório', () => {
+    renderPage(file([api('sefin', 'Sefin Nacional'), api('adn', 'ADN')]), {
+      v: 1,
+      months: [
+        reportFixture('2026-11', {
+          nfse: [
+            { id: 'sefin', name: 'Sefin Nacional', uptime: [995, 1_000], incidents: 2, days: 30 },
+          ],
+        }),
+      ],
+    });
+    const section = screen.getByRole('region', { name: 'No mês: novembro de 2026' });
+    expect(within(section).getByText('99,50%')).toBeInTheDocument();
+    expect(within(section).getByText('2 quedas, mês inteiro medido')).toBeInTheDocument();
+    expect(
+      within(section).getByRole('link', { name: 'Relatório completo de novembro de 2026' })
+    ).toHaveAttribute('href', '/relatorios/2026-11/');
+  });
+
+  it('sem relatório com a NFS-e, não mostra a parte do mês', () => {
+    renderPage(file([api('sefin', 'Sefin Nacional')]));
+    expect(screen.queryByRole('region', { name: /No mês/ })).toBeNull();
   });
 });
