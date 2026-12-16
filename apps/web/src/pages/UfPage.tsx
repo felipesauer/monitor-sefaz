@@ -37,7 +37,14 @@ import {
   ofUf,
 } from '../lib/labels.js';
 import { documentsWithoutStatus } from '../lib/coverage.js';
-import { CONTINGENCY, HOME, INCIDENTS, pageHref } from '../lib/pages.js';
+import {
+  CONTINGENCY,
+  HOME,
+  INCIDENTS,
+  authorizerPage,
+  isVirtualAuthorizer,
+  pageHref,
+} from '../lib/pages.js';
 import {
   cteContingency,
   DOCUMENTS,
@@ -367,7 +374,17 @@ export function UfPage({ uf }: { uf: UF }) {
                     </span>
                   </th>
                   <td className="mt-1.5 block sm:mt-0 sm:table-cell sm:py-2.5">
-                    <span className="font-mono font-semibold">{authorizerLabel(authorizer)}</span>
+                    {isVirtualAuthorizer(authorizer) ? (
+                      <a
+                        href={pageHref(authorizerPage(authorizer))}
+                        className="font-mono font-semibold hover:underline"
+                        style={{ color: 'var(--link)' }}
+                      >
+                        {authorizerLabel(authorizer)}
+                      </a>
+                    ) : (
+                      <span className="font-mono font-semibold">{authorizerLabel(authorizer)}</span>
+                    )}
                     <span className="mt-0.5 block text-xs" style={{ color: 'var(--text-dim)' }}>
                       {own ? 'Autorizador próprio do estado' : AUTHORIZER_NAME[authorizer]}
                     </span>

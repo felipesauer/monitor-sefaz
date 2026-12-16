@@ -4,7 +4,8 @@ import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
  * As páginas do site: o painel com todas as UFs, a aba de contingência, a aba
  * de notícias, o arquivo de ocorrências, o ranking de disponibilidade, a aba
  * de integrações, a NFS-e Nacional, os relatórios mensais (o índice e uma
- * página fixa por mês) e uma página por UF. As páginas dos meses não estão em
+ * página fixa por mês), uma página por ambiente virtual que autoriza por vários
+ * estados (SVRS, SVAN e SVSP) e uma página por UF. As páginas dos meses não estão em
  * `ALL_PAGES`: dependem dos dados, e o pré-render as acrescenta.
  */
 export type Page =
@@ -17,7 +18,25 @@ export type Page =
   | { kind: 'nfse' }
   | { kind: 'reports' }
   | { kind: 'report'; month: string }
+  | { kind: 'authorizer'; code: VirtualAuthorizer }
   | { kind: 'uf'; uf: UF };
+
+/**
+ * Os ambientes virtuais que autorizam documentos de vários estados ao mesmo
+ * tempo: quando um deles cai, todos os estados que ele atende caem juntos.
+ */
+export const VIRTUAL_AUTHORIZERS = ['SVRS', 'SVAN', 'SVSP'] as const;
+export type VirtualAuthorizer = (typeof VIRTUAL_AUTHORIZERS)[number];
+
+/** A página de um ambiente virtual: "svrs/". */
+export function authorizerPage(code: VirtualAuthorizer): Page {
+  return { kind: 'authorizer', code };
+}
+
+/** O código é de um ambiente virtual com página própria. */
+export function isVirtualAuthorizer(code: string): code is VirtualAuthorizer {
+  return (VIRTUAL_AUTHORIZERS as readonly string[]).includes(code);
+}
 
 export const HOME: Page = { kind: 'home' };
 export const CONTINGENCY: Page = { kind: 'contingency' };
@@ -58,6 +77,7 @@ export const ALL_PAGES: readonly Page[] = [
   INTEGRATIONS,
   NFSE,
   REPORTS,
+  ...VIRTUAL_AUTHORIZERS.map(authorizerPage),
   ...ALL_UFS.map((uf): Page => ({ kind: 'uf', uf })),
 ];
 
@@ -80,6 +100,8 @@ export function pagePath(page: Page): string {
       return `${ufSlug(page.uf)}/`;
     case 'report':
       return `${TAB_SLUG.reports}/${page.month}/`;
+    case 'authorizer':
+      return `${page.code.toLowerCase()}/`;
     default:
       return `${TAB_SLUG[page.kind]}/`;
   }
@@ -102,6 +124,8 @@ export function pageId(page: Page): string {
       return ufSlug(page.uf);
     case 'report':
       return `relatorio-${page.month}`;
+    case 'authorizer':
+      return page.code.toLowerCase();
     default:
       return TAB_SLUG[page.kind];
   }
@@ -115,6 +139,8 @@ function tabFromSlug(slug: string): Page | null {
   if (slug === TAB_SLUG.integrations) return INTEGRATIONS;
   if (slug === TAB_SLUG.nfse) return NFSE;
   if (slug === TAB_SLUG.reports) return REPORTS;
+  const code = slug.toUpperCase();
+  if (slug === slug.toLowerCase() && isVirtualAuthorizer(code)) return authorizerPage(code);
   return null;
 }
 

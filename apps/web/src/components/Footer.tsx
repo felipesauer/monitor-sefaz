@@ -99,6 +99,9 @@ export function Footer() {
           <a className={footerLink} href={`${base}relatorios/`} style={link}>
             Relatórios mensais
           </a>
+          <a className={footerLink} href={`${base}svrs/`} style={link}>
+            SVRS, SVAN e SVSP: os ambientes virtuais
+          </a>
         </div>
 
         <section aria-labelledby="rodape-fontes" className="flex flex-col gap-3">

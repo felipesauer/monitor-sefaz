@@ -10,6 +10,8 @@ import {
   NFSE,
   REPORTS,
   reportPage,
+  authorizerPage,
+  pageFromKnownPath,
   pageFromId,
   pageFromPath,
   pageHref,
@@ -19,8 +21,8 @@ import {
 
 describe('páginas', () => {
   it('são a home, as abas de contingência, notícias e disponibilidade e uma por UF', () => {
-    expect(ALL_PAGES).toHaveLength(35);
-    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(35);
+    expect(ALL_PAGES).toHaveLength(38);
+    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(38);
   });
 
   it('dá às abas caminhos em português', () => {
@@ -52,6 +54,18 @@ describe('páginas', () => {
     expect(pageFromPath('/relatorios/2026-13/', '/')).not.toEqual(reportPage('2026-13'));
     expect(pageFromId('relatorio-2026-1')).toBeNull();
     expect(ALL_PAGES).not.toContainEqual(november);
+  });
+
+  it('dá a cada ambiente virtual uma página com a sigla', () => {
+    const svrs = authorizerPage('SVRS');
+    expect(pagePath(svrs)).toBe('svrs/');
+    expect(pageId(svrs)).toBe('svrs');
+    expect(pageFromId('svan')).toEqual(authorizerPage('SVAN'));
+    expect(pageFromPath('/monitor-sefaz/svsp/', '/monitor-sefaz/')).toEqual(authorizerPage('SVSP'));
+    expect(pageFromKnownPath('/svrs/index.html', '/')).toEqual(svrs);
+    expect(pageFromId('SVRS')).toBeNull();
+    expect(pageFromId('svcan')).toBeNull();
+    expect(ALL_PAGES).toContainEqual(svrs);
   });
 
   it('usa URLs limpas no formato /sefaz-uf/', () => {
