@@ -24,10 +24,12 @@ export type ServiceStateValue = z.infer<typeof serviceStateSchema>;
  *   rede (pode herdá-la de outra fonte no consenso).
  * - `integranotas`: terceiro mais completo; preenche serviços que as oficiais não
  *   publicam. `latencyMs` aqui é a latência de REDE real do fetch (ms).
+ * - `sefapr`: API pública do Monitor Nacional DF-e, da SEFA-PR, com o `cStat` real
+ *   dos autorizadores próprios que nenhuma página pública cobre (BP-e e NF3e).
  * Opcional para compatibilidade com dados gravados antes deste campo; ausente é
  * tratado como `integranotas`.
  */
-export const statusSourceSchema = z.enum(['integranotas', 'availability', 'svrs']);
+export const statusSourceSchema = z.enum(['integranotas', 'availability', 'svrs', 'sefapr']);
 export type StatusSourceValue = z.infer<typeof statusSourceSchema>;
 
 /** O que a latência de um serviço mede (ver `serviceStatusSchema.latencyKind`). */

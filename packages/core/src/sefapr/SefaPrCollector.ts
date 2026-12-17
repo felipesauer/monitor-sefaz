@@ -1,0 +1,103 @@
+import {
+  Catalog,
+  Environment,
+  type AuthorizerCode,
+  type CatalogEntry,
+  type DocumentType,
+} from '@monitor-sefaz/catalog';
+import type { CollectedStatus } from '../availability/AvailabilityCollector.js';
+import { SefaPrProvider, type SefaPrFetcher } from './SefaPrProvider.js';
+import type { SefaPrAuthorizerStatus } from './SefaPrParser.js';
+
+/** Leitura da SEFA-PR mais velha que isto fica de fora: três rodadas de 5 minutos. */
+export const SEFAPR_MAX_AGE_MS = 15 * 60_000;
+
+/** O autorizador nacional, que já tem fonte oficial própria (o portal do SVRS). */
+const SHARED_AUTHORIZER: AuthorizerCode = 'SVRS';
+
+const brasiliaTime = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+/**
+ * Fonte de status do Monitor Nacional DF-e (SEFA-PR) para os autorizadores
+ * próprios que nenhuma página pública cobre. Só devolve o serviço quando o
+ * autorizador da UF no catálogo é o mesmo que a SEFA-PR publica: onde os dois
+ * divergem (a NF3e de MS e MT, que a API põe no SVRS), o serviço fica sem leitura
+ * em vez de herdar o status de outro servidor. Leitura velha também fica de fora,
+ * para uma sonda parada não aparecer como operacional.
+ */
+export class SefaPrCollector {
+  public readonly name = 'sefapr';
+
+  constructor(
+    private readonly provider: SefaPrProvider,
+    private readonly catalog = new Catalog(),
+    private readonly now: () => number = () => Date.now(),
+    private readonly maxAgeMs = SEFAPR_MAX_AGE_MS
+  ) {}
+
+  public static create(fetcher: SefaPrFetcher, catalog = new Catalog()): SefaPrCollector {
+    return new SefaPrCollector(new SefaPrProvider(fetcher), catalog);
+  }
+
+  public supportedDocuments(): DocumentType[] {
+    return this.provider.supportedDocuments();
+  }
+
+  /** Os serviços de autorizador próprio dos documentos desta fonte. */
+  public expectedServices(): number {
+    return this.supportedDocuments().reduce(
+      (total, document) => total + this.ownAuthorizerEntries(document).length,
+      0
+    );
+  }
+
+  public async collect(): Promise<CollectedStatus[]> {
+    const documents = this.supportedDocuments();
+    const fetched = await Promise.allSettled(documents.map((d) => this.provider.fetch(d)));
+
+    return documents.flatMap((document, i) => {
+      const result = fetched[i];
+      if (result?.status !== 'fulfilled') return [];
+      const byAuthorizer = new Map(result.value.map((s) => [s.authorizerId, s]));
+      return this.ownAuthorizerEntries(document).flatMap((entry) =>
+        this.toCollected(entry, byAuthorizer.get(entry.authorizer))
+      );
+    });
+  }
+
+  private ownAuthorizerEntries(document: DocumentType): CatalogEntry[] {
+    return this.catalog
+      .list(document, Environment.Production)
+      .filter((entry) => entry.authorizer !== SHARED_AUTHORIZER);
+  }
+
+  private toCollected(
+    entry: CatalogEntry,
+    status: SefaPrAuthorizerStatus | undefined
+  ): CollectedStatus[] {
+    if (!status?.state || this.isStale(status.updatedAt)) return [];
+    return [
+      {
+        document: entry.document,
+        uf: entry.uf,
+        authorizer: entry.authorizer,
+        state: status.state,
+        cStat: status.cStat,
+        latencyMs: 0,
+        source: 'sefapr',
+        sourceCheckedAt: brasiliaTime.format(new Date(status.updatedAt)),
+      },
+    ];
+  }
+
+  private isStale(updatedAt: string): boolean {
+    const readAt = Date.parse(updatedAt);
+    return Number.isNaN(readAt) || this.now() - readAt > this.maxAgeMs;
+  }
+}

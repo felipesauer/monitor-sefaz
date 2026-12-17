@@ -183,6 +183,10 @@ export class ConsensusCollector implements StatusCollectorLike {
 
   /** Serviços de produção nos documentos que a fonte cobre (ou o catálogo inteiro). */
   private expectedFor(collector: StatusCollectorLike): number {
+    const services = collector.expectedServices?.();
+    if (services !== undefined) {
+      return services;
+    }
     const documents = collector.supportedDocuments?.();
     if (!documents) {
       return this.catalog.listAll(Environment.Production).length;
