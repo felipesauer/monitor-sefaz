@@ -4,7 +4,7 @@ import type {
   SummaryDTO,
   TechnicalNotesFileDTO,
 } from '@monitor-sefaz/contracts';
-import { DocumentType } from '@monitor-sefaz/contracts/lite';
+import { DocumentType, STATUS_SOURCES } from '@monitor-sefaz/contracts/lite';
 
 /**
  * Conferência do formato dos dados que a home lê (status, resumo e Notas
@@ -46,8 +46,7 @@ const arrayOf =
 
 const ENVIRONMENTS = ['production', 'homologation'] as const;
 const STATES = ['OPERATIONAL', 'CONTINGENCY', 'SLOWDOWN', 'DOWN', 'ERROR'] as const;
-const SOURCES = ['integranotas', 'availability', 'svrs'] as const;
-const isKnownSource = oneOf(SOURCES);
+const isKnownSource = oneOf(STATUS_SOURCES);
 const isDocument = oneOf(Object.values(DocumentType));
 const isEnvironment = oneOf(ENVIRONMENTS);
 

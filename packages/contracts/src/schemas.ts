@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DocumentType, Environment } from '@monitor-sefaz/catalog';
+import { STATUS_SOURCES, isKnownStatusSource } from './status-source.js';
 
 // Reexporta os enums de domínio para que o front consuma tudo de um só pacote.
 export { DocumentType, Environment } from '@monitor-sefaz/catalog';
@@ -27,13 +28,9 @@ export type ServiceStateValue = z.infer<typeof serviceStateSchema>;
  * Opcional para compatibilidade com dados gravados antes deste campo; ausente é
  * tratado como `integranotas`.
  */
-export const statusSourceSchema = z.enum(['integranotas', 'availability', 'svrs']);
+export const statusSourceSchema = z.enum(STATUS_SOURCES);
 export type StatusSourceValue = z.infer<typeof statusSourceSchema>;
-
-/** Diz se o texto é uma fonte que este contrato conhece. */
-export function isKnownStatusSource(value: string): value is StatusSourceValue {
-  return (statusSourceSchema.options as readonly string[]).includes(value);
-}
+export { STATUS_SOURCES, isKnownStatusSource };
 
 /**
  * Leitura tolerante do campo `source`: uma fonte que este contrato ainda não

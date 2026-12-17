@@ -13,9 +13,8 @@ import { Catalog, DEFAULT_MIN_COVERAGE_RATIO, Environment, type UF } from '@moni
 import {
   averageLatency,
   detailSnapshotSchema,
-  isKnownStatusSource,
   fromEnvironment,
-  historyFileSchema,
+  isKnownStatusSource,
   isUp,
   technicalNotesFileSchema,
   type HistoryFileDTO,
@@ -38,6 +37,7 @@ import {
 import type { SourceHealth } from '@monitor-sefaz/core';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 import { buildNotificationEvents } from './notifyEvents.js';
+import { loadHistory } from './historyFile.js';
 import { kvConfigFromEnv, kvRestStore, putRound } from './kvHistory.js';
 import { carryDetails, parsePreviousDetails } from './detailCarry.js';
 import { reconcileTechnicalNotes, technicalNoteEvents } from './technicalNotes.js';
@@ -188,17 +188,6 @@ function readJsonOrNull(path: string): unknown {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
     return null;
-  }
-}
-
-function loadHistory(path: string): HistoryFileDTO {
-  if (!existsSync(path)) {
-    return { updatedAt: new Date(0).toISOString(), series: {} };
-  }
-  try {
-    return historyFileSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-  } catch {
-    return { updatedAt: new Date(0).toISOString(), series: {} };
   }
 }
 
