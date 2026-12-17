@@ -1,22 +1,7 @@
 import { Catalog, Environment, type DocumentType } from '@monitor-sefaz/catalog';
-import { CSTAT_DOWN, CSTAT_OPERATIONAL, CSTAT_SLOWDOWN } from '@monitor-sefaz/catalog';
-import { ServiceState } from '../domain/types.js';
+import { stateToCStat } from '../domain/cstat.js';
 import type { CollectedStatus } from '../availability/AvailabilityCollector.js';
 import { IntegraNotasProvider, type IntegraNotasFetcher } from './IntegraNotasProvider.js';
-
-function stateToCStat(state: ServiceState): number | null {
-  switch (state) {
-    case ServiceState.Operational:
-    case ServiceState.Contingency:
-      return CSTAT_OPERATIONAL; // 107, operando (inclusive via contingência)
-    case ServiceState.SlowDown:
-      return CSTAT_SLOWDOWN; // 108
-    case ServiceState.Down:
-      return CSTAT_DOWN; // 109
-    default:
-      return null;
-  }
-}
 
 /**
  * Coleta o status dos documentos POR UF a partir da API JSON do IntegraNotas.

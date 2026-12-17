@@ -13,6 +13,7 @@ import { Catalog, DEFAULT_MIN_COVERAGE_RATIO, Environment, type UF } from '@moni
 import {
   averageLatency,
   detailSnapshotSchema,
+  isKnownStatusSource,
   fromEnvironment,
   historyFileSchema,
   isUp,
@@ -111,11 +112,12 @@ const MIN_COVERAGE_RATIO = Number(process.env.MIN_COVERAGE_RATIO ?? DEFAULT_MIN_
  * são descartadas do diagnóstico (não quebram o summary).
  */
 function toSourceHealthDTOs(sources: SourceHealth[]): SourceHealthDTO[] {
-  const KNOWN = new Set(['integranotas', 'availability', 'svrs']);
   return sources
-    .filter((s) => KNOWN.has(s.source))
+    .filter((s): s is SourceHealth & { source: SourceHealthDTO['source'] } =>
+      isKnownStatusSource(s.source)
+    )
     .map((s) => ({
-      source: s.source as SourceHealthDTO['source'],
+      source: s.source,
       official: s.official,
       collected: s.collected,
       expected: s.expected,

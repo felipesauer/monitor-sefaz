@@ -28,6 +28,7 @@ import {
   NO_DATA,
 } from '../lib/labels.js';
 import { computeUptime, maxGapMs } from '../lib/uptime.js';
+import { SOURCE_LABEL } from '../lib/sources.js';
 import { svcOf, ufsSharingAuthorizer } from '../lib/ufFacts.js';
 import { pageHref } from '../lib/pages.js';
 
@@ -40,12 +41,6 @@ interface ServiceDetailPanelProps {
 // (~12 pontos), pouco para o uptime dizer alguma coisa.
 const PERIODS: HistoryPeriod[] = ['6h', '24h', '72h'];
 const SVRS_DERIVED = new Set<string>([DocumentType.MDFe, DocumentType.DCe]);
-
-const SOURCE_LABEL: Record<string, string> = {
-  svrs: 'portal do SVRS',
-  availability: 'portal da Receita',
-  integranotas: 'IntegraNotas',
-};
 
 /** "há 3 min", "há 2 h": quanto tempo faz que o monitor leu o serviço. */
 function ago(iso: string, now = Date.now()): string {

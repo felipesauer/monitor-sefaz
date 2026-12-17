@@ -112,6 +112,25 @@ describe('conferência da home sem Zod', () => {
     expect(readStatusSnapshot(null)).toBeNull();
   });
 
+  it('mantém o serviço e o resumo quando a coleta traz uma fonte nova', () => {
+    const raw = {
+      environment: 'production',
+      generatedAt: 'agora',
+      services: [{ ...service, source: 'sefapr' }],
+    };
+    const withNewSource = {
+      ...summary,
+      sources: [...summary.sources, { ...summary.sources[0]!, source: 'sefapr' }],
+    };
+
+    expect(asStatusSnapshot(raw).services).toEqual(
+      resilientStatusSnapshotSchema.parse(raw).services
+    );
+    expect(asStatusSnapshot(raw).services[0]?.source).toBeUndefined();
+    expect(asSummary(withNewSource)).toEqual(summarySchema.parse(withNewSource));
+    expect(asSummary(withNewSource).sources?.map((s) => s.source)).toEqual(['svrs']);
+  });
+
   it('aceita o resumo como o schema', () => {
     const variants = [
       summary,

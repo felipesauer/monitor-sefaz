@@ -3,6 +3,7 @@ import type {
   DetailSnapshotDTO,
   ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
+import { sourceRank } from './sources.js';
 
 /** O que o painel de um serviço mostra da camada de detalhe. */
 export interface ServiceDetailView {
@@ -18,9 +19,7 @@ export interface ServiceDetailView {
  * Precedência entre fontes para o mesmo autorizador: a mesma do consenso
  * (SVRS antes da Receita). O SVRS publica o horário da aferição e o cStat.
  */
-const SOURCE_RANK: Record<string, number> = { svrs: 0, availability: 1 };
-
-const rank = (d: AuthorizerDetailDTO): number => SOURCE_RANK[d.source] ?? 9;
+const rank = (d: AuthorizerDetailDTO): number => sourceRank(d.source);
 
 /** Um detalhe por autorizador, ficando com o da fonte de maior precedência. */
 function bestPerAuthorizer(details: AuthorizerDetailDTO[]): AuthorizerDetailDTO[] {
@@ -66,9 +65,3 @@ export function isEmptyDetail(view: ServiceDetailView): boolean {
 export function operationLabel(operation: string): string {
   return operation.replace(/^WS\s+/i, '').trim();
 }
-
-/** De onde veio o detalhe, em texto de interface. */
-export const DETAIL_SOURCE_LABEL: Record<string, string> = {
-  svrs: 'portal do SVRS',
-  availability: 'portal da Receita',
-};

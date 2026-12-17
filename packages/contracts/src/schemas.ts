@@ -30,6 +30,22 @@ export type ServiceStateValue = z.infer<typeof serviceStateSchema>;
 export const statusSourceSchema = z.enum(['integranotas', 'availability', 'svrs']);
 export type StatusSourceValue = z.infer<typeof statusSourceSchema>;
 
+/** Diz se o texto é uma fonte que este contrato conhece. */
+export function isKnownStatusSource(value: string): value is StatusSourceValue {
+  return (statusSourceSchema.options as readonly string[]).includes(value);
+}
+
+/**
+ * Leitura tolerante do campo `source`: uma fonte que este contrato ainda não
+ * conhece vira `undefined`, em vez de recusar o registro inteiro. Assim uma fonte
+ * nova publicada pela coleta não derruba quem lê com uma versão anterior do
+ * contrato. Valor que não é texto continua recusado.
+ */
+const tolerantStatusSourceSchema = z
+  .string()
+  .transform((value) => (isKnownStatusSource(value) ? value : undefined))
+  .pipe(statusSourceSchema.optional());
+
 /** O que a latência de um serviço mede (ver `serviceStatusSchema.latencyKind`). */
 export const latencyKindSchema = z.enum(['server', 'source']);
 export type LatencyKindValue = z.infer<typeof latencyKindSchema>;
@@ -76,7 +92,7 @@ export const serviceStatusSchema = z.object({
    * mediana da última hora. Ausente: pela própria coleta (GitHub Actions, nos EUA).
    */
   latencyFrom: latencyFromSchema.optional(),
-  source: statusSourceSchema.optional(),
+  source: tolerantStatusSourceSchema.optional(),
   error: z.string().nullable(),
   checkedAt: z.string(), // ISO 8601, quando o MONITOR coletou
   /**
@@ -154,7 +170,11 @@ export const summarySchema = z.object({
    * Diagnóstico por fonte da última coleta (opcional para retrocompat com
    * summaries antigos que não o traziam). Base do sinal de drift.
    */
-  sources: z.array(sourceHealthSchema).optional(),
+  sources: z
+    .array(sourceHealthSchema.extend({ source: z.string() }))
+    .transform((sources) => sources.filter((s) => isKnownStatusSource(s.source)))
+    .pipe(z.array(sourceHealthSchema))
+    .optional(),
 });
 export type SummaryDTO = z.infer<typeof summarySchema>;
 
@@ -213,7 +233,7 @@ export const notificationEventSchema = z.object({
   currentState: serviceStateSchema.optional(),
   cStat: z.number().nullable().optional(),
   /** Fonte associada (ex.: qual fonte degradou em SOURCE_DEGRADED). */
-  source: statusSourceSchema.optional(),
+  source: tolerantStatusSourceSchema.optional(),
   /** ISO 8601, quando o evento foi detectado. */
   occurredAt: z.string(),
   /** Dados livres por tipo (ex.: título/link de NT, números do digest). */
@@ -268,7 +288,7 @@ export const historyPointSchema = z.object({
   state: serviceStateSchema,
   cStat: z.number().nullable(),
   latencyMs: z.number(),
-  source: statusSourceSchema.optional(),
+  source: tolerantStatusSourceSchema.optional(),
 });
 export type HistoryPointDTO = z.infer<typeof historyPointSchema>;
 
