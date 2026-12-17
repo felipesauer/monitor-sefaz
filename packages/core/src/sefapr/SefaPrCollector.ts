@@ -33,6 +33,7 @@ const brasiliaTime = new Intl.DateTimeFormat('pt-BR', {
  */
 export class SefaPrCollector {
   public readonly name = 'sefapr';
+  private publishedAuthorizers = new Map<DocumentType, ReadonlySet<string>>();
 
   constructor(
     private readonly provider: SefaPrProvider,
@@ -49,26 +50,38 @@ export class SefaPrCollector {
     return this.provider.supportedDocuments();
   }
 
-  /** Os serviços de autorizador próprio dos documentos desta fonte. */
+  /**
+   * Os serviços de autorizador próprio que a SEFA-PR publicou na última rodada.
+   * Um autorizador do catálogo que a API não publica (a NF3e de MS e MT) não conta,
+   * para a divergência conhecida não virar drift; antes da primeira rodada, ou
+   * quando o documento falhou, conta o catálogo inteiro.
+   */
   public expectedServices(): number {
-    return this.supportedDocuments().reduce(
-      (total, document) => total + this.ownAuthorizerEntries(document).length,
-      0
-    );
+    return this.supportedDocuments().reduce((total, document) => {
+      const published = this.publishedAuthorizers.get(document);
+      const entries = this.ownAuthorizerEntries(document);
+      return (
+        total + (published ? entries.filter((e) => published.has(e.authorizer)) : entries).length
+      );
+    }, 0);
   }
 
   public async collect(): Promise<CollectedStatus[]> {
     const documents = this.supportedDocuments();
     const fetched = await Promise.allSettled(documents.map((d) => this.provider.fetch(d)));
 
-    return documents.flatMap((document, i) => {
+    const published = new Map<DocumentType, ReadonlySet<string>>();
+    const collected = documents.flatMap((document, i) => {
       const result = fetched[i];
       if (result?.status !== 'fulfilled') return [];
       const byAuthorizer = new Map(result.value.map((s) => [s.authorizerId, s]));
+      published.set(document, new Set(byAuthorizer.keys()));
       return this.ownAuthorizerEntries(document).flatMap((entry) =>
         this.toCollected(entry, byAuthorizer.get(entry.authorizer))
       );
     });
+    this.publishedAuthorizers = published;
+    return collected;
   }
 
   private ownAuthorizerEntries(document: DocumentType): CatalogEntry[] {

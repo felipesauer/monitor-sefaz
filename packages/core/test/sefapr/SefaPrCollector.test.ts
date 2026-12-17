@@ -76,7 +76,27 @@ describe('SefaPrCollector', () => {
     expect(new Set(services.map((s) => s.document))).toEqual(new Set(['BPe']));
   });
 
-  it('espera os serviços de autorizador próprio do BP-e e da NF3e', () => {
+  it('antes da primeira rodada, espera todos os autorizadores próprios do catálogo', () => {
     expect(collectorWith(fixtures).expectedServices()).toBe(9);
+  });
+
+  it('não conta como esperado o autorizador que a SEFA-PR não publica', async () => {
+    const collector = collectorWith(fixtures);
+
+    const services = await collector.collect();
+
+    expect(services).toHaveLength(7);
+    expect(collector.expectedServices()).toBe(7);
+  });
+
+  it('volta a esperar o catálogo inteiro do documento que falhou', async () => {
+    const collector = collectorWith(async (url) => {
+      if (url.includes('NF3E')) throw new Error('429 Too Many Requests');
+      return fixtures(url);
+    });
+
+    await collector.collect();
+
+    expect(collector.expectedServices()).toBe(9);
   });
 });

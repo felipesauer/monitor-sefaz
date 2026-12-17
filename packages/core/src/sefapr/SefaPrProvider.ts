@@ -42,6 +42,6 @@ export class SefaPrProvider {
       throw new Error(`a SEFA-PR não é fonte do documento ${document}`);
     }
     const json = await this.fetcher(`${this.baseUrl}?document=${code}&environment=${PRODUCTION}`);
-    return this.parser.parse(json, code);
+    return this.parser.parse(json, code, PRODUCTION);
   }
 }

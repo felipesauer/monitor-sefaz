@@ -21,7 +21,7 @@ describe('SefaPrParser', () => {
   const parser = new SefaPrParser();
 
   it('lê os autorizadores do BP-e com o cStat real', () => {
-    const statuses = parser.parse(loadFixture('sefapr-bpe.json'), 'BPE');
+    const statuses = parser.parse(loadFixture('sefapr-bpe.json'), 'BPE', 1);
 
     expect(statuses.map((s) => s.authorizerId)).toEqual(['MG', 'MS', 'MT', 'PR', 'SP', 'SVRS']);
     expect(statuses[4]).toEqual({
@@ -35,6 +35,7 @@ describe('SefaPrParser', () => {
   it('dá cStat nulo quando o autorizador não respondeu', () => {
     const json = JSON.stringify({
       document: 'BPE',
+      environment: 1,
       authorizers: [
         {
           authorizerId: 'SP',
@@ -45,12 +46,16 @@ describe('SefaPrParser', () => {
       ],
     });
 
-    expect(parser.parse(json, 'BPE')[0]).toMatchObject({ state: ServiceState.Down, cStat: null });
+    expect(parser.parse(json, 'BPE', 1)[0]).toMatchObject({
+      state: ServiceState.Down,
+      cStat: null,
+    });
   });
 
   it('descarta só o autorizador fora do formato', () => {
     const json = JSON.stringify({
       document: 'BPE',
+      environment: 1,
       authorizers: [
         {
           authorizerId: 'SP',
@@ -62,16 +67,37 @@ describe('SefaPrParser', () => {
       ],
     });
 
-    expect(parser.parse(json, 'BPE').map((s) => s.authorizerId)).toEqual(['SP']);
+    expect(parser.parse(json, 'BPE', 1).map((s) => s.authorizerId)).toEqual(['SP']);
   });
 
   it('recusa a resposta de outro documento', () => {
-    expect(() => parser.parse(loadFixture('sefapr-nf3e.json'), 'BPE')).toThrow(
+    expect(() => parser.parse(loadFixture('sefapr-nf3e.json'), 'BPE', 1)).toThrow(
       /NF3E em vez de BPE/
     );
   });
 
+  it.each([[''], ['  '], ['107a']])('dá cStat nulo para o cstat %j', (cstat) => {
+    const json = JSON.stringify({
+      document: 'BPE',
+      environment: 1,
+      authorizers: [
+        { authorizerId: 'SP', state: 'unavailable', cstat, updatedAt: '2026-12-17T20:14:08Z' },
+      ],
+    });
+
+    expect(parser.parse(json, 'BPE', 1)[0]?.cStat).toBeNull();
+  });
+
+  it('recusa a resposta de outro ambiente', () => {
+    const homologacao = loadFixture('sefapr-bpe.json').replace(
+      '"environment":1',
+      '"environment":2'
+    );
+
+    expect(() => parser.parse(homologacao, 'BPE', 1)).toThrow(/ambiente 2 em vez de 1/);
+  });
+
   it('recusa a resposta fora do formato', () => {
-    expect(() => parser.parse('{"statusCode":429}', 'BPE')).toThrow(/formato inesperado/);
+    expect(() => parser.parse('{"statusCode":429}', 'BPE', 1)).toThrow(/formato inesperado/);
   });
 });
