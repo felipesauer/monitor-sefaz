@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DocumentType, Environment } from '@monitor-sefaz/catalog';
+import { STATUS_SOURCES, isKnownStatusSource } from './status-source.js';
 
 // Reexporta os enums de domínio para que o front consuma tudo de um só pacote.
 export { DocumentType, Environment } from '@monitor-sefaz/catalog';
@@ -24,11 +25,25 @@ export type ServiceStateValue = z.infer<typeof serviceStateSchema>;
  *   rede (pode herdá-la de outra fonte no consenso).
  * - `integranotas`: terceiro mais completo; preenche serviços que as oficiais não
  *   publicam. `latencyMs` aqui é a latência de REDE real do fetch (ms).
+ * - `sefapr`: API pública do Monitor Nacional DF-e, da SEFA-PR, com o `cStat` real
+ *   dos autorizadores próprios que nenhuma página pública cobre (BP-e e NF3e).
  * Opcional para compatibilidade com dados gravados antes deste campo; ausente é
  * tratado como `integranotas`.
  */
-export const statusSourceSchema = z.enum(['integranotas', 'availability', 'svrs']);
+export const statusSourceSchema = z.enum(STATUS_SOURCES);
 export type StatusSourceValue = z.infer<typeof statusSourceSchema>;
+export { STATUS_SOURCES, isKnownStatusSource };
+
+/**
+ * Leitura tolerante do campo `source`: uma fonte que este contrato ainda não
+ * conhece vira `undefined`, em vez de recusar o registro inteiro. Assim uma fonte
+ * nova publicada pela coleta não derruba quem lê com uma versão anterior do
+ * contrato. Valor que não é texto continua recusado.
+ */
+const tolerantStatusSourceSchema = z
+  .string()
+  .transform((value) => (isKnownStatusSource(value) ? value : undefined))
+  .pipe(statusSourceSchema.optional());
 
 /** O que a latência de um serviço mede (ver `serviceStatusSchema.latencyKind`). */
 export const latencyKindSchema = z.enum(['server', 'source']);
@@ -76,7 +91,7 @@ export const serviceStatusSchema = z.object({
    * mediana da última hora. Ausente: pela própria coleta (GitHub Actions, nos EUA).
    */
   latencyFrom: latencyFromSchema.optional(),
-  source: statusSourceSchema.optional(),
+  source: tolerantStatusSourceSchema.optional(),
   error: z.string().nullable(),
   checkedAt: z.string(), // ISO 8601, quando o MONITOR coletou
   /**
@@ -154,7 +169,11 @@ export const summarySchema = z.object({
    * Diagnóstico por fonte da última coleta (opcional para retrocompat com
    * summaries antigos que não o traziam). Base do sinal de drift.
    */
-  sources: z.array(sourceHealthSchema).optional(),
+  sources: z
+    .array(sourceHealthSchema.extend({ source: z.string() }))
+    .transform((sources) => sources.filter((s) => isKnownStatusSource(s.source)))
+    .pipe(z.array(sourceHealthSchema))
+    .optional(),
 });
 export type SummaryDTO = z.infer<typeof summarySchema>;
 
@@ -213,7 +232,7 @@ export const notificationEventSchema = z.object({
   currentState: serviceStateSchema.optional(),
   cStat: z.number().nullable().optional(),
   /** Fonte associada (ex.: qual fonte degradou em SOURCE_DEGRADED). */
-  source: statusSourceSchema.optional(),
+  source: tolerantStatusSourceSchema.optional(),
   /** ISO 8601, quando o evento foi detectado. */
   occurredAt: z.string(),
   /** Dados livres por tipo (ex.: título/link de NT, números do digest). */
@@ -268,7 +287,7 @@ export const historyPointSchema = z.object({
   state: serviceStateSchema,
   cStat: z.number().nullable(),
   latencyMs: z.number(),
-  source: statusSourceSchema.optional(),
+  source: tolerantStatusSourceSchema.optional(),
 });
 export type HistoryPointDTO = z.infer<typeof historyPointSchema>;
 

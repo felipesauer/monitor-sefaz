@@ -87,6 +87,26 @@ export { IntegraNotasCollector } from './integranotas/IntegraNotasCollector.js';
 export { createHttpIntegraNotasFetcher } from './integranotas/httpFetcher.js';
 export { HybridCollector, type StatusCollectorLike } from './integranotas/HybridCollector.js';
 
+// Fonte SEFA-PR (API pública do Monitor Nacional DF-e, autorizadores próprios)
+export {
+  SefaPrParser,
+  mapSefaPrState,
+  type SefaPrAuthorizerStatus,
+} from './sefapr/SefaPrParser.js';
+export {
+  SefaPrProvider,
+  SEFAPR_DOCUMENTS,
+  SEFAPR_STATUS_URL,
+  type SefaPrFetcher,
+} from './sefapr/SefaPrProvider.js';
+export { SefaPrCollector, SEFAPR_MAX_AGE_MS } from './sefapr/SefaPrCollector.js';
+export { createHttpSefaPrFetcher } from './sefapr/httpFetcher.js';
+export {
+  withSefaPrBreaker,
+  type SefaPrBreakerState,
+  type SefaPrBreakerStore,
+} from './sefapr/circuitBreaker.js';
+
 // Fonte SVRS (portal oficial de disponibilidade, sem certificado A1)
 export {
   SvrsParser,

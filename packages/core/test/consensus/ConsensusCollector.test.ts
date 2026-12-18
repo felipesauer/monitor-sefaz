@@ -254,6 +254,18 @@ describe('ConsensusCollector', () => {
         expect(health.degraded).toBe(true);
       });
 
+      it('a fonte que cobre parte do documento é medida pelos serviços que declara', async () => {
+        const partial: StatusCollectorLike = {
+          collect: async () => servicesOf([DocumentType.BPe], 7),
+          supportedDocuments: () => [DocumentType.BPe, DocumentType.NF3e],
+          expectedServices: () => 9,
+        };
+
+        const health = await healthOf(partial);
+
+        expect(health).toMatchObject({ expected: 9, collected: 7, degraded: false });
+      });
+
       it('documentos repetidos na declaração contam uma vez só', async () => {
         const health = await healthOf(declaring([DocumentType.MDFe, DocumentType.MDFe], []));
         expect(health.expected).toBe(27);
