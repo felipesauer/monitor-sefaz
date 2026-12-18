@@ -17,6 +17,7 @@ import {
 } from './news.js';
 import { fetchNewsSources } from './newsSources.js';
 import { syncPdfCopies } from './pdfCopies.js';
+import { addRollouts } from './rollout.js';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 
 /** Minutos entre duas atualizações do feed; ajustável por env. */
@@ -76,9 +77,15 @@ async function main(): Promise<void> {
     console.log(`Notícias: feed de ${known.updatedAt} ainda vale; nada a buscar.`);
   }
 
+  const download = createHttpPdfFetcher();
+  const rollouts = await addRollouts(file, download);
+  file = rollouts.feed;
+  if (rollouts.added) console.log(`Notícias: cronograma lido de ${rollouts.added} Notas Técnicas`);
+  for (const f of rollouts.failed) console.warn(`Notícias: cronograma não lido (${f})`);
+
   // Toda rodada, e não só quando o feed é atualizado: o que não baixou numa
   // rodada (limite por rodada, portal fora do ar) vem nas seguintes.
-  const copies = await syncPdfCopies(file, join(dataDir, 'pdf'), createHttpPdfFetcher());
+  const copies = await syncPdfCopies(file, join(dataDir, 'pdf'), download);
   if (copies.added || copies.removed || copies.failed) {
     console.log(
       `Notícias: cópias de PDF, ${copies.added} novas, ${copies.removed} apagadas, ${copies.failed} falharam`

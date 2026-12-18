@@ -136,6 +136,45 @@ function svrsLink(href: string | undefined, onclick: string | undefined): string
   return absolutize(href, `${SVRS_PORTAL_BASE}/`);
 }
 
+/** Uma publicação do portal DF-e do SVRS (aviso, notícia ou pacote de schemas). */
+export interface SvrsPublication extends ParsedTechnicalNote {
+  /** O texto da publicação, sem as tags. */
+  readonly summary: string;
+}
+
+/**
+ * Parser das listas de avisos, notícias e documentos do portal DF-e do SVRS. Os
+ * avisos e as notícias não têm `href`: o `id` da âncora (`#3023`) é o número da
+ * página própria de cada um, abaixo de `pageUrl`.
+ */
+export function parseSvrsPublications(html: string, pageUrl: string): SvrsPublication[] {
+  const $ = cheerio.load(html);
+  return $('article.conteudo-lista__item')
+    .toArray()
+    .flatMap((article) => {
+      const $article = $(article);
+      const $anchor = $article.find('.conteudo-lista__item__titulo a').first();
+      const title = $anchor.text().trim().replace(/\s+/g, ' ');
+      if (!title) return [];
+      const number = /^#(\d+)$/.exec($anchor.attr('id') ?? '')?.[1];
+      const date = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(
+        $article.find('time').attr('datetime') ?? ''
+      );
+      $article.find('header').remove();
+      $article.find('p, li, br').append(' ');
+      return [
+        {
+          title,
+          link: number
+            ? `${pageUrl}/${number}`
+            : svrsLink($anchor.attr('href'), $anchor.attr('onclick')),
+          publishedAt: date ? toIsoDate(date[1]!, date[2]!, date[3]!) : null,
+          summary: $article.text().trim().replace(/\s+/g, ' '),
+        },
+      ];
+    });
+}
+
 /**
  * Parser da página de documentos do portal DF-e do SVRS (`/<Doc>/Documentos`).
  * Cada documento é um `article.conteudo-lista__item`, com a data num `<time>` e o

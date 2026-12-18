@@ -1,4 +1,5 @@
-import { parseTechnicalNotes } from '@monitor-sefaz/core';
+import { parseSvrsPublications, parseTechnicalNotes } from '@monitor-sefaz/core';
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { actYear, type NewsCategory } from '@monitor-sefaz/contracts';
 import { parseFeed } from './newsFeed.js';
 import { isAboutDfe, type NewsCandidate } from './news.js';
@@ -27,6 +28,8 @@ export interface NewsSource {
    * o feed só quer o que é recente.
    */
   readonly take: number;
+  /** Documentos de toda publicação da fonte (o portal do BP-e só fala do BP-e). */
+  readonly documents?: readonly DocumentType[];
   /** Filtro de relevância, para fontes que falam de outros assuntos. */
   readonly relevant?: (entry: SourceEntry) => boolean;
   /**
@@ -52,6 +55,23 @@ export function newestActFirst(a: SourceEntry, b: SourceEntry): number {
 
 const NFE_PORTAL_LIST = 'https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=';
 
+const BPE_PORTAL = 'https://dfe-portal.svrs.rs.gov.br/Bpe';
+
+/**
+ * Uma lista do portal oficial do BP-e no SVRS. Os avisos e as notícias dizem
+ * quando cada NT entra em homologação e em produção, e quando a data muda.
+ */
+const bpePortal = (name: string, path: string, take: number, only?: RegExp): NewsSource => ({
+  name,
+  label: 'Portal do BP-e (SVRS)',
+  category: 'news',
+  url: `${BPE_PORTAL}/${path}`,
+  parse: (html) =>
+    parseSvrsPublications(html, `${BPE_PORTAL}/${path}`).filter((p) => !only || only.test(p.title)),
+  take,
+  documents: [DocumentType.BPe],
+});
+
 /**
  * As fontes buscadas a cada atualização do feed. As Notas Técnicas não estão
  * aqui: entram pelo `technical-notes.json` que a coleta de status já mantém.
@@ -61,6 +81,7 @@ const NFE_PORTAL_LIST = 'https://www.nfe.fazenda.gov.br/portal/listaConteudo.asp
  *   são os atos do CONFAZ que mudam os documentos fiscais eletrônicos.
  * - Receita Federal: o RSS das notícias (`/RSS` dos sites do gov.br), filtrado
  *   para o que trata de documento fiscal eletrônico e da reforma tributária.
+ * - Portal do BP-e no SVRS: avisos, notícias e pacotes de schemas do BP-e.
  */
 export const NEWS_SOURCES: readonly NewsSource[] = [
   {
@@ -89,6 +110,9 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     take: 30,
     relevant: (entry) => isAboutDfe(`${entry.title} ${entry.summary ?? ''}`),
   },
+  bpePortal('bpe-avisos', 'Avisos', 10),
+  bpePortal('bpe-noticias', 'Noticias', 10),
+  bpePortal('bpe-schemas', 'Documentos', 6, /schema/i),
 ];
 
 /** Transporte HTTP injetável: devolve o corpo da resposta como texto. */
@@ -120,6 +144,8 @@ export function sourceCandidates(source: NewsSource, body: string): NewsCandidat
       source: source.label,
       category: source.category,
       publishedAt: entry.publishedAt,
+      ...(entry.summary ? { summary: entry.summary } : {}),
+      ...(source.documents ? { documents: source.documents } : {}),
     }));
 }
 

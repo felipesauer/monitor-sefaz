@@ -130,9 +130,11 @@ export {
 export {
   parseTechnicalNotes,
   parseSvrsTechnicalNotes,
+  parseSvrsPublications,
   publishedAtFromTitle,
   type TechnicalNote,
   type ParsedTechnicalNote,
+  type SvrsPublication,
 } from './technical-notes/TechnicalNotesParser.js';
 export {
   TechnicalNotesProvider,

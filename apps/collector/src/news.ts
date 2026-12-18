@@ -1,5 +1,6 @@
 import {
   compareNewsItems,
+  isTaxReform,
   NEWS_MAX_ITEMS,
   type NotificationEventDTO,
   type NewsCategory,
@@ -20,6 +21,29 @@ export interface NewsCandidate {
   readonly publishedAt: string | null;
   /** Documentos que a fonte já sabe (a NT da lista do CT-e é do CT-e). */
   readonly documents?: readonly DocumentType[];
+  /** O texto da publicação, quando a lista da fonte o traz. */
+  readonly summary?: string;
+}
+
+/** Tamanho do resumo guardado no feed. */
+const SUMMARY_MAX = 400;
+
+/** O resumo cortado e a marca de reforma tributária, lida do texto inteiro. */
+function textFields(candidate: NewsCandidate): Pick<NewsItemDTO, 'summary' | 'taxReform'> {
+  const summary = candidate.summary?.trim();
+  return {
+    ...(summary
+      ? {
+          summary:
+            summary.length > SUMMARY_MAX
+              ? `${summary.slice(0, SUMMARY_MAX - 1).trimEnd()}…`
+              : summary,
+        }
+      : {}),
+    ...(isTaxReform(`${candidate.title} ${summary ?? ''} ${candidate.link ?? ''}`)
+      ? { taxReform: true }
+      : {}),
+  };
 }
 
 /** Siglas de cada documento como aparecem nos títulos. */
@@ -153,6 +177,7 @@ export function reconcileNews(
     if (existing) {
       byId.set(id, {
         ...existing,
+        ...textFields(candidate),
         publishedAt: existing.publishedAt ?? candidate.publishedAt,
         documents: mergeDocuments(existing.documents, documents),
       });
@@ -170,6 +195,7 @@ export function reconcileNews(
       documents,
       publishedAt: candidate.publishedAt,
       firstSeenAt: now,
+      ...textFields(candidate),
     });
   }
 

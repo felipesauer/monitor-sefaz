@@ -18,6 +18,20 @@ export const newsCategorySchema = z.enum([
 ]);
 export type NewsCategory = z.infer<typeof newsCategorySchema>;
 
+/**
+ * Uma linha da tabela "Histórico de atualizações" de uma Nota Técnica, com as
+ * datas como a NT as escreve: "14/12/2026", "03/2027", "Implantada" ou
+ * "Implementação futura".
+ */
+export const rolloutRowSchema = z.object({
+  version: z.string(),
+  /** O que entra nesta data, quando a mesma versão tem mais de uma. */
+  scope: z.string().nullable(),
+  homologation: z.string().nullable(),
+  production: z.string().nullable(),
+});
+export type RolloutRowDTO = z.infer<typeof rolloutRowSchema>;
+
 /** Uma publicação no feed. */
 export const newsItemSchema = z.object({
   /** Chave estável da publicação (link normalizado, ou fonte + título). */
@@ -42,8 +56,27 @@ export const newsItemSchema = z.object({
     .string()
     .regex(/^[a-z0-9-]{1,64}\.pdf$/)
     .optional(),
+  /** Começo do texto da publicação, quando a fonte o traz na lista. */
+  summary: z.string().optional(),
+  /** Trata da reforma tributária do consumo (ver `isTaxReform`). */
+  taxReform: z.boolean().optional(),
+  /**
+   * O cronograma de implantação lido do PDF da NT. Vazio quando o PDF foi lido e
+   * não tem a tabela; ausente enquanto não foi lido.
+   */
+  rollout: z.array(rolloutRowSchema).optional(),
 });
 export type NewsItemDTO = z.infer<typeof newsItemSchema>;
+
+/**
+ * Se um texto trata da reforma tributária do consumo. "RTC" é a sigla que os
+ * portais usam no título das Notas Técnicas dela.
+ */
+export function isTaxReform(text: string): boolean {
+  return /(?:^|[^A-Za-z])(?:IBS|CBS|RTC|CGIBS)(?![A-Za-z])|reforma tribut[áa]ria|split payment/i.test(
+    text
+  );
+}
 
 /** O arquivo `news.json`: o feed já ordenado, da publicação mais recente à mais antiga. */
 export const newsFileSchema = z.object({
