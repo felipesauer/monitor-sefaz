@@ -7,6 +7,7 @@ import { HttpAvailabilityProvider } from '../availability/AvailabilityProvider.j
 import { IntegraNotasCollector } from '../integranotas/IntegraNotasCollector.js';
 import { createHttpIntegraNotasFetcher } from '../integranotas/httpFetcher.js';
 import { SefaPrCollector } from '../sefapr/SefaPrCollector.js';
+import { withSefaPrBreaker, type SefaPrBreakerStore } from '../sefapr/circuitBreaker.js';
 import { createHttpSefaPrFetcher } from '../sefapr/httpFetcher.js';
 import { SvrsCollector } from '../svrs/SvrsCollector.js';
 import { SvrsProvider } from '../svrs/SvrsProvider.js';
@@ -75,7 +76,8 @@ export class ConsensusCollector implements StatusCollectorLike {
 
   /**
    * Consenso padrão para Node, em ordem de precedência:
-   * SVRS (oficial) → página oficial da Receita (oficial) → IntegraNotas (terceiro,
+   * SVRS (oficial) → página oficial da Receita (oficial) → SEFA-PR (oficial, só os
+   * autorizadores próprios do BP-e e da NF3e) → IntegraNotas (terceiro,
    * mais completo). Mesmo motor para api, collector (Actions) e: quando portado,
    * o Worker.
    */
@@ -86,7 +88,9 @@ export class ConsensusCollector implements StatusCollectorLike {
      * Quando dado, guarda as páginas do SVRS e da Receita baixadas na rodada, para
      * a camada de detalhe (`DetailCollector`) lê-las sem baixar de novo.
      */
-    pages?: PageLog
+    pages?: PageLog,
+    /** Onde o disjuntor da SEFA-PR lembra da última rodada; sem ele, na memória. */
+    sefaPrBreaker?: SefaPrBreakerStore
   ): ConsensusCollector {
     const svrsFetcher = pages
       ? recordingSvrsFetcher(createHttpSvrsFetcher(), pages)
@@ -111,7 +115,10 @@ export class ConsensusCollector implements StatusCollectorLike {
         {
           name: 'sefapr',
           official: true,
-          collector: SefaPrCollector.create(createHttpSefaPrFetcher(), catalog),
+          collector: SefaPrCollector.create(
+            withSefaPrBreaker(createHttpSefaPrFetcher(), sefaPrBreaker),
+            catalog
+          ),
         },
         {
           name: 'integranotas',

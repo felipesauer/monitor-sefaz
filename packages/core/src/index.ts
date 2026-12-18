@@ -101,6 +101,11 @@ export {
 } from './sefapr/SefaPrProvider.js';
 export { SefaPrCollector, SEFAPR_MAX_AGE_MS } from './sefapr/SefaPrCollector.js';
 export { createHttpSefaPrFetcher } from './sefapr/httpFetcher.js';
+export {
+  withSefaPrBreaker,
+  type SefaPrBreakerState,
+  type SefaPrBreakerStore,
+} from './sefapr/circuitBreaker.js';
 
 // Fonte SVRS (portal oficial de disponibilidade, sem certificado A1)
 export {

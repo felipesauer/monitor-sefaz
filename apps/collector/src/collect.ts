@@ -38,6 +38,7 @@ import type { SourceHealth } from '@monitor-sefaz/core';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 import { buildNotificationEvents } from './notifyEvents.js';
 import { loadHistory } from './historyFile.js';
+import { fileBreakerStore } from './sefaPrBreaker.js';
 import { kvConfigFromEnv, kvRestStore, putRound } from './kvHistory.js';
 import { carryDetails, parsePreviousDetails } from './detailCarry.js';
 import { reconcileTechnicalNotes, technicalNoteEvents } from './technicalNotes.js';
@@ -349,7 +350,12 @@ async function main(): Promise<void> {
   // que as oficiais não publicam.
   const catalog = new Catalog();
   const pages: PageLog = new Map();
-  const collector = ConsensusCollector.createForNode(catalog, MIN_COVERAGE_RATIO, pages);
+  const collector = ConsensusCollector.createForNode(
+    catalog,
+    MIN_COVERAGE_RATIO,
+    pages,
+    fileBreakerStore(join(outDir, 'sefapr-breaker.json'))
+  );
   const productionHosts = catalog.listAll(Environment.Production).map((e) => hostKey(e.url));
   const { services: collected, sources: sourceHealth } = await collector.collectWithDiagnostics();
   // A latência por servidor é medida DEPOIS da coleta, com todos os hosts de uma
