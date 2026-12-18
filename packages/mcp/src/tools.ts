@@ -392,6 +392,8 @@ const listNews: Tool = {
   description:
     'Últimas publicações oficiais sobre documentos fiscais eletrônicos que o Monitor SEFAZ ' +
     'acompanha: Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita. ' +
+    'Nas Notas Técnicas do BP-e, traz também a data de entrada em produção; ' +
+    'se a lista tiver duas versões da mesma NT, vale a data da mais nova. ' +
     'Filtra por documento e por tipo.',
   inputSchema: {
     type: 'object',
@@ -434,7 +436,11 @@ const listNews: Tool = {
         : items.map((n) => {
             const date = n.publishedAt ?? n.firstSeenAt.slice(0, 10);
             const label = CATEGORY_LABEL[n.category] ?? n.category;
-            return `- ${date} · ${label} · ${n.source}: ${n.title}${n.link ? ` (${n.link})` : ''}`;
+            const production = n.rollout?.at(-1)?.production;
+            return (
+              `- ${date} · ${label} · ${n.source}: ${n.title}` +
+              `${production ? ` · Produção: ${production}` : ''}${n.link ? ` (${n.link})` : ''}`
+            );
           });
     lines.push(`Mais publicações: ${page}`);
     return text(lines.join('\n'), { updatedAt: file.updatedAt, items, page });
