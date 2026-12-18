@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { DocumentType, type NewsItemDTO } from '@monitor-sefaz/contracts';
+import { BpePage } from '../src/pages/BpePage.js';
+
+const NOW = new Date().toISOString();
+
+const service = (uf: string, authorizer: string, state: string, source: string) => ({
+  id: `BPe:${uf}`,
+  document: 'BPe',
+  uf,
+  authorizer,
+  environment: 'production',
+  state,
+  cStat: 107,
+  xMotivo: null,
+  latencyMs: 0,
+  source,
+  sourceCheckedAt: '19:00:05',
+  error: null,
+  checkedAt: NOW,
+});
+
+const item = (title: string, over: Partial<NewsItemDTO>): NewsItemDTO => ({
+  id: title,
+  title,
+  link: 'https://www.cte.fazenda.gov.br/nt',
+  source: 'Portal do CT-e',
+  category: 'technical-note',
+  documents: [DocumentType.BPe],
+  publishedAt: '2026-12-07',
+  firstSeenAt: NOW,
+  ...over,
+});
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(['status'], {
+    environment: 'production',
+    generatedAt: NOW,
+    services: [
+      service('SP', 'SP', 'DOWN', 'sefapr'),
+      service('AC', 'SVRS', 'OPERATIONAL', 'svrs'),
+      service('BA', 'SVRS', 'OPERATIONAL', 'svrs'),
+    ],
+  });
+  client.setQueryData(['news'], {
+    updatedAt: NOW,
+    items: [
+      item('Nota Técnica BP-e 2026.006 v1.00', {
+        taxReform: true,
+        rollout: [{ version: '1.00', scope: null, homologation: '02/2099', production: '03/2099' }],
+      }),
+      item('Link para o MOC Online', { category: 'news', summary: 'Documentação digital.' }),
+      item('Nota Técnica da NF-e', { documents: [DocumentType.NFe] }),
+    ],
+  });
+  client.setQueryData(['incident-archive'], { v: 1, since: NOW, updatedAt: NOW, runs: [] });
+  return render(
+    <QueryClientProvider client={client}>
+      <BpePage />
+    </QueryClientProvider>
+  );
+}
+
+const section = (name: string) => screen.getByRole('region', { name });
+
+describe('BpePage', () => {
+  it('mostra quem está fora e junta os estados do mesmo autorizador', () => {
+    renderPage();
+    expect(
+      screen.getByText('Com problema agora', { selector: 'dt' }).parentElement
+    ).toHaveTextContent('SP');
+    const status = within(section('Quem autoriza, e como está agora'));
+    expect(status.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'SVRS',
+      'SEFAZ-SP',
+    ]);
+    expect(
+      status.getByText(/Fonte: Monitor Nacional DF-e \(SEFA-PR\), lida às 19:00/)
+    ).toBeVisible();
+  });
+
+  it('mostra a data de produção da Nota Técnica', () => {
+    renderPage();
+    const production = within(section('Entrada em produção'));
+    expect(production.getByText('03/2099')).toBeVisible();
+    expect(production.getByText('Vai entrar')).toBeVisible();
+  });
+
+  it('só traz publicações do BP-e, e o filtro deixa só as da reforma', () => {
+    renderPage();
+    const news = within(section('Notícias do BP-e'));
+    expect(news.getByText('Documentação digital.')).toBeVisible();
+    expect(news.queryByText('Nota Técnica da NF-e')).toBeNull();
+    fireEvent.click(news.getByRole('button', { name: /^Reforma tributária/ }));
+    expect(news.queryByText('Documentação digital.')).toBeNull();
+    expect(news.getByText('Nota Técnica BP-e 2026.006 v1.00')).toBeVisible();
+  });
+
+  it('já vem com tudo do BP-e marcado para o Slack', () => {
+    renderPage();
+    expect(screen.getByLabelText('Comando do Slack: Tudo do BP-e')).toHaveTextContent(
+      'bpe/feed.xml'
+    );
+  });
+});

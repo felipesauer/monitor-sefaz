@@ -98,6 +98,16 @@ function nfseFile() {
   }
 }
 
+/** O feed de notícias (news.json), para os RSS por assunto. Sem ele, saem só os de falhas. */
+function newsFile() {
+  try {
+    return JSON.parse(readFileSync(join(distDir, 'data', 'news.json'), 'utf8'));
+  } catch {
+    console.warn('prerender: sem news.json em dist/data; RSS das publicações ficam de fora');
+    return undefined;
+  }
+}
+
 /** O manifesto do vite build, para os modulepreload de cada página. */
 function viteManifest() {
   const path = join(distDir, '.vite', 'manifest.json');
@@ -117,6 +127,7 @@ const manifest = viteManifest();
 const data = collectedData();
 const reports = monthlyReports();
 const nfse = nfseFile();
+const news = newsFile();
 let files;
 try {
   const { prerender } = await import(pathToFileURL(join(ssrDir, 'entry-server.js')).href);
@@ -132,6 +143,7 @@ try {
     data,
     reports,
     nfse,
+    news,
     manifest,
   });
 } finally {

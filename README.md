@@ -34,6 +34,7 @@ Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felip
 | [Notícias](https://felipesauer.github.io/monitor-sefaz/noticias/)               | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e comunicados da Receita.                                  |
 | [Integrações](https://felipesauer.github.io/monitor-sefaz/integracoes/)         | Selo, quadro para iframe, RSS, CLI, servidor MCP e API, com o código pronto para copiar.                     |
 | [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/)    | Se a emissão (Sefin Nacional) e a consulta (ADN) da NFS-e Nacional respondem, com as últimas 24 horas.       |
+| [BP-e](https://felipesauer.github.io/monitor-sefaz/bpe/)                        | O BP-e em cada estado, a data de produção de cada Nota Técnica, a reforma tributária e alertas por assunto.  |
 | [Relatórios mensais](https://felipesauer.github.io/monitor-sefaz/relatorios/)   | Um relatório fixo por mês: disponibilidade de cada estado e documento e as ocorrências mais longas.          |
 | [Ambiente virtual](https://felipesauer.github.io/monitor-sefaz/svrs/)           | SVRS, SVAN ou SVSP: os estados e documentos que ele autoriza, como está agora, as quedas e a contingência.   |
 
@@ -105,6 +106,13 @@ Técnicos e os Ajustes SINIEF do portal da NF-e e as notícias da Receita Federa
 documentos fiscais (filtradas por termos como NF-e, CT-e, SPED, CBS/IBS). O feed é gerado no
 GitHub Actions pelo `collect.yml` (`pnpm --filter @monitor-sefaz/collector news`), sem repetir
 publicação que aparece em mais de uma fonte, e guarda as 150 mais recentes em `news.json`.
+
+A página **BP-e** (`/bpe/`) junta o que é do Bilhete de Passagem: o status por autorizador, as
+publicações e o histórico de falhas. Além das fontes acima, o feed lê os avisos, as
+notícias e os pacotes de schemas do [portal do BP-e no SVRS](https://dfe-portal.svrs.rs.gov.br/Bpe),
+que dizem quando cada NT entra em homologação e em produção. As datas de cada NT vêm da tabela
+"Histórico de atualizações" do próprio PDF, lido uma vez só por NT (`rollout` no `news.json`),
+com o texto como a NT o escreve ("14/12/2026", "Implementação futura").
 
 Os PDFs das Notas Técnicas abrem num leitor dentro da própria página, com o botão de baixar
 direto da fonte ao lado. Os do portal do CT-e passam pela rota `/pdf` do Worker. Os do portal
@@ -357,8 +365,11 @@ mesmo botão desliga. No iPhone, só funciona com o site adicionado à Tela de I
 
 O mesmo aviso existe para a NFS-e Nacional (na página dela, quando a Sefin Nacional ou o
 ADN cai ou volta) e para Nota Técnica nova (na aba Notícias, quando a coleta acha uma NT
-que ainda não tinha visto). O botão **Receber alertas** do cabeçalho liga qualquer um
-deles sem sair da página: a assinatura guarda as UFs e as chaves `NFSE` e `NT`.
+que ainda não tinha visto). O BP-e tem dois: as falhas em
+qualquer UF e as Notas Técnicas só dele. O botão **Receber alertas** do cabeçalho deixa
+escolher o tema, os assuntos e onde receber: no navegador (a assinatura guarda as UFs e as
+chaves `NFSE`, `NT`, `BPE` e `BPE_NT`) ou no Slack, com o comando `/feed subscribe` do app RSS
+pronto para copiar (veja [Feed RSS e selos](#feed-rss-e-selos)).
 
 Por dentro é Web Push. O navegador manda a assinatura ao Worker
 (`POST /push/subscribe`, com as UFs), que a guarda no KV, uma chave por
@@ -392,6 +403,13 @@ Cada coleta publica, junto com o site:
   geral também anuncia o relatório nos 7 dias depois que ele sai.
 - **`nfse-nacional/feed.xml`**: as quedas da Sefin Nacional e do ADN da NFS-e Nacional nos
   últimos 7 dias, para quem emite NFS-e. As mesmas quedas também entram no `feed.xml` geral.
+- **RSS por assunto**: o BP-e tem `bpe/feed.xml` (tudo) e um por assunto, `bpe/falhas.xml`,
+  `bpe/producao.xml` (a data de cada NT, quando ela muda e quando chega), `bpe/reforma.xml` e
+  `bpe/publicacoes.xml`. As Notas Técnicas de todos os documentos saem em
+  `noticias/notas-tecnicas.xml`. Num canal do Slack com o app RSS:
+
+      /feed subscribe https://felipesauer.github.io/monitor-sefaz/bpe/producao.xml
+
 - **Selos de status** no formato _endpoint_ do [shields.io](https://shields.io/badges/endpoint-badge):
   `badges/<uf>.json` com o pior estado da UF e `badges/<documento>-<uf>.json` por serviço.
   Para pôr no README do seu projeto:

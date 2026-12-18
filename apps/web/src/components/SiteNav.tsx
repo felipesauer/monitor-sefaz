@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  BPE,
   CONTINGENCY,
   HOME,
   INCIDENTS,
@@ -17,10 +18,12 @@ const TABS: { page: Page; label: string }[] = [
   { page: INCIDENTS, label: 'Ocorrências' },
   { page: RANKING, label: 'Disponibilidade' },
   { page: NEWS, label: 'Notícias' },
+  { page: BPE, label: 'BP-e' },
   { page: INTEGRATIONS, label: 'Integrações' },
 ];
 
-export type SiteTab = 'home' | 'contingency' | 'news' | 'ranking' | 'incidents' | 'integrations';
+export type SiteTab =
+  'home' | 'contingency' | 'news' | 'ranking' | 'incidents' | 'bpe' | 'integrations';
 
 /**
  * Abas do site, no cabeçalho de todas as páginas. São links comuns (cada aba é

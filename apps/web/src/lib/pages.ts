@@ -3,7 +3,7 @@ import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 /**
  * As páginas do site: o painel com todas as UFs, a aba de contingência, a aba
  * de notícias, o arquivo de ocorrências, o ranking de disponibilidade, a aba
- * de integrações, a NFS-e Nacional, os relatórios mensais (o índice e uma
+ * de integrações, a NFS-e Nacional, o BP-e, os relatórios mensais (o índice e uma
  * página fixa por mês), uma página por ambiente virtual que autoriza por vários
  * estados (SVRS, SVAN e SVSP) e uma página por UF. As páginas dos meses não estão em
  * `ALL_PAGES`: dependem dos dados, e o pré-render as acrescenta.
@@ -16,6 +16,7 @@ export type Page =
   | { kind: 'incidents' }
   | { kind: 'integrations' }
   | { kind: 'nfse' }
+  | { kind: 'bpe' }
   | { kind: 'reports' }
   | { kind: 'report'; month: string }
   | { kind: 'authorizer'; code: VirtualAuthorizer }
@@ -45,6 +46,7 @@ export const RANKING: Page = { kind: 'ranking' };
 export const INCIDENTS: Page = { kind: 'incidents' };
 export const INTEGRATIONS: Page = { kind: 'integrations' };
 export const NFSE: Page = { kind: 'nfse' };
+export const BPE: Page = { kind: 'bpe' };
 export const REPORTS: Page = { kind: 'reports' };
 
 /** Página fixa do relatório de um mês (`AAAA-MM`). */
@@ -65,6 +67,7 @@ const TAB_SLUG = {
   incidents: 'ocorrencias',
   integrations: 'integracoes',
   nfse: 'nfse-nacional',
+  bpe: 'bpe',
   reports: 'relatorios',
 } as const;
 
@@ -76,6 +79,7 @@ export const ALL_PAGES: readonly Page[] = [
   INCIDENTS,
   INTEGRATIONS,
   NFSE,
+  BPE,
   REPORTS,
   ...VIRTUAL_AUTHORIZERS.map(authorizerPage),
   ...ALL_UFS.map((uf): Page => ({ kind: 'uf', uf })),
@@ -138,6 +142,7 @@ function tabFromSlug(slug: string): Page | null {
   if (slug === TAB_SLUG.incidents) return INCIDENTS;
   if (slug === TAB_SLUG.integrations) return INTEGRATIONS;
   if (slug === TAB_SLUG.nfse) return NFSE;
+  if (slug === TAB_SLUG.bpe) return BPE;
   if (slug === TAB_SLUG.reports) return REPORTS;
   const code = slug.toUpperCase();
   if (slug === slug.toLowerCase() && isVirtualAuthorizer(code)) return authorizerPage(code);

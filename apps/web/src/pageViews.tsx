@@ -49,6 +49,10 @@ export async function loadPageView(page: Page): Promise<PageView> {
       const { NfsePage } = await import('./pages/NfsePage.js');
       return () => <NfsePage />;
     }
+    case 'bpe': {
+      const { BpePage } = await import('./pages/BpePage.js');
+      return () => <BpePage />;
+    }
     default: {
       const { DashboardPage } = await import('./pages/DashboardPage.js');
       return () => <DashboardPage />;

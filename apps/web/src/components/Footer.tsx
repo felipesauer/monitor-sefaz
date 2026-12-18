@@ -104,6 +104,9 @@ export function Footer() {
           <a className={footerLink} href={`${base}nfse-nacional/`} style={link}>
             NFS-e Nacional: Sefin e ADN no ar?
           </a>
+          <a className={footerLink} href={`${base}bpe/`} style={link}>
+            BP-e: status, prazos e reforma tributária
+          </a>
           <a className={footerLink} href={`${base}relatorios/`} style={link}>
             Relatórios mensais
           </a>

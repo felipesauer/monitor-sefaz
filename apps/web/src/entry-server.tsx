@@ -17,12 +17,15 @@ import { renderBadges } from './lib/badges.js';
 import { feedPath, NFSE_FEED_PATH, renderIncidentFeed, renderNfseFeed } from './lib/feed.js';
 import {
   monthlyReportsFileSchema,
+  newsFileSchema,
   nfseFileSchema,
   type HistoryFileDTO,
   type MonthlyReportsFileDTO,
+  type NewsItemDTO,
   type NfseFileDTO,
   type StatusSnapshotDTO,
 } from '@monitor-sefaz/contracts';
+import { renderTopicFeeds } from './lib/topicFeeds.js';
 import { REPORTS_FEED_PATH, REPORTS_SEED_ID, renderReportsFeed } from './lib/reports.js';
 import { ALL_UFS } from '@monitor-sefaz/catalog';
 import { renderOpenApi } from './lib/openapi.js';
@@ -66,6 +69,8 @@ export interface PrerenderOptions {
    * entram no feed geral e saem no feed próprio, `nfse-nacional/feed.xml`.
    */
   nfse?: unknown;
+  /** O feed de notícias (`news.json`), para os RSS por assunto (`topicFeeds.ts`). */
+  news?: unknown;
   /**
    * O manifesto do `vite build` (`.vite/manifest.json`). Com ele, cada página
    * pede com `<link rel="modulepreload">` o código dela, que o navegador baixa
@@ -168,6 +173,7 @@ export function prerender({
   data,
   reports: rawReports,
   nfse: rawNfse,
+  news: rawNews,
   manifest,
 }: PrerenderOptions): PrerenderedFile[] {
   const siteUrl = resolveSiteUrl(rawSiteUrl);
@@ -220,6 +226,7 @@ export function prerender({
             path: feedPath(uf),
             content: renderIncidentFeed(data.history, data.status, siteUrl, uf),
           })),
+          ...renderTopicFeeds(data, parseNews(rawNews), siteUrl),
           ...renderBadges(data.status),
         ]
       : []),
@@ -235,6 +242,15 @@ function parseNfse(raw: unknown): NfseFileDTO | undefined {
   if (parsed.success) return parsed.data;
   console.warn('prerender: nfse.json inválido; feed da NFS-e fica de fora');
   return undefined;
+}
+
+/** As publicações lidas do disco, validadas; inválidas, ficam de fora (com aviso). */
+function parseNews(raw: unknown): NewsItemDTO[] {
+  if (raw === undefined) return [];
+  const parsed = newsFileSchema.safeParse(raw);
+  if (parsed.success) return parsed.data.items;
+  console.warn('prerender: news.json inválido; RSS das publicações ficam de fora');
+  return [];
 }
 
 /** Os relatórios lidos do disco, validados; inválidos, ficam de fora (com aviso). */
