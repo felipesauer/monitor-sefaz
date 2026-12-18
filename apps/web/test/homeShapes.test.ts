@@ -116,11 +116,11 @@ describe('conferência da home sem Zod', () => {
     const raw = {
       environment: 'production',
       generatedAt: 'agora',
-      services: [{ ...service, source: 'sefapr' }],
+      services: [{ ...service, source: 'fonte-nova' }],
     };
     const withNewSource = {
       ...summary,
-      sources: [...summary.sources, { ...summary.sources[0]!, source: 'sefapr' }],
+      sources: [...summary.sources, { ...summary.sources[0]!, source: 'fonte-nova' }],
     };
 
     expect(asStatusSnapshot(raw).services).toEqual(

@@ -20,7 +20,10 @@ function fileWith(content: string): string {
 
 describe('loadHistory', () => {
   it('mantém a fonte que esta versão não conhece, para não apagá-la ao gravar de volta', () => {
-    const file = { updatedAt: '2026-12-17T20:15:00.000Z', series: { 'BPe:SP': [point('sefapr')] } };
+    const file = {
+      updatedAt: '2026-12-17T20:15:00.000Z',
+      series: { 'BPe:SP': [point('fonte-nova')] },
+    };
 
     const history = loadHistory(fileWith(JSON.stringify(file)));
 

@@ -126,14 +126,14 @@ describe('fonte desconhecida (tolerant reader)', () => {
 
   it('reconhece só as fontes do contrato', () => {
     expect(isKnownStatusSource('svrs')).toBe(true);
-    expect(isKnownStatusSource('sefapr')).toBe(false);
+    expect(isKnownStatusSource('fonte-nova')).toBe(false);
   });
 
   it('mantém o serviço e descarta só a fonte que não conhece', () => {
     const parsed = statusSnapshotSchema.parse({
       environment: 'production',
       generatedAt: '2026-06-29T12:00:00Z',
-      services: [service({ source: 'sefapr' }), service({ id: 'NFe:RS', source: 'svrs' })],
+      services: [service({ source: 'fonte-nova' }), service({ id: 'NFe:RS', source: 'svrs' })],
     });
 
     expect(parsed.services).toHaveLength(2);
@@ -159,18 +159,18 @@ describe('fonte desconhecida (tolerant reader)', () => {
       latencyMs: 0,
     };
 
-    expect(historyPointSchema.parse({ ...point, source: 'sefapr' }).source).toBeUndefined();
+    expect(historyPointSchema.parse({ ...point, source: 'fonte-nova' }).source).toBeUndefined();
     expect(
       notificationEventSchema.parse({
         type: 'SOURCE_DEGRADED',
-        source: 'sefapr',
+        source: 'fonte-nova',
         occurredAt: '2026-06-29T12:00:00Z',
       }).source
     ).toBeUndefined();
   });
 
   it('tira do resumo só a saúde da fonte que não conhece', () => {
-    const parsed = summarySchema.parse(summary([health('svrs'), health('sefapr')]));
+    const parsed = summarySchema.parse(summary([health('svrs'), health('fonte-nova')]));
 
     expect(parsed.sources?.map((s) => s.source)).toEqual(['svrs']);
   });
@@ -190,6 +190,7 @@ describe('fonte desconhecida (tolerant reader)', () => {
       'integranotas',
       'availability',
       'svrs',
+      'sefapr',
     ]);
   });
 });

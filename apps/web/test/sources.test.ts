@@ -6,6 +6,7 @@ describe('sources', () => {
     expect(SOURCE_LABEL.svrs).toBe('portal do SVRS');
     expect(SOURCE_LABEL.availability).toBe('portal da Receita');
     expect(SOURCE_LABEL.integranotas).toBe('IntegraNotas');
+    expect(SOURCE_LABEL.sefapr).toBe('Monitor Nacional DF-e (SEFA-PR)');
   });
 
   it('ordena o SVRS antes da Receita, como o consenso', () => {
@@ -13,7 +14,7 @@ describe('sources', () => {
   });
 
   it('põe a fonte que não conhece depois das oficiais', () => {
-    expect(sourceRank('sefapr')).toBeGreaterThan(sourceRank('availability'));
-    expect(sourceRank('sefapr')).toBe(sourceRank('integranotas'));
+    expect(sourceRank('fonte-nova')).toBeGreaterThan(sourceRank('availability'));
+    expect(sourceRank('fonte-nova')).toBe(sourceRank('integranotas'));
   });
 });

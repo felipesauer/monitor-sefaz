@@ -6,6 +6,8 @@ import {
 import { HttpAvailabilityProvider } from '../availability/AvailabilityProvider.js';
 import { IntegraNotasCollector } from '../integranotas/IntegraNotasCollector.js';
 import { createHttpIntegraNotasFetcher } from '../integranotas/httpFetcher.js';
+import { SefaPrCollector } from '../sefapr/SefaPrCollector.js';
+import { createHttpSefaPrFetcher } from '../sefapr/httpFetcher.js';
 import { SvrsCollector } from '../svrs/SvrsCollector.js';
 import { SvrsProvider } from '../svrs/SvrsProvider.js';
 import { createHttpSvrsFetcher } from '../svrs/httpFetcher.js';
@@ -105,6 +107,11 @@ export class ConsensusCollector implements StatusCollectorLike {
           name: 'availability',
           official: true,
           collector: new AvailabilityCollector(availability, catalog),
+        },
+        {
+          name: 'sefapr',
+          official: true,
+          collector: SefaPrCollector.create(createHttpSefaPrFetcher(), catalog),
         },
         {
           name: 'integranotas',
