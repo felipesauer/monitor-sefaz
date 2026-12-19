@@ -54,6 +54,25 @@ export interface BpeNote {
   readonly phase: RolloutPhase;
 }
 
+export interface Obligation {
+  readonly what: string;
+  readonly date: string;
+  readonly item: NewsItemDTO;
+}
+
+/** As datas de emissão obrigatória em vigor: do mesmo assunto, vale o ato mais novo. */
+export function bpeObligations(items: readonly NewsItemDTO[]): Obligation[] {
+  const latest = new Map<string, Obligation>();
+  for (const item of items) {
+    for (const { what, date } of item.deadlines ?? []) {
+      const known = latest.get(what);
+      if (known && (known.item.publishedAt ?? '') >= (item.publishedAt ?? '')) continue;
+      latest.set(what, { what, date, item });
+    }
+  }
+  return [...latest.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 const noteNumber = (title: string): string | null => {
   const m = /(20\d{2})[._](\d{3})/.exec(title);
   return m ? `${m[1]}.${m[2]}` : null;

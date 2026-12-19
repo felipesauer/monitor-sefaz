@@ -51,6 +51,12 @@ function renderPage() {
       item('Nota Técnica BP-e 2026.006 v1.00', {
         taxReform: true,
         rollout: [{ version: '1.00', scope: null, homologation: '02/2099', production: '03/2099' }],
+        note: {
+          impact: ['event', 'tax'],
+          changes: ['Criação do evento de embarque'],
+          events: [],
+          rules: [],
+        },
       }),
       item('Link para o MOC Online', { category: 'news', summary: 'Documentação digital.' }),
       item('Nota Técnica da NF-e', { documents: [DocumentType.NFe] }),
@@ -87,6 +93,8 @@ describe('BpePage', () => {
     const production = within(section('Entrada em produção'));
     expect(production.getByText('03/2099')).toBeVisible();
     expect(production.getByText('Vai entrar')).toBeVisible();
+    expect(production.getByText('Imposto ou valor')).toBeVisible();
+    expect(production.getByText('Criação do evento de embarque')).toBeInTheDocument();
   });
 
   it('só traz publicações do BP-e, e o filtro deixa só as da reforma', () => {

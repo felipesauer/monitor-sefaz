@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, FileText } from 'lucide-react';
-import { isUp, type RolloutRowDTO, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import {
+  isUp,
+  type NoteImpact,
+  type RolloutRowDTO,
+  type ServiceStatusDTO,
+} from '@monitor-sefaz/contracts';
 import { useIncidentArchive, useNews, useStatusSnapshot } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { AlertPicker } from '../components/AlertPicker.js';
@@ -13,7 +18,7 @@ import { PageHero } from '../components/PageHero.js';
 import { SkeletonLines } from '../components/Skeleton.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { stateTextColor } from '../components/serviceState.js';
-import { bpeSchedule, isBpe, type BpeNote, type RolloutPhase } from '../lib/bpe.js';
+import { bpeObligations, bpeSchedule, isBpe, type BpeNote, type RolloutPhase } from '../lib/bpe.js';
 import { filterIncidents } from '../lib/incidentArchive.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import { AUTHORIZER_NAME, authorizerLabel, NO_DATA } from '../lib/labels.js';
@@ -62,6 +67,13 @@ const PHASE: Record<RolloutPhase, { label: string; color: string }> = {
   live: { label: 'Data já passou', color: 'var(--ok)' },
 };
 
+const IMPACT: Record<NoteImpact, string> = {
+  event: 'Evento',
+  layout: 'Campos do XML',
+  validation: 'Validação',
+  tax: 'Imposto ou valor',
+};
+
 function RolloutRow({ row }: { row: RolloutRowDTO }) {
   return (
     <li className="flex flex-col gap-0.5 border-t py-2 text-xs first:border-t-0" style={dim}>
@@ -79,6 +91,7 @@ function RolloutRow({ row }: { row: RolloutRowDTO }) {
 function NoteCard({ note }: { note: BpeNote }) {
   const phase = PHASE[note.phase];
   const href = safeNewsLink(note.item.link);
+  const content = note.item.note;
   return (
     <li className="flex flex-col gap-3 rounded-2xl border p-4 sm:p-5" style={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -109,6 +122,34 @@ function NoteCard({ note }: { note: BpeNote }) {
           <dd className="font-mono text-base">{note.current.homologation ?? NO_DATA}</dd>
         </div>
       </dl>
+      {content && content.impact.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5" aria-label="Em que esta NT mexe">
+          {content.impact.map((i) => (
+            <li
+              key={i}
+              className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+              style={{ background: 'var(--surface-2)' }}
+            >
+              {IMPACT[i]}
+            </li>
+          ))}
+        </ul>
+      )}
+      {content && content.changes.length > 0 && (
+        <details className="text-sm">
+          <summary
+            className="cursor-pointer text-xs font-semibold"
+            style={{ color: 'var(--link)' }}
+          >
+            O que muda ({content.changes.length})
+          </summary>
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-4 text-xs" style={dim}>
+            {content.changes.map((change) => (
+              <li key={change}>{change}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       {note.others.length > 0 && (
         <details className="text-sm">
           <summary
@@ -165,6 +206,7 @@ export function BpePage() {
     [status.data]
   );
   const items = useMemo(() => (news.data?.items ?? []).filter(isBpe), [news.data]);
+  const obligations = useMemo(() => bpeObligations(items), [items]);
   const reform = useMemo(() => items.filter((i) => i.taxReform), [items]);
   const schedule = useMemo(() => (today ? bpeSchedule(items, today) : []), [items, today]);
   const now = archive.data ? Math.max(Date.parse(archive.data.updatedAt), 0) || Date.now() : 0;
@@ -262,6 +304,28 @@ export function BpePage() {
               O portal pode adiar por aviso: confira nas notícias abaixo.
             </p>
           </div>
+          {obligations.length > 0 && (
+            <div className="rounded-2xl border p-4 sm:p-5" style={card}>
+              <h3 className="font-semibold">Emissão obrigatória</h3>
+              <ul className="mt-2 flex flex-col gap-2 text-sm">
+                {obligations.map((o) => (
+                  <li key={o.what} className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-mono font-bold">{formatNewsDate(o.date)}</span>
+                    <span>BP-e {o.what}</span>
+                    <a
+                      href={safeNewsLink(o.item.link) ?? undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs font-semibold hover:underline"
+                      style={{ color: 'var(--link)' }}
+                    >
+                      {o.item.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {loadingNews ? (
             <SkeletonLines lines={3} label="Carregando as datas…" />
           ) : schedule.length > 0 ? (

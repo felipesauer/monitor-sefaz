@@ -72,7 +72,8 @@ export function isUp(state: State): boolean {
   return state === 'OPERATIONAL' || state === 'CONTINGENCY';
 }
 
-function fold(text: string): string {
+/** Sem acento e em minúsculas, para comparar. */
+export function fold(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
 

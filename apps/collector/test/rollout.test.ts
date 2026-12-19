@@ -99,6 +99,7 @@ describe('addRollouts', () => {
   const details = {
     rollout: [{ version: '1.00', scope: null, homologation: '02/2027', production: '03/2027' }],
     taxReform: true,
+    note: { impact: ['tax' as const], changes: ['Cria o evento'], events: [], rules: [] },
   };
   const feed = (items: NewsItemDTO[]): NewsFileDTO => ({
     updatedAt: '2026-12-18T12:00:00.000Z',
@@ -110,7 +111,7 @@ describe('addRollouts', () => {
     const result = await addRollouts(
       feed([
         note('nova'),
-        note('lida', { rollout: [] }),
+        note('lida', { note: { impact: [], changes: [], events: [], rules: [] } }),
         note('nfe', { documents: [DocumentType.NFe] }),
         note('aviso', { category: 'news' }),
       ]),

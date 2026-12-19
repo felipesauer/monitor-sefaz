@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TOOLS, groupIncidents, parseDoc, parseUf, type Tool } from '../src/index.js';
-import { INCIDENTS, NEWS, SUNDAY_8AM, WEDNESDAY_1PM, fakeData } from './helpers.js';
+import { BPE_NEWS, INCIDENTS, SUNDAY_8AM, WEDNESDAY_1PM, fakeData } from './helpers.js';
+
+const BPE = { news: async () => BPE_NEWS };
 
 function tool(name: string): Tool {
   const found = TOOLS.find((t) => t.name === name);
@@ -8,8 +10,13 @@ function tool(name: string): Tool {
   return found;
 }
 
-async function call(name: string, args: Record<string, unknown> = {}, now = WEDNESDAY_1PM) {
-  const result = await tool(name).run(args, { data: fakeData(), now: () => now });
+async function call(
+  name: string,
+  args: Record<string, unknown> = {},
+  now = WEDNESDAY_1PM,
+  data: Parameters<typeof fakeData>[0] = {}
+) {
+  const result = await tool(name).run(args, { data: fakeData(data), now: () => now });
   return { ...result, text: result.content[0]?.text ?? '' };
 }
 
@@ -59,7 +66,7 @@ describe('get_sefaz_status', () => {
 
   it('explica quando o monitor não lê um documento na UF', async () => {
     const r = await call('get_sefaz_status', { uf: 'SP', document: 'BPe' });
-    expect(r.text).toContain('O monitor não lê BP-e em SP');
+    expect(r.text).toContain('Sem leitura de BP-e em SP agora');
   });
 
   it('avisa da manutenção do SVRS no domingo de manhã', async () => {
@@ -86,7 +93,7 @@ describe('list_sefaz_incidents', () => {
 
   it('lista as dos últimos 7 dias, da mais recente para a mais antiga', async () => {
     const r = await call('list_sefaz_incidents');
-    expect(r.text).toContain('Últimos 7 dias: 2 ocorrência(s)');
+    expect(r.text).toContain('Quedas e instabilidades nos últimos 7 dias: 2 ocorrência(s)');
     expect(r.text).toContain(
       '- CT-e Indisponível no MT: desde 16/12/2026, 12:00, em andamento há 1 h'
     );
@@ -111,7 +118,7 @@ describe('list_sefaz_incidents', () => {
   it('diz quando não há nada', async () => {
     const r = await call('list_sefaz_incidents', { uf: 'RJ' });
     expect(r.text).toContain(
-      'Nenhuma queda ou instabilidade registrada nos últimos 7 dias (SEFAZ-RJ).'
+      'Nenhuma queda ou instabilidade registrada (SEFAZ-RJ) nos últimos 7 dias.'
     );
   });
 
@@ -127,7 +134,7 @@ describe('list_sefaz_news', () => {
       '- 2026-12-10 · Nota Técnica · Portal da NF-e: Nota Técnica 2026.002 (https://example.org/nt-2026-002)'
     );
     expect(r.text).toContain(
-      '- 2026-12-08 · Informe Técnico · Portal do CT-e: Informe sobre o CT-e'
+      '- sem data, vista em 2026-12-08 · Informe Técnico · Portal do CT-e: Informe sobre o CT-e'
     );
   });
 
@@ -137,20 +144,123 @@ describe('list_sefaz_news', () => {
     expect(r.text).not.toContain('2026.002');
   });
 
-  it('mostra a data de produção da versão vigente da Nota Técnica', async () => {
-    const note = {
-      ...NEWS.items[0]!,
-      rollout: [{ production: '03/08/2026' }, { production: 'Implementação futura' }],
-    };
-    const r = await tool('list_sefaz_news').run(
-      {},
-      {
-        data: fakeData({ news: async () => ({ ...NEWS, items: [note] }) }),
-        now: () => WEDNESDAY_1PM,
-      }
+  it('busca por palavra sem acento, no título e no que a NT muda', async () => {
+    const r = await call('list_sefaz_news', { query: 'CONFIRMACAO embarque' }, WEDNESDAY_1PM, BPE);
+    expect(r.text).toContain('1 publicações');
+    expect(r.text).toContain('homologação: 02/2027, produção: 03/2027');
+    expect(r.text).toContain('Criação do evento de confirmação do embarque');
+  });
+
+  it('filtra por reforma tributária e por período', async () => {
+    const reform = await call('list_sefaz_news', { taxReform: true }, WEDNESDAY_1PM, BPE);
+    expect(reform.structuredContent).toMatchObject({ total: 4 });
+    const recent = await call('list_sefaz_news', { days: 7 }, WEDNESDAY_1PM, BPE);
+    expect(recent.text).toContain('Aviso de parada');
+    expect(recent.text).not.toContain('2026.004');
+  });
+
+  it('põe o texto do portal numa linha só, sem caracteres de controle', async () => {
+    const r = await call('list_sefaz_news', { query: 'parada' }, WEDNESDAY_1PM, BPE);
+    expect(r.text).toContain('  Linha um linha dois');
+  });
+
+  it('não aceita categoria herdada do objeto', async () => {
+    await expect(call('list_sefaz_news', { category: 'constructor' })).rejects.toThrow(
+      '"category" precisa ser um de'
     );
-    expect(r.content[0]?.text).toContain('2026.002 · Produção: Implementação futura (https://');
-    expect(r.content[0]?.text).not.toContain('03/08/2026');
+  });
+});
+
+describe('list_sefaz_changes', () => {
+  const changes = (args: Record<string, unknown>) =>
+    call('list_sefaz_changes', args, WEDNESDAY_1PM, BPE);
+
+  it('separa o que tem data no período, o sem data e o que entrou há pouco', async () => {
+    const r = await changes({ days: 60 });
+    expect(r.structuredContent).toMatchObject({
+      until: '2027-02-14',
+      // A homologação em 02/2027 cai no período, mesmo com a produção só em março.
+      inPeriod: [{ note: '2026.006', production: '03/2027' }],
+      undated: [{ note: '2026.002' }],
+      recent: [{ note: '2026.004', version: '1.02', production: '14/12/2026' }],
+    });
+    expect(r.text).toContain('Mexe em: evento, validação, imposto ou valor');
+    expect(r.text).toContain('Eventos: 110130 Confirmação do Embarque');
+  });
+
+  it('sem nada no período, diz isso e mostra a próxima data', async () => {
+    const r = await changes({ days: 10 });
+    expect(r.text).toContain('Nenhuma data marcada até 26/12/2026 (10 dias)');
+    expect(r.structuredContent).toMatchObject({ inPeriod: [], later: [{ note: '2026.006' }] });
+  });
+
+  it('filtra pelo que a mudança mexe', async () => {
+    const r = await changes({ days: 60, impact: 'event' });
+    expect(r.text).toContain('2026.006');
+    expect(r.text).not.toContain('2026.004');
+  });
+
+  it('mostra uma NT inteira, com as rejeições mais novas primeiro', async () => {
+    const r = await changes({ note: '2026_006' });
+    expect(r.text).toContain('Rejeições citadas: 1088 Já existe confirmação; 249 UF diverge');
+    await expect(changes({ note: '2020.001' })).rejects.toThrow('As que têm: 2026.006');
+  });
+
+  it('mostra a emissão obrigatória pela data do ato mais novo', async () => {
+    const act = (title: string, publishedAt: string, date: string) => ({
+      ...BPE_NEWS.items[0]!,
+      title,
+      publishedAt,
+      category: 'legislation',
+      deadlines: [{ what: 'aéreo de passageiros', date }],
+    });
+    const items = [
+      ...BPE_NEWS.items,
+      act('Ato Conjunto nº 4', '2026-07-30', '2026-12-01'),
+      act('Ato Conjunto nº 7', '2026-11-11', '2027-03-01'),
+    ];
+    const r = await call('list_sefaz_changes', {}, WEDNESDAY_1PM, {
+      news: async () => ({ ...BPE_NEWS, items }),
+    });
+    expect(r.text).toContain('- aéreo de passageiros: a partir de 01/03/2027. Ato Conjunto nº 7');
+    expect(r.text).not.toContain('01/12/2026');
+  });
+
+  it('sem nenhum prazo lido, não afirma que não há mudança', async () => {
+    const r = await call('list_sefaz_changes');
+    expect(r.text).toContain('não dá para afirmar que não há mudança prevista');
+  });
+});
+
+describe('o que o monitor não lê', () => {
+  it('não diz "nenhuma queda" de um serviço sem leitura', async () => {
+    const r = await call('list_sefaz_incidents', { document: 'BPe', uf: 'SP' });
+    expect(r.text).toContain('não dá para afirmar que não houve queda');
+    expect(r.text).not.toContain('Nenhuma queda');
+    expect(r.structuredContent).toMatchObject({ unread: [{ document: 'BPe', ufs: ['SP'] }] });
+  });
+
+  it('diz desde quando o registro cobre, no lugar dos dias pedidos', async () => {
+    const r = await call('list_sefaz_incidents', { document: 'NFe', uf: 'SP', days: 90 });
+    expect(r.text).toContain(
+      'desde 30/09/2026, 21:00 (o registro começa aí; foram pedidos 90 dias)'
+    );
+  });
+
+  it('avisa do serviço que passou a ser lido depois do começo do registro', async () => {
+    const r = await call('list_sefaz_incidents', { document: 'NFe', uf: 'SP' }, WEDNESDAY_1PM, {
+      incidents: async () => ({
+        ...INCIDENTS,
+        readSince: { 'NFe:SP': '2026-12-15T15:00:00.000Z' },
+      }),
+    });
+    expect(r.text).toContain('Lidos há menos tempo: NF-e em SP desde 15/12/2026, 12:00');
+  });
+
+  it('lista os estados sem leitura no status do Brasil', async () => {
+    const r = await call('get_sefaz_status', { document: 'MDFe' });
+    expect(r.text).toContain('Todos os serviços lidos estão operacionais.');
+    expect(r.text).toMatch(/Sem leitura agora .*MDF-e em AC, AL/);
   });
 });
 
@@ -162,6 +272,21 @@ describe('get_svrs_maintenance', () => {
     expect(r.text).toContain('- MDF-e: MT');
     expect(r.text).toContain('https://monitor.example/data/manutencao-svrs.ics');
     expect(r.structuredContent).toMatchObject({ inWindow: false });
+  });
+
+  it('mostra os avisos de parada e diz o que não tem fonte', async () => {
+    const r = await call('get_svrs_maintenance', {}, WEDNESDAY_1PM, BPE);
+    expect(r.text).toContain('- 2026-12-15 · Portal do BP-e (SVRS): Aviso de parada');
+    expect(r.text).toContain('BP-e de MG, MS, MT, PR e SP: confirme com a SEFAZ do estado');
+    expect(r.structuredContent).toMatchObject({ notices: [{ title: 'Aviso de parada' }] });
+  });
+
+  it('sem conseguir ler os avisos, não diz que não há parada', async () => {
+    const r = await call('get_svrs_maintenance', {}, WEDNESDAY_1PM, {
+      news: () => Promise.reject(new Error('HTTP 503')),
+    });
+    expect(r.text).toContain('Não consegui ler os avisos agora');
+    expect(r.text).not.toContain('Nenhum aviso');
   });
 
   it('diz que agora é a janela no domingo de manhã', async () => {

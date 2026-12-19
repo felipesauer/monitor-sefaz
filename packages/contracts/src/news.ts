@@ -32,6 +32,29 @@ export const rolloutRowSchema = z.object({
 });
 export type RolloutRowDTO = z.infer<typeof rolloutRowSchema>;
 
+/**
+ * O que uma Nota Técnica mexe, para quem integra: `event` cria ou muda um evento,
+ * `layout` muda campos do XML, `validation` traz regras que rejeitam o documento e
+ * `tax` trata de imposto ou valor.
+ */
+export const noteImpactSchema = z.enum(['event', 'layout', 'validation', 'tax']);
+export type NoteImpact = z.infer<typeof noteImpactSchema>;
+
+/** O conteúdo de uma Nota Técnica, com as palavras dela. */
+export const noteContentSchema = z.object({
+  impact: z.array(noteImpactSchema),
+  /** As mudanças da tabela "Histórico de atualizações", as mais novas por último. */
+  changes: z.array(z.string()),
+  events: z.array(z.object({ code: z.string(), name: z.string() })),
+  /** As rejeições citadas. Uma NT repete regras que já valiam: citada não é nova. */
+  rules: z.array(z.object({ cStat: z.string(), message: z.string() })),
+});
+export type NoteContentDTO = z.infer<typeof noteContentSchema>;
+
+/** Uma data de obrigatoriedade fixada por um ato: o que passa a valer e quando (`AAAA-MM-DD`). */
+export const deadlineSchema = z.object({ what: z.string(), date: z.string() });
+export type DeadlineDTO = z.infer<typeof deadlineSchema>;
+
 /** Uma publicação no feed. */
 export const newsItemSchema = z.object({
   /** Chave estável da publicação (link normalizado, ou fonte + título). */
@@ -65,6 +88,10 @@ export const newsItemSchema = z.object({
    * não tem a tabela; ausente enquanto não foi lido.
    */
   rollout: z.array(rolloutRowSchema).optional(),
+  /** O conteúdo lido do mesmo PDF; ausente enquanto não foi lido. */
+  note: noteContentSchema.optional(),
+  /** As datas de obrigatoriedade do BP-e, quando a publicação é um ato que as fixa. */
+  deadlines: z.array(deadlineSchema).optional(),
 });
 export type NewsItemDTO = z.infer<typeof newsItemSchema>;
 

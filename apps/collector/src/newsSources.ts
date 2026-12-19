@@ -2,6 +2,7 @@ import { parseSvrsPublications, parseTechnicalNotes } from '@monitor-sefaz/core'
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { actYear, type NewsCategory } from '@monitor-sefaz/contracts';
 import { parseFeed } from './newsFeed.js';
+import { actDate } from './actContent.js';
 import { isAboutDfe, type NewsCandidate } from './news.js';
 
 /** Uma publicação como a fonte a entrega, antes de virar candidata do feed. */
@@ -55,7 +56,13 @@ export function newestActFirst(a: SourceEntry, b: SourceEntry): number {
 
 const NFE_PORTAL_LIST = 'https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=';
 
-export const BPE_PORTAL = 'https://dfe-portal.svrs.rs.gov.br/Bpe';
+export const SVRS_PORTAL = 'https://dfe-portal.svrs.rs.gov.br';
+const BPE_PORTAL = `${SVRS_PORTAL}/Bpe`;
+export const CTE_PORTAL = 'https://www.cte.fazenda.gov.br/portal/';
+
+/** Os atos da reforma tributária que valem para todos os documentos, inclusive o BP-e. */
+export const ACTS_LABEL = 'Receita Federal e CGIBS';
+const CTE_NOTICES = `${SVRS_PORTAL}/Cte/Avisos`;
 
 /**
  * Uma lista do portal oficial do BP-e no SVRS. Os avisos e as notícias dizem
@@ -73,6 +80,24 @@ const bpePortal = (name: string, path: string, take: number, only?: RegExp): New
 });
 
 /**
+ * Uma lista de atos conjuntos da Receita e do Comitê Gestor do IBS, no portal do
+ * CT-e: as datas de obrigatoriedade e as regras de emissão. O título não diz de
+ * quais documentos o ato trata; quem diz é o PDF (`actContent.ts`).
+ */
+const jointActs = (name: string, list: string): NewsSource => ({
+  name,
+  label: ACTS_LABEL,
+  category: 'legislation',
+  url: `${CTE_PORTAL}listaConteudo.aspx?tipoConteudo=${list}`,
+  parse: (html) =>
+    parseTechnicalNotes(html, CTE_PORTAL).map((act) => ({
+      ...act,
+      publishedAt: act.publishedAt ?? actDate(act.title),
+    })),
+  take: 10,
+});
+
+/**
  * As fontes buscadas a cada atualização do feed. As Notas Técnicas não estão
  * aqui: entram pelo `technical-notes.json` que a coleta de status já mantém.
  *
@@ -84,6 +109,8 @@ const bpePortal = (name: string, path: string, take: number, only?: RegExp): New
  * - Portal do BP-e no SVRS: avisos, notícias e pacotes de schemas do BP-e.
  */
 export const NEWS_SOURCES: readonly NewsSource[] = [
+  jointActs('atos-rfb-cgibs', 'tWGiMa+ohzI='),
+  jointActs('atos-tecnicos-rfb-cgibs', 'JNuUDjaXUfg='),
   {
     name: 'nfe-informes-tecnicos',
     label: 'Portal da NF-e',
@@ -111,6 +138,20 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     relevant: (entry) => isAboutDfe(`${entry.title} ${entry.summary ?? ''}`),
   },
   bpePortal('bpe-avisos', 'Avisos', 10),
+  {
+    // O SVRS anuncia aqui parada que também pega o BP-e, como a de 31/08/2025, que
+    // não saiu na página do BP-e. A que sai nas duas entra uma vez, pelo título.
+    name: 'svrs-avisos-cte',
+    label: 'Portal DF-e do SVRS',
+    category: 'news',
+    url: CTE_NOTICES,
+    parse: (html) =>
+      parseSvrsPublications(html, CTE_NOTICES).filter((p) =>
+        /\bBP-?e\b/i.test(`${p.title} ${p.summary}`)
+      ),
+    take: 10,
+    documents: [DocumentType.BPe],
+  },
   bpePortal('bpe-noticias', 'Noticias', 10),
   bpePortal('bpe-schemas', 'Documentos', 6, /schema/i),
 ];

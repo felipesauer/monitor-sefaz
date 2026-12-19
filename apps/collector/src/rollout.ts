@@ -1,12 +1,18 @@
-import { extractText, extractTextItems, getDocumentProxy, type StructuredTextItem } from 'unpdf';
+import { extractTextItems, getDocumentProxy } from 'unpdf';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import {
   isTaxReform,
+  type DeadlineDTO,
   type NewsFileDTO,
   type NewsItemDTO,
+  type NoteContentDTO,
   type RolloutRowDTO,
 } from '@monitor-sefaz/contracts';
+import { readActContent } from './actContent.js';
+import { ACTS_LABEL } from './newsSources.js';
+import { readNoteContent } from './noteContent.js';
 import type { PdfDownload } from './pdfCopies.js';
+import { center, readHistoryTable, SAME_ROW, type Cell } from './noteTable.js';
 
 /** Documentos cujas Notas Técnicas têm o cronograma lido do PDF. */
 const ROLLOUT_DOCUMENTS: readonly DocumentType[] = [DocumentType.BPe];
@@ -17,21 +23,9 @@ export const MAX_ROLLOUT_DOWNLOADS = 8;
 /** Falhas seguidas que encerram a leitura: o portal provavelmente caiu. */
 const MAX_FAILURES_IN_A_ROW = 3;
 
-type Cell = Pick<StructuredTextItem, 'str' | 'x' | 'y' | 'width'>;
-
-const center = (cell: Cell): number => cell.x + cell.width / 2;
-
-/** Distância vertical (pt) em que um texto ainda é da mesma linha da tabela. */
-const SAME_ROW = 6;
-
-/** Maior que a altura de qualquer página (pt), para empilhar as da tabela. */
-const PAGE_GAP = 2000;
-
 /** Uma célula de data, como as NTs escrevem. */
 const DATE_CELL =
   /^(?:at[ée] )?\d{1,2}(?:\/\d| (?:de )?\p{L}{3,} (?:de )?\d{4})|^implanta|^implementa|^j[áa] implanta|^futur/iu;
-
-const VERSION_CELL = /^\d\.\d{2}(?!\d)/;
 
 /**
  * As linhas da tabela "Histórico de atualizações" da NT, pela posição dos
@@ -41,36 +35,11 @@ const VERSION_CELL = /^\d\.\d{2}(?!\d)/;
  * produção aparece como de homologação. Sem a tabela, lista vazia.
  */
 export function parseRolloutTable(pages: readonly (readonly Cell[])[]): RolloutRowDTO[] {
-  const isHistory = (c: Cell) => /^Hist[óo]rico de atualiza/i.test(c.str.trim());
-  const first = pages.findIndex((page) => page.some(isHistory));
-  if (first === -1) return [];
-  const historyX = pages[first]!.find(isHistory)!.x;
-  const isVersion = (c: Cell) => c.x < historyX && VERSION_CELL.test(c.str.trim());
-  // A tabela longa continua nas páginas seguintes, sem repetir o cabeçalho: elas
-  // entram abaixo da primeira, na mesma régua vertical.
-  const table = [pages[first]!];
-  for (const page of pages.slice(first + 1)) {
-    if (!page.some(isVersion)) break;
-    table.push(page);
-  }
-  const cells = table.flatMap((page, n) =>
-    page
-      .filter((c) => c.str.trim() !== '')
-      .map((c) => ({ ...c, str: c.str.trim(), y: c.y - n * PAGE_GAP }))
-  );
-  const history = cells.find(isHistory)!;
-  const inHeader = (c: Cell) => Math.abs(c.y - history.y) <= 25 && c.x > history.x;
-  const homologation = cells.find((c) => inHeader(c) && /^Homologa[çc][ãa]o$/i.test(c.str));
-  const production = cells.find((c) => inHeader(c) && /Produ[çc][ãa]o$/i.test(c.str));
-  if (!homologation || !production) return [];
-
-  const below = cells.filter((c) => c.y < Math.min(history.y, homologation.y) - 2);
-  const versions = below.filter(isVersion).sort((a, b) => b.y - a.y);
-  const last = versions.at(-1);
-  if (!last) return [];
-
+  const table = readHistoryTable(pages);
+  if (!table) return [];
+  const { below, versions, homologation, production, left } = table;
+  const last = versions.at(-1)!;
   const split = (center(homologation) + center(production)) / 2;
-  const left = homologation.x - (split - center(homologation)) / 2;
   const rows = versions.map((v) => ({
     cell: v,
     homologation: [] as string[],
@@ -114,24 +83,52 @@ export function parseRolloutTable(pages: readonly (readonly Cell[])[]): RolloutR
 export interface NoteDetails {
   readonly rollout: RolloutRowDTO[];
   readonly taxReform: boolean;
+  readonly note: NoteContentDTO;
+  /** Só nos atos: as datas de obrigatoriedade do BP-e. */
+  readonly deadlines?: DeadlineDTO[];
+  readonly publishedAt?: string | null;
+  readonly aboutBpe?: boolean;
 }
 
-export async function readNotePdf(bytes: Uint8Array): Promise<NoteDetails> {
+const isAct = (item: Pick<NewsItemDTO, 'source'>): boolean => item.source === ACTS_LABEL;
+
+/** Lê o PDF de uma Nota Técnica ou, com `act`, o de um ato conjunto. */
+export async function readNotePdf(bytes: Uint8Array, act = false): Promise<NoteDetails> {
   const pdf = await getDocumentProxy(bytes);
   try {
     const { items } = await extractTextItems(pdf);
-    const { text } = await extractText(pdf, { mergePages: true });
-    return { rollout: parseRolloutTable(items), taxReform: isTaxReform(text) };
+    const text = items
+      .flat()
+      .map((i) => i.str)
+      .join(' ');
+    const taxReform = isTaxReform(text);
+    if (act) {
+      const { aboutBpe, excerpts, deadlines, date } = readActContent(text);
+      return {
+        rollout: [],
+        taxReform,
+        note: { impact: [], changes: excerpts, events: [], rules: [] },
+        deadlines,
+        publishedAt: date,
+        aboutBpe,
+      };
+    }
+    return {
+      rollout: parseRolloutTable(items),
+      taxReform,
+      note: readNoteContent(items, taxReform),
+    };
   } finally {
     await pdf.loadingTask.destroy();
   }
 }
 
 const needsRollout = (item: NewsItemDTO): boolean =>
-  item.category === 'technical-note' &&
-  item.rollout === undefined &&
+  item.note === undefined &&
   item.link !== null &&
-  item.documents.some((d) => ROLLOUT_DOCUMENTS.includes(d));
+  (isAct(item) ||
+    (item.category === 'technical-note' &&
+      item.documents.some((d) => ROLLOUT_DOCUMENTS.includes(d))));
 
 /**
  * Lê o PDF das Notas Técnicas que ainda não têm cronograma, as mais recentes
@@ -140,7 +137,7 @@ const needsRollout = (item: NewsItemDTO): boolean =>
 export async function addRollouts(
   feed: NewsFileDTO,
   download: PdfDownload,
-  read: (bytes: Uint8Array) => Promise<NoteDetails> = readNotePdf,
+  read: (bytes: Uint8Array, act: boolean) => Promise<NoteDetails> = readNotePdf,
   max = MAX_ROLLOUT_DOWNLOADS
 ): Promise<{ feed: NewsFileDTO; added: number; failed: string[] }> {
   const details = new Map<string, NoteDetails>();
@@ -151,7 +148,7 @@ export async function addRollouts(
     try {
       const bytes = await download(item.link!);
       if (!bytes) throw new Error('a resposta não é um PDF');
-      details.set(item.id, await read(bytes));
+      details.set(item.id, await read(bytes, isAct(item)));
       failuresInARow = 0;
     } catch (err) {
       failuresInARow += 1;
@@ -161,7 +158,18 @@ export async function addRollouts(
   const items = feed.items.map((item) => {
     const found = details.get(item.id);
     return found
-      ? { ...item, rollout: found.rollout, taxReform: item.taxReform || found.taxReform }
+      ? {
+          ...item,
+          rollout: found.rollout,
+          taxReform: item.taxReform || found.taxReform,
+          note: found.note,
+          publishedAt: item.publishedAt ?? found.publishedAt ?? null,
+          ...(found.deadlines?.length ? { deadlines: found.deadlines } : {}),
+          // O título do ato não cita o BP-e; o texto dele, sim.
+          ...(found.aboutBpe
+            ? { documents: [...new Set([...item.documents, DocumentType.BPe])] }
+            : {}),
+        }
       : item;
   });
   return { feed: { ...feed, items }, added: details.size, failed };

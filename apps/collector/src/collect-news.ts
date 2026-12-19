@@ -19,7 +19,7 @@ import {
   shouldRefreshNews,
   technicalNotesToNews,
 } from './news.js';
-import { BPE_PORTAL, fetchNewsSources } from './newsSources.js';
+import { CTE_PORTAL, SVRS_PORTAL, fetchNewsSources } from './newsSources.js';
 import { syncPdfCopies } from './pdfCopies.js';
 import { addRollouts } from './rollout.js';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
@@ -69,7 +69,7 @@ async function main(): Promise<void> {
     const identified = createHttpTechnicalNotesFetcher(undefined, PROJECT_USER_AGENT);
     const notes = loadTechnicalNotes(join(dataDir, 'technical-notes.json'));
     const { candidates, failures } = await fetchNewsSources((url) =>
-      (url.startsWith(BPE_PORTAL) ? identified : portal)(url)
+      (url.startsWith(SVRS_PORTAL) || url.startsWith(CTE_PORTAL) ? identified : portal)(url)
     );
     for (const f of failures) {
       console.warn(`Notícias: fonte ${f.source} falhou (${f.error})`);

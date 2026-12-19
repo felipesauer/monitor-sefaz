@@ -1,4 +1,4 @@
-import type { DataSource, IncidentRun, ServiceStatus, State } from './data.js';
+import type { DataSource, IncidentRun, NewsItem, ServiceStatus, State } from './data.js';
 import {
   DOCS,
   STATE_LABEL,
@@ -8,12 +8,25 @@ import {
   docLabel,
   docRank,
   duration,
+  fold,
   isUp,
   parseDoc,
   parseUf,
   type Doc,
   type Uf,
 } from './labels.js';
+import {
+  IMPACT_LABEL,
+  changeData,
+  dayOf,
+  describeChange,
+  latestChanges,
+  latestObligations,
+  rolloutDate,
+  within,
+  type Change,
+  type Impact,
+} from './changes.js';
 import { SVRS_MAINTENANCE, inSvrsMaintenance, nextSvrsMaintenance } from './maintenance.js';
 
 /** Leitura mais velha que isso ganha um aviso: a coleta roda a cada 5 minutos. */
@@ -47,6 +60,38 @@ export interface Tool extends ToolDefinition {
 
 /** Erro de argumento: vira um resultado com `isError`, para o assistente corrigir. */
 export class ToolInputError extends Error {}
+
+/** Nomes que um assistente costuma mandar em português, e o parâmetro certo. */
+const ALIASES: Record<string, string> = {
+  documento: 'document',
+  estado: 'uf',
+  dias: 'days',
+  limite: 'limit',
+  categoria: 'category',
+  busca: 'query',
+  impacto: 'impact',
+  nota: 'note',
+};
+
+/**
+ * Recusa o parâmetro que a ferramenta não tem. Ignorar calado fazia um
+ * `documento: "BPe"` voltar com todos os documentos, como se fosse a resposta.
+ */
+export function rejectUnknownArgs(tool: Tool, args: Record<string, unknown>): void {
+  const known = Object.keys((tool.inputSchema.properties ?? {}) as Record<string, unknown>);
+  const unknown = Object.keys(args).filter((key) => !known.includes(key));
+  if (unknown.length === 0) return;
+  const hints = unknown
+    .map((key) => ALIASES[fold(key)])
+    .filter((name): name is string => name !== undefined && known.includes(name));
+  throw new ToolInputError(
+    `Parâmetro desconhecido: ${unknown.map((k) => `"${k.slice(0, 40)}"`).join(', ')}. ` +
+      (known.length > 0
+        ? `Esta ferramenta aceita: ${known.join(', ')}.`
+        : 'Esta ferramenta não tem parâmetros.') +
+      (hints.length > 0 ? ` Use ${hints.map((h) => `"${h}"`).join(', ')}.` : '')
+  );
+}
 
 const READ_ONLY = {
   readOnlyHint: true,
@@ -104,6 +149,68 @@ function optionalInt(
     throw new ToolInputError(`"${key}" precisa ser um número inteiro de ${min} a ${max}.`);
   }
   return value;
+}
+
+function optionalBool(args: Record<string, unknown>, key: string): boolean | null {
+  const raw = args[key];
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'boolean') throw new ToolInputError(`"${key}" precisa ser true ou false.`);
+  return raw;
+}
+
+function optionalChoice<T extends string>(
+  args: Record<string, unknown>,
+  key: string,
+  choices: Record<T, string>
+): T | null {
+  const raw = args[key];
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'string' || !Object.hasOwn(choices, raw)) {
+    throw new ToolInputError(`"${key}" precisa ser um de: ${Object.keys(choices).join(', ')}.`);
+  }
+  return raw as T;
+}
+
+/** Quantos caracteres uma busca pode ter. */
+const MAX_QUERY = 100;
+
+function optionalText(args: Record<string, unknown>, key: string): string | null {
+  const raw = args[key];
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'string' || raw.length > MAX_QUERY) {
+    throw new ToolInputError(`"${key}" precisa ser um texto de até ${MAX_QUERY} caracteres.`);
+  }
+  return raw;
+}
+
+/** Texto de portal numa linha só, sem caracteres de controle e com tamanho limitado. */
+function portalText(value: string, max: number): string {
+  const clean = value.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+}
+
+/**
+ * O que falta na leitura dentro do filtro: "BP-e em MG, SP". Todo documento existe
+ * nas 27 UFs, então o que não veio no status é falta de dado, e não serviço parado.
+ */
+function unreadIn(
+  services: readonly ServiceStatus[],
+  uf: Uf | null,
+  doc: Doc | null
+): { document: Doc; ufs: Uf[] }[] {
+  const read = new Set(services.map((s) => `${s.document}:${s.uf}`));
+  return (doc ? [doc] : DOCS)
+    .map((d) => ({
+      document: d,
+      ufs: (uf ? [uf] : UFS).filter((u) => !read.has(`${d}:${u}`)),
+    }))
+    .filter((gap) => gap.ufs.length > 0);
+}
+
+/** "BP-e em MG, SP; NF3e em MT", ou "NF-e, BP-e em RJ" quando a UF é uma só. */
+function unreadText(gaps: readonly { document: Doc; ufs: Uf[] }[], uf: Uf | null): string {
+  if (uf) return `${gaps.map((g) => docLabel(g.document)).join(', ')} em ${uf}`;
+  return gaps.map((g) => `${docLabel(g.document)} em ${g.ufs.join(', ')}`).join('; ');
 }
 
 /** Página do estado no site: `sefaz-mt/`. */
@@ -190,6 +297,7 @@ const getStatus: Tool = {
     const up = services.filter((s) => isUp(s.state)).length;
     const lines: string[] = [];
     let page = ctx.data.siteUrl;
+    const gaps = unreadIn(snapshot.services, uf, doc);
 
     if (uf) {
       page = ufPage(ctx.data.siteUrl, uf);
@@ -198,19 +306,22 @@ const getStatus: Tool = {
       if (services.length === 0) {
         lines.push(
           doc
-            ? `O monitor não lê ${docLabel(doc)} em ${uf}: não há fonte pública de status para esse serviço.`
+            ? `Sem leitura de ${docLabel(doc)} em ${uf} agora: não dá para dizer se está no ar.`
             : `O monitor não tem leitura para ${uf} nesta rodada.`
         );
       } else {
         lines.push(...services.map(serviceLine));
         lines.push(`${up} de ${services.length} no ar.`);
+        if (gaps.length > 0) {
+          lines.push(`Sem leitura agora: ${gaps.map((g) => docLabel(g.document)).join(', ')}.`);
+        }
       }
     } else {
       const scope = doc ? `${docLabel(doc)} no Brasil` : 'Brasil';
       lines.push(`${scope}, leitura de ${stamp}: ${up} de ${services.length} serviços no ar.`);
       const problems = services.filter((s) => s.state !== 'OPERATIONAL');
       if (problems.length === 0) {
-        lines.push('Todos os serviços monitorados estão operacionais.');
+        lines.push('Todos os serviços lidos estão operacionais.');
       } else {
         lines.push('Fora do normal:');
         for (const code of UFS) {
@@ -220,6 +331,10 @@ const getStatus: Tool = {
           lines.push(`- SEFAZ-${code}: ${docs}`);
         }
       }
+    }
+
+    if (!uf && gaps.length > 0) {
+      lines.push(`Sem leitura agora (não dá para dizer se estão no ar): ${unreadText(gaps, uf)}.`);
     }
 
     const notes = [maintenanceNote(services, now), freshnessNote(snapshot.generatedAt, now)];
@@ -233,6 +348,7 @@ const getStatus: Tool = {
       document: doc,
       total: services.length,
       up,
+      unread: gaps,
       svrsMaintenanceNow: inSvrsMaintenance(now),
       services: listed.map(serviceData),
       page,
@@ -273,6 +389,7 @@ export function groupIncidents(runs: readonly IncidentRun[]): IncidentGroup[] {
 }
 
 const MAX_INCIDENTS = 40;
+const MAX_LATE = 6;
 
 const listIncidents: Tool = {
   name: 'list_sefaz_incidents',
@@ -306,8 +423,12 @@ const listIncidents: Tool = {
     const uf = optionalUf(args);
     const doc = optionalDoc(args);
     const days = optionalInt(args, 'days', 7, 1, 90);
-    const ongoingOnly = args.ongoingOnly === true;
-    const archive = await ctx.data.incidents();
+    const ongoingOnly = optionalBool(args, 'ongoingOnly') ?? false;
+    const [archive, snapshot] = await Promise.all([
+      ctx.data.incidents(),
+      // Só para dizer o que não é lido: sem o status, a resposta sai sem essa parte.
+      ctx.data.status().catch(() => null),
+    ]);
     const now = ctx.now();
     const from = now - days * 86_400_000;
     const runs = archive.runs.filter((run) => {
@@ -319,6 +440,21 @@ const listIncidents: Tool = {
       return Date.parse(run.end) >= from;
     });
     const groups = groupIncidents(runs);
+    const gaps = snapshot && (uf || doc) ? unreadIn(snapshot.services, uf, doc) : [];
+    const since = Date.parse(archive.since);
+    const covered = Number.isNaN(since) ? from : Math.max(from, since);
+    const asked = `${days} ${days === 1 ? 'dia' : 'dias'}`;
+    const period =
+      covered > from
+        ? `desde ${brasilia(covered)} (o registro começa aí; foram pedidos ${asked})`
+        : `nos últimos ${asked}`;
+    const late = Object.entries(archive.readSince ?? {}).filter(([id, at]) => {
+      const service = splitId(id);
+      return (
+        (!uf || service.uf === uf) && (!doc || service.document === doc) && Date.parse(at) > covered
+      );
+    });
+    const nothingRead = doc !== null && gaps.some((g) => g.ufs.length === (uf ? 1 : UFS.length));
     const scope = [doc ? docLabel(doc) : null, uf ? `SEFAZ-${uf}` : null]
       .filter(Boolean)
       .join(' na ');
@@ -326,17 +462,21 @@ const listIncidents: Tool = {
     const lines: string[] = [];
     const page = `${ctx.data.siteUrl}ocorrencias/`;
 
-    if (groups.length === 0) {
+    if (groups.length === 0 && nothingRead) {
+      lines.push(
+        `Sem leitura${where} agora: não dá para afirmar que não houve queda. Nada registrado ${period}.`
+      );
+    } else if (groups.length === 0) {
       lines.push(
         ongoingOnly
           ? `Nenhuma ocorrência em andamento${where}.`
-          : `Nenhuma queda ou instabilidade registrada nos últimos ${days} dias${where}.`
+          : `Nenhuma queda ou instabilidade registrada${where} ${period}.`
       );
     } else {
-      const title = ongoingOnly ? 'Em andamento' : `Últimos ${days} dias`;
-      lines.push(
-        `${title}${where}: ${groups.length} ocorrência(s), da mais recente para a mais antiga.`
-      );
+      const title = ongoingOnly
+        ? `Em andamento${where}`
+        : `Quedas e instabilidades${where} ${period}`;
+      lines.push(`${title}: ${groups.length} ocorrência(s), da mais recente para a mais antiga.`);
       for (const g of groups.slice(0, MAX_INCIDENTS)) {
         const start = Date.parse(g.start);
         // "no MT (MT)" repetia a UF: os estados só vão entre parênteses quando o
@@ -361,15 +501,27 @@ const listIncidents: Tool = {
         lines.push(`E mais ${groups.length - MAX_INCIDENTS}; use um filtro para ver menos.`);
       }
     }
-    const since = Date.parse(archive.since);
-    if (!Number.isNaN(since) && since > from) {
-      lines.push(`O registro de ocorrências começa em ${brasilia(since)}.`);
+    if (gaps.length > 0 && !nothingRead) {
+      lines.push(`Sem leitura agora, então podem faltar quedas: ${unreadText(gaps, uf)}.`);
+    }
+    if (late.length > 0) {
+      const list = late
+        .slice(0, MAX_LATE)
+        .map(([id, at]) => {
+          const s = splitId(id);
+          return `${docLabel(s.document)} em ${s.uf} desde ${brasilia(Date.parse(at))}`;
+        })
+        .join('; ');
+      const more = late.length - MAX_LATE;
+      lines.push(`Lidos há menos tempo: ${list}${more > 0 ? `; e mais ${more}` : ''}.`);
     }
     lines.push('Horários de Brasília.');
     lines.push(`Mais detalhes: ${page}`);
     return text(lines.join('\n'), {
       updatedAt: archive.updatedAt,
       days,
+      coveredFrom: new Date(covered).toISOString(),
+      unread: gaps,
       uf,
       document: doc,
       incidents: groups.slice(0, MAX_INCIDENTS),
@@ -379,22 +531,32 @@ const listIncidents: Tool = {
   },
 };
 
-const CATEGORY_LABEL: Record<string, string> = {
+/** Até quantos dias atrás uma data de produção ainda é novidade. */
+const RECENT_DAYS = 30;
+
+const HOW_TO_READ =
+  'Como ler: as datas são as previstas na Nota Técnica, e o portal pode adiar por aviso. ' +
+  '"Rejeições citadas" inclui regras que já valiam. "Mexe em imposto ou valor" não diz quanto custa: ' +
+  'isso depende do emitente.';
+
+const CATEGORY_LABEL = {
   'technical-note': 'Nota Técnica',
   'technical-report': 'Informe Técnico',
   legislation: 'Legislação',
   news: 'Notícia',
-};
+} as const;
+
+/** Tamanho do resumo na lista de notícias. */
+const MAX_SUMMARY = 200;
 
 const listNews: Tool = {
   name: 'list_sefaz_news',
   title: 'Notícias da SEFAZ',
   description:
-    'Últimas publicações oficiais sobre documentos fiscais eletrônicos que o Monitor SEFAZ ' +
-    'acompanha: Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita. ' +
-    'Nas Notas Técnicas do BP-e, traz também a data de entrada em produção; ' +
-    'se a lista tiver duas versões da mesma NT, vale a data da mais nova. ' +
-    'Filtra por documento e por tipo.',
+    'Últimas publicações oficiais sobre documentos fiscais eletrônicos: Notas Técnicas, Informes ' +
+    'Técnicos, Ajustes SINIEF, notícias da Receita e os avisos do portal do BP-e. Busca por ' +
+    'palavra no título e no resumo, e filtra por documento, tipo, período e reforma tributária. ' +
+    'Para prazos e impacto das mudanças, use list_sefaz_changes.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -403,7 +565,22 @@ const listNews: Tool = {
         type: 'string',
         enum: Object.keys(CATEGORY_LABEL),
         description:
-          'technical-note (Nota Técnica), technical-report (Informe Técnico), legislation (Ajuste SINIEF e afins) ou news.',
+          'technical-note (Nota Técnica), technical-report (Informe Técnico), legislation (Ajuste SINIEF e afins) ou news (notícias e avisos dos portais).',
+      },
+      query: {
+        type: 'string',
+        maxLength: MAX_QUERY,
+        description: 'Palavras que precisam aparecer, sem diferenciar acento. Ex.: "embarque".',
+      },
+      taxReform: {
+        type: 'boolean',
+        description: 'true traz só o que trata da reforma tributária (IBS, CBS, split payment).',
+      },
+      days: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 730,
+        description: 'Só o que foi publicado nos últimos dias. Sem ele, sem limite de data.',
       },
       limit: {
         type: 'integer',
@@ -419,33 +596,194 @@ const listNews: Tool = {
   async run(args, ctx) {
     const doc = optionalDoc(args);
     const limit = optionalInt(args, 'limit', 10, 1, 30);
-    const category = args.category;
-    if (category !== undefined && (typeof category !== 'string' || !(category in CATEGORY_LABEL))) {
-      throw new ToolInputError(
-        `"category" precisa ser um de: ${Object.keys(CATEGORY_LABEL).join(', ')}.`
-      );
-    }
+    const category = optionalChoice(args, 'category', CATEGORY_LABEL);
+    const taxReform = optionalBool(args, 'taxReform');
+    const words = fold(optionalText(args, 'query') ?? '')
+      .split(/\s+/)
+      .filter(Boolean);
+    const days = args.days === undefined ? null : optionalInt(args, 'days', 30, 1, 730);
+    const from = days === null ? null : dayOf(ctx.now() - days * 86_400_000);
     const file = await ctx.data.news();
-    const items = file.items
-      .filter((n) => (!doc || n.documents.includes(doc)) && (!category || n.category === category))
-      .slice(0, limit);
+    const dateOf = (n: NewsItem) => n.publishedAt ?? n.firstSeenAt.slice(0, 10);
+    const found = file.items.filter((n) => {
+      if (doc && !n.documents.includes(doc)) return false;
+      if (category && n.category !== category) return false;
+      if (taxReform !== null && (n.taxReform ?? false) !== taxReform) return false;
+      if (from && dateOf(n) < from) return false;
+      const body = fold([n.title, n.summary ?? '', ...(n.note?.changes ?? [])].join(' '));
+      return words.every((word) => body.includes(word));
+    });
+    const items = found.slice(0, limit);
     const page = `${ctx.data.siteUrl}noticias/`;
     const lines =
       items.length === 0
         ? ['Nenhuma publicação com esse filtro.']
-        : items.map((n) => {
-            const date = n.publishedAt ?? n.firstSeenAt.slice(0, 10);
-            const label = CATEGORY_LABEL[n.category] ?? n.category;
-            const production = n.rollout?.at(-1)?.production;
-            return (
-              `- ${date} · ${label} · ${n.source}: ${n.title}` +
-              `${production ? ` · Produção: ${production}` : ''}${n.link ? ` (${n.link})` : ''}`
-            );
-          });
+        : [`${found.length} publicações, da mais recente para a mais antiga:`];
+    for (const n of items) {
+      const label = CATEGORY_LABEL[n.category as keyof typeof CATEGORY_LABEL] ?? n.category;
+      const current = n.rollout?.at(-1);
+      const when = current
+        ? ` · homologação: ${current.homologation ?? 'sem data'}, produção: ${current.production ?? 'sem data'}`
+        : '';
+      lines.push(
+        `- ${n.publishedAt ?? `sem data, vista em ${n.firstSeenAt.slice(0, 10)}`} · ${label} · ${n.source}: ${portalText(n.title, 200)}${when}${n.link ? ` (${n.link})` : ''}`
+      );
+      // Numa busca, o trecho que casou vale mais que o começo do texto.
+      const score = (c: string) => words.filter((w) => fold(c).includes(w)).length;
+      const hits = (n.note?.changes ?? [])
+        .filter((c) => score(c) > 0)
+        .sort((a, b) => score(b) - score(a));
+      const summary = n.summary ?? (hits.length > 0 ? hits : (n.note?.changes ?? [])).join('; ');
+      if (summary) lines.push(`  ${portalText(summary, MAX_SUMMARY)}`);
+    }
+    if (found.length > items.length) {
+      lines.push(`E mais ${found.length - items.length}; aumente "limit" ou filtre.`);
+    }
     lines.push(`Mais publicações: ${page}`);
-    return text(lines.join('\n'), { updatedAt: file.updatedAt, items, page });
+    return text(lines.join('\n'), {
+      updatedAt: file.updatedAt,
+      total: found.length,
+      items: items.map((n) => ({
+        title: portalText(n.title, 200),
+        date: dateOf(n),
+        category: n.category,
+        source: n.source,
+        documents: n.documents,
+        link: n.link,
+        taxReform: n.taxReform ?? false,
+      })),
+      page,
+    });
   },
 };
+
+const listChanges: Tool = {
+  name: 'list_sefaz_changes',
+  title: 'Mudanças previstas',
+  description:
+    'O que vai mudar e quando: as Notas Técnicas que entram em homologação ou em produção nos ' +
+    'próximos dias, com o que cada uma muda, os eventos, as rejeições e em que ela mexe. Serve para ' +
+    '"o que entra em produção nos próximos 2 meses?", "tem mudança que pode quebrar a minha ' +
+    'integração do BP-e?" e "o que mexe em imposto?". Traz também as sem data marcada e as que ' +
+    'entraram há pouco, e as datas em que a emissão do BP-e passa a ser obrigatória. Os prazos são ' +
+    'lidos só para o BP-e.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      days: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 730,
+        default: 60,
+        description: 'Quantos dias para a frente olhar. Padrão: 60.',
+      },
+      impact: {
+        type: 'string',
+        enum: Object.keys(IMPACT_LABEL),
+        description:
+          'Só o que mexe em: event (eventos), layout (campos do XML), validation (regras que rejeitam) ou tax (imposto ou valor).',
+      },
+      note: {
+        type: 'string',
+        maxLength: 20,
+        description: 'Número de uma Nota Técnica, como "2026.006", para ver tudo dela.',
+      },
+    },
+    additionalProperties: false,
+  },
+  annotations: { title: 'Mudanças previstas', ...READ_ONLY },
+  async run(args, ctx) {
+    const days = optionalInt(args, 'days', 60, 1, 730);
+    const impact = optionalChoice<Impact>(args, 'impact', IMPACT_LABEL);
+    const wanted = optionalText(args, 'note')?.replace('_', '.').trim() ?? null;
+    const file = await ctx.data.news();
+    const now = ctx.now();
+    const today = dayOf(now);
+    const until = dayOf(now + days * 86_400_000);
+    const recent = dayOf(now - RECENT_DAYS * 86_400_000);
+    const all = latestChanges(file.items);
+    const page = `${ctx.data.siteUrl}bpe/`;
+
+    if (wanted) {
+      const found = all.filter((c) => c.number === wanted);
+      if (found.length === 0) {
+        throw new ToolInputError(
+          `Nota Técnica "${wanted}" sem prazo lido. As que têm: ${all.map((c) => c.number).join(', ') || 'nenhuma'}.`
+        );
+      }
+      const lines = found.flatMap((c) => describeChange(c, true));
+      return text([...lines, HOW_TO_READ].join('\n'), { changes: found.map(changeData), page });
+    }
+
+    const changes = all.filter((c) => !impact || c.item.note?.impact.includes(impact));
+    // As partes de uma NT com data própria também contam, na data delas.
+    const rowsOf = (c: Change) => [c.current, ...c.others.filter((row) => row.scope)];
+    const dated = (c: Change, test: (date: string | null) => boolean) =>
+      rowsOf(c).some((r) => test(rolloutDate(r.production)) || test(rolloutDate(r.homologation)));
+    const production = (c: Change) => rolloutDate(c.current.production);
+    const byDate = (a: Change, b: Change) =>
+      (production(a) ?? '9').localeCompare(production(b) ?? '9');
+
+    const tomorrow = dayOf(now + 86_400_000);
+    const inPeriod = changes.filter((c) => dated(c, (d) => within(d, today, until))).sort(byDate);
+    const rest = changes.filter((c) => !inPeriod.includes(c));
+    const later = rest
+      .filter((c) => dated(c, (d) => within(d, tomorrow, '9999-12-31')))
+      .sort(byDate);
+    const settled = rest.filter((c) => !later.includes(c));
+    const undated = settled.filter(
+      (c) => !production(c) && !/implantad/i.test(c.current.production ?? '')
+    );
+    const entered = settled.filter((c) => within(production(c), recent, today)).sort(byDate);
+
+    const br = (day: string) => day.split('-').reverse().join('/');
+    const filter = impact ? ` que mexem em ${IMPACT_LABEL[impact]}` : '';
+    const lines: string[] = [];
+    const section = (title: string, list: readonly Change[]) => {
+      if (list.length === 0) return;
+      lines.push(title, ...list.flatMap((c) => describeChange(c, false)));
+    };
+    if (all.length === 0) {
+      lines.push('Nenhum prazo lido ainda: não dá para afirmar que não há mudança prevista.');
+    } else if (inPeriod.length === 0) {
+      lines.push(
+        `Nenhuma data marcada até ${br(until)} (${days} dias)${filter}, nas Notas Técnicas do BP-e.`
+      );
+    }
+    section(`Com data até ${br(until)} (${days} dias)${filter}:`, inPeriod);
+    section('Depois desse período:', later);
+    section('Sem data de produção marcada:', undated);
+    section(`Com data de produção nos últimos ${RECENT_DAYS} dias:`, entered);
+    // Quem filtra por impacto quer as NTs; a obrigatoriedade é de emissão.
+    const obligations = impact ? [] : latestObligations(file.items).filter((o) => o.date >= recent);
+    if (obligations.length > 0) {
+      lines.push('Emissão obrigatória do BP-e (data em vigor, pelo ato mais novo):');
+      for (const o of obligations) {
+        const mark = o.date <= today ? 'desde' : o.date <= until ? 'no período, em' : 'a partir de';
+        lines.push(
+          `- ${portalText(o.what, 200)}: ${mark} ${br(o.date)}. ${portalText(o.item.title, 120)}${o.item.link ? ` (${o.item.link})` : ''}`
+        );
+      }
+    }
+    if (all.length > 0) lines.push(HOW_TO_READ);
+    lines.push(`Leitura de ${brasilia(Date.parse(file.updatedAt))}. Mais detalhes: ${page}`);
+    return text(lines.join('\n'), {
+      updatedAt: file.updatedAt,
+      until,
+      inPeriod: inPeriod.map(changeData),
+      later: later.map(changeData),
+      undated: undated.map(changeData),
+      recent: entered.map(changeData),
+      obligations: obligations.map((o) => ({ what: o.what, date: o.date, act: o.item.title })),
+      page,
+    });
+  },
+};
+
+/** Aviso de manutenção mais velho que isto já não diz o que vem. */
+const NOTICE_DAYS = 60;
+
+const MAINTENANCE = /manuten[çc][ãa]o|parada|paralisa[çc][ãa]o|indisponibilidade/i;
 
 const weekdayFmt = new Intl.DateTimeFormat('pt-BR', {
   weekday: 'long',
@@ -461,7 +799,8 @@ const getMaintenance: Tool = {
   description:
     'A janela de manutenção programada do SVRS (Sefaz Virtual do RS, que autoriza documentos de ' +
     'boa parte das UFs): domingos, das 7h às 9h no horário de Brasília. Diz se agora é a janela, ' +
-    'quando é a próxima, quais UFs e documentos passam pelo SVRS e o link do calendário para assinar.',
+    'quando é a próxima, quais UFs e documentos passam pelo SVRS e o link do calendário para assinar. ' +
+    'Traz também os avisos de manutenção ou parada publicados nos últimos 60 dias.',
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   annotations: { title: 'Manutenção do SVRS', ...READ_ONLY },
   async run(_args, ctx) {
@@ -478,6 +817,36 @@ const getMaintenance: Tool = {
         ? `Agora é a janela: ${weekdayFmt.format(start)}, ${hours}.`
         : `Próxima janela: ${weekdayFmt.format(start)}, ${hours}.`,
     ];
+
+    let notices: NewsItem[] = [];
+    try {
+      const from = dayOf(now - NOTICE_DAYS * 86_400_000);
+      notices = (await ctx.data.news()).items.filter(
+        (n) =>
+          n.category === 'news' &&
+          (n.publishedAt ?? n.firstSeenAt) >= from &&
+          MAINTENANCE.test(`${n.title} ${n.summary ?? ''}`)
+      );
+      lines.push(
+        notices.length > 0
+          ? `Avisos de manutenção ou parada nos últimos ${NOTICE_DAYS} dias:`
+          : `Nenhum aviso de manutenção ou parada nos últimos ${NOTICE_DAYS} dias, nas fontes que o monitor lê.`
+      );
+      for (const n of notices) {
+        lines.push(
+          `- ${n.publishedAt ?? n.firstSeenAt.slice(0, 10)} · ${n.source}: ${portalText(n.title, 200)}${n.link ? ` (${n.link})` : ''}`
+        );
+        if (n.summary) lines.push(`  ${portalText(n.summary, 400)}`);
+      }
+    } catch {
+      lines.push(
+        'Não consegui ler os avisos agora: pode haver parada anunciada que não está aqui.'
+      );
+    }
+    lines.push(
+      'Os avisos lidos são os do SVRS. O monitor não tem fonte de manutenção programada dos ' +
+        'autorizadores próprios, como o BP-e de MG, MS, MT, PR e SP: confirme com a SEFAZ do estado.'
+    );
 
     const byDoc: Record<string, string[]> = {};
     try {
@@ -504,9 +873,20 @@ const getMaintenance: Tool = {
       nextStart: new Date(start).toISOString(),
       nextEnd: new Date(end).toISOString(),
       svrs: byDoc,
+      notices: notices.map((n) => ({
+        title: portalText(n.title, 200),
+        date: n.publishedAt ?? n.firstSeenAt.slice(0, 10),
+        link: n.link,
+      })),
       calendar,
     });
   },
 };
 
-export const TOOLS: readonly Tool[] = [getStatus, listIncidents, listNews, getMaintenance];
+export const TOOLS: readonly Tool[] = [
+  getStatus,
+  listIncidents,
+  listChanges,
+  listNews,
+  getMaintenance,
+];
