@@ -1,11 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, FileText } from 'lucide-react';
-import {
-  isUp,
-  type NoteImpact,
-  type RolloutRowDTO,
-  type ServiceStatusDTO,
-} from '@monitor-sefaz/contracts';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { CalendarClock, ChevronRight, FileText } from 'lucide-react';
+import { isUp, type NoteImpact, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { useIncidentArchive, useNews, useStatusSnapshot } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { AlertPicker } from '../components/AlertPicker.js';
@@ -42,7 +37,7 @@ function byAuthorizer(services: readonly ServiceStatusDTO[]): [string, ServiceSt
 function AuthorizerCard({ code, services }: { code: string; services: ServiceStatusDTO[] }) {
   const s = services.find((x) => !isUp(x.state)) ?? services[0]!;
   return (
-    <li className="flex flex-col gap-2.5 rounded-2xl border p-4" style={card}>
+    <li className="flex flex-col gap-3 rounded-2xl border p-5" style={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">{authorizerLabel(code)}</h3>
         <StatusBadge state={s.state} />
@@ -52,11 +47,16 @@ function AuthorizerCard({ code, services }: { code: string; services: ServiceSta
           ? `${AUTHORIZER_NAME[code] ?? code}, autoriza ${services.length} estados`
           : 'Autorizador próprio'}
       </p>
-      <p className="text-xs" style={dim}>
-        Fonte: {SOURCE_LABEL[s.source ?? 'integranotas']}
-        {s.sourceCheckedAt ? `, lida às ${s.sourceCheckedAt.slice(0, 5)}` : ''}
-        {s.cStat !== null ? ` · cStat ${s.cStat}` : ''}
-      </p>
+      <div
+        className="mt-auto flex flex-col gap-1 border-t pt-3 text-[13px] leading-snug"
+        style={dim}
+      >
+        <p>Fonte: {SOURCE_LABEL[s.source ?? 'integranotas']}</p>
+        <p className="flex flex-wrap gap-x-4">
+          {s.sourceCheckedAt && <span>Lida às {s.sourceCheckedAt.slice(0, 5)}</span>}
+          {s.cStat !== null && <span>cStat {s.cStat}</span>}
+        </p>
+      </div>
     </li>
   );
 }
@@ -74,32 +74,89 @@ const IMPACT: Record<NoteImpact, string> = {
   tax: 'Imposto ou valor',
 };
 
-function RolloutRow({ row }: { row: RolloutRowDTO }) {
+/**
+ * As colunas do cronograma no computador. No celular e no tablet, cada Nota
+ * Técnica vira um bloco, com o rótulo em cima de cada data.
+ */
+const COLUMNS =
+  'lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_minmax(0,9.5rem)]';
+
+function NoteDate({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <li className="flex flex-col gap-0.5 border-t py-2 text-xs first:border-t-0" style={dim}>
-      <span className="font-semibold" style={{ color: 'var(--text)' }}>
-        v{row.version}
-        {row.scope ? `: ${row.scope}` : ''}
-      </span>
-      <span>
-        Homologação: {row.homologation ?? NO_DATA} · Produção: {row.production ?? NO_DATA}
-      </span>
-    </li>
+    <div className="flex min-w-0 flex-col gap-1">
+      <dt className="text-[13px] lg:sr-only" style={dim}>
+        {label}
+      </dt>
+      <dd
+        className={`text-[15px] leading-snug tabular-nums [overflow-wrap:anywhere] ${strong ? 'font-bold' : ''}`}
+      >
+        {value}
+      </dd>
+    </div>
   );
 }
 
-function NoteCard({ note }: { note: BpeNote }) {
+function Detail({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group min-w-0">
+      <summary
+        className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 text-sm font-semibold [&::-webkit-details-marker]:hidden"
+        style={{ color: 'var(--link)' }}
+      >
+        <ChevronRight
+          className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90"
+          aria-hidden="true"
+        />
+        {title}
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+/** Uma Nota Técnica: uma linha da tabela no computador, um bloco no celular. */
+function NoteRow({ note }: { note: BpeNote }) {
   const phase = PHASE[note.phase];
   const href = safeNewsLink(note.item.link);
   const content = note.item.note;
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border p-4 sm:p-5" style={card}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">
-          NT {note.number} <span style={dim}>v{note.version}</span>
-        </h3>
+    <li className="flex flex-col gap-3 border-t p-4 first:border-t-0 sm:p-5 lg:px-6">
+      <div className={`grid gap-x-6 gap-y-4 lg:items-start ${COLUMNS}`}>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:flex-col lg:items-start lg:justify-start">
+          <h3 className="text-base font-semibold leading-snug">
+            NT {note.number} <span style={dim}>v{note.version}</span>
+          </h3>
+          <span
+            className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold lg:hidden"
+            style={{
+              background: `color-mix(in srgb, ${phase.color} 14%, transparent)`,
+              color: stateTextColor(phase.color),
+            }}
+          >
+            {phase.label}
+          </span>
+          <p className="w-full text-[13px]" style={dim}>
+            {note.item.publishedAt ? `Publicada em ${formatNewsDate(note.item.publishedAt)}` : ''}
+          </p>
+        </div>
+        <dl className="grid grid-cols-2 gap-x-6 lg:contents">
+          <NoteDate label="Produção" value={note.current.production ?? NO_DATA} strong />
+          <NoteDate label="Homologação" value={note.current.homologation ?? NO_DATA} />
+        </dl>
+        <ul className="flex flex-wrap content-start gap-2" aria-label="Em que esta NT mexe">
+          {(content?.impact ?? []).map((i) => (
+            <li
+              key={i}
+              className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold"
+              style={{ background: 'var(--surface-2)' }}
+            >
+              {IMPACT[i]}
+            </li>
+          ))}
+        </ul>
         <span
-          className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+          aria-hidden="true"
+          className="hidden whitespace-nowrap rounded-full px-2.5 py-1 text-center text-xs font-semibold lg:block"
           style={{
             background: `color-mix(in srgb, ${phase.color} 14%, transparent)`,
             color: stateTextColor(phase.color),
@@ -108,80 +165,50 @@ function NoteCard({ note }: { note: BpeNote }) {
           {phase.label}
         </span>
       </div>
-      <dl className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-xs" style={dim}>
-            Produção
-          </dt>
-          <dd className="font-mono text-base font-bold">{note.current.production ?? NO_DATA}</dd>
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-xs" style={dim}>
-            Homologação
-          </dt>
-          <dd className="font-mono text-base">{note.current.homologation ?? NO_DATA}</dd>
-        </div>
-      </dl>
-      {content && content.impact.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Em que esta NT mexe">
-          {content.impact.map((i) => (
-            <li
-              key={i}
-              className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-              style={{ background: 'var(--surface-2)' }}
-            >
-              {IMPACT[i]}
-            </li>
-          ))}
-        </ul>
-      )}
-      {content && content.changes.length > 0 && (
-        <details className="text-sm">
-          <summary
-            className="cursor-pointer text-xs font-semibold"
-            style={{ color: 'var(--link)' }}
-          >
-            O que muda ({content.changes.length})
-          </summary>
-          <ul className="mt-2 flex list-disc flex-col gap-1 pl-4 text-xs" style={dim}>
-            {content.changes.map((change) => (
-              <li key={change}>{change}</li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {note.others.length > 0 && (
-        <details className="text-sm">
-          <summary
-            className="cursor-pointer text-xs font-semibold"
-            style={{ color: 'var(--link)' }}
-          >
-            Outras datas desta NT ({note.others.length})
-          </summary>
-          <ul className="mt-2 flex flex-col">
-            {note.others.map((row, i) => (
-              <RolloutRow key={i} row={row} />
-            ))}
-          </ul>
-        </details>
-      )}
-      <p className="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs" style={dim}>
-        <span>
-          {note.item.publishedAt ? `Publicada em ${formatNewsDate(note.item.publishedAt)}` : ''}
-        </span>
-        {href && (
-          <a
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-8 items-center gap-1 font-semibold hover:underline"
-            style={{ color: 'var(--link)' }}
-          >
-            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-            Abrir a NT
-          </a>
+
+      <div className="grid gap-x-10 gap-y-1 lg:grid-cols-2">
+        {content && content.changes.length > 0 && (
+          <Detail title={`O que muda (${content.changes.length})`}>
+            <ul className="mb-2 mt-1 flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed">
+              {content.changes.map((change) => (
+                <li key={change}>{change}</li>
+              ))}
+            </ul>
+          </Detail>
         )}
-      </p>
+        {note.others.length > 0 && (
+          <Detail title={`Outras datas desta NT (${note.others.length})`}>
+            <ul className="mb-2 mt-1 flex flex-col gap-3 text-sm leading-relaxed">
+              {note.others.map((row, i) => (
+                <li key={i} className="flex flex-col gap-1">
+                  <span className="font-semibold">
+                    v{row.version}
+                    {row.scope ? `: ${row.scope}` : ''}
+                  </span>
+                  <span className="flex flex-wrap gap-x-5" style={dim}>
+                    <span>Homologação: {row.homologation ?? NO_DATA}</span>
+                    <span>Produção: {row.production ?? NO_DATA}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Detail>
+        )}
+      </div>
+
+      {href && (
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-9 items-center gap-1.5 self-start text-sm font-semibold hover:underline"
+          style={{ color: 'var(--link)' }}
+        >
+          <FileText className="h-4 w-4" aria-hidden="true" />
+          Abrir a NT
+          <span className="sr-only"> {note.number}</span>
+        </a>
+      )}
     </li>
   );
 }
@@ -282,7 +309,7 @@ export function BpePage() {
             Quem autoriza, e como está agora
           </h2>
           {status.isLoading && <SkeletonLines lines={3} label="Carregando o status do BP-e…" />}
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {byAuthorizer(services).map(([code, list]) => (
               <AuthorizerCard key={code} code={code} services={list} />
             ))}
@@ -305,18 +332,25 @@ export function BpePage() {
             </p>
           </div>
           {obligations.length > 0 && (
-            <div className="rounded-2xl border p-4 sm:p-5" style={card}>
-              <h3 className="font-semibold">Emissão obrigatória</h3>
-              <ul className="mt-2 flex flex-col gap-2 text-sm">
+            <div className="rounded-2xl border" style={card}>
+              <h3 className="px-4 pb-3 pt-4 text-base font-semibold sm:px-5 lg:px-6">
+                Emissão obrigatória
+              </h3>
+              <ul className="flex flex-col">
                 {obligations.map((o) => (
-                  <li key={o.what} className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-mono font-bold">{formatNewsDate(o.date)}</span>
+                  <li
+                    key={o.what}
+                    className="grid gap-x-6 gap-y-1 border-t px-4 py-3 text-sm leading-relaxed sm:grid-cols-[7rem_minmax(0,1fr)] sm:px-5 lg:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)] lg:px-6"
+                  >
+                    <span className="text-[15px] font-bold tabular-nums">
+                      {formatNewsDate(o.date)}
+                    </span>
                     <span>BP-e {o.what}</span>
                     <a
                       href={safeNewsLink(o.item.link) ?? undefined}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-xs font-semibold hover:underline"
+                      className="font-semibold hover:underline sm:col-start-2 lg:col-start-3"
                       style={{ color: 'var(--link)' }}
                     >
                       {o.item.title}
@@ -329,11 +363,24 @@ export function BpePage() {
           {loadingNews ? (
             <SkeletonLines lines={3} label="Carregando as datas…" />
           ) : schedule.length > 0 ? (
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {schedule.map((note) => (
-                <NoteCard key={note.number} note={note} />
-              ))}
-            </ul>
+            <div className="rounded-2xl border" style={card}>
+              <div
+                aria-hidden="true"
+                className={`hidden gap-x-6 border-b px-6 py-3 text-[13px] font-semibold lg:grid ${COLUMNS}`}
+                style={dim}
+              >
+                <span>Nota Técnica</span>
+                <span>Produção</span>
+                <span>Homologação</span>
+                <span>Em que mexe</span>
+                <span className="text-center">Situação</span>
+              </div>
+              <ul className="flex flex-col">
+                {schedule.map((note) => (
+                  <NoteRow key={note.number} note={note} />
+                ))}
+              </ul>
+            </div>
           ) : (
             <p className="text-sm" style={dim}>
               As datas aparecem aqui depois da próxima coleta de notícias.

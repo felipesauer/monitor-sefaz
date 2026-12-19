@@ -83,16 +83,14 @@ describe('BpePage', () => {
       'SVRS',
       'SEFAZ-SP',
     ]);
-    expect(
-      status.getByText(/Fonte: Monitor Nacional DF-e \(SEFA-PR\), lida às 19:00/)
-    ).toBeVisible();
+    expect(status.getByText('Fonte: Monitor Nacional DF-e (SEFA-PR)')).toBeVisible();
   });
 
   it('mostra a data de produção da Nota Técnica', () => {
     renderPage();
     const production = within(section('Entrada em produção'));
     expect(production.getByText('03/2099')).toBeVisible();
-    expect(production.getByText('Vai entrar')).toBeVisible();
+    expect(production.getAllByText('Vai entrar')[0]).toBeVisible();
     expect(production.getByText('Imposto ou valor')).toBeVisible();
     expect(production.getByText('Criação do evento de embarque')).toBeInTheDocument();
   });
