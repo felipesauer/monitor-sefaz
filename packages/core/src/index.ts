@@ -126,6 +126,8 @@ export {
   type ConsensusResult,
 } from './consensus/ConsensusCollector.js';
 
+export { PROJECT_USER_AGENT } from './http/portalClient.js';
+
 // Notas Técnicas (listas de conteúdo dos portais, por documento)
 export {
   parseTechnicalNotes,

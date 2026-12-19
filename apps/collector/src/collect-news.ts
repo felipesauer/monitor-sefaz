@@ -1,6 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { createHttpPdfFetcher, createHttpTechnicalNotesFetcher } from '@monitor-sefaz/core';
+import {
+  createHttpPdfFetcher,
+  createHttpTechnicalNotesFetcher,
+  PROJECT_USER_AGENT,
+} from '@monitor-sefaz/core';
 import {
   compareNewsItems,
   newsFileSchema,
@@ -15,7 +19,7 @@ import {
   shouldRefreshNews,
   technicalNotesToNews,
 } from './news.js';
-import { fetchNewsSources } from './newsSources.js';
+import { BPE_PORTAL, fetchNewsSources } from './newsSources.js';
 import { syncPdfCopies } from './pdfCopies.js';
 import { addRollouts } from './rollout.js';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
@@ -61,8 +65,12 @@ async function main(): Promise<void> {
 
   let file = known;
   if (shouldRefreshNews(known.updatedAt, now.getTime(), REFRESH_MS)) {
+    const portal = createHttpTechnicalNotesFetcher();
+    const identified = createHttpTechnicalNotesFetcher(undefined, PROJECT_USER_AGENT);
     const notes = loadTechnicalNotes(join(dataDir, 'technical-notes.json'));
-    const { candidates, failures } = await fetchNewsSources(createHttpTechnicalNotesFetcher());
+    const { candidates, failures } = await fetchNewsSources((url) =>
+      (url.startsWith(BPE_PORTAL) ? identified : portal)(url)
+    );
     for (const f of failures) {
       console.warn(`Notícias: fonte ${f.source} falhou (${f.error})`);
     }
@@ -73,19 +81,24 @@ async function main(): Promise<void> {
     );
     const fresh = file.items.filter((item) => item.firstSeenAt === file.updatedAt).length;
     console.log(`Notícias: ${file.items.length} publicações no feed (${fresh} novas)`);
+
+    // Só junto com a busca, no máximo de hora em hora: com o portal fora, a coleta
+    // de 5 em 5 minutos não fica insistindo nos mesmos PDFs.
+    const rollouts = await addRollouts(
+      file,
+      createHttpPdfFetcher(undefined, undefined, PROJECT_USER_AGENT)
+    );
+    file = rollouts.feed;
+    if (rollouts.added)
+      console.log(`Notícias: cronograma lido de ${rollouts.added} Notas Técnicas`);
+    for (const f of rollouts.failed) console.warn(`Notícias: cronograma não lido (${f})`);
   } else {
     console.log(`Notícias: feed de ${known.updatedAt} ainda vale; nada a buscar.`);
   }
 
-  const download = createHttpPdfFetcher();
-  const rollouts = await addRollouts(file, download);
-  file = rollouts.feed;
-  if (rollouts.added) console.log(`Notícias: cronograma lido de ${rollouts.added} Notas Técnicas`);
-  for (const f of rollouts.failed) console.warn(`Notícias: cronograma não lido (${f})`);
-
   // Toda rodada, e não só quando o feed é atualizado: o que não baixou numa
   // rodada (limite por rodada, portal fora do ar) vem nas seguintes.
-  const copies = await syncPdfCopies(file, join(dataDir, 'pdf'), download);
+  const copies = await syncPdfCopies(file, join(dataDir, 'pdf'), createHttpPdfFetcher());
   if (copies.added || copies.removed || copies.failed) {
     console.log(
       `Notícias: cópias de PDF, ${copies.added} novas, ${copies.removed} apagadas, ${copies.failed} falharam`

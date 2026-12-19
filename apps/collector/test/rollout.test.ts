@@ -134,4 +134,10 @@ describe('addRollouts', () => {
     expect(result.feed.items[0]!.rollout).toBeUndefined();
     expect(result.feed.items[1]!.rollout).toEqual(details.rollout);
   });
+
+  it('com o portal fora, para depois de três falhas seguidas', async () => {
+    const download = vi.fn(() => Promise.reject(new Error('timeout')));
+    await addRollouts(feed(['a', 'b', 'c', 'd', 'e'].map((id) => note(id))), download);
+    expect(download).toHaveBeenCalledTimes(3);
+  });
 });

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { PROJECT_USER_AGENT } from '../http/portalClient.js';
 import { SefaPrRateLimitError } from './circuitBreaker.js';
 import type { SefaPrFetcher } from './SefaPrProvider.js';
 
@@ -24,7 +25,7 @@ export function createHttpSefaPrFetcher(timeoutMs = 10_000): SefaPrFetcher {
     timeout: timeoutMs,
     headers: {
       Accept: 'application/json',
-      'User-Agent': 'monitor-sefaz (+https://github.com/felipesauer/monitor-sefaz)',
+      'User-Agent': PROJECT_USER_AGENT,
     },
     responseType: 'text',
     validateStatus: (status) => (status >= 200 && status < 300) || status === 429,

@@ -130,10 +130,10 @@ describe('renderTopicFeeds', () => {
 
   it('no de produção, a data de cada NT e o aviso no dia em que ela chega', () => {
     expect(titles(TOPIC_FEEDS.bpeProduction.path)).toEqual([
-      'BP-e: NT 2026.004 v1.02: hoje é a data de entrada em produção',
-      'BP-e: NT 2026.006 v1.00, produção: 03/2027',
-      'BP-e: NT 2026.002 v1.01, produção: Implementação futura',
-      'BP-e: NT 2026.004 v1.02, produção: 14/12/2026',
+      'BP-e: NT 2026.004 v1.02: data de produção prevista para hoje',
+      'BP-e: NT 2026.006 v1.00, produção prevista: 03/2027',
+      'BP-e: NT 2026.002 v1.01, produção prevista: Implementação futura',
+      'BP-e: NT 2026.004 v1.02, produção prevista: 14/12/2026',
     ]);
   });
 

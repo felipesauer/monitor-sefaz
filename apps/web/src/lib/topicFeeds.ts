@@ -57,12 +57,12 @@ function productionItems(notes: readonly BpeNote[], siteUrl: string, now: number
     const seen = Date.parse(item.firstSeenAt);
     const date = rolloutDate(production);
     const day = date?.length === 10 ? Date.parse(`${date}T08:00:00-03:00`) : NaN;
-    const description = `Homologação: ${current.homologation ?? 'sem data'}. Produção: ${production}. Datas da tabela da própria Nota Técnica.`;
+    const description = `Homologação: ${current.homologation ?? 'sem data'}. Produção: ${production}. Datas previstas na própria Nota Técnica; o portal pode adiar por aviso.`;
     return [
       {
         at: seen,
         xml: renderItem({
-          title: `${name}, produção: ${production}`,
+          title: `${name}, produção prevista: ${production}`,
           link,
           guid,
           at: seen,
@@ -74,7 +74,7 @@ function productionItems(notes: readonly BpeNote[], siteUrl: string, now: number
             {
               at: day,
               xml: renderItem({
-                title: `${name}: hoje é a data de entrada em produção`,
+                title: `${name}: data de produção prevista para hoje`,
                 link,
                 guid: `${guid}:dia`,
                 at: day,

@@ -55,7 +55,7 @@ export function newestActFirst(a: SourceEntry, b: SourceEntry): number {
 
 const NFE_PORTAL_LIST = 'https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=';
 
-const BPE_PORTAL = 'https://dfe-portal.svrs.rs.gov.br/Bpe';
+export const BPE_PORTAL = 'https://dfe-portal.svrs.rs.gov.br/Bpe';
 
 /**
  * Uma lista do portal oficial do BP-e no SVRS. Os avisos e as notícias dizem

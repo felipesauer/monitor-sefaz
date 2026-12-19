@@ -59,7 +59,7 @@ function AuthorizerCard({ code, services }: { code: string; services: ServiceSta
 const PHASE: Record<RolloutPhase, { label: string; color: string }> = {
   upcoming: { label: 'Vai entrar', color: 'var(--link)' },
   undated: { label: 'Sem data marcada', color: 'var(--slow)' },
-  live: { label: 'Data já chegou', color: 'var(--ok)' },
+  live: { label: 'Data já passou', color: 'var(--ok)' },
 };
 
 function RolloutRow({ row }: { row: RolloutRowDTO }) {
@@ -258,7 +258,8 @@ export function BpePage() {
               Entrada em produção
             </h2>
             <p className="text-sm" style={dim}>
-              A versão mais nova de cada Nota Técnica do BP-e, com as datas da tabela da própria NT.
+              A versão mais nova de cada Nota Técnica do BP-e, com as datas previstas na própria NT.
+              O portal pode adiar por aviso: confira nas notícias abaixo.
             </p>
           </div>
           {loadingNews ? (

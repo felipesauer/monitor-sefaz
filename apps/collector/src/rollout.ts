@@ -14,6 +14,9 @@ const ROLLOUT_DOCUMENTS: readonly DocumentType[] = [DocumentType.BPe];
 /** PDFs lidos por rodada; o resto fica para as próximas. */
 export const MAX_ROLLOUT_DOWNLOADS = 8;
 
+/** Falhas seguidas que encerram a leitura: o portal provavelmente caiu. */
+const MAX_FAILURES_IN_A_ROW = 3;
+
 type Cell = Pick<StructuredTextItem, 'str' | 'x' | 'y' | 'width'>;
 
 const center = (cell: Cell): number => cell.x + cell.width / 2;
@@ -142,12 +145,16 @@ export async function addRollouts(
 ): Promise<{ feed: NewsFileDTO; added: number; failed: string[] }> {
   const details = new Map<string, NoteDetails>();
   const failed: string[] = [];
+  let failuresInARow = 0;
   for (const item of feed.items.filter(needsRollout).slice(0, max)) {
+    if (failuresInARow >= MAX_FAILURES_IN_A_ROW) break;
     try {
       const bytes = await download(item.link!);
       if (!bytes) throw new Error('a resposta não é um PDF');
       details.set(item.id, await read(bytes));
+      failuresInARow = 0;
     } catch (err) {
+      failuresInARow += 1;
       failed.push(`${item.title}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
