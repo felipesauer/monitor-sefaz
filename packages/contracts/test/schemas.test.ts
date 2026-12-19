@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import { z } from 'zod';
 import {
   historyPeriodSchema,
+  historyPointSchema,
+  isKnownStatusSource,
+  notificationEventSchema,
+  summarySchema,
   resilientStatusSnapshotSchema,
   statusSnapshotSchema,
   technicalNoteSchema,
@@ -94,5 +99,98 @@ describe('technicalNoteSchema', () => {
         document: 'NFAg',
       })
     ).toThrow();
+  });
+});
+
+describe('fonte desconhecida (tolerant reader)', () => {
+  const summary = (sources: unknown[]): Record<string, unknown> => ({
+    environment: 'production',
+    generatedAt: '2026-06-29T12:00:00Z',
+    total: 1,
+    operational: 1,
+    failing: 0,
+    availability: 100,
+    avgLatencyMs: null,
+    byDocument: [],
+    byAuthorizer: [],
+    sources,
+  });
+  const health = (source: unknown): Record<string, unknown> => ({
+    source,
+    official: true,
+    collected: 1,
+    expected: 1,
+    coverage: 1,
+    degraded: false,
+  });
+
+  it('reconhece só as fontes do contrato', () => {
+    expect(isKnownStatusSource('svrs')).toBe(true);
+    expect(isKnownStatusSource('fonte-nova')).toBe(false);
+  });
+
+  it('mantém o serviço e descarta só a fonte que não conhece', () => {
+    const parsed = statusSnapshotSchema.parse({
+      environment: 'production',
+      generatedAt: '2026-06-29T12:00:00Z',
+      services: [service({ source: 'fonte-nova' }), service({ id: 'NFe:RS', source: 'svrs' })],
+    });
+
+    expect(parsed.services).toHaveLength(2);
+    expect(parsed.services[0]?.source).toBeUndefined();
+    expect(parsed.services[1]?.source).toBe('svrs');
+  });
+
+  it('continua recusando fonte que não é texto', () => {
+    expect(() =>
+      statusSnapshotSchema.parse({
+        environment: 'production',
+        generatedAt: '2026-06-29T12:00:00Z',
+        services: [service({ source: 7 })],
+      })
+    ).toThrow();
+  });
+
+  it('lê o ponto de histórico e o evento com fonte nova', () => {
+    const point = {
+      timestamp: '2026-06-29T12:00:00Z',
+      state: 'OPERATIONAL',
+      cStat: 107,
+      latencyMs: 0,
+    };
+
+    expect(historyPointSchema.parse({ ...point, source: 'fonte-nova' }).source).toBeUndefined();
+    expect(
+      notificationEventSchema.parse({
+        type: 'SOURCE_DEGRADED',
+        source: 'fonte-nova',
+        occurredAt: '2026-06-29T12:00:00Z',
+      }).source
+    ).toBeUndefined();
+  });
+
+  it('tira do resumo só a saúde da fonte que não conhece', () => {
+    const parsed = summarySchema.parse(summary([health('svrs'), health('fonte-nova')]));
+
+    expect(parsed.sources?.map((s) => s.source)).toEqual(['svrs']);
+  });
+
+  it('continua recusando a saúde de fonte fora do formato', () => {
+    expect(() =>
+      summarySchema.parse(summary([{ ...health('svrs'), collected: 'muitos' }]))
+    ).toThrow();
+  });
+
+  it('publica no JSON Schema de saída só as fontes do contrato', () => {
+    const json = z.toJSONSchema(summarySchema, { target: 'draft-2020-12', io: 'output' }) as {
+      properties: { sources: { items: { properties: { source: { enum: string[] } } } } };
+    };
+
+    expect(json.properties.sources.items.properties.source.enum).toEqual([
+      'integranotas',
+      'availability',
+      'svrs',
+      'sefapr',
+    ]);
   });
 });

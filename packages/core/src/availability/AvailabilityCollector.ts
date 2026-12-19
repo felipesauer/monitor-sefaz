@@ -1,33 +1,13 @@
 import {
   Catalog,
-  CSTAT_DOWN,
-  CSTAT_OPERATIONAL,
-  CSTAT_SLOWDOWN,
   DocumentType,
   Environment,
   type AuthorizerCode,
   type UF,
 } from '@monitor-sefaz/catalog';
 import { ServiceState } from '../domain/types.js';
+import { stateToCStat } from '../domain/cstat.js';
 import type { AvailabilityRow } from './AvailabilityParser.js';
-
-/**
- * Mapeia um `ServiceState` para o `cStat` correspondente da SEFAZ.
- * Antes, estados não-operacionais recebiam `cStat=null`, fazendo SLOWDOWN/DOWN
- * perderem a identificação numérica (108/109): o histórico só registrava 107.
- */
-function stateToCStat(state: ServiceState): number | null {
-  switch (state) {
-    case ServiceState.Operational:
-      return CSTAT_OPERATIONAL; // 107
-    case ServiceState.SlowDown:
-      return CSTAT_SLOWDOWN; // 108
-    case ServiceState.Down:
-      return CSTAT_DOWN; // 109
-    default:
-      return null; // ERROR / sem leitura
-  }
-}
 
 /**
  * De onde veio a medição. Em AMBAS, `latencyMs` é a latência de REDE real do
@@ -35,7 +15,7 @@ function stateToCStat(state: ServiceState): number | null {
  * página oficial) só diferem na fonte, não na grandeza. Mantido para rastrear a
  * procedência do dado.
  */
-export type StatusSource = 'integranotas' | 'availability' | 'svrs';
+export type StatusSource = 'integranotas' | 'availability' | 'svrs' | 'sefapr';
 
 /** Status coletado de um serviço (documento + UF), pronto para virar DTO. */
 export interface CollectedStatus {

@@ -46,6 +46,14 @@ export const RECEITA_SOURCES: readonly Source[] = [
   },
 ];
 
+export const SEFAPR_SOURCES: readonly Source[] = [
+  {
+    label: 'BP-e e NF3e',
+    href: 'https://monitornacionaldfe.com.br/',
+    covers: 'autorizadores próprios',
+  },
+];
+
 const footerLink = 'inline-flex min-h-8 items-center gap-1.5 hover:underline';
 const link = { color: 'var(--link)' };
 
@@ -96,6 +104,9 @@ export function Footer() {
           <a className={footerLink} href={`${base}nfse-nacional/`} style={link}>
             NFS-e Nacional: Sefin e ADN no ar?
           </a>
+          <a className={footerLink} href={`${base}bpe/`} style={link}>
+            BP-e: status, prazos e reforma tributária
+          </a>
           <a className={footerLink} href={`${base}relatorios/`} style={link}>
             Relatórios mensais
           </a>
@@ -114,7 +125,10 @@ export function Footer() {
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <SourceList title="Portal DF-e do SVRS" sources={OFFICIAL_SOURCES} />
-            <SourceList title="Portais nacionais da Receita" sources={RECEITA_SOURCES} />
+            <div className="flex flex-col gap-4">
+              <SourceList title="Portais nacionais da Receita" sources={RECEITA_SOURCES} />
+              <SourceList title="Monitor Nacional DF-e (SEFA-PR)" sources={SEFAPR_SOURCES} />
+            </div>
           </div>
         </section>
 

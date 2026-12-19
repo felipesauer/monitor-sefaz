@@ -1,4 +1,5 @@
 import { UF_INFO, type UF } from '@monitor-sefaz/catalog';
+import { TOPIC_FEEDS } from './feedPaths.js';
 import { feedPath, feedTitle, NFSE_FEED_PATH, NFSE_FEED_TITLE } from './feed.js';
 import { AUTHORIZER_NAME, inUf } from './labels.js';
 import { authorizerCoverage } from './ufFacts.js';
@@ -235,6 +236,18 @@ export function nfseMeta(siteUrl: string, lastmod: string): PageMeta {
   return { ...meta, feed: { path: NFSE_FEED_PATH, title: NFSE_FEED_TITLE } };
 }
 
+/** Página do BP-e: mira "bp-e fora do ar", "nota técnica bp-e", "bp-e reforma tributária". */
+export function bpeMeta(siteUrl: string, lastmod: string): PageMeta {
+  const meta = tabMeta({ kind: 'bpe' }, siteUrl, lastmod, {
+    title: 'BP-e fora do ar? Status, Notas Técnicas e reforma tributária',
+    description:
+      'Status do BP-e na SEFAZ de cada estado, as Notas Técnicas com a data de produção, a reforma tributária (IBS e CBS) e alertas no Slack por assunto.',
+    ogTitle: 'BP-e: status, prazos e notícias | Monitor SEFAZ',
+    crumb: 'BP-e',
+  });
+  return { ...meta, feed: TOPIC_FEEDS.bpe };
+}
+
 /** Índice dos relatórios mensais: mira "relatório disponibilidade sefaz". */
 export function reportsMeta(siteUrl: string, lastmod: string): PageMeta {
   return tabMeta({ kind: 'reports' }, siteUrl, lastmod, {
@@ -296,6 +309,8 @@ export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta
       return integrationsMeta(siteUrl, lastmod);
     case 'nfse':
       return nfseMeta(siteUrl, lastmod);
+    case 'bpe':
+      return bpeMeta(siteUrl, lastmod);
     case 'reports':
       return reportsMeta(siteUrl, lastmod);
     case 'report':

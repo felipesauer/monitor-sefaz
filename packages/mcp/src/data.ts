@@ -53,6 +53,8 @@ export interface NewsItem {
   documents: string[];
   publishedAt: string | null;
   firstSeenAt: string;
+  /** As datas da tabela da Nota Técnica, a versão vigente por último. */
+  rollout?: { production: string | null }[];
 }
 
 export interface NewsFile {

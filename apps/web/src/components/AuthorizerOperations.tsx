@@ -1,12 +1,8 @@
 import type { AuthorizerDetailDTO } from '@monitor-sefaz/contracts';
 import { STATE_META, stateTextColor } from './serviceState.js';
 import { authorizerLabel } from '../lib/labels.js';
-import {
-  DETAIL_SOURCE_LABEL,
-  isEmptyDetail,
-  operationLabel,
-  type ServiceDetailView,
-} from '../lib/details.js';
+import { SOURCE_LABEL } from '../lib/sources.js';
+import { isEmptyDetail, operationLabel, type ServiceDetailView } from '../lib/details.js';
 
 interface AuthorizerOperationsProps {
   view: ServiceDetailView;
@@ -56,7 +52,7 @@ function SourceLine({ detail }: { detail: AuthorizerDetailDTO }) {
   const others = detail.ufs.length > 1 ? ` · atende ${detail.ufs.length} UFs` : '';
   return (
     <p className="mb-1.5 text-xs" style={{ color: 'var(--text-dim)' }}>
-      {authorizerLabel(detail.authorizer)} · {DETAIL_SOURCE_LABEL[detail.source] ?? detail.source}
+      {authorizerLabel(detail.authorizer)} · {SOURCE_LABEL[detail.source] ?? detail.source}
       {others}
       {detail.readAt && (
         <span title="A página oficial não carregou na última coleta; vale a leitura anterior">

@@ -43,9 +43,10 @@ export const PUSH_UFS = [
 
 /**
  * O que uma assinatura pode acompanhar: as 27 UFs, a NFS-e Nacional (`NFSE`),
- * que não é de UF nenhuma, e as Notas Técnicas novas (`NT`).
+ * que não é de UF nenhuma, as Notas Técnicas novas (`NT`), as falhas do BP-e em
+ * qualquer UF (`BPE`) e as Notas Técnicas só do BP-e (`BPE_NT`).
  */
-export const PUSH_TOPICS = [...PUSH_UFS, 'NFSE', 'NT'] as const;
+export const PUSH_TOPICS = [...PUSH_UFS, 'NFSE', 'NT', 'BPE', 'BPE_NT'] as const;
 export type PushTopic = (typeof PUSH_TOPICS)[number];
 
 /** Prefixo das chaves de assinatura no KV: `push:sub:<sha-256 do endpoint>`. */
@@ -87,7 +88,7 @@ const pushTopicSchema = z.enum(PUSH_TOPICS);
 
 /**
  * Corpo de `POST /push/subscribe`: a assinatura e o que ela acompanha. O campo
- * segue com o nome `ufs`, das assinaturas antigas, e aceita também `NFSE` e `NT`.
+ * segue com o nome `ufs`, das assinaturas antigas, e aceita também os outros assuntos de `PUSH_TOPICS`.
  */
 export const pushSubscribeRequestSchema = z.object({
   subscription: pushSubscriptionSchema,

@@ -9,15 +9,19 @@ import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { STATE_META } from '../components/serviceState.js';
 import { deriveIncidents, type Incident } from './incidents.js';
 import { authorizerLabel, DOC_LABEL } from './labels.js';
+import { feedPath, NFSE_FEED_PATH } from './feedPaths.js';
 import { NFSE, pagePath } from './pages.js';
+
 import { reportFeedItem } from './reports.js';
+
+export { feedPath, NFSE_FEED_PATH };
 
 /** O feed cobre o mesmo período do history.json publicado. */
 export const FEED_WINDOW_MS = 7 * 24 * 3_600_000;
 /** Teto de itens: leitores de RSS não precisam de mais que isso. */
 export const FEED_MAX_ITEMS = 50;
 
-function escapeXml(value: string): string {
+export function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -25,7 +29,7 @@ function escapeXml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function formatTime(ms: number): string {
+export function formatFeedTime(ms: number): string {
   return new Date(ms).toLocaleString('pt-BR', {
     timeZone: 'America/Sao_Paulo',
     day: '2-digit',
@@ -45,22 +49,17 @@ function incidentTitle(incident: Incident): string {
 
 function incidentDescription(incident: Incident): string {
   const ufs = `UFs afetadas: ${incident.ufs.join(', ')}.`;
-  const since = `Desde ${formatTime(incident.start)} (horário de Brasília)`;
+  const since = `Desde ${formatFeedTime(incident.start)} (horário de Brasília)`;
   const until =
     incident.end === null
       ? ', ainda sem normalizar.'
-      : `, normalizado às ${formatTime(incident.end)}.`;
+      : `, normalizado às ${formatFeedTime(incident.end)}.`;
   return `${ufs} ${since}${until}`;
 }
 
 function incidentLink(incident: Incident, siteUrl: string, only?: UF): string {
   const uf = only ?? incident.ufs.find((u): u is UF => (ALL_UFS as readonly string[]).includes(u));
   return uf ? `${siteUrl}${pagePath({ kind: 'uf', uf })}` : siteUrl;
-}
-
-/** Caminho do feed, relativo à raiz do site: "feed.xml" ou "sefaz-sp/feed.xml". */
-export function feedPath(uf?: UF): string {
-  return uf ? `${pagePath({ kind: 'uf', uf })}feed.xml` : 'feed.xml';
 }
 
 function feedDescription(uf?: UF): string {
@@ -73,14 +72,31 @@ export function feedTitle(uf?: UF): string {
   return uf ? `Monitor SEFAZ: ocorrências na SEFAZ-${uf}` : 'Monitor SEFAZ: ocorrências';
 }
 
-/** Caminho do RSS só da NFS-e Nacional: "nfse-nacional/feed.xml". */
-export const NFSE_FEED_PATH = `${pagePath(NFSE)}feed.xml`;
 export const NFSE_FEED_TITLE = 'Monitor SEFAZ: quedas da NFS-e Nacional';
 
 /** Um item de RSS com a hora em que começou, para ordenar junto com os outros. */
-interface FeedItem {
+export interface FeedItem {
   readonly at: number;
   readonly xml: string;
+}
+
+/** Um item de RSS. O `guid` fixo faz o leitor atualizar a entrada em vez de repetir. */
+export function renderItem(item: {
+  title: string;
+  link: string;
+  guid: string;
+  at: number;
+  description: string;
+}): string {
+  return [
+    '    <item>',
+    `      <title>${escapeXml(item.title)}</title>`,
+    `      <link>${escapeXml(item.link)}</link>`,
+    `      <guid isPermaLink="false">${escapeXml(item.guid)}</guid>`,
+    `      <pubDate>${new Date(item.at).toUTCString()}</pubDate>`,
+    `      <description>${escapeXml(item.description)}</description>`,
+    '    </item>',
+  ].join('\n');
 }
 
 /**
@@ -102,9 +118,9 @@ export function nfseFeedItems(file: NfseFileDTO | null | undefined, siteUrl: str
       const start = Date.parse(x.start);
       const end = x.end === null ? null : Date.parse(x.end);
       const title = `[NFS-e] ${x.name}: fora do ar${end === null ? '' : ', já normalizado'}`;
-      const since = `Desde ${formatTime(start)} (horário de Brasília)`;
+      const since = `Desde ${formatFeedTime(start)} (horário de Brasília)`;
       const until =
-        end === null ? ', ainda sem normalizar.' : `, normalizado às ${formatTime(end)}.`;
+        end === null ? ', ainda sem normalizar.' : `, normalizado às ${formatFeedTime(end)}.`;
       const why = x.detail ? ` Erro na primeira rodada fora: ${x.detail}.` : '';
       return {
         at: start,
@@ -147,6 +163,35 @@ export function renderNfseFeed(file: NfseFileDTO, siteUrl: string): string {
   ].join('\n');
 }
 
+/** As ocorrências dos últimos 7 dias como itens de RSS, de uma UF ou de um documento. */
+export function incidentFeedItems(
+  history: HistoryFileDTO,
+  status: StatusSnapshotDTO,
+  siteUrl: string,
+  uf?: UF,
+  document?: string
+): FeedItem[] {
+  const authorizer = new Map(status.services.map((s) => [s.id, s.authorizer]));
+  return deriveIncidents(
+    history.series,
+    (id) => authorizer.get(id),
+    Date.parse(status.generatedAt) - FEED_WINDOW_MS
+  )
+    .filter((incident) => !uf || incident.ufs.includes(uf))
+    .filter((incident) => !document || incident.document === document)
+    .slice(0, FEED_MAX_ITEMS)
+    .map((incident) => ({
+      at: incident.start,
+      xml: renderItem({
+        title: incidentTitle(incident),
+        link: incidentLink(incident, siteUrl, uf),
+        guid: `${incident.document}:${incident.authorizer}:${new Date(incident.start).toISOString()}`,
+        at: incident.start,
+        description: incidentDescription(incident),
+      }),
+    }));
+}
+
 /**
  * Feed RSS 2.0 das ocorrências dos últimos 7 dias: cada trecho fora do ar ou
  * instável de um autorizador num documento, mais recentes primeiro. O `guid`
@@ -170,28 +215,7 @@ export function renderIncidentFeed(
   nfse?: NfseFileDTO | null
 ): string {
   const now = Date.parse(status.generatedAt);
-  const authorizer = new Map(status.services.map((s) => [s.id, s.authorizer]));
-  const incidents = deriveIncidents(
-    history.series,
-    (id) => authorizer.get(id),
-    now - FEED_WINDOW_MS
-  )
-    .filter((incident) => !uf || incident.ufs.includes(uf))
-    .slice(0, FEED_MAX_ITEMS);
-
-  const sefazItems: FeedItem[] = incidents.map((incident) => {
-    const guid = `${incident.document}:${incident.authorizer}:${new Date(incident.start).toISOString()}`;
-    const xml = [
-      '    <item>',
-      `      <title>${escapeXml(incidentTitle(incident))}</title>`,
-      `      <link>${escapeXml(incidentLink(incident, siteUrl, uf))}</link>`,
-      `      <guid isPermaLink="false">${escapeXml(guid)}</guid>`,
-      `      <pubDate>${new Date(incident.start).toUTCString()}</pubDate>`,
-      `      <description>${escapeXml(incidentDescription(incident))}</description>`,
-      '    </item>',
-    ].join('\n');
-    return { at: incident.start, xml };
-  });
+  const sefazItems = incidentFeedItems(history, status, siteUrl, uf);
   const items = [...sefazItems, ...(uf ? [] : nfseFeedItems(nfse, siteUrl))]
     .sort((a, b) => b.at - a.at)
     .slice(0, FEED_MAX_ITEMS)

@@ -6,6 +6,9 @@ import {
 import { HttpAvailabilityProvider } from '../availability/AvailabilityProvider.js';
 import { IntegraNotasCollector } from '../integranotas/IntegraNotasCollector.js';
 import { createHttpIntegraNotasFetcher } from '../integranotas/httpFetcher.js';
+import { SefaPrCollector } from '../sefapr/SefaPrCollector.js';
+import { withSefaPrBreaker, type SefaPrBreakerStore } from '../sefapr/circuitBreaker.js';
+import { createHttpSefaPrFetcher } from '../sefapr/httpFetcher.js';
 import { SvrsCollector } from '../svrs/SvrsCollector.js';
 import { SvrsProvider } from '../svrs/SvrsProvider.js';
 import { createHttpSvrsFetcher } from '../svrs/httpFetcher.js';
@@ -73,7 +76,8 @@ export class ConsensusCollector implements StatusCollectorLike {
 
   /**
    * Consenso padrão para Node, em ordem de precedência:
-   * SVRS (oficial) → página oficial da Receita (oficial) → IntegraNotas (terceiro,
+   * SVRS (oficial) → página oficial da Receita (oficial) → SEFA-PR (oficial, só os
+   * autorizadores próprios do BP-e e da NF3e) → IntegraNotas (terceiro,
    * mais completo). Mesmo motor para api, collector (Actions) e: quando portado,
    * o Worker.
    */
@@ -84,7 +88,9 @@ export class ConsensusCollector implements StatusCollectorLike {
      * Quando dado, guarda as páginas do SVRS e da Receita baixadas na rodada, para
      * a camada de detalhe (`DetailCollector`) lê-las sem baixar de novo.
      */
-    pages?: PageLog
+    pages?: PageLog,
+    /** Onde o disjuntor da SEFA-PR lembra da última rodada; sem ele, na memória. */
+    sefaPrBreaker?: SefaPrBreakerStore
   ): ConsensusCollector {
     const svrsFetcher = pages
       ? recordingSvrsFetcher(createHttpSvrsFetcher(), pages)
@@ -105,6 +111,14 @@ export class ConsensusCollector implements StatusCollectorLike {
           name: 'availability',
           official: true,
           collector: new AvailabilityCollector(availability, catalog),
+        },
+        {
+          name: 'sefapr',
+          official: true,
+          collector: SefaPrCollector.create(
+            withSefaPrBreaker(createHttpSefaPrFetcher(), sefaPrBreaker),
+            catalog
+          ),
         },
         {
           name: 'integranotas',
@@ -183,6 +197,10 @@ export class ConsensusCollector implements StatusCollectorLike {
 
   /** Serviços de produção nos documentos que a fonte cobre (ou o catálogo inteiro). */
   private expectedFor(collector: StatusCollectorLike): number {
+    const services = collector.expectedServices?.();
+    if (services !== undefined) {
+      return services;
+    }
     const documents = collector.supportedDocuments?.();
     if (!documents) {
       return this.catalog.listAll(Environment.Production).length;

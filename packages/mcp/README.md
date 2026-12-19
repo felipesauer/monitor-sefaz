@@ -6,12 +6,12 @@ ar?" com os dados do monitor, atualizados a cada 5 minutos. Sem chave e sem cada
 
 ## Ferramentas
 
-| Ferramenta             | Responde                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------ |
-| `get_sefaz_status`     | O estado de cada documento numa UF, ou, sem UF, o que está fora do normal no Brasil        |
-| `list_sefaz_incidents` | Quedas e instabilidades dos últimos dias (até 90), com início, fim e duração               |
-| `list_sefaz_news`      | As últimas Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita         |
-| `get_svrs_maintenance` | A janela de manutenção do SVRS (domingos, 7h às 9h), a próxima data e o link do calendário |
+| Ferramenta             | Responde                                                                                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `get_sefaz_status`     | O estado de cada documento numa UF, ou, sem UF, o que está fora do normal no Brasil                                        |
+| `list_sefaz_incidents` | Quedas e instabilidades dos últimos dias (até 90), com início, fim e duração                                               |
+| `list_sefaz_news`      | As últimas Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita, com a data de produção das NTs do BP-e |
+| `get_svrs_maintenance` | A janela de manutenção do SVRS (domingos, 7h às 9h), a próxima data e o link do calendário                                 |
 
 Todas só leem. Os horários das respostas estão no fuso de Brasília.
 

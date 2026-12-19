@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOOLS, groupIncidents, parseDoc, parseUf, type Tool } from '../src/index.js';
-import { INCIDENTS, SUNDAY_8AM, WEDNESDAY_1PM, fakeData } from './helpers.js';
+import { INCIDENTS, NEWS, SUNDAY_8AM, WEDNESDAY_1PM, fakeData } from './helpers.js';
 
 function tool(name: string): Tool {
   const found = TOOLS.find((t) => t.name === name);
@@ -135,6 +135,22 @@ describe('list_sefaz_news', () => {
     const r = await call('list_sefaz_news', { document: 'CTe', limit: 1 });
     expect(r.text).toContain('Informe sobre o CT-e');
     expect(r.text).not.toContain('2026.002');
+  });
+
+  it('mostra a data de produção da versão vigente da Nota Técnica', async () => {
+    const note = {
+      ...NEWS.items[0]!,
+      rollout: [{ production: '03/08/2026' }, { production: 'Implementação futura' }],
+    };
+    const r = await tool('list_sefaz_news').run(
+      {},
+      {
+        data: fakeData({ news: async () => ({ ...NEWS, items: [note] }) }),
+        now: () => WEDNESDAY_1PM,
+      }
+    );
+    expect(r.content[0]?.text).toContain('2026.002 · Produção: Implementação futura (https://');
+    expect(r.content[0]?.text).not.toContain('03/08/2026');
   });
 });
 
