@@ -15,6 +15,12 @@ export interface StatusCollectorLike {
    * só sobre esses documentos; sem ele, sobre o catálogo inteiro.
    */
   supportedDocuments?(): DocumentType[];
+  /**
+   * Quantos serviços a fonte deveria trazer, quando ela cobre só parte de cada
+   * documento (ex.: só os autorizadores próprios). Tem precedência sobre
+   * `supportedDocuments` no cálculo da cobertura.
+   */
+  expectedServices?(): number;
 }
 
 /**

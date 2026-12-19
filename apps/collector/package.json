@@ -20,6 +20,7 @@
     "@monitor-sefaz/contracts": "workspace:*",
     "@monitor-sefaz/core": "workspace:*",
     "@monitor-sefaz/notifier": "workspace:*",
+    "unpdf": "^3.1.0",
     "web-push": "^4.0.0"
   },
   "devDependencies": {

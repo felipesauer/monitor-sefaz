@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
+  NEWS_SOURCES,
   fetchNewsSources,
   newestActFirst,
   sourceCandidates,
   type NewsSource,
 } from '../src/newsSources.js';
+import { actDate } from '../src/actContent.js';
 import { parseFeed } from '../src/newsFeed.js';
 import { isAboutDfe } from '../src/news.js';
 import { parseTechnicalNotes } from '@monitor-sefaz/core';
@@ -72,6 +74,31 @@ describe('sourceCandidates', () => {
 
   it('página sem nenhuma publicação reconhecida é erro, não lista vazia', () => {
     expect(() => sourceCandidates(portal, '<html>manutenção</html>')).toThrow();
+  });
+});
+
+describe('avisos do SVRS na página do CT-e', () => {
+  it('aproveita só os que citam o BP-e, já marcados como dele', () => {
+    const source = NEWS_SOURCES.find((s) => s.name === 'svrs-avisos-cte')!;
+    const article = (id: number, title: string, body: string) =>
+      `<article class="conteudo-lista__item"><header><time datetime="21/08/2025"></time><h2 class="conteudo-lista__item__titulo"><a id="#${id}" href="#">${title}</a></h2></header><p>${body}</p></article>`;
+    const html =
+      article(1, 'Manutenção no datacenter', 'No dia 31 de agosto, das 07:00 às 09:00: CTe, BPe.') +
+      article(2, 'Bloqueio no CT-e', 'Parada só do CTe.');
+    expect(sourceCandidates(source, html)).toMatchObject([
+      {
+        title: 'Manutenção no datacenter',
+        link: 'https://dfe-portal.svrs.rs.gov.br/Cte/Avisos/1',
+        documents: ['BPe'],
+      },
+    ]);
+  });
+});
+
+describe('actDate', () => {
+  it('lê a data do título do ato', () => {
+    expect(actDate('Ato Conjunto RFB/CGIBS Nº 7, de 11 de novembro DE 2026')).toBe('2026-11-11');
+    expect(actDate('Ato Técnico Conjunto nº 14/2026')).toBeNull();
   });
 });
 

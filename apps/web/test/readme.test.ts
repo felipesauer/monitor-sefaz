@@ -25,7 +25,7 @@ describe('README', () => {
     // (embed.test.ts), quando
     // há dados da coleta, o feed e os selos (feed.test.ts), e o calendário do SVRS que a coleta grava.
     const outputs =
-      /^https:\/\/felipesauer\.github\.io\/monitor-sefaz\/(openapi\.json|embed\.html\?uf=[A-Z]{2}|(sefaz-[a-z]{2}\/)?feed\.xml|badges\/[a-z0-9-]+\.json|data\/manutencao-svrs\.ics)$/;
+      /^https:\/\/felipesauer\.github\.io\/monitor-sefaz\/(openapi\.json|embed\.html\?uf=[A-Z]{2}|(sefaz-[a-z]{2}\/)?feed\.xml|bpe\/[a-z]+\.xml|badges\/[a-z0-9-]+\.json|data\/manutencao-svrs\.ics)$/;
     const pages = links.filter((link) => !outputs.test(link));
     // Toda página que o prerender gera aparece no README: as abas e as 27 UFs.
     expect(new Set(pages).size).toBe(ALL_PAGES.length);

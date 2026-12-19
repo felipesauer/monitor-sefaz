@@ -3,6 +3,12 @@ import { HttpCookieAgent, HttpsCookieAgent } from 'http-cookie-agent/http';
 import { CookieJar } from 'tough-cookie';
 import { trustedRootCertificates } from './trustedRoots.js';
 
+/**
+ * Diz quem está consultando e onde falar com o projeto. As fontes novas usam este,
+ * para o dono do portal poder identificar o tráfego e pedir uma mudança.
+ */
+export const PROJECT_USER_AGENT = 'monitor-sefaz (+https://github.com/felipesauer/monitor-sefaz)';
+
 const BROWSER_UA =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36';
 
@@ -21,7 +27,7 @@ const BROWSER_UA =
  * não traz (`trustedRootCertificates`): o portal da NF-e passou a usar a ISRG
  * Root YR.
  */
-export function createPortalClient(timeoutMs: number): AxiosInstance {
+export function createPortalClient(timeoutMs: number, userAgent = BROWSER_UA): AxiosInstance {
   const jar = new CookieJar();
   return axios.create({
     httpAgent: new HttpCookieAgent({ cookies: { jar }, keepAlive: true }),
@@ -34,7 +40,7 @@ export function createPortalClient(timeoutMs: number): AxiosInstance {
     maxRedirects: 15,
     responseType: 'arraybuffer', // as páginas são latin-1; quem lê decodifica
     headers: {
-      'User-Agent': BROWSER_UA,
+      'User-Agent': userAgent,
       Accept: 'text/html,application/xhtml+xml',
       'Accept-Language': 'pt-BR,pt;q=0.9',
     },

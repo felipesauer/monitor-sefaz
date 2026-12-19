@@ -39,6 +39,11 @@ export const incidentArchiveSchema = z.object({
   /** Instante da última coleta incorporada. */
   updatedAt: z.string(),
   runs: z.array(incidentRunSchema),
+  /**
+   * Os serviços que o monitor passou a ler depois de `since`, e desde quando. Sem
+   * isto, um serviço novo parece nunca ter caído no período inteiro.
+   */
+  readSince: z.record(z.string(), z.string()).optional(),
 });
 export type IncidentArchiveDTO = z.infer<typeof incidentArchiveSchema>;
 

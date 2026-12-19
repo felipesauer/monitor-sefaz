@@ -34,6 +34,7 @@ Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felip
 | [Notícias](https://felipesauer.github.io/monitor-sefaz/noticias/)               | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e comunicados da Receita.                                  |
 | [Integrações](https://felipesauer.github.io/monitor-sefaz/integracoes/)         | Selo, quadro para iframe, RSS, CLI, servidor MCP e API, com o código pronto para copiar.                     |
 | [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/)    | Se a emissão (Sefin Nacional) e a consulta (ADN) da NFS-e Nacional respondem, com as últimas 24 horas.       |
+| [BP-e](https://felipesauer.github.io/monitor-sefaz/bpe/)                        | O BP-e em cada estado, a data de produção de cada Nota Técnica, a reforma tributária e alertas por assunto.  |
 | [Relatórios mensais](https://felipesauer.github.io/monitor-sefaz/relatorios/)   | Um relatório fixo por mês: disponibilidade de cada estado e documento e as ocorrências mais longas.          |
 | [Ambiente virtual](https://felipesauer.github.io/monitor-sefaz/svrs/)           | SVRS, SVAN ou SVSP: os estados e documentos que ele autoriza, como está agora, as quedas e a contingência.   |
 
@@ -43,7 +44,7 @@ Mais detalhes de cada página em [O site](#o-site).
 
 - **216 serviços monitorados**: os 8 documentos × 27 UFs, resolvendo sozinho qual
   autorizador atende cada estado (próprio, SVRS, SVAN, Ambiente Nacional…).
-- **Consenso multi-fonte**: cruza três fontes com precedência para as oficiais, em
+- **Consenso multi-fonte**: cruza quatro fontes com precedência para as oficiais, em
   vez de depender de uma só; se uma cai, as outras sustentam.
 - **Notificações multicanal**: Discord, Slack, Telegram ou webhook quando um serviço
   cai/volta, entra em contingência, ou sai uma Nota Técnica; e avisos no próprio
@@ -55,10 +56,10 @@ Mais detalhes de cada página em [O site](#o-site).
 
 ## O que ele monitora
 
-Os oito documentos fiscais eletrônicos, nas 27 UFs, **216 serviços** no total. Em 207
-deles há status lido das fontes públicas; os outros 9 (o BP-e de MG, MS, MT, PR e SP e a
-NF3e de MG, MS, MT e PR, com autorizador próprio) não aparecem em nenhuma página pública
-de disponibilidade, e o site mostra só se o servidor deles responde:
+Os oito documentos fiscais eletrônicos, nas 27 UFs, **216 serviços** no total. Em 214
+deles há status lido das fontes públicas; os outros 2 (a NF3e de MS e MT, com autorizador
+próprio) não aparecem em nenhuma fonte pública, e o site mostra só se o servidor deles
+responde:
 
 - NF-e: Nota Fiscal Eletrônica (modelo 55)
 - NFC-e: Nota Fiscal de Consumidor Eletrônica (modelo 65)
@@ -106,6 +107,17 @@ documentos fiscais (filtradas por termos como NF-e, CT-e, SPED, CBS/IBS). O feed
 GitHub Actions pelo `collect.yml` (`pnpm --filter @monitor-sefaz/collector news`), sem repetir
 publicação que aparece em mais de uma fonte, e guarda as 150 mais recentes em `news.json`.
 
+A página **BP-e** (`/bpe/`) junta o que é do Bilhete de Passagem: o status por autorizador, as
+publicações e o histórico de falhas. Além das fontes acima, o feed lê os avisos, as
+notícias e os pacotes de schemas do [portal do BP-e no SVRS](https://dfe-portal.svrs.rs.gov.br/Bpe),
+que dizem quando cada NT entra em homologação e em produção. As datas de cada NT vêm da tabela
+"Histórico de atualizações" do próprio PDF, lido uma vez só por NT (`rollout` no `news.json`),
+com o texto como a NT o escreve ("14/12/2026", "Implementação futura"). Do mesmo PDF saem o que a NT muda, os eventos e as rejeições
+que ela cita (`note`), e em que ela mexe: evento, campos do XML, validação, imposto ou valor. O feed
+lê também os avisos do SVRS publicados na página do CT-e que citam o BP-e, onde saem paradas que
+pegam os dois, e os atos conjuntos da Receita e do Comitê Gestor do IBS, com as datas em que a emissão
+passa a ser obrigatória (`deadlines`).
+
 Os PDFs das Notas Técnicas abrem num leitor dentro da própria página, com o botão de baixar
 direto da fonte ao lado. Os do portal do CT-e passam pela rota `/pdf` do Worker. Os do portal
 da NF-e não: o certificado dele vem de uma raiz (ISRG Root YR) que o Cloudflare ainda não
@@ -140,9 +152,15 @@ por consenso, com precedência para as oficiais:
 
 1. **SVRS**: portal de disponibilidade do SVRS (oficial).
 2. **Receita**: página de disponibilidade da NF-e/CT-e (oficial).
-3. **IntegraNotas**: API pública (não-oficial), mais completa.
+3. **SEFA-PR**: API pública do [Monitor Nacional DF-e](https://monitornacionaldfe.com.br/)
+   (oficial), só para os autorizadores próprios do BP-e e da NF3e, que não têm outra fonte.
+4. **IntegraNotas**: API pública (não-oficial), mais completa.
 
-As duas fontes oficiais decidem o estado de cada serviço; o IntegraNotas preenche
+A coleta faz duas requisições por rodada à API da SEFA-PR, sem novas tentativas, e para de
+chamá-la quando ela recusa por limite (HTTP 429), até o prazo que ela informa, ou por 30
+minutos depois de 4 falhas seguidas. Nesse intervalo, os serviços dela ficam sem leitura.
+
+As fontes oficiais decidem o estado de cada serviço; o IntegraNotas preenche
 as UFs e documentos que elas não publicam. Uma fonte que falha não derruba as demais,
 e há um **piso de cobertura (75%)** abaixo do qual a coleta é considerada degradada e
 não é publicada, evitando exibir "tudo no ar" por engano.
@@ -152,16 +170,16 @@ não é publicada, evitando exibir "tudo no ar" por engano.
 Quem decide o estado de cada documento. "n/a" é sem fonte pública: o serviço aparece como
 **Sem dados**, ou só no modo `soap`.
 
-| Documento | SVRS (oficial)                      | Receita (oficial)                   | IntegraNotas (não oficial) | Detalhe por operação no painel |
-| --------- | ----------------------------------- | ----------------------------------- | -------------------------- | ------------------------------ |
-| NF-e      | SVRS e RS                           | 14 autorizadores, com SVC-AN/SVC-RS | 27 UFs                     | Sim, produção e homologação    |
-| NFC-e     | SVRS e RS (página da própria NFC-e) | n/a                                 | 27 UFs                     | Só SVRS e RS                   |
-| CT-e      | SVRS                                | 8 autorizadores, com SVSP           | 27 UFs                     | Sim, produção e homologação    |
-| MDF-e     | SVRS (27 UFs)                       | derivado da linha do SVRS           | 27 UFs                     | Sim (SVRS)                     |
-| DC-e      | página do MDF-e no SVRS             | derivado da linha do SVRS           | 27 UFs                     | Não                            |
-| BP-e      | SVRS (22 UFs)                       | n/a                                 | n/a                        | Só SVRS                        |
-| NFCom     | SVRS (24 UFs)                       | n/a                                 | 27 UFs                     | Só SVRS                        |
-| NF3e      | SVRS (23 UFs)                       | n/a                                 | n/a                        | Só SVRS                        |
+| Documento | SVRS (oficial)                      | Receita (oficial)                   | SEFA-PR (oficial)   | IntegraNotas (não oficial) | Detalhe por operação no painel |
+| --------- | ----------------------------------- | ----------------------------------- | ------------------- | -------------------------- | ------------------------------ |
+| NF-e      | SVRS e RS                           | 14 autorizadores, com SVC-AN/SVC-RS | n/a                 | 27 UFs                     | Sim, produção e homologação    |
+| NFC-e     | SVRS e RS (página da própria NFC-e) | n/a                                 | n/a                 | 27 UFs                     | Só SVRS e RS                   |
+| CT-e      | SVRS                                | 8 autorizadores, com SVSP           | n/a                 | 27 UFs                     | Sim, produção e homologação    |
+| MDF-e     | SVRS (27 UFs)                       | derivado da linha do SVRS           | n/a                 | 27 UFs                     | Sim (SVRS)                     |
+| DC-e      | página do MDF-e no SVRS             | derivado da linha do SVRS           | n/a                 | 27 UFs                     | Não                            |
+| BP-e      | SVRS (22 UFs)                       | n/a                                 | MG, MS, MT, PR e SP | n/a                        | Só SVRS                        |
+| NFCom     | SVRS (24 UFs)                       | n/a                                 | n/a                 | 27 UFs                     | Só SVRS                        |
+| NF3e      | SVRS (23 UFs)                       | n/a                                 | MG e PR             | n/a                        | Só SVRS                        |
 
 Além do estado por UF, cada coleta publica o **detalhe por serviço** em
 `details.json`: as operações de cada autorizador (autorização, consulta, eventos,
@@ -196,9 +214,12 @@ opcional e desativada por padrão.
   do SVRS na página do MDF-e (mesma infraestrutura), não uma medição da DC-e.
 - **NFC-e dos autorizadores próprios sem fonte oficial.** A Receita só publica a NF-e; a
   NFC-e de SP, MG, PR e dos demais autorizadores próprios vem do IntegraNotas.
-- **Autorizadores próprios sem fonte pública.** O BP-e de MG, MS, MT, PR e SP e o NF3e de
-  MG, MS, MT e PR não têm página oficial nem IntegraNotas: ficam fora da coleta padrão (o mapa
-  os mostra como **Sem leitura**) e só são lidos no modo `soap`, que exige certificado A1. Na
+- **BP-e e NF3e dos autorizadores próprios pela SEFA-PR.** O BP-e de MG, MS, MT, PR e SP e a
+  NF3e de MG e PR não têm página própria de disponibilidade: o estado e o cStat são os da
+  consulta de status que a SEFA-PR faz a cada minuto. Leitura com mais de 15 minutos não vale.
+- **Autorizadores próprios sem fonte pública.** A NF3e de MS e MT não tem página oficial nem
+  IntegraNotas, e a SEFA-PR a publica no SVRS, e não no autorizador do estado: ela fica fora da coleta padrão (o mapa
+  a mostra como **Sem leitura**) e só é lida no modo `soap`, que exige certificado A1. Na
   página da UF, quando o servidor deles responde à conexão de teste feita de São Paulo, o card
   diz **Servidor responde**: o servidor está acessível, mas isso não confirma que esteja
   autorizando notas.
@@ -348,8 +369,11 @@ mesmo botão desliga. No iPhone, só funciona com o site adicionado à Tela de I
 
 O mesmo aviso existe para a NFS-e Nacional (na página dela, quando a Sefin Nacional ou o
 ADN cai ou volta) e para Nota Técnica nova (na aba Notícias, quando a coleta acha uma NT
-que ainda não tinha visto). O botão **Receber alertas** do cabeçalho liga qualquer um
-deles sem sair da página: a assinatura guarda as UFs e as chaves `NFSE` e `NT`.
+que ainda não tinha visto). O BP-e tem dois: as falhas em
+qualquer UF e as Notas Técnicas só dele. O botão **Receber alertas** do cabeçalho deixa
+escolher o tema, os assuntos e onde receber: no navegador (a assinatura guarda as UFs e as
+chaves `NFSE`, `NT`, `BPE` e `BPE_NT`) ou no Slack, com o comando `/feed subscribe` do app RSS
+pronto para copiar (veja [Feed RSS e selos](#feed-rss-e-selos)).
 
 Por dentro é Web Push. O navegador manda a assinatura ao Worker
 (`POST /push/subscribe`, com as UFs), que a guarda no KV, uma chave por
@@ -383,6 +407,13 @@ Cada coleta publica, junto com o site:
   geral também anuncia o relatório nos 7 dias depois que ele sai.
 - **`nfse-nacional/feed.xml`**: as quedas da Sefin Nacional e do ADN da NFS-e Nacional nos
   últimos 7 dias, para quem emite NFS-e. As mesmas quedas também entram no `feed.xml` geral.
+- **RSS por assunto**: o BP-e tem `bpe/feed.xml` (tudo) e um por assunto, `bpe/falhas.xml`,
+  `bpe/producao.xml` (a data de cada NT, quando ela muda e quando chega), `bpe/reforma.xml` e
+  `bpe/publicacoes.xml`. As Notas Técnicas de todos os documentos saem em
+  `noticias/notas-tecnicas.xml`. Num canal do Slack com o app RSS:
+
+      /feed subscribe https://felipesauer.github.io/monitor-sefaz/bpe/producao.xml
+
 - **Selos de status** no formato _endpoint_ do [shields.io](https://shields.io/badges/endpoint-badge):
   `badges/<uf>.json` com o pior estado da UF e `badges/<documento>-<uf>.json` por serviço.
   Para pôr no README do seu projeto:
@@ -540,9 +571,9 @@ código.
 
 O Claude, o ChatGPT, o Cursor e outros assistentes respondem "a SEFAZ-MT está no ar?" com os
 dados do monitor pelo servidor [MCP](https://modelcontextprotocol.io/)
-[`@monitor-sefaz/mcp`](packages/mcp). São quatro ferramentas, todas só de leitura: o status
-de uma UF (ou o que está fora do normal no Brasil), as quedas dos últimos dias, as últimas
-Notas Técnicas e comunicados, e a janela de manutenção do SVRS.
+[`@monitor-sefaz/mcp`](packages/mcp). São cinco ferramentas, todas só de leitura: o status
+de uma UF (ou o que está fora do normal no Brasil), as quedas dos últimos dias, as mudanças
+previstas do BP-e com o prazo, as notícias com busca, e a manutenção do SVRS.
 
 - **Remoto**, sem instalar nada: o Worker serve o servidor em
   `https://monitor-sefaz.felipe-sauer77.workers.dev/mcp` (HTTP, sem autenticação). É o

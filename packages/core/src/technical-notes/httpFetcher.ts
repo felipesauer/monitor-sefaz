@@ -8,8 +8,11 @@ import type { TechnicalNotesFetcher } from './TechnicalNotesProvider.js';
  * página declara ISO-8859-1 no `<meta>`, mas vem em UTF-8 e diz isso no header;
  * vale o header.
  */
-export function createHttpTechnicalNotesFetcher(timeoutMs = 20_000): TechnicalNotesFetcher {
-  const http = createPortalClient(timeoutMs);
+export function createHttpTechnicalNotesFetcher(
+  timeoutMs = 20_000,
+  userAgent?: string
+): TechnicalNotesFetcher {
+  const http = createPortalClient(timeoutMs, userAgent);
   return async (url) => {
     const res = await http.get<ArrayBuffer>(url);
     return decodePortalBody(res.data, res.headers['content-type']);
@@ -26,8 +29,12 @@ export type PdfFetcher = (url: string) => Promise<Uint8Array | null>;
  * com `%PDF`, e desiste de arquivos maiores que `maxBytes`. Erro de rede vira
  * exceção, para quem chama contar as falhas.
  */
-export function createHttpPdfFetcher(timeoutMs = 30_000, maxBytes = 20_000_000): PdfFetcher {
-  const http = createPortalClient(timeoutMs);
+export function createHttpPdfFetcher(
+  timeoutMs = 30_000,
+  maxBytes = 20_000_000,
+  userAgent?: string
+): PdfFetcher {
+  const http = createPortalClient(timeoutMs, userAgent);
   return async (url) => {
     const res = await http.get<ArrayBuffer>(url, {
       headers: { Accept: 'application/pdf,*/*' },

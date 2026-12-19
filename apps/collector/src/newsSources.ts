@@ -1,6 +1,8 @@
-import { parseTechnicalNotes } from '@monitor-sefaz/core';
+import { parseSvrsPublications, parseTechnicalNotes } from '@monitor-sefaz/core';
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { actYear, type NewsCategory } from '@monitor-sefaz/contracts';
 import { parseFeed } from './newsFeed.js';
+import { actDate } from './actContent.js';
 import { isAboutDfe, type NewsCandidate } from './news.js';
 
 /** Uma publicação como a fonte a entrega, antes de virar candidata do feed. */
@@ -27,6 +29,8 @@ export interface NewsSource {
    * o feed só quer o que é recente.
    */
   readonly take: number;
+  /** Documentos de toda publicação da fonte (o portal do BP-e só fala do BP-e). */
+  readonly documents?: readonly DocumentType[];
   /** Filtro de relevância, para fontes que falam de outros assuntos. */
   readonly relevant?: (entry: SourceEntry) => boolean;
   /**
@@ -52,6 +56,47 @@ export function newestActFirst(a: SourceEntry, b: SourceEntry): number {
 
 const NFE_PORTAL_LIST = 'https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=';
 
+export const SVRS_PORTAL = 'https://dfe-portal.svrs.rs.gov.br';
+const BPE_PORTAL = `${SVRS_PORTAL}/Bpe`;
+export const CTE_PORTAL = 'https://www.cte.fazenda.gov.br/portal/';
+
+/** Os atos da reforma tributária que valem para todos os documentos, inclusive o BP-e. */
+export const ACTS_LABEL = 'Receita Federal e CGIBS';
+const CTE_NOTICES = `${SVRS_PORTAL}/Cte/Avisos`;
+
+/**
+ * Uma lista do portal oficial do BP-e no SVRS. Os avisos e as notícias dizem
+ * quando cada NT entra em homologação e em produção, e quando a data muda.
+ */
+const bpePortal = (name: string, path: string, take: number, only?: RegExp): NewsSource => ({
+  name,
+  label: 'Portal do BP-e (SVRS)',
+  category: 'news',
+  url: `${BPE_PORTAL}/${path}`,
+  parse: (html) =>
+    parseSvrsPublications(html, `${BPE_PORTAL}/${path}`).filter((p) => !only || only.test(p.title)),
+  take,
+  documents: [DocumentType.BPe],
+});
+
+/**
+ * Uma lista de atos conjuntos da Receita e do Comitê Gestor do IBS, no portal do
+ * CT-e: as datas de obrigatoriedade e as regras de emissão. O título não diz de
+ * quais documentos o ato trata; quem diz é o PDF (`actContent.ts`).
+ */
+const jointActs = (name: string, list: string): NewsSource => ({
+  name,
+  label: ACTS_LABEL,
+  category: 'legislation',
+  url: `${CTE_PORTAL}listaConteudo.aspx?tipoConteudo=${list}`,
+  parse: (html) =>
+    parseTechnicalNotes(html, CTE_PORTAL).map((act) => ({
+      ...act,
+      publishedAt: act.publishedAt ?? actDate(act.title),
+    })),
+  take: 10,
+});
+
 /**
  * As fontes buscadas a cada atualização do feed. As Notas Técnicas não estão
  * aqui: entram pelo `technical-notes.json` que a coleta de status já mantém.
@@ -61,8 +106,11 @@ const NFE_PORTAL_LIST = 'https://www.nfe.fazenda.gov.br/portal/listaConteudo.asp
  *   são os atos do CONFAZ que mudam os documentos fiscais eletrônicos.
  * - Receita Federal: o RSS das notícias (`/RSS` dos sites do gov.br), filtrado
  *   para o que trata de documento fiscal eletrônico e da reforma tributária.
+ * - Portal do BP-e no SVRS: avisos, notícias e pacotes de schemas do BP-e.
  */
 export const NEWS_SOURCES: readonly NewsSource[] = [
+  jointActs('atos-rfb-cgibs', 'tWGiMa+ohzI='),
+  jointActs('atos-tecnicos-rfb-cgibs', 'JNuUDjaXUfg='),
   {
     name: 'nfe-informes-tecnicos',
     label: 'Portal da NF-e',
@@ -89,6 +137,23 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     take: 30,
     relevant: (entry) => isAboutDfe(`${entry.title} ${entry.summary ?? ''}`),
   },
+  bpePortal('bpe-avisos', 'Avisos', 10),
+  {
+    // O SVRS anuncia aqui parada que também pega o BP-e, como a de 31/08/2025, que
+    // não saiu na página do BP-e. A que sai nas duas entra uma vez, pelo título.
+    name: 'svrs-avisos-cte',
+    label: 'Portal DF-e do SVRS',
+    category: 'news',
+    url: CTE_NOTICES,
+    parse: (html) =>
+      parseSvrsPublications(html, CTE_NOTICES).filter((p) =>
+        /\bBP-?e\b/i.test(`${p.title} ${p.summary}`)
+      ),
+    take: 10,
+    documents: [DocumentType.BPe],
+  },
+  bpePortal('bpe-noticias', 'Noticias', 10),
+  bpePortal('bpe-schemas', 'Documentos', 6, /schema/i),
 ];
 
 /** Transporte HTTP injetável: devolve o corpo da resposta como texto. */
@@ -120,6 +185,8 @@ export function sourceCandidates(source: NewsSource, body: string): NewsCandidat
       source: source.label,
       category: source.category,
       publishedAt: entry.publishedAt,
+      ...(entry.summary ? { summary: entry.summary } : {}),
+      ...(source.documents ? { documents: source.documents } : {}),
     }));
 }
 

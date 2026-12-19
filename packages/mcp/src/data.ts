@@ -43,6 +43,24 @@ export interface IncidentArchive {
   since: string;
   updatedAt: string;
   runs: IncidentRun[];
+  /** Serviços que o monitor passou a ler depois de `since`, e desde quando. */
+  readSince?: Record<string, string>;
+}
+
+/** Uma linha do cronograma de uma Nota Técnica, com as datas como ela escreve. */
+export interface RolloutRow {
+  version: string;
+  scope: string | null;
+  homologation: string | null;
+  production: string | null;
+}
+
+/** O que a Nota Técnica mexe, com as palavras dela. */
+export interface NoteContent {
+  impact: ('event' | 'layout' | 'validation' | 'tax')[];
+  changes: string[];
+  events: { code: string; name: string }[];
+  rules: { cStat: string; message: string }[];
 }
 
 export interface NewsItem {
@@ -53,6 +71,13 @@ export interface NewsItem {
   documents: string[];
   publishedAt: string | null;
   firstSeenAt: string;
+  /** As datas da tabela da Nota Técnica, a versão vigente por último. */
+  rollout?: RolloutRow[];
+  note?: NoteContent;
+  /** Datas de obrigatoriedade fixadas por um ato (`AAAA-MM-DD`). */
+  deadlines?: { what: string; date: string }[];
+  summary?: string;
+  taxReform?: boolean;
 }
 
 export interface NewsFile {
@@ -109,7 +134,28 @@ export function parseIncidents(body: unknown): IncidentArchive {
       (r.end === null || typeof r.end === 'string')
   );
   const since = typeof body.since === 'string' ? body.since : body.updatedAt;
-  return { since, updatedAt: body.updatedAt, runs };
+  const readSince = isRecord(body.readSince)
+    ? Object.fromEntries(
+        Object.entries(body.readSince).filter(
+          (e): e is [string, string] => typeof e[1] === 'string'
+        )
+      )
+    : {};
+  return { since, updatedAt: body.updatedAt, runs, readSince };
+}
+
+/** Tira o cronograma ou o conteúdo da NT que vier fora do formato, e mantém a publicação. */
+function checkNote(item: NewsItem): NewsItem {
+  const { note, rollout, deadlines, ...rest } = item;
+  const noteOk =
+    isRecord(note) &&
+    [note.impact, note.changes, note.events, note.rules].every((list) => Array.isArray(list));
+  return {
+    ...rest,
+    ...(Array.isArray(rollout) && rollout.every(isRecord) ? { rollout } : {}),
+    ...(noteOk ? { note } : {}),
+    ...(Array.isArray(deadlines) && deadlines.every(isRecord) ? { deadlines } : {}),
+  };
 }
 
 /** Valida o mínimo do `news.json`. */
@@ -126,7 +172,7 @@ export function parseNews(body: unknown): NewsFile {
       Array.isArray(n.documents) &&
       typeof n.firstSeenAt === 'string'
   );
-  return { updatedAt: body.updatedAt, items };
+  return { updatedAt: body.updatedAt, items: items.map(checkNote) };
 }
 
 /** Normaliza o endereço do site para terminar em `/`. */
@@ -160,13 +206,15 @@ export function siteDataSource(
   const cacheMs = options.cacheMs ?? 60_000;
   const now = options.now ?? Date.now;
   const base = normalizeSiteUrl(siteUrl);
-  const cache = new Map<string, { at: number; value: unknown }>();
+  const cache = new Map<string, { at: number; value: Promise<unknown> }>();
 
-  async function load<T>(file: string, parse: (body: unknown) => T): Promise<T> {
+  function load<T>(file: string, parse: (body: unknown) => T): Promise<T> {
     const hit = cache.get(file);
-    if (hit && now() - hit.at < cacheMs) return hit.value as T;
-    const value = parse(await fetchSiteJson(base, file, fetchImpl));
+    if (hit && now() - hit.at < cacheMs) return hit.value as Promise<T>;
+    // Guarda a busca em andamento: chamadas juntas (um lote) usam o mesmo download.
+    const value = fetchSiteJson(base, file, fetchImpl).then(parse);
     cache.set(file, { at: now(), value });
+    value.catch(() => cache.delete(file));
     return value;
   }
 

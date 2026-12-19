@@ -18,6 +18,43 @@ export const newsCategorySchema = z.enum([
 ]);
 export type NewsCategory = z.infer<typeof newsCategorySchema>;
 
+/**
+ * Uma linha da tabela "Histórico de atualizações" de uma Nota Técnica, com as
+ * datas como a NT as escreve: "14/12/2026", "03/2027", "Implantada" ou
+ * "Implementação futura".
+ */
+export const rolloutRowSchema = z.object({
+  version: z.string(),
+  /** O que entra nesta data, quando a mesma versão tem mais de uma. */
+  scope: z.string().nullable(),
+  homologation: z.string().nullable(),
+  production: z.string().nullable(),
+});
+export type RolloutRowDTO = z.infer<typeof rolloutRowSchema>;
+
+/**
+ * O que uma Nota Técnica mexe, para quem integra: `event` cria ou muda um evento,
+ * `layout` muda campos do XML, `validation` traz regras que rejeitam o documento e
+ * `tax` trata de imposto ou valor.
+ */
+export const noteImpactSchema = z.enum(['event', 'layout', 'validation', 'tax']);
+export type NoteImpact = z.infer<typeof noteImpactSchema>;
+
+/** O conteúdo de uma Nota Técnica, com as palavras dela. */
+export const noteContentSchema = z.object({
+  impact: z.array(noteImpactSchema),
+  /** As mudanças da tabela "Histórico de atualizações", as mais novas por último. */
+  changes: z.array(z.string()),
+  events: z.array(z.object({ code: z.string(), name: z.string() })),
+  /** As rejeições citadas. Uma NT repete regras que já valiam: citada não é nova. */
+  rules: z.array(z.object({ cStat: z.string(), message: z.string() })),
+});
+export type NoteContentDTO = z.infer<typeof noteContentSchema>;
+
+/** Uma data de obrigatoriedade fixada por um ato: o que passa a valer e quando (`AAAA-MM-DD`). */
+export const deadlineSchema = z.object({ what: z.string(), date: z.string() });
+export type DeadlineDTO = z.infer<typeof deadlineSchema>;
+
 /** Uma publicação no feed. */
 export const newsItemSchema = z.object({
   /** Chave estável da publicação (link normalizado, ou fonte + título). */
@@ -42,8 +79,31 @@ export const newsItemSchema = z.object({
     .string()
     .regex(/^[a-z0-9-]{1,64}\.pdf$/)
     .optional(),
+  /** Começo do texto da publicação, quando a fonte o traz na lista. */
+  summary: z.string().optional(),
+  /** Trata da reforma tributária do consumo (ver `isTaxReform`). */
+  taxReform: z.boolean().optional(),
+  /**
+   * O cronograma de implantação lido do PDF da NT. Vazio quando o PDF foi lido e
+   * não tem a tabela; ausente enquanto não foi lido.
+   */
+  rollout: z.array(rolloutRowSchema).optional(),
+  /** O conteúdo lido do mesmo PDF; ausente enquanto não foi lido. */
+  note: noteContentSchema.optional(),
+  /** As datas de obrigatoriedade do BP-e, quando a publicação é um ato que as fixa. */
+  deadlines: z.array(deadlineSchema).optional(),
 });
 export type NewsItemDTO = z.infer<typeof newsItemSchema>;
+
+/**
+ * Se um texto trata da reforma tributária do consumo. "RTC" é a sigla que os
+ * portais usam no título das Notas Técnicas dela.
+ */
+export function isTaxReform(text: string): boolean {
+  return /(?:^|[^A-Za-z])(?:IBS|CBS|RTC|CGIBS)(?![A-Za-z])|reforma tribut[áa]ria|split payment/i.test(
+    text
+  );
+}
 
 /** O arquivo `news.json`: o feed já ordenado, da publicação mais recente à mais antiga. */
 export const newsFileSchema = z.object({

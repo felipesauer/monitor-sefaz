@@ -251,3 +251,36 @@ describe('ensureVapidKeys', () => {
     expect(keys.created).toBe(true);
   });
 });
+
+describe('avisos do BP-e', () => {
+  it('junta as UFs de uma queda do BP-e num aviso só, além do aviso de cada UF', () => {
+    const messages = messagesByUf([
+      event({ uf: 'MT' }),
+      event({ uf: 'AC', document: 'BPe' as NotificationEventDTO['document'] }),
+      event({ uf: 'BA', document: 'BPe' as NotificationEventDTO['document'] }),
+    ]);
+    expect(messages.get('BPE')).toEqual({
+      title: 'BP-e fora do ar',
+      body: 'BP-e fora do ar: AC, BA. Visto às 14:05 (horário de Brasília).',
+      path: 'bpe/',
+      tag: 'bpe',
+    });
+    expect([...messages.keys()].sort()).toEqual(['AC', 'BA', 'BPE', 'MT']);
+  });
+
+  it('Nota Técnica de outro documento não avisa quem só quer as do BP-e', () => {
+    const nt = (document: string) =>
+      event({
+        type: 'TECHNICAL_NOTE',
+        uf: undefined,
+        document: undefined,
+        payload: { title: `NT de ${document}`, document },
+      });
+    expect(messagesByUf([nt('NFe')]).has('BPE_NT')).toBe(false);
+    expect(messagesByUf([nt('NFe'), nt('BPe')]).get('BPE_NT')).toMatchObject({
+      title: 'BP-e: Nota Técnica nova',
+      body: 'NT de BPe',
+      path: 'bpe/',
+    });
+  });
+});
