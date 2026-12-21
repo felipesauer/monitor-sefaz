@@ -39,7 +39,7 @@ describe('createMcpServer', () => {
       'get_sefaz_status',
       'list_sefaz_incidents',
       'list_sefaz_changes',
-      'get_sefaz_situation',
+      'get_sefaz_timeline',
       'list_sefaz_news',
       'get_svrs_maintenance',
     ]);

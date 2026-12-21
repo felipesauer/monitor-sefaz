@@ -169,8 +169,8 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
           description:
             'Endpoint MCP no transporte HTTP (Streamable HTTP, sem sessão e sem autenticação). ' +
             'Recebe mensagens JSON-RPC 2.0 e oferece seis ferramentas só de leitura: status ' +
-            'por UF e documento, ocorrências recentes, mudanças previstas do BP-e, o que vale ' +
-            'numa data, notícias e a ' +
+            'por UF e documento, ocorrências recentes, mudanças previstas do BP-e, linha do ' +
+            'tempo de um assunto, notícias e a ' +
             'manutenção do SVRS. ' +
             'Para conectar no ' +
             'Claude Code: `claude mcp add --transport http monitor-sefaz <URL do Worker>/mcp`.',

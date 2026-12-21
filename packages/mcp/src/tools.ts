@@ -28,7 +28,7 @@ import {
   type Impact,
 } from './changes.js';
 import { SVRS_MAINTENANCE, inSvrsMaintenance, nextSvrsMaintenance } from './maintenance.js';
-import { STRENGTH_LABEL, dateOf, situation, strength } from './situation.js';
+import { dateOf, hasWords, kindOf, notesIn, statedDates, timeline } from './timeline.js';
 
 /** Leitura mais velha que isso ganha um aviso: a coleta roda a cada 5 minutos. */
 export const STALE_AFTER_MS = 20 * 60_000;
@@ -605,14 +605,12 @@ const listNews: Tool = {
     const days = args.days === undefined ? null : optionalInt(args, 'days', 30, 1, 730);
     const from = days === null ? null : dayOf(ctx.now() - days * 86_400_000);
     const file = await ctx.data.news();
-    const dateOf = (n: NewsItem) => n.publishedAt ?? n.firstSeenAt.slice(0, 10);
     const found = file.items.filter((n) => {
       if (doc && !n.documents.includes(doc)) return false;
       if (category && n.category !== category) return false;
       if (taxReform !== null && (n.taxReform ?? false) !== taxReform) return false;
       if (from && dateOf(n) < from) return false;
-      const body = fold([n.title, n.summary ?? '', ...(n.note?.changes ?? [])].join(' '));
-      return words.every((word) => body.includes(word));
+      return hasWords(n, words);
     });
     const items = found.slice(0, limit);
     const page = `${ctx.data.siteUrl}noticias/`;
@@ -884,118 +882,112 @@ const getMaintenance: Tool = {
   },
 };
 
-/** Até quantos dias atrás uma publicação entra como sinal na situação. */
-const SIGNAL_DAYS = 30;
+/** Até quantos dias atrás a linha do tempo olha, sem o parâmetro. */
+const TIMELINE_DAYS = 90;
 
-const getSituation: Tool = {
-  name: 'get_sefaz_situation',
-  title: 'O que vale numa data',
+const getTimeline: Tool = {
+  name: 'get_sefaz_timeline',
+  title: 'Linha do tempo de um assunto',
   description:
-    'O que vale para um documento fiscal numa data: as Notas Técnicas já em produção, as só em ' +
-    'homologação e as previstas, a emissão obrigatória em vigor, e as publicações recentes que ' +
-    'podem mudar isso, agrupadas por assunto (a NT citada) e da mais forte para a mais fraca: ato ' +
-    'publicado, Nota Técnica ou aviso do portal, Informe Técnico, anúncio (notícia de um órgão). ' +
-    'Avisa quando um anúncio de adiamento é mais novo que o último ato. Serve para "o que vale ' +
-    'para o BP-e em 1º de janeiro?". Os prazos das Notas Técnicas são lidos só para o BP-e.',
+    'O que saiu sobre um assunto e quando: as publicações de um documento fiscal e as da reforma ' +
+    'tributária que não citam documento, agrupadas pela Nota Técnica do título e em ordem de data, ' +
+    'cada uma com a fonte, o tipo (ato, Nota Técnica, Informe Técnico, aviso do portal ou notícia) ' +
+    'e o link. As datas de homologação e produção vêm com a NT de onde foram lidas (só do BP-e). ' +
+    'Serve para "o que saiu sobre a NT 2026.004 do BP-e?" e "o que foi publicado sobre o adiamento ' +
+    'da reforma?". Não diz o que está em vigor: ao responder, cite as publicações e as datas.',
   inputSchema: {
     type: 'object',
     properties: {
       document: { ...DOC_PROPERTY, description: `${DOC_PROPERTY.description} Padrão: BPe.` },
-      date: {
+      note: {
         type: 'string',
-        pattern: '^\\d{4}-\\d{2}-\\d{2}$',
-        description: 'A data a olhar, em AAAA-MM-DD. Padrão: hoje, em Brasília.',
+        maxLength: MAX_QUERY,
+        description: 'Número de uma Nota Técnica, como "2026.004": só o que a cita.',
+      },
+      query: {
+        type: 'string',
+        maxLength: MAX_QUERY,
+        description: 'Palavras que precisam aparecer, sem diferenciar acento. Ex.: "adiamento".',
       },
       days: {
         type: 'integer',
         minimum: 1,
-        maximum: 365,
-        default: SIGNAL_DAYS,
-        description: `Quantos dias para trás buscar publicações que podem mudar a situação. Padrão: ${SIGNAL_DAYS}.`,
+        maximum: 730,
+        default: TIMELINE_DAYS,
+        description: `Quantos dias para trás olhar. Padrão: ${TIMELINE_DAYS}.`,
       },
     },
     additionalProperties: false,
   },
-  annotations: { title: 'O que vale numa data', ...READ_ONLY },
+  annotations: { title: 'Linha do tempo de um assunto', ...READ_ONLY },
   async run(args, ctx) {
     const document = optionalDoc(args) ?? 'BPe';
-    const days = optionalInt(args, 'days', SIGNAL_DAYS, 1, 365);
-    const now = ctx.now();
-    const raw = optionalText(args, 'date');
-    if (raw !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(Date.parse(raw)))) {
-      throw new ToolInputError('"date" precisa ser uma data em AAAA-MM-DD, como "2027-01-01".');
+    const days = optionalInt(args, 'days', TIMELINE_DAYS, 1, 730);
+    const rawNote = optionalText(args, 'note');
+    const note = rawNote === null ? null : notesIn(rawNote)[0];
+    if (note === undefined) {
+      throw new ToolInputError('"note" precisa ser o número de uma Nota Técnica, como "2026.004".');
     }
-    const date = raw ?? dayOf(now);
+    const query = optionalText(args, 'query');
+    const words = fold(query ?? '')
+      .split(/\s+/)
+      .filter(Boolean);
     const file = await ctx.data.news();
-    const s = situation(file.items, document, date, dayOf(now - days * 86_400_000));
-    const br = (day: string) => day.split('-').reverse().join('/');
-    const page = `${ctx.data.siteUrl}bpe/`;
-    const lines: string[] = [`${docLabel(document)} em ${br(date)}:`];
-    const section = (title: string, list: readonly Change[]) => {
-      if (list.length === 0) return;
-      lines.push(title, ...list.flatMap((c) => describeChange(c, false)));
-    };
-    const noRollout =
-      s.production.length + s.homologation.length + s.planned.length + s.undated.length === 0;
-    if (noRollout) {
-      lines.push(
-        document === 'BPe'
-          ? 'Nenhum prazo de Nota Técnica lido ainda: não dá para afirmar o que está em produção.'
-          : 'Os prazos das Notas Técnicas só são lidos para o BP-e.'
-      );
-    }
-    section('Em produção nessa data:', s.production);
-    section('Só em homologação nessa data:', s.homologation);
-    section('Previstas para depois:', s.planned);
-    section('Sem data de produção marcada:', s.undated);
-    if (s.obligations.length + s.upcoming.length > 0) {
-      lines.push('Emissão obrigatória (pelo ato mais novo):');
-      for (const o of [...s.obligations, ...s.upcoming]) {
-        const mark = o.date <= date ? 'em vigor desde' : 'a partir de';
+    const from = dayOf(ctx.now() - days * 86_400_000);
+    const matching = file.items.filter(
+      (n) =>
+        (n.documents.includes(document) || (n.documents.length === 0 && n.taxReform === true)) &&
+        (!note || notesIn(`${n.title} ${n.summary ?? ''}`).includes(note)) &&
+        hasWords(n, words)
+    );
+    const found = matching.filter((n) => dateOf(n) >= from);
+    const older = matching.length - found.length;
+    const topics = timeline(found, note);
+    const page = `${ctx.data.siteUrl}noticias/`;
+    const subject = [
+      docLabel(document),
+      ...(note ? [`NT ${note}`] : []),
+      ...(query ? [`"${portalText(query, MAX_QUERY)}"`] : []),
+    ].join(', ');
+    const lines = [
+      found.length === 0
+        ? `${subject}: nenhuma publicação nos últimos ${days} dias, nas fontes que o monitor lê.`
+        : `${subject}: ${found.length} ${found.length === 1 ? 'publicação' : 'publicações'} nos últimos ${days} dias, da mais antiga para a mais recente em cada assunto.`,
+    ];
+    for (const t of topics) {
+      lines.push(t.note ? `NT ${t.note}:` : 'Sem NT no título:');
+      for (const n of t.items) {
         lines.push(
-          `- ${portalText(o.what, 200)}: ${mark} ${br(o.date)}. ${portalText(o.item.title, 120)}`
+          `- ${n.publishedAt ?? `sem data, vista em ${dateOf(n)}`} · ${kindOf(n)} · ${n.source}: ${portalText(n.title, 200)}${n.link ? ` (${n.link})` : ''}`,
+          ...statedDates(n).map((d) => `  ${portalText(d, 300)}`)
         );
       }
     }
-    for (const c of s.conflicts) {
-      lines.push(
-        `Atenção: "${portalText(c.title, 200)}" (${STRENGTH_LABEL[strength(c)]}, ${dateOf(c)}) fala de adiamento e é mais novo que o último ato. O que está acima pode mudar: confira se já saiu ato ou aviso do portal.`
-      );
+    if (found.some((n) => n.category === 'technical-note' && !n.rollout?.length)) {
+      lines.push('Nota Técnica sem datas acima: o monitor não leu a tabela dela. Veja no link.');
     }
-    if (s.topics.length > 0) {
-      lines.push(`Publicações dos últimos ${days} dias que podem mudar isso, por assunto:`);
-      for (const t of s.topics) {
-        lines.push(`${t.topic ?? 'Outros assuntos'}:`);
-        for (const i of t.items) {
-          lines.push(
-            `- [${STRENGTH_LABEL[strength(i)]}] ${dateOf(i)} ${portalText(i.title, 200)}${i.link ? ` (${i.link})` : ''}`
-          );
-        }
-      }
-    }
-    lines.push(`Leitura de ${brasilia(Date.parse(file.updatedAt))}. Mais detalhes: ${page}`);
+    if (older > 0) lines.push(`E mais ${older} antes disso; aumente "days".`);
+    lines.push(
+      'Esta lista não diz o que está em vigor: confira nas publicações.',
+      `Leitura de ${brasilia(Date.parse(file.updatedAt))}. Mais publicações: ${page}`
+    );
     return text(lines.join('\n'), {
       updatedAt: file.updatedAt,
       document,
-      date,
-      production: s.production.map(changeData),
-      homologation: s.homologation.map(changeData),
-      planned: s.planned.map(changeData),
-      undated: s.undated.map(changeData),
-      obligations: s.obligations.map((o) => ({ what: o.what, date: o.date, act: o.item.title })),
-      upcoming: s.upcoming.map((o) => ({ what: o.what, date: o.date, act: o.item.title })),
-      conflicts: s.conflicts.map((c) => ({
-        title: portalText(c.title, 200),
-        date: dateOf(c),
-        link: c.link,
-      })),
-      topics: s.topics.map((t) => ({
-        topic: t.topic,
-        items: t.items.map((i) => ({
-          title: portalText(i.title, 200),
-          date: dateOf(i),
-          strength: STRENGTH_LABEL[strength(i)],
-          link: i.link,
+      note,
+      from,
+      total: found.length,
+      older,
+      topics: topics.map((t) => ({
+        note: t.note,
+        items: t.items.map((n) => ({
+          title: portalText(n.title, 200),
+          publishedAt: n.publishedAt,
+          firstSeenAt: n.firstSeenAt,
+          kind: kindOf(n),
+          source: n.source,
+          link: n.link,
+          dates: statedDates(n).map((d) => portalText(d, 300)),
         })),
       })),
       page,
@@ -1007,7 +999,7 @@ export const TOOLS: readonly Tool[] = [
   getStatus,
   listIncidents,
   listChanges,
-  getSituation,
+  getTimeline,
   listNews,
   getMaintenance,
 ];

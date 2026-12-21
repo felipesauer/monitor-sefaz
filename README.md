@@ -581,7 +581,7 @@ O Claude, o ChatGPT, o Cursor e outros assistentes respondem "a SEFAZ-MT está n
 dados do monitor pelo servidor [MCP](https://modelcontextprotocol.io/)
 [`@monitor-sefaz/mcp`](packages/mcp). São seis ferramentas, todas só de leitura: o status
 de uma UF (ou o que está fora do normal no Brasil), as quedas dos últimos dias, as mudanças
-previstas do BP-e com o prazo, o que vale para um documento numa data, as notícias com busca,
+previstas do BP-e com o prazo, a linha do tempo de um assunto, as notícias com busca,
 e a manutenção do SVRS.
 
 - **Remoto**, sem instalar nada: o Worker serve o servidor em
