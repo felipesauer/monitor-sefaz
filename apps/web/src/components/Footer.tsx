@@ -54,6 +54,14 @@ export const SEFAPR_SOURCES: readonly Source[] = [
   },
 ];
 
+export const SEFAZMS_SOURCES: readonly Source[] = [
+  {
+    label: 'NF-e, NFC-e, CT-e, BP-e, NFCom e NF3e',
+    href: 'https://disponibilidade.sefaz.ms.gov.br/',
+    covers: 'MS',
+  },
+];
+
 const footerLink = 'inline-flex min-h-8 items-center gap-1.5 hover:underline';
 const link = { color: 'var(--link)' };
 
@@ -128,6 +136,7 @@ export function Footer() {
             <div className="flex flex-col gap-4">
               <SourceList title="Portais nacionais da Receita" sources={RECEITA_SOURCES} />
               <SourceList title="Monitor Nacional DF-e (SEFA-PR)" sources={SEFAPR_SOURCES} />
+              <SourceList title="Disponibilidade da SEFAZ-MS" sources={SEFAZMS_SOURCES} />
             </div>
           </div>
         </section>

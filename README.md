@@ -154,11 +154,14 @@ por consenso, com precedência para as oficiais:
 2. **Receita**: página de disponibilidade da NF-e/CT-e (oficial).
 3. **SEFA-PR**: API pública do [Monitor Nacional DF-e](https://monitornacionaldfe.com.br/)
    (oficial), só para os autorizadores próprios do BP-e e da NF3e, que não têm outra fonte.
-4. **IntegraNotas**: API pública (não-oficial), mais completa.
+4. **SEFAZ-MS**: [página de disponibilidade](https://disponibilidade.sefaz.ms.gov.br/) da
+   SEFAZ-MS (oficial), só para os documentos de MS com autorizador próprio.
+5. **IntegraNotas**: API pública (não-oficial), mais completa.
 
 A coleta faz duas requisições por rodada à API da SEFA-PR, sem novas tentativas, e para de
 chamá-la quando ela recusa por limite (HTTP 429), até o prazo que ela informa, ou por 30
 minutos depois de 4 falhas seguidas. Nesse intervalo, os serviços dela ficam sem leitura.
+Da SEFAZ-MS é uma requisição por rodada, também sem novas tentativas.
 
 As fontes oficiais decidem o estado de cada serviço; o IntegraNotas preenche
 as UFs e documentos que elas não publicam. Uma fonte que falha não derruba as demais,
@@ -170,16 +173,16 @@ não é publicada, evitando exibir "tudo no ar" por engano.
 Quem decide o estado de cada documento. "n/a" é sem fonte pública: o serviço aparece como
 **Sem dados**, ou só no modo `soap`.
 
-| Documento | SVRS (oficial)                      | Receita (oficial)                   | SEFA-PR (oficial)   | IntegraNotas (não oficial) | Detalhe por operação no painel |
-| --------- | ----------------------------------- | ----------------------------------- | ------------------- | -------------------------- | ------------------------------ |
-| NF-e      | SVRS e RS                           | 14 autorizadores, com SVC-AN/SVC-RS | n/a                 | 27 UFs                     | Sim, produção e homologação    |
-| NFC-e     | SVRS e RS (página da própria NFC-e) | n/a                                 | n/a                 | 27 UFs                     | Só SVRS e RS                   |
-| CT-e      | SVRS                                | 8 autorizadores, com SVSP           | n/a                 | 27 UFs                     | Sim, produção e homologação    |
-| MDF-e     | SVRS (27 UFs)                       | derivado da linha do SVRS           | n/a                 | 27 UFs                     | Sim (SVRS)                     |
-| DC-e      | página do MDF-e no SVRS             | derivado da linha do SVRS           | n/a                 | 27 UFs                     | Não                            |
-| BP-e      | SVRS (22 UFs)                       | n/a                                 | MG, MS, MT, PR e SP | n/a                        | Só SVRS                        |
-| NFCom     | SVRS (24 UFs)                       | n/a                                 | n/a                 | 27 UFs                     | Só SVRS                        |
-| NF3e      | SVRS (23 UFs)                       | n/a                                 | MG e PR             | n/a                        | Só SVRS                        |
+| Documento | SVRS (oficial)                      | Receita (oficial)                   | SEFA-PR (oficial)   | SEFAZ-MS (oficial) | IntegraNotas (não oficial) | Detalhe por operação no painel |
+| --------- | ----------------------------------- | ----------------------------------- | ------------------- | ------------------ | -------------------------- | ------------------------------ |
+| NF-e      | SVRS e RS                           | 14 autorizadores, com SVC-AN/SVC-RS | n/a                 | MS                 | 27 UFs                     | Sim, produção e homologação    |
+| NFC-e     | SVRS e RS (página da própria NFC-e) | n/a                                 | n/a                 | MS                 | 27 UFs                     | Só SVRS e RS                   |
+| CT-e      | SVRS                                | 8 autorizadores, com SVSP           | n/a                 | MS                 | 27 UFs                     | Sim, produção e homologação    |
+| MDF-e     | SVRS (27 UFs)                       | derivado da linha do SVRS           | n/a                 | n/a                | 27 UFs                     | Sim (SVRS)                     |
+| DC-e      | página do MDF-e no SVRS             | derivado da linha do SVRS           | n/a                 | n/a                | 27 UFs                     | Não                            |
+| BP-e      | SVRS (22 UFs)                       | n/a                                 | MG, MS, MT, PR e SP | MS                 | n/a                        | Só SVRS                        |
+| NFCom     | SVRS (24 UFs)                       | n/a                                 | n/a                 | MS                 | 27 UFs                     | Só SVRS                        |
+| NF3e      | SVRS (23 UFs)                       | n/a                                 | MG e PR             | MS                 | n/a                        | Só SVRS                        |
 
 Além do estado por UF, cada coleta publica o **detalhe por serviço** em
 `details.json`: as operações de cada autorizador (autorização, consulta, eventos,
@@ -217,7 +220,11 @@ opcional e desativada por padrão.
 - **BP-e e NF3e dos autorizadores próprios pela SEFA-PR.** O BP-e de MG, MS, MT, PR e SP e a
   NF3e de MG e PR não têm página própria de disponibilidade: o estado e o cStat são os da
   consulta de status que a SEFA-PR faz a cada minuto. Leitura com mais de 15 minutos não vale.
-- **Autorizadores próprios sem fonte pública.** A NF3e de MS e MT não tem página oficial nem
+- **Documentos de MS pela SEFAZ-MS.** A página da SEFAZ-MS publica a cor (verde, amarelo ou
+  vermelho) da consulta de status que ela faz a cada minuto, sem o código: o cStat é derivado do
+  estado. Amarelo é a primeira resposta negativa e vira instável; vermelho, negativas seguidas.
+  Ela só decide onde as fontes acima não leem: hoje, a NF3e e a NFCom de MS.
+- **Autorizadores próprios sem fonte pública.** A NF3e de MT não tem página oficial nem
   IntegraNotas, e a SEFA-PR a publica no SVRS, e não no autorizador do estado: ela fica fora da coleta padrão (o mapa
   a mostra como **Sem leitura**) e só é lida no modo `soap`, que exige certificado A1. Na
   página da UF, quando o servidor deles responde à conexão de teste feita de São Paulo, o card

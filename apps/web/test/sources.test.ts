@@ -7,6 +7,7 @@ describe('sources', () => {
     expect(SOURCE_LABEL.availability).toBe('portal da Receita');
     expect(SOURCE_LABEL.integranotas).toBe('IntegraNotas');
     expect(SOURCE_LABEL.sefapr).toBe('Monitor Nacional DF-e (SEFA-PR)');
+    expect(SOURCE_LABEL.sefazms).toBe('página da SEFAZ-MS');
   });
 
   it('ordena o SVRS antes da Receita, como o consenso', () => {

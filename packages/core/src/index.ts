@@ -107,6 +107,21 @@ export {
   type SefaPrBreakerStore,
 } from './sefapr/circuitBreaker.js';
 
+// Fonte SEFAZ-MS (página oficial de disponibilidade, documentos de MS)
+export {
+  SefazMsParser,
+  mapSefazMsState,
+  SEFAZMS_MODELS,
+  type SefazMsServiceStatus,
+} from './sefazms/SefazMsParser.js';
+export {
+  SefazMsCollector,
+  SEFAZMS_MAX_AGE_MS,
+  SEFAZMS_STATUS_URL,
+  type SefazMsFetcher,
+} from './sefazms/SefazMsCollector.js';
+export { createHttpSefazMsFetcher } from './sefazms/httpFetcher.js';
+
 // Fonte SVRS (portal oficial de disponibilidade, sem certificado A1)
 export {
   SvrsParser,

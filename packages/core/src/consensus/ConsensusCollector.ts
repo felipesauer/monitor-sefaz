@@ -9,6 +9,8 @@ import { createHttpIntegraNotasFetcher } from '../integranotas/httpFetcher.js';
 import { SefaPrCollector } from '../sefapr/SefaPrCollector.js';
 import { withSefaPrBreaker, type SefaPrBreakerStore } from '../sefapr/circuitBreaker.js';
 import { createHttpSefaPrFetcher } from '../sefapr/httpFetcher.js';
+import { SefazMsCollector } from '../sefazms/SefazMsCollector.js';
+import { createHttpSefazMsFetcher } from '../sefazms/httpFetcher.js';
 import { SvrsCollector } from '../svrs/SvrsCollector.js';
 import { SvrsProvider } from '../svrs/SvrsProvider.js';
 import { createHttpSvrsFetcher } from '../svrs/httpFetcher.js';
@@ -77,8 +79,8 @@ export class ConsensusCollector implements StatusCollectorLike {
   /**
    * Consenso padrão para Node, em ordem de precedência:
    * SVRS (oficial) → página oficial da Receita (oficial) → SEFA-PR (oficial, só os
-   * autorizadores próprios do BP-e e da NF3e) → IntegraNotas (terceiro,
-   * mais completo). Mesmo motor para api, collector (Actions) e: quando portado,
+   * autorizadores próprios do BP-e e da NF3e) → SEFAZ-MS (oficial, só os documentos
+   * de MS com autorizador próprio) → IntegraNotas (terceiro, mais completo). Mesmo motor para api, collector (Actions) e: quando portado,
    * o Worker.
    */
   public static createForNode(
@@ -119,6 +121,11 @@ export class ConsensusCollector implements StatusCollectorLike {
             withSefaPrBreaker(createHttpSefaPrFetcher(), sefaPrBreaker),
             catalog
           ),
+        },
+        {
+          name: 'sefazms',
+          official: true,
+          collector: new SefazMsCollector(createHttpSefazMsFetcher(), catalog),
         },
         {
           name: 'integranotas',
