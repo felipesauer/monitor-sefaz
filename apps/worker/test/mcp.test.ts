@@ -97,6 +97,35 @@ describe('Worker /mcp', () => {
     expect(get.status).toBe(405);
   });
 
+  it('manda o navegador para a seção do MCP na aba Integrações', async () => {
+    const res = await worker.fetch(
+      new Request('https://worker.example/mcp', {
+        headers: { accept: 'text/html,application/xhtml+xml,*/*;q=0.8' },
+      }),
+      envWithRound()
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('https://dono.github.io/repo/integracoes/#ia');
+  });
+
+  it('o GET de um cliente MCP, pedindo o stream SSE, continua com 405', async () => {
+    const res = await worker.fetch(
+      new Request('https://worker.example/mcp', {
+        headers: { accept: 'text/event-stream, text/html' },
+      }),
+      envWithRound()
+    );
+    expect(res.status).toBe(405);
+  });
+
+  it('redireciona para o SITE_URL configurado, mesmo sem a barra no fim', async () => {
+    const res = await worker.fetch(
+      new Request('https://worker.example/mcp', { headers: { accept: 'text/html' } }),
+      { ...envWithRound(), SITE_URL: 'https://meu.site' }
+    );
+    expect(res.headers.get('location')).toBe('https://meu.site/integracoes/#ia');
+  });
+
   it('responde ao preflight com os cabeçalhos do MCP', async () => {
     const res = await worker.fetch(
       new Request('https://worker.example/mcp', { method: 'OPTIONS' }),

@@ -46,6 +46,25 @@ export function workerDataSource(
   };
 }
 
+/**
+ * Quem abre o `/mcp` no navegador recebia um 405 sem explicação: o endereço é para
+ * cadastrar num assistente, que fala por POST. O GET de um navegador (pede HTML e
+ * não o stream SSE do MCP) vai para a seção "Assistentes de IA" da aba
+ * Integrações, que mostra como conectar. Os clientes MCP seguem com o 405 que a
+ * especificação pede para um servidor sem SSE.
+ */
+export function browserRedirect(request: Request, env: McpEnv): Response | null {
+  if (request.method !== 'GET') return null;
+  const accept = request.headers.get('accept') ?? '';
+  if (!accept.includes('text/html') || accept.includes('text/event-stream')) return null;
+  const site = siteUrlOf(env);
+  const base = site.endsWith('/') ? site : `${site}/`;
+  return new Response(null, {
+    status: 302,
+    headers: { location: `${base}integracoes/#ia`, 'cache-control': 'no-store' },
+  });
+}
+
 /** Um site por endereço, para o cache de 1 minuto valer entre requisições. */
 const sites = new Map<string, DataSource>();
 
@@ -54,6 +73,8 @@ export function handleMcp(
   env: McpEnv,
   readStatus: () => Promise<string | null>
 ): Promise<Response> {
+  const redirect = browserRedirect(request, env);
+  if (redirect) return Promise.resolve(redirect);
   const url = siteUrlOf(env);
   let site = sites.get(url);
   if (!site) {
