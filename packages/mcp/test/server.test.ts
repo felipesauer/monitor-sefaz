@@ -30,7 +30,7 @@ describe('createMcpServer', () => {
     expect((r.result as { protocolVersion: string }).protocolVersion).toBe('2025-11-25');
   });
 
-  it('lista as quatro ferramentas, todas só de leitura', async () => {
+  it('lista as cinco ferramentas, todas só de leitura', async () => {
     const r = await rpc('tools/list');
     const tools = (
       r.result as { tools: { name: string; annotations: { readOnlyHint: boolean } }[] }
@@ -38,6 +38,7 @@ describe('createMcpServer', () => {
     expect(tools.map((t) => t.name)).toEqual([
       'get_sefaz_status',
       'list_sefaz_incidents',
+      'list_sefaz_changes',
       'list_sefaz_news',
       'get_svrs_maintenance',
     ]);
@@ -144,7 +145,63 @@ describe('handleMcpHttp', () => {
   });
 });
 
+describe('argumentos e limites', () => {
+  const callWith = (args: Record<string, unknown>) =>
+    createMcpServer({ data: fakeData(), version: 't' }).handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'list_sefaz_incidents', arguments: args },
+    });
+
+  it('recusa parâmetro desconhecido e diz qual usar', async () => {
+    const reply = JSON.stringify(await callWith({ documento: 'BPe', limite: 3 }));
+    expect(reply).toContain('"isError":true');
+    expect(reply).toContain('aceita: uf, document, days, ongoingOnly');
+    expect(reply).toContain('Use \\"document\\".');
+  });
+
+  it('recusa "true" em texto onde espera true', async () => {
+    expect(JSON.stringify(await callWith({ ongoingOnly: 'true' }))).toContain(
+      'precisa ser true ou false'
+    );
+  });
+
+  it('conta o limite do corpo em bytes', async () => {
+    const res = await handleMcpHttp(
+      new Request('https://worker.example/mcp', { method: 'POST', body: 'á'.repeat(40_000) }),
+      createMcpServer({ data: fakeData(), version: 't' })
+    );
+    expect(res.status).toBe(413);
+  });
+});
+
 describe('siteDataSource', () => {
+  it('chamadas juntas usam um download só, e uma falha não fica guardada', async () => {
+    let calls = 0;
+    const flaky = (async () => {
+      calls += 1;
+      return calls === 1 ? new Response('', { status: 503 }) : new Response(JSON.stringify(STATUS));
+    }) as unknown as typeof fetch;
+    const data = siteDataSource('https://a/', { fetch: flaky });
+    await expect(data.status()).rejects.toThrow('HTTP 503');
+    await Promise.all([data.status(), data.status(), data.status()]);
+    expect(calls).toBe(2);
+  });
+
+  it('mantém a publicação quando só o conteúdo da NT vem fora do formato', async () => {
+    const item = { title: 'NT', source: 'x', category: 'technical-note', documents: ['BPe'] };
+    const body = {
+      updatedAt: 'x',
+      items: [{ ...item, firstSeenAt: 'x', note: { impact: 'tax' }, rollout: 'x' }],
+    };
+    const odd = (async () => new Response(JSON.stringify(body))) as unknown as typeof fetch;
+    const [read] = (await siteDataSource('https://a/', { fetch: odd }).news()).items;
+    expect(read).toMatchObject({ title: 'NT' });
+    expect(read).not.toHaveProperty('note');
+    expect(read).not.toHaveProperty('rollout');
+  });
+
   it('lê data/status.json do site e guarda por um minuto', async () => {
     const urls: string[] = [];
     let now = 0;

@@ -3,6 +3,7 @@ import {
   actYear,
   compareNewsItems,
   isPortalFileLink,
+  isTaxReform,
   wantsPdfCopy,
   newsFileSchema,
   newsSortKey,
@@ -150,5 +151,18 @@ describe('wantsPdfCopy e pdfCopy', () => {
       newsFileSchema.safeParse({ ...base, items: [{ ...item, pdfCopy: '../x.pdf' }] }).success
     ).toBe(false);
     expect(newsFileSchema.safeParse({ ...base, items: [item] }).success).toBe(true);
+  });
+});
+
+describe('isTaxReform', () => {
+  it('reconhece as siglas em maiúsculas e as expressões da reforma', () => {
+    expect(isTaxReform('Nota_Técnica_2025_002 - RTC_v2.00')).toBe(true);
+    expect(isTaxReform('grupo de IBS e CBS')).toBe(true);
+    expect(isTaxReform('Reforma Tributária do consumo')).toBe(true);
+  });
+
+  it('não confunde a sigla em minúsculas, como num endereço', () => {
+    expect(isTaxReform('grupo de ibs')).toBe(false);
+    expect(isTaxReform('https://www.gov.br/a/rtc-x')).toBe(false);
   });
 });

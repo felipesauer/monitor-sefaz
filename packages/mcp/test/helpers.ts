@@ -1,4 +1,10 @@
-import type { DataSource, IncidentArchive, NewsFile, StatusSnapshot } from '../src/index.js';
+import type {
+  DataSource,
+  IncidentArchive,
+  NewsFile,
+  NewsItem,
+  StatusSnapshot,
+} from '../src/index.js';
 
 /** Domingo, 20/12/2026, 08:00 em Brasília (dentro da janela do SVRS). */
 export const SUNDAY_8AM = Date.parse('2026-12-20T11:00:00.000Z');
@@ -108,6 +114,57 @@ export const NEWS: NewsFile = {
       publishedAt: null,
       firstSeenAt: '2026-12-08T12:00:00.000Z',
     },
+  ],
+};
+
+const note = (
+  title: string,
+  publishedAt: string,
+  production: string,
+  over: Partial<NewsItem> = {}
+): NewsItem => ({
+  title,
+  link: 'https://www.cte.fazenda.gov.br/nt',
+  source: 'Portal do CT-e',
+  category: 'technical-note',
+  documents: ['BPe'],
+  publishedAt,
+  firstSeenAt: `${publishedAt}T12:00:00.000Z`,
+  taxReform: true,
+  rollout: [{ version: '1.00', scope: null, homologation: 'Implantada', production }],
+  note: { impact: ['layout', 'tax'], changes: ['Criação de campos'], events: [], rules: [] },
+  ...over,
+});
+
+/** As Notas Técnicas do BP-e em 16/12/2026, com o conteúdo encurtado. */
+export const BPE_NEWS: NewsFile = {
+  updatedAt: '2026-12-16T15:00:00.000Z',
+  items: [
+    {
+      title: 'Aviso de parada',
+      link: null,
+      source: 'Portal do BP-e (SVRS)',
+      category: 'news',
+      documents: ['BPe'],
+      publishedAt: '2026-12-15',
+      firstSeenAt: '2026-12-15T12:00:00.000Z',
+      summary: 'Linha um\n\u0007linha dois',
+    },
+    note('Nota Técnica BP-e 2026.006 v1.00', '2026-12-07', '03/2027', {
+      rollout: [{ version: '1.00', scope: null, homologation: '02/2027', production: '03/2027' }],
+      note: {
+        impact: ['event', 'validation', 'tax'],
+        changes: ['Criação do evento de confirmação do embarque'],
+        events: [{ code: '110130', name: 'Confirmação do Embarque' }],
+        rules: [
+          { cStat: '249', message: 'UF diverge' },
+          { cStat: '1088', message: 'Já existe confirmação' },
+        ],
+      },
+    }),
+    note('Nota Técnica BP-e 2026.004_v1.02', '2026-12-03', '14/12/2026'),
+    note('Nota Técnica BP-e 2026.004 v1.01', '2026-10-30', '16/11/2026'),
+    note('Nota Técnica BP-e 2026.002 v.1.01', '2026-08-04', 'Implementação futura'),
   ],
 };
 

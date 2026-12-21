@@ -43,7 +43,7 @@ export async function handleMcpHttp(request: Request, server: McpServer): Promis
     );
   }
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) {
+  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
     return json(
       { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'corpo grande demais' } },
       413

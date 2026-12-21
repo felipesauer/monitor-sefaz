@@ -21,6 +21,8 @@ interface Props {
   items: NewsItemDTO[];
   /** Quantos itens mostrar antes de "Mostrar mais". */
   readonly pageSize?: number;
+  /** Esconde o filtro por documento, na página que já é de um só. */
+  readonly singleDocument?: boolean;
 }
 
 const chipStyle = (active: boolean) =>
@@ -191,6 +193,11 @@ function Row({ item, onView }: { item: NewsItemDTO; onView: (item: NewsItemDTO) 
             ))}
           </span>
           <span className="text-[15px] font-semibold leading-snug sm:text-base">{item.title}</span>
+          {item.summary && (
+            <span className="line-clamp-2 text-sm" style={{ color: 'var(--text-dim)' }}>
+              {item.summary}
+            </span>
+          )}
           <span className="text-[13px]" style={{ color: 'var(--text-dim)' }}>
             {item.source}
             {!item.publishedAt && <> · {newsDateLabel(item)}</>}
@@ -219,7 +226,7 @@ function Row({ item, onView }: { item: NewsItemDTO; onView: (item: NewsItemDTO) 
  * Prop-driven, como o card de Notas Técnicas: a página injeta o feed. Os
  * filtros só mostram as categorias e os documentos que aparecem no feed.
  */
-export function NewsList({ items, pageSize = 30 }: Props) {
+export function NewsList({ items, pageSize = 30, singleDocument = false }: Props) {
   const [filter, setFilter] = useState<NewsFilter>(NO_NEWS_FILTER);
   const [shown, setShown] = useState(pageSize);
   const [viewing, setViewing] = useState<NewsItemDTO | null>(null);
@@ -283,7 +290,7 @@ export function NewsList({ items, pageSize = 30 }: Props) {
           )}
         </div>
       )}
-      {documents.length > 1 && (
+      {!singleDocument && documents.length > 1 && (
         <div role="group" aria-label="Filtrar por documento" className="flex flex-wrap gap-2">
           {chip(
             'ALL',

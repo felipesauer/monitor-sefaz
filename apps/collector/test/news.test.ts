@@ -187,6 +187,40 @@ describe('reconcileNews', () => {
     expect(file.items.find((i) => i.category === 'technical-note')?.publishedAt).toBe('2026-12-10');
   });
 
+  it('os atos da Receita e do CGIBS não tiram os Ajustes SINIEF, que também são legislação', () => {
+    const notes = Array.from({ length: 30 }, (_, i) =>
+      candidate({
+        title: `Nota Técnica 2026.${String(i).padStart(3, '0')}`,
+        link: `https://e.org/nt${i}`,
+        category: 'technical-note',
+        publishedAt: '2026-11-10',
+      })
+    );
+    const adjustments = Array.from({ length: 12 }, (_, i) =>
+      candidate({
+        title: `Ajuste SINIEF ${i + 1}/20`,
+        link: `https://e.org/aj${i}`,
+        category: 'legislation',
+        publishedAt: '2020-01-01',
+      })
+    );
+    const acts = Array.from({ length: 12 }, (_, i) =>
+      candidate({
+        title: `Ato Conjunto RFB/CGIBS nº ${i + 1}`,
+        link: `https://e.org/ato${i}`,
+        source: 'Receita Federal e CGIBS',
+        category: 'legislation',
+        publishedAt: '2026-12-01',
+      })
+    );
+    const file = reconcileNews(EMPTY, [...notes, ...adjustments, ...acts], AT, 30);
+    const bySource = (source: string) =>
+      file.items.filter((i) => i.category === 'legislation' && i.source === source).length;
+    expect(file.items).toHaveLength(30);
+    expect(bySource('Receita Federal e CGIBS')).toBe(NEWS_MIN_PER_CATEGORY);
+    expect(bySource(adjustments[0]!.source)).toBe(NEWS_MIN_PER_CATEGORY);
+  });
+
   it('abaixo do limite, nada sai do feed', () => {
     const file = reconcileNews(
       EMPTY,

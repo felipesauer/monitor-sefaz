@@ -5,6 +5,7 @@ import { NewsPage } from './pages/NewsPage.js';
 import { RankingPage } from './pages/RankingPage.js';
 import { IncidentsPage } from './pages/IncidentsPage.js';
 import { IntegrationsPage } from './pages/IntegrationsPage.js';
+import { BpePage } from './pages/BpePage.js';
 import { NfsePage } from './pages/NfsePage.js';
 import { ReportsPage } from './pages/ReportsPage.js';
 import { AuthorizerPage } from './pages/AuthorizerPage.js';
@@ -30,6 +31,8 @@ export function StaticPageView({ page }: { page: Page }) {
       return <IntegrationsPage />;
     case 'nfse':
       return <NfsePage />;
+    case 'bpe':
+      return <BpePage />;
     case 'reports':
       return <ReportsPage month={null} />;
     case 'report':

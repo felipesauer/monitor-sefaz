@@ -120,6 +120,27 @@ test.describe('Receber alertas', () => {
   });
 });
 
+test.describe('BP-e', () => {
+  test('monta o comando do Slack com os assuntos marcados, sem rolagem lateral', async ({
+    page,
+  }) => {
+    await page.goto('bpe/');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Como está o BP-e na SEFAZ?' })
+    ).toBeVisible();
+    const alerts = page.getByRole('region', { name: 'Receba no Slack só o que interessa' });
+    await expect(alerts.getByLabel('Comando do Slack: Tudo do BP-e')).toContainText(
+      '/feed subscribe http'
+    );
+    await alerts.getByRole('button', { name: /^Reforma tributária/ }).click();
+    await expect(alerts.getByLabel(/^Comando do Slack/)).toHaveCount(3);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(0);
+  });
+});
+
 test.describe('NFS-e Nacional', () => {
   test('mostra a Sefin fora do ar e o ADN no ar, sem rolagem lateral', async ({ page }) => {
     await page.goto('nfse-nacional/');

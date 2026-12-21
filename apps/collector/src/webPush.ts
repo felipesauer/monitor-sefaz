@@ -136,10 +136,37 @@ export function ntMessage(events: readonly NotificationEventDTO[]): PushMessageD
   };
 }
 
+/** A chave das assinaturas das falhas do BP-e, em qualquer UF. */
+export const BPE_PUSH_TOPIC = 'BPE';
+
+/** A chave das assinaturas das Notas Técnicas só do BP-e. */
+export const BPE_NT_PUSH_TOPIC = 'BPE_NT';
+
+/**
+ * O aviso do BP-e: o que mudou nesta coleta e em quais UFs. Uma queda do SVRS
+ * atinge 22 UFs de uma vez e vira um aviso só. Sem mudança no BP-e, `null`.
+ */
+export function bpeMessage(events: readonly NotificationEventDTO[]): PushMessageDTO | null {
+  const list = pushableEvents(events).filter((e) => e.document === 'BPe');
+  if (!list.length) return null;
+  const ufsByPhrase = new Map<string, string[]>();
+  for (const e of list) {
+    ufsByPhrase.set(phrase(e), [...(ufsByPhrase.get(phrase(e)) ?? []), e.uf!]);
+  }
+  const single = ufsByPhrase.size === 1;
+  const parts = [...ufsByPhrase].map(([text, ufs]) => `${text}: ${[...new Set(ufs)].join(', ')}`);
+  return {
+    title: single ? [...ufsByPhrase.keys()][0]! : `BP-e: ${ufsByPhrase.size} mudanças`,
+    body: `${parts.join('; ')}. Visto às ${brasiliaTime(list[0]!.occurredAt)} (horário de Brasília).`,
+    path: 'bpe/',
+    tag: 'bpe',
+  };
+}
+
 /**
  * Um aviso por UF, com as mudanças daquela UF nesta coleta, um da NFS-e
  * Nacional na chave `NFSE`, quando ela mudou, e um de Nota Técnica nova na
- * chave `NT`, quando saiu alguma.
+ * chave `NT`, quando saiu alguma. O BP-e tem os dele em `BPE` e `BPE_NT`.
  */
 export function messagesByUf(events: readonly NotificationEventDTO[]): Map<string, PushMessageDTO> {
   const byUf = new Map<string, NotificationEventDTO[]>();
@@ -166,6 +193,17 @@ export function messagesByUf(events: readonly NotificationEventDTO[]): Map<strin
   if (nfse) messages.set(NFSE_PUSH_TOPIC, nfse);
   const nt = ntMessage(events);
   if (nt) messages.set(NT_PUSH_TOPIC, nt);
+  const bpe = bpeMessage(events);
+  if (bpe) messages.set(BPE_PUSH_TOPIC, bpe);
+  const bpeNt = ntMessage(events.filter((e) => e.payload?.document === 'BPe'));
+  if (bpeNt) {
+    messages.set(BPE_NT_PUSH_TOPIC, {
+      ...bpeNt,
+      title: `BP-e: ${bpeNt.title}`,
+      path: 'bpe/',
+      tag: 'bpe-notas-tecnicas',
+    });
+  }
   return messages;
 }
 

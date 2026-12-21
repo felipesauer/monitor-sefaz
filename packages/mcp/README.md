@@ -6,14 +6,31 @@ ar?" com os dados do monitor, atualizados a cada 5 minutos. Sem chave e sem cada
 
 ## Ferramentas
 
-| Ferramenta             | Responde                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------ |
-| `get_sefaz_status`     | O estado de cada documento numa UF, ou, sem UF, o que está fora do normal no Brasil        |
-| `list_sefaz_incidents` | Quedas e instabilidades dos últimos dias (até 90), com início, fim e duração               |
-| `list_sefaz_news`      | As últimas Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita         |
-| `get_svrs_maintenance` | A janela de manutenção do SVRS (domingos, 7h às 9h), a próxima data e o link do calendário |
+| Ferramenta             | Responde                                                                                                             |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `get_sefaz_status`     | O estado de cada documento numa UF, ou, sem UF, o que está fora do normal no Brasil                                  |
+| `list_sefaz_incidents` | Quedas e instabilidades dos últimos dias (até 90), com início, fim e duração                                         |
+| `list_sefaz_changes`   | O que vai mudar e quando: prazo de homologação e produção, eventos, rejeições e em que a Nota Técnica mexe (só BP-e) |
+| `list_sefaz_news`      | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias, com busca por palavra, período e reforma tributária    |
+| `get_svrs_maintenance` | A janela de manutenção do SVRS (domingos, 7h às 9h), a próxima data, os avisos de parada e o link do calendário      |
+
+Exemplos do que perguntar:
+
+- "O que entra em produção no BP-e nos próximos 2 meses?"
+- "Tem mudança que pode quebrar a minha integração do BP-e? E o que mexe em imposto?"
+- "Mostra tudo da NT 2026.006."
+- "O BP-e caiu no Rio de Janeiro esta semana?"
+- "O que saiu sobre split payment no último mês?"
 
 Todas só leem. Os horários das respostas estão no fuso de Brasília.
+
+**O que as respostas não afirmam.** Serviço sem leitura aparece como "sem leitura", e não como no ar.
+Quando o registro de ocorrências não cobre o período pedido, a resposta diz desde quando ele vale. As
+datas são as previstas na Nota Técnica, e o portal pode adiar por aviso. "Mexe em imposto ou valor"
+classifica o texto da NT e não calcula custo. Não há fonte de manutenção programada dos
+autorizadores próprios (o BP-e de MG, MS, MT, PR e SP, por exemplo).
+
+Parâmetro que a ferramenta não tem volta como erro, com os nomes aceitos.
 
 ## Servidor remoto (ChatGPT, Claude na web)
 
