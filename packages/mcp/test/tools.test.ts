@@ -232,6 +232,82 @@ describe('list_sefaz_changes', () => {
   });
 });
 
+describe('get_sefaz_timeline', () => {
+  const base = BPE_NEWS.items[0]!;
+  const timeline = (args: Record<string, unknown>, extra: Partial<typeof base>[] = []) =>
+    call('get_sefaz_timeline', args, WEDNESDAY_1PM, {
+      news: async () => ({
+        ...BPE_NEWS,
+        items: [...BPE_NEWS.items, ...extra.map((e) => ({ ...base, summary: undefined, ...e }))],
+      }),
+    });
+  const topicsOf = (r: Awaited<ReturnType<typeof timeline>>) =>
+    (
+      r.structuredContent as { topics: { note: string | null; items: { title: string }[] }[] }
+    ).topics.map((t) => [t.note, t.items.map((i) => i.title)]);
+
+  it('agrupa pela NT do título, em ordem de data, e quem cita duas entra nas duas', async () => {
+    const both = 'Implantada NT 2026.004 1.02 e 2026.006_SN 1.01 em HMLE';
+    const r = await timeline({}, [{ title: both, publishedAt: '2026-12-04' }]);
+    expect(topicsOf(r)).toEqual([
+      ['2026.006', [both, 'Nota Técnica BP-e 2026.006 v1.00']],
+      ['2026.004', ['Nota Técnica BP-e 2026.004 v1.01', 'Nota Técnica BP-e 2026.004_v1.02', both]],
+      [null, ['Aviso de parada']],
+    ]);
+    // A 2026.002, de agosto, fica fora dos 90 dias, e a resposta avisa.
+    expect(r.text).toContain('E mais 1 antes disso; aumente "days".');
+  });
+
+  it('diz de onde vem cada data, sem afirmar o que está em vigor', async () => {
+    const r = await timeline({}, [
+      {
+        title: 'Ato Conjunto nº 7',
+        category: 'legislation',
+        source: 'Receita Federal e CGIBS',
+        publishedAt: '2026-11-11',
+        deadlines: [{ what: 'aéreo de passageiros', date: '2027-03-01' }],
+      },
+    ]);
+    expect(r.text).toContain('produção: 14/12/2026, pela tabela da NT 2026.004 v1.02');
+    expect(r.text).toContain('produção: 16/11/2026, pela tabela da NT 2026.004 v1.01');
+    expect(r.text).toContain('- 2026-11-11 · ato · Receita Federal e CGIBS: Ato Conjunto nº 7');
+    expect(r.text).toContain('aéreo de passageiros: 01/03/2027, por este ato');
+    expect(r.text).toContain('Esta lista não diz o que está em vigor');
+  });
+
+  it('por NT, traz também o aviso que só a cita no corpo', async () => {
+    const r = await timeline({ note: 'NT 2026_004' }, [
+      { title: 'AVISO: datas alteradas', summary: 'BPe_2026_004_v1.01 e NFe 2026.008' },
+    ]);
+    expect(topicsOf(r)).toEqual([
+      ['2026.004', ['Nota Técnica BP-e 2026.004 v1.01', 'Nota Técnica BP-e 2026.004_v1.02']],
+      [null, ['AVISO: datas alteradas']],
+    ]);
+    await expect(timeline({ note: 'abc' })).rejects.toThrow('como "2026.004"');
+  });
+
+  it('por termo, traz a notícia da reforma sem documento, mas não a NT de outro documento', async () => {
+    const r = await timeline({ query: 'ADIAMENTO' }, [
+      {
+        title: 'Acordo para adiamento da Reforma',
+        source: 'Comitê Gestor do IBS',
+        documents: [],
+        taxReform: true,
+        publishedAt: null,
+        firstSeenAt: '2026-12-15T12:00:00.000Z',
+      },
+      { title: 'Adiamento na NT 2026.004', documents: ['CTe'], taxReform: true },
+    ]);
+    expect(topicsOf(r)).toEqual([[null, ['Acordo para adiamento da Reforma']]]);
+    expect(r.text).toContain('- sem data, vista em 2026-12-15 · notícia · Comitê Gestor do IBS');
+  });
+
+  it('sem nada, diz que é nas fontes lidas', async () => {
+    const r = await timeline({ document: 'NFCom' });
+    expect(r.text).toContain('nenhuma publicação nos últimos 90 dias, nas fontes que o monitor lê');
+  });
+});
+
 describe('o que o monitor não lê', () => {
   it('não diz "nenhuma queda" de um serviço sem leitura', async () => {
     const r = await call('list_sefaz_incidents', { document: 'BPe', uf: 'SP' });

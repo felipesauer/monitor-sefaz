@@ -6,19 +6,21 @@ ar?" com os dados do monitor, atualizados a cada 5 minutos. Sem chave e sem cada
 
 ## Ferramentas
 
-| Ferramenta             | Responde                                                                                                             |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `get_sefaz_status`     | O estado de cada documento numa UF, ou, sem UF, o que está fora do normal no Brasil                                  |
-| `list_sefaz_incidents` | Quedas e instabilidades dos últimos dias (até 90), com início, fim e duração                                         |
-| `list_sefaz_changes`   | O que vai mudar e quando: prazo de homologação e produção, eventos, rejeições e em que a Nota Técnica mexe (só BP-e) |
-| `list_sefaz_news`      | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias, com busca por palavra, período e reforma tributária    |
-| `get_svrs_maintenance` | A janela de manutenção do SVRS (domingos, 7h às 9h), a próxima data, os avisos de parada e o link do calendário      |
+| Ferramenta             | Responde                                                                                                                                                 |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_sefaz_status`     | O estado de cada documento numa UF, ou, sem UF, o que está fora do normal no Brasil                                                                      |
+| `list_sefaz_incidents` | Quedas e instabilidades dos últimos dias (até 90), com início, fim e duração                                                                             |
+| `list_sefaz_changes`   | O que vai mudar e quando: prazo de homologação e produção, eventos, rejeições e em que a Nota Técnica mexe (só BP-e)                                     |
+| `get_sefaz_timeline`   | O que saiu sobre um documento, uma Nota Técnica ou um termo, e quando: as publicações agrupadas pela NT citada, em ordem de data, com fonte, tipo e link |
+| `list_sefaz_news`      | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias, com busca por palavra, período e reforma tributária                                        |
+| `get_svrs_maintenance` | A janela de manutenção do SVRS (domingos, 7h às 9h), a próxima data, os avisos de parada e o link do calendário                                          |
 
 Exemplos do que perguntar:
 
 - "O que entra em produção no BP-e nos próximos 2 meses?"
 - "Tem mudança que pode quebrar a minha integração do BP-e? E o que mexe em imposto?"
 - "Mostra tudo da NT 2026.006."
+- "O que saiu sobre a NT 2026.004 do BP-e, e quando?"
 - "O BP-e caiu no Rio de Janeiro esta semana?"
 - "O que saiu sobre split payment no último mês?"
 

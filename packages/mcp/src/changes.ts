@@ -59,7 +59,7 @@ const noteNumber = (title: string): string | null => {
   return m ? `${m[1]}.${m[2]}` : null;
 };
 
-const noteVersion = (title: string): string =>
+export const noteVersion = (title: string): string =>
   /v\.?\s?(\d+\.\d{2}\s?[a-z]?)\b/i.exec(title)?.[1]?.replace(/\s/g, '') ?? '';
 
 /** Cada Nota Técnica com prazo lido, só na versão mais nova: a antiga teve a data trocada. */
@@ -99,7 +99,7 @@ export function latestObligations(items: readonly NewsItem[]): Obligation[] {
   return [...latest.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-const dates = (row: RolloutRow): string =>
+export const rowDates = (row: RolloutRow): string =>
   `homologação: ${row.homologation ?? 'sem data'}; produção: ${row.production ?? 'sem data'}`;
 
 const MAX_CHANGES = 6;
@@ -109,7 +109,7 @@ const MAX_RULES = 5;
 export function describeChange(change: Change, full: boolean): string[] {
   const { item, document, number, version, current, others } = change;
   const note = item.note;
-  const lines = [`- NT ${number} v${version} (${docLabel(document)}), ${dates(current)}`];
+  const lines = [`- NT ${number} v${version} (${docLabel(document)}), ${rowDates(current)}`];
   if (note) {
     if (note.impact.length > 0) {
       lines.push(`  Mexe em: ${note.impact.map((i) => IMPACT_LABEL[i] ?? i).join(', ')}`);
@@ -133,7 +133,9 @@ export function describeChange(change: Change, full: boolean): string[] {
   // Partes com outra data mudam a resposta de "quando": saem sempre que têm escopo.
   const parts = full ? others : others.filter((row) => row.scope);
   for (const row of parts) {
-    lines.push(`  Também na NT: v${row.version}${row.scope ? ` ${row.scope}` : ''}, ${dates(row)}`);
+    lines.push(
+      `  Também na NT: v${row.version}${row.scope ? ` ${row.scope}` : ''}, ${rowDates(row)}`
+    );
   }
   lines.push(
     `  Publicada em ${item.publishedAt ?? item.firstSeenAt.slice(0, 10)}${item.link ? `: ${item.link}` : ''}`

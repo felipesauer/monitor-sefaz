@@ -28,6 +28,7 @@ import {
   type Impact,
 } from './changes.js';
 import { SVRS_MAINTENANCE, inSvrsMaintenance, nextSvrsMaintenance } from './maintenance.js';
+import { dateOf, hasWords, kindOf, notesIn, statedDates, timeline } from './timeline.js';
 
 /** Leitura mais velha que isso ganha um aviso: a coleta roda a cada 5 minutos. */
 export const STALE_AFTER_MS = 20 * 60_000;
@@ -604,14 +605,12 @@ const listNews: Tool = {
     const days = args.days === undefined ? null : optionalInt(args, 'days', 30, 1, 730);
     const from = days === null ? null : dayOf(ctx.now() - days * 86_400_000);
     const file = await ctx.data.news();
-    const dateOf = (n: NewsItem) => n.publishedAt ?? n.firstSeenAt.slice(0, 10);
     const found = file.items.filter((n) => {
       if (doc && !n.documents.includes(doc)) return false;
       if (category && n.category !== category) return false;
       if (taxReform !== null && (n.taxReform ?? false) !== taxReform) return false;
       if (from && dateOf(n) < from) return false;
-      const body = fold([n.title, n.summary ?? '', ...(n.note?.changes ?? [])].join(' '));
-      return words.every((word) => body.includes(word));
+      return hasWords(n, words);
     });
     const items = found.slice(0, limit);
     const page = `${ctx.data.siteUrl}noticias/`;
@@ -883,10 +882,124 @@ const getMaintenance: Tool = {
   },
 };
 
+/** Até quantos dias atrás a linha do tempo olha, sem o parâmetro. */
+const TIMELINE_DAYS = 90;
+
+const getTimeline: Tool = {
+  name: 'get_sefaz_timeline',
+  title: 'Linha do tempo de um assunto',
+  description:
+    'O que saiu sobre um assunto e quando: as publicações de um documento fiscal e as da reforma ' +
+    'tributária que não citam documento, agrupadas pela Nota Técnica do título e em ordem de data, ' +
+    'cada uma com a fonte, o tipo (ato, Nota Técnica, Informe Técnico, aviso do portal ou notícia) ' +
+    'e o link. As datas de homologação e produção vêm com a NT de onde foram lidas (só do BP-e). ' +
+    'Serve para "o que saiu sobre a NT 2026.004 do BP-e?" e "o que foi publicado sobre o adiamento ' +
+    'da reforma?". Não diz o que está em vigor: ao responder, cite as publicações e as datas.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      document: { ...DOC_PROPERTY, description: `${DOC_PROPERTY.description} Padrão: BPe.` },
+      note: {
+        type: 'string',
+        maxLength: MAX_QUERY,
+        description: 'Número de uma Nota Técnica, como "2026.004": só o que a cita.',
+      },
+      query: {
+        type: 'string',
+        maxLength: MAX_QUERY,
+        description: 'Palavras que precisam aparecer, sem diferenciar acento. Ex.: "adiamento".',
+      },
+      days: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 730,
+        default: TIMELINE_DAYS,
+        description: `Quantos dias para trás olhar. Padrão: ${TIMELINE_DAYS}.`,
+      },
+    },
+    additionalProperties: false,
+  },
+  annotations: { title: 'Linha do tempo de um assunto', ...READ_ONLY },
+  async run(args, ctx) {
+    const document = optionalDoc(args) ?? 'BPe';
+    const days = optionalInt(args, 'days', TIMELINE_DAYS, 1, 730);
+    const rawNote = optionalText(args, 'note');
+    const note = rawNote === null ? null : notesIn(rawNote)[0];
+    if (note === undefined) {
+      throw new ToolInputError('"note" precisa ser o número de uma Nota Técnica, como "2026.004".');
+    }
+    const query = optionalText(args, 'query');
+    const words = fold(query ?? '')
+      .split(/\s+/)
+      .filter(Boolean);
+    const file = await ctx.data.news();
+    const from = dayOf(ctx.now() - days * 86_400_000);
+    const matching = file.items.filter(
+      (n) =>
+        (n.documents.includes(document) || (n.documents.length === 0 && n.taxReform === true)) &&
+        (!note || notesIn(`${n.title} ${n.summary ?? ''}`).includes(note)) &&
+        hasWords(n, words)
+    );
+    const found = matching.filter((n) => dateOf(n) >= from);
+    const older = matching.length - found.length;
+    const topics = timeline(found, note);
+    const page = `${ctx.data.siteUrl}noticias/`;
+    const subject = [
+      docLabel(document),
+      ...(note ? [`NT ${note}`] : []),
+      ...(query ? [`"${portalText(query, MAX_QUERY)}"`] : []),
+    ].join(', ');
+    const lines = [
+      found.length === 0
+        ? `${subject}: nenhuma publicação nos últimos ${days} dias, nas fontes que o monitor lê.`
+        : `${subject}: ${found.length} ${found.length === 1 ? 'publicação' : 'publicações'} nos últimos ${days} dias, da mais antiga para a mais recente em cada assunto.`,
+    ];
+    for (const t of topics) {
+      lines.push(t.note ? `NT ${t.note}:` : 'Sem NT no título:');
+      for (const n of t.items) {
+        lines.push(
+          `- ${n.publishedAt ?? `sem data, vista em ${dateOf(n)}`} · ${kindOf(n)} · ${n.source}: ${portalText(n.title, 200)}${n.link ? ` (${n.link})` : ''}`,
+          ...statedDates(n).map((d) => `  ${portalText(d, 300)}`)
+        );
+      }
+    }
+    if (found.some((n) => n.category === 'technical-note' && !n.rollout?.length)) {
+      lines.push('Nota Técnica sem datas acima: o monitor não leu a tabela dela. Veja no link.');
+    }
+    if (older > 0) lines.push(`E mais ${older} antes disso; aumente "days".`);
+    lines.push(
+      'Esta lista não diz o que está em vigor: confira nas publicações.',
+      `Leitura de ${brasilia(Date.parse(file.updatedAt))}. Mais publicações: ${page}`
+    );
+    return text(lines.join('\n'), {
+      updatedAt: file.updatedAt,
+      document,
+      note,
+      from,
+      total: found.length,
+      older,
+      topics: topics.map((t) => ({
+        note: t.note,
+        items: t.items.map((n) => ({
+          title: portalText(n.title, 200),
+          publishedAt: n.publishedAt,
+          firstSeenAt: n.firstSeenAt,
+          kind: kindOf(n),
+          source: n.source,
+          link: n.link,
+          dates: statedDates(n).map((d) => portalText(d, 300)),
+        })),
+      })),
+      page,
+    });
+  },
+};
+
 export const TOOLS: readonly Tool[] = [
   getStatus,
   listIncidents,
   listChanges,
+  getTimeline,
   listNews,
   getMaintenance,
 ];
