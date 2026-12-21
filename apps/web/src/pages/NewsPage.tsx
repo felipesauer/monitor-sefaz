@@ -108,7 +108,8 @@ export function FeedCard() {
 /**
  * Aba de notícias: o feed que o GitHub Actions monta de hora em hora com o que
  * sai nos portais da NF-e e do CT-e (Notas Técnicas, Informes Técnicos, Ajustes
- * SINIEF) e nas notícias da Receita Federal que tratam de documentos fiscais.
+ * SINIEF) e nas notícias da Receita Federal, da Fazenda e do Comitê Gestor do
+ * IBS que tratam de documentos fiscais.
  * O site só lê o news.json publicado; não busca nada nas fontes.
  */
 export function NewsPage() {
@@ -132,7 +133,8 @@ export function NewsPage() {
         width="max-w-7xl"
         intro={
           <>
-            Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita Federal sobre{' '}
+            Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita Federal, da
+            Fazenda e do Comitê Gestor do IBS sobre{' '}
             <DocNames names={['NF-e', 'NFC-e', 'CT-e', 'MDF-e']} last="," /> e os outros documentos
             fiscais eletrônicos, reunidos automaticamente de hora em hora a partir das fontes
             públicas oficiais.
@@ -173,7 +175,8 @@ export function NewsPage() {
               </ul>
             ) : (
               <p className="text-sm" style={dim}>
-                Portais da NF-e e do CT-e e notícias da Receita Federal.
+                Portais da NF-e e do CT-e e notícias da Receita Federal, da Fazenda e do Comitê
+                Gestor do IBS.
               </p>
             )}
             <p className="text-xs leading-relaxed" style={dim}>

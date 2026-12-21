@@ -102,8 +102,9 @@ documento: as da NF-e/NFC-e, do NF3e e da NFCom saem do portal da NF-e; as do CT
 portal do CT-e; as do MDF-e e da DC-e, do portal DF-e do SVRS.
 
 A aba **Notícias** (`/noticias/`) junta, de hora em hora, as Notas Técnicas acima, os Informes
-Técnicos e os Ajustes SINIEF do portal da NF-e e as notícias da Receita Federal que falam de
-documentos fiscais (filtradas por termos como NF-e, CT-e, SPED, CBS/IBS). O feed é gerado no
+Técnicos e os Ajustes SINIEF do portal da NF-e e as notícias da Receita Federal, do Ministério
+da Fazenda e do Comitê Gestor do IBS que falam de documentos fiscais (filtradas por termos como
+NF-e, CT-e, SPED, CBS/IBS). O feed é gerado no
 GitHub Actions pelo `collect.yml` (`pnpm --filter @monitor-sefaz/collector news`), sem repetir
 publicação que aparece em mais de uma fonte, e guarda as 150 mais recentes em `news.json`.
 
@@ -500,7 +501,7 @@ código.
   24 casas por estado, mais vermelha nas horas com mais quedas. Sai do mesmo `uptime-daily.json`
   do relatório de cada estado e do `incidents.json`.
 - **Aba Notícias** (`/noticias/`): Notas Técnicas, Informes Técnicos, Ajustes SINIEF e
-  notícias da Receita, com filtro por tipo e por documento (cada filtro mostra quantas
+  notícias da Receita, da Fazenda e do Comitê Gestor do IBS, com filtro por tipo e por documento (cada filtro mostra quantas
   publicações tem). A mais recente do filtro aparece em destaque; as outras vêm com o dia e o
   mês num quadro, o tipo e os documentos em selos. Ao lado, o botão de aviso no navegador de
   Nota Técnica nova, o quadro **Receba as ocorrências**
