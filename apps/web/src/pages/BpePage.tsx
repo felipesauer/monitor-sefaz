@@ -258,7 +258,7 @@ export function BpePage() {
 
   return (
     <div style={{ minHeight: '100vh' }}>
-      <Header homeHref={pageHref(HOME)} currentTab="bpe" onToggleTheme={toggle} />
+      <Header homeHref={pageHref(HOME)} onToggleTheme={toggle} />
 
       <PageHero
         eyebrow="BP-e"
