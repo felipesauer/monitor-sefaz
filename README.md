@@ -56,9 +56,9 @@ Mais detalhes de cada página em [O site](#o-site).
 
 ## O que ele monitora
 
-Os oito documentos fiscais eletrônicos, nas 27 UFs, **216 serviços** no total. Em 214
-deles há status lido das fontes públicas; os outros 2 (a NF3e de MS e MT, com autorizador
-próprio) não aparecem em nenhuma fonte pública, e o site mostra só se o servidor deles
+Os oito documentos fiscais eletrônicos, nas 27 UFs, **216 serviços** no total. Em 215
+deles há status lido das fontes públicas; o que sobra (a NF3e de MT, com autorizador
+próprio) não aparece em nenhuma fonte pública, e o site mostra só se o servidor dele
 responde:
 
 - NF-e: Nota Fiscal Eletrônica (modelo 55)
@@ -176,7 +176,7 @@ Quem decide o estado de cada documento. "n/a" é sem fonte pública: o serviço 
 | Documento | SVRS (oficial)                      | Receita (oficial)                   | SEFA-PR (oficial)   | SEFAZ-MS (oficial) | IntegraNotas (não oficial) | Detalhe por operação no painel |
 | --------- | ----------------------------------- | ----------------------------------- | ------------------- | ------------------ | -------------------------- | ------------------------------ |
 | NF-e      | SVRS e RS                           | 14 autorizadores, com SVC-AN/SVC-RS | n/a                 | MS                 | 27 UFs                     | Sim, produção e homologação    |
-| NFC-e     | SVRS e RS (página da própria NFC-e) | n/a                                 | n/a                 | MS                 | 27 UFs                     | Só SVRS e RS                   |
+| NFC-e     | SVRS e RS (página da própria NFC-e) | 7 autorizadores, pela linha da NF-e | n/a                 | MS                 | 27 UFs                     | Só SVRS e RS                   |
 | CT-e      | SVRS                                | 8 autorizadores, com SVSP           | n/a                 | MS                 | 27 UFs                     | Sim, produção e homologação    |
 | MDF-e     | SVRS (27 UFs)                       | derivado da linha do SVRS           | n/a                 | n/a                | 27 UFs                     | Sim (SVRS)                     |
 | DC-e      | página do MDF-e no SVRS             | derivado da linha do SVRS           | n/a                 | n/a                | 27 UFs                     | Não                            |
@@ -215,8 +215,9 @@ opcional e desativada por padrão.
   e no IntegraNotas, que não publicam código, ele é derivado do estado (107/108/109).
 - **DC-e por procuração.** A DC-e não tem página de disponibilidade própria: o estado é o
   do SVRS na página do MDF-e (mesma infraestrutura), não uma medição da DC-e.
-- **NFC-e dos autorizadores próprios sem fonte oficial.** A Receita só publica a NF-e; a
-  NFC-e de SP, MG, PR e dos demais autorizadores próprios vem do IntegraNotas.
+- **NFC-e dos autorizadores próprios pela linha da NF-e.** A página da Receita só publica a
+  NF-e: a NFC-e de AM, GO, MG, MS, MT, PR e SP leva o estado da NF-e do mesmo autorizador
+  (mesma infraestrutura), não uma medição da NFC-e.
 - **BP-e e NF3e dos autorizadores próprios pela SEFA-PR.** O BP-e de MG, MS, MT, PR e SP e a
   NF3e de MG e PR não têm página própria de disponibilidade: o estado e o cStat são os da
   consulta de status que a SEFA-PR faz a cada minuto. Leitura com mais de 15 minutos não vale.
@@ -224,10 +225,10 @@ opcional e desativada por padrão.
   vermelho) da consulta de status que ela faz a cada minuto, sem o código: o cStat é derivado do
   estado. Amarelo é a primeira resposta negativa e vira instável; vermelho, negativas seguidas.
   Ela só decide onde as fontes acima não leem: hoje, a NF3e e a NFCom de MS.
-- **Autorizadores próprios sem fonte pública.** A NF3e de MT não tem página oficial nem
+- **Autorizador próprio sem fonte pública.** A NF3e de MT não tem página oficial nem
   IntegraNotas, e a SEFA-PR a publica no SVRS, e não no autorizador do estado: ela fica fora da coleta padrão (o mapa
   a mostra como **Sem leitura**) e só é lida no modo `soap`, que exige certificado A1. Na
-  página da UF, quando o servidor deles responde à conexão de teste feita de São Paulo, o card
+  página da UF, quando o servidor dele responde à conexão de teste feita de São Paulo, o card
   diz **Servidor responde**: o servidor está acessível, mas isso não confirma que esteja
   autorizando notas.
 - **Tempo do servidor não é o tempo de autorizar uma nota.** Desde 15/12/2026, a cada
@@ -564,7 +565,7 @@ código.
   acesso e _sparkline_) ou para a **lista compacta**, uma linha por estado.
 - **Painel do serviço**: o estado e o que ele quer dizer, os números da janela, o histórico
   em faixas de tempo, as operações do autorizador, a contingência e quem cai junto.
-- **Manutenção programada do SVRS** (domingos, 7h–9h) avisada na tela; horários no fuso de
+- **Manutenção programada do SVRS** (domingos, das 7h às 9h) avisada na tela; horários no fuso de
   Brasília.
 - **Faixa do topo** da home com o estado do país numa frase, a hora da última leitura e quatro
   números: serviços no ar, disponibilidade, tempo médio de acesso e quantos estão com problema.
