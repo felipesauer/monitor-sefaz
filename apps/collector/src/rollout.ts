@@ -9,7 +9,7 @@ import {
   type NoteContentDTO,
   type RolloutRowDTO,
 } from '@monitor-sefaz/contracts';
-import { readActContent } from './actContent.js';
+import { IMAGE_ONLY, readActContent } from './actContent.js';
 import { ACTS_LABEL } from './newsSources.js';
 import { readNoteContent } from './noteContent.js';
 import type { PdfDownload } from './pdfCopies.js';
@@ -160,8 +160,19 @@ export async function readNotePdf(bytes: Uint8Array, act = false): Promise<NoteD
   }
 }
 
+/**
+ * Ato já lido que ficou sem data, mas com texto: a leitura da data falhava com o
+ * espaço antes da vírgula ("Nº 13 , DE 30 DE NOVEMBRO"). Volta para a fila até
+ * `MAX_NOTE_ATTEMPTS`; o PDF só de imagem não tem data para ler e fica de fora.
+ */
+const needsActDate = (item: NewsItemDTO): boolean =>
+  isAct(item) &&
+  item.note !== undefined &&
+  !item.publishedAt &&
+  !item.note.changes.includes(IMAGE_ONLY);
+
 const needsRollout = (item: NewsItemDTO): boolean =>
-  item.note === undefined &&
+  (item.note === undefined || needsActDate(item)) &&
   // Só arquivos dos portais oficiais: o link vem raspado de uma página de portal.
   isPortalFileLink(item.link) &&
   (item.noteAttempts ?? 0) < MAX_NOTE_ATTEMPTS &&
@@ -206,6 +217,11 @@ export async function addRollouts(
   }
   const items = feed.items.map((item) => {
     const found = details.get(item.id);
+    // Releitura de ato que de novo não achou a data: gasta tentativa, para não
+    // baixar o mesmo PDF em toda rodada.
+    if (found && needsActDate(item) && !found.publishedAt) {
+      return { ...item, noteAttempts: (item.noteAttempts ?? 0) + 1 };
+    }
     if (!found) {
       return failedIds.has(item.id)
         ? { ...item, noteAttempts: (item.noteAttempts ?? 0) + 1 }

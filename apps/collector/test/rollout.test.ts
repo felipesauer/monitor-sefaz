@@ -8,6 +8,7 @@ import {
   parseRolloutTable,
 } from '../src/rollout.js';
 import { ACTS_LABEL } from '../src/newsSources.js';
+import { IMAGE_ONLY } from '../src/actContent.js';
 
 const cell = (x: number, y: number, width: number, str: string) => ({ x, y, width, str });
 
@@ -258,6 +259,52 @@ describe('addRollouts', () => {
       deadlines: [{ what: 'aéreo de passageiros', date: '2027-03-01' }],
       publishedAt: '2026-11-11',
     });
+  });
+
+  it('relê o ato já lido que ficou sem data e preenche a data do cabeçalho', async () => {
+    const lido = { impact: [], changes: ['VI - BP-e'], events: [], rules: [] };
+    const read = vi.fn(() =>
+      Promise.resolve({ ...details, rollout: [], publishedAt: '2026-11-30', aboutBpe: true })
+    );
+    const result = await addRollouts(
+      feed([
+        note('ato13', {
+          source: ACTS_LABEL,
+          category: 'legislation',
+          note: lido,
+          publishedAt: null,
+        }),
+        note('imagem', {
+          source: ACTS_LABEL,
+          category: 'legislation',
+          note: { ...lido, changes: [IMAGE_ONLY] },
+          publishedAt: null,
+        }),
+        note('datado', {
+          source: ACTS_LABEL,
+          category: 'legislation',
+          note: lido,
+          publishedAt: '2026-12-09',
+        }),
+      ]),
+      () => Promise.resolve(new Uint8Array([1])),
+      read
+    );
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(result.feed.items[0]).toMatchObject({ publishedAt: '2026-11-30' });
+    expect(result.feed.items[0]).not.toHaveProperty('noteAttempts');
+  });
+
+  it('o ato relido que de novo não traz data gasta tentativa', async () => {
+    const lido = { impact: [], changes: ['VI - BP-e'], events: [], rules: [] };
+    const result = await addRollouts(
+      feed([
+        note('ato', { source: ACTS_LABEL, category: 'legislation', note: lido, publishedAt: null }),
+      ]),
+      () => Promise.resolve(new Uint8Array([1])),
+      () => Promise.resolve({ ...details, rollout: [], publishedAt: null, aboutBpe: true })
+    );
+    expect(result.feed.items[0]).toMatchObject({ noteAttempts: 1, note: lido });
   });
 
   it('num ato que não trata do BP-e, não acrescenta o documento', async () => {

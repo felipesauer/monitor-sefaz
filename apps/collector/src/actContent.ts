@@ -59,10 +59,13 @@ function isoDate(day: string, monthName: string, year: string): string | null {
   return `${year}-${String(month).padStart(2, '0')}-${day.padStart(2, '0')}`;
 }
 
-/** "Ato Conjunto RFB/CGIBS nº 4, de 30 de julho de 2026" → "2026-07-30". */
+/**
+ * "Ato Conjunto RFB/CGIBS nº 4, de 30 de julho de 2026" → "2026-07-30". O texto
+ * do PDF pode vir com espaço antes da vírgula ("Nº 13 , DE 30 DE NOVEMBRO").
+ */
 export function actDate(text: string): string | null {
   const match =
-    /ato (?:t[ée]cnico )?conjunto[^,]{0,60}?\d+,? de (\d{1,2})º? de (\p{L}+) de (20\d{2})/iu.exec(
+    /ato (?:t[ée]cnico )?conjunto[^,]{0,60}?\d+\s*,?\s*de (\d{1,2})º? de (\p{L}+) de (20\d{2})/iu.exec(
       text
     );
   return match ? isoDate(match[1]!, match[2]!, match[3]!) : null;
