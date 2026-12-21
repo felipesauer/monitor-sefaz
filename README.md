@@ -579,9 +579,10 @@ código.
 
 O Claude, o ChatGPT, o Cursor e outros assistentes respondem "a SEFAZ-MT está no ar?" com os
 dados do monitor pelo servidor [MCP](https://modelcontextprotocol.io/)
-[`@monitor-sefaz/mcp`](packages/mcp). São cinco ferramentas, todas só de leitura: o status
+[`@monitor-sefaz/mcp`](packages/mcp). São seis ferramentas, todas só de leitura: o status
 de uma UF (ou o que está fora do normal no Brasil), as quedas dos últimos dias, as mudanças
-previstas do BP-e com o prazo, as notícias com busca, e a manutenção do SVRS.
+previstas do BP-e com o prazo, o que vale para um documento numa data, as notícias com busca,
+e a manutenção do SVRS.
 
 - **Remoto**, sem instalar nada: o Worker serve o servidor em
   `https://monitor-sefaz.felipe-sauer77.workers.dev/mcp` (HTTP, sem autenticação). É o

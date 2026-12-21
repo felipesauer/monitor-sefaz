@@ -28,6 +28,7 @@ import {
   type Impact,
 } from './changes.js';
 import { SVRS_MAINTENANCE, inSvrsMaintenance, nextSvrsMaintenance } from './maintenance.js';
+import { STRENGTH_LABEL, dateOf, situation, strength } from './situation.js';
 
 /** Leitura mais velha que isso ganha um aviso: a coleta roda a cada 5 minutos. */
 export const STALE_AFTER_MS = 20 * 60_000;
@@ -883,10 +884,130 @@ const getMaintenance: Tool = {
   },
 };
 
+/** Até quantos dias atrás uma publicação entra como sinal na situação. */
+const SIGNAL_DAYS = 30;
+
+const getSituation: Tool = {
+  name: 'get_sefaz_situation',
+  title: 'O que vale numa data',
+  description:
+    'O que vale para um documento fiscal numa data: as Notas Técnicas já em produção, as só em ' +
+    'homologação e as previstas, a emissão obrigatória em vigor, e as publicações recentes que ' +
+    'podem mudar isso, agrupadas por assunto (a NT citada) e da mais forte para a mais fraca: ato ' +
+    'publicado, Nota Técnica ou aviso do portal, Informe Técnico, anúncio (notícia de um órgão). ' +
+    'Avisa quando um anúncio de adiamento é mais novo que o último ato. Serve para "o que vale ' +
+    'para o BP-e em 1º de janeiro?". Os prazos das Notas Técnicas são lidos só para o BP-e.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      document: { ...DOC_PROPERTY, description: `${DOC_PROPERTY.description} Padrão: BPe.` },
+      date: {
+        type: 'string',
+        pattern: '^\\d{4}-\\d{2}-\\d{2}$',
+        description: 'A data a olhar, em AAAA-MM-DD. Padrão: hoje, em Brasília.',
+      },
+      days: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 365,
+        default: SIGNAL_DAYS,
+        description: `Quantos dias para trás buscar publicações que podem mudar a situação. Padrão: ${SIGNAL_DAYS}.`,
+      },
+    },
+    additionalProperties: false,
+  },
+  annotations: { title: 'O que vale numa data', ...READ_ONLY },
+  async run(args, ctx) {
+    const document = optionalDoc(args) ?? 'BPe';
+    const days = optionalInt(args, 'days', SIGNAL_DAYS, 1, 365);
+    const now = ctx.now();
+    const raw = optionalText(args, 'date');
+    if (raw !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(Date.parse(raw)))) {
+      throw new ToolInputError('"date" precisa ser uma data em AAAA-MM-DD, como "2027-01-01".');
+    }
+    const date = raw ?? dayOf(now);
+    const file = await ctx.data.news();
+    const s = situation(file.items, document, date, dayOf(now - days * 86_400_000));
+    const br = (day: string) => day.split('-').reverse().join('/');
+    const page = `${ctx.data.siteUrl}bpe/`;
+    const lines: string[] = [`${docLabel(document)} em ${br(date)}:`];
+    const section = (title: string, list: readonly Change[]) => {
+      if (list.length === 0) return;
+      lines.push(title, ...list.flatMap((c) => describeChange(c, false)));
+    };
+    const noRollout =
+      s.production.length + s.homologation.length + s.planned.length + s.undated.length === 0;
+    if (noRollout) {
+      lines.push(
+        document === 'BPe'
+          ? 'Nenhum prazo de Nota Técnica lido ainda: não dá para afirmar o que está em produção.'
+          : 'Os prazos das Notas Técnicas só são lidos para o BP-e.'
+      );
+    }
+    section('Em produção nessa data:', s.production);
+    section('Só em homologação nessa data:', s.homologation);
+    section('Previstas para depois:', s.planned);
+    section('Sem data de produção marcada:', s.undated);
+    if (s.obligations.length + s.upcoming.length > 0) {
+      lines.push('Emissão obrigatória (pelo ato mais novo):');
+      for (const o of [...s.obligations, ...s.upcoming]) {
+        const mark = o.date <= date ? 'em vigor desde' : 'a partir de';
+        lines.push(
+          `- ${portalText(o.what, 200)}: ${mark} ${br(o.date)}. ${portalText(o.item.title, 120)}`
+        );
+      }
+    }
+    for (const c of s.conflicts) {
+      lines.push(
+        `Atenção: "${portalText(c.title, 200)}" (${STRENGTH_LABEL[strength(c)]}, ${dateOf(c)}) fala de adiamento e é mais novo que o último ato. O que está acima pode mudar: confira se já saiu ato ou aviso do portal.`
+      );
+    }
+    if (s.topics.length > 0) {
+      lines.push(`Publicações dos últimos ${days} dias que podem mudar isso, por assunto:`);
+      for (const t of s.topics) {
+        lines.push(`${t.topic ?? 'Outros assuntos'}:`);
+        for (const i of t.items) {
+          lines.push(
+            `- [${STRENGTH_LABEL[strength(i)]}] ${dateOf(i)} ${portalText(i.title, 200)}${i.link ? ` (${i.link})` : ''}`
+          );
+        }
+      }
+    }
+    lines.push(`Leitura de ${brasilia(Date.parse(file.updatedAt))}. Mais detalhes: ${page}`);
+    return text(lines.join('\n'), {
+      updatedAt: file.updatedAt,
+      document,
+      date,
+      production: s.production.map(changeData),
+      homologation: s.homologation.map(changeData),
+      planned: s.planned.map(changeData),
+      undated: s.undated.map(changeData),
+      obligations: s.obligations.map((o) => ({ what: o.what, date: o.date, act: o.item.title })),
+      upcoming: s.upcoming.map((o) => ({ what: o.what, date: o.date, act: o.item.title })),
+      conflicts: s.conflicts.map((c) => ({
+        title: portalText(c.title, 200),
+        date: dateOf(c),
+        link: c.link,
+      })),
+      topics: s.topics.map((t) => ({
+        topic: t.topic,
+        items: t.items.map((i) => ({
+          title: portalText(i.title, 200),
+          date: dateOf(i),
+          strength: STRENGTH_LABEL[strength(i)],
+          link: i.link,
+        })),
+      })),
+      page,
+    });
+  },
+};
+
 export const TOOLS: readonly Tool[] = [
   getStatus,
   listIncidents,
   listChanges,
+  getSituation,
   listNews,
   getMaintenance,
 ];

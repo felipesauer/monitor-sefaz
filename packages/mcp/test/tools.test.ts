@@ -232,6 +232,111 @@ describe('list_sefaz_changes', () => {
   });
 });
 
+describe('get_sefaz_situation', () => {
+  const situation = (args: Record<string, unknown>, items = BPE_NEWS.items) =>
+    call('get_sefaz_situation', args, WEDNESDAY_1PM, {
+      news: async () => ({ ...BPE_NEWS, items }),
+    });
+
+  it('separa o que está em produção, em homologação e previsto na data pedida', async () => {
+    const r = await situation({ date: '2027-02-15' });
+    expect(r.structuredContent).toMatchObject({
+      document: 'BPe',
+      date: '2027-02-15',
+      // 14/12/2026 já passou; 02/2027 só conta quando fevereiro acaba.
+      production: [{ note: '2026.004', version: '1.02' }],
+      // "Implantada" em homologação, sem data de produção: fica na homologação.
+      homologation: [{ note: '2026.002' }],
+      planned: [{ note: '2026.006' }],
+      undated: [],
+    });
+    const march = await situation({ date: '2027-03-02' });
+    expect(march.structuredContent).toMatchObject({
+      homologation: [{ note: '2026.006' }, { note: '2026.002' }],
+    });
+    const april = await situation({ date: '2027-04-01' });
+    expect(april.structuredContent).toMatchObject({
+      production: [{ note: '2026.006' }, { note: '2026.004' }],
+    });
+  });
+
+  it('agrupa as publicações recentes pela NT citada, da fonte mais forte para a mais fraca', async () => {
+    const extra = [
+      {
+        ...BPE_NEWS.items[0]!,
+        title: 'Schemas NT 2026.006 Confirmação do Embarque',
+        publishedAt: '2026-12-14',
+      },
+      {
+        ...BPE_NEWS.items[0]!,
+        title: 'Ato Técnico Conjunto nº 14/2026',
+        source: 'Receita Federal e CGIBS',
+        category: 'legislation',
+        publishedAt: '2026-12-03',
+      },
+    ];
+    const r = await situation({}, [...BPE_NEWS.items, ...extra]);
+    const topics = (
+      r.structuredContent as { topics: { topic: string | null; items: { strength: string }[] }[] }
+    ).topics;
+    expect(topics.map((t) => t.topic)).toEqual(['NT 2026.006', 'NT 2026.004', null]);
+    expect(topics.at(-1)!.items[0]).toMatchObject({ strength: 'ato publicado' });
+    expect(r.text).toContain('Publicações dos últimos 30 dias que podem mudar isso, por assunto:');
+  });
+
+  it('avisa quando um anúncio de adiamento é mais novo que o último ato', async () => {
+    const items = [
+      ...BPE_NEWS.items,
+      {
+        ...BPE_NEWS.items[0]!,
+        title: 'Ato Conjunto nº 12',
+        source: 'Receita Federal e CGIBS',
+        category: 'legislation',
+        publishedAt: '2026-12-09',
+      },
+      {
+        ...BPE_NEWS.items[0]!,
+        title: 'Comitê Gestor do IBS, Fazenda e AGU preparam acordo para adiamento da Reforma',
+        source: 'Comitê Gestor do IBS',
+        category: 'news',
+        documents: [],
+        taxReform: true,
+        publishedAt: '2026-12-15',
+      },
+    ];
+    const r = await situation({ date: '2027-01-01' }, items);
+    expect(r.text).toContain('Atenção: "Comitê Gestor do IBS, Fazenda e AGU preparam acordo');
+    expect(r.text).toContain('(anúncio, 2026-12-15)');
+    expect(r.structuredContent).toMatchObject({ conflicts: [{ date: '2026-12-15' }] });
+    // Sem anúncio mais novo que o ato, não há aviso.
+    const quiet = await situation({ date: '2027-01-01' }, items.slice(0, -1));
+    expect(quiet.text).not.toContain('Atenção');
+  });
+
+  it('mostra a obrigatoriedade em vigor e a que ainda vem', async () => {
+    const items = [
+      ...BPE_NEWS.items,
+      {
+        ...BPE_NEWS.items[0]!,
+        title: 'Ato Conjunto nº 7',
+        category: 'legislation',
+        publishedAt: '2026-11-11',
+        deadlines: [{ what: 'aéreo de passageiros', date: '2027-03-01' }],
+      },
+    ];
+    const before = await situation({ date: '2027-01-01' }, items);
+    expect(before.text).toContain('- aéreo de passageiros: a partir de 01/03/2027');
+    const after = await situation({ date: '2027-03-01' }, items);
+    expect(after.text).toContain('- aéreo de passageiros: em vigor desde 01/03/2027');
+  });
+
+  it('recusa data fora do formato e diz que os prazos só existem para o BP-e', async () => {
+    await expect(situation({ date: '01/01/2027' })).rejects.toThrow('AAAA-MM-DD');
+    const r = await situation({ document: 'NFe' });
+    expect(r.text).toContain('Os prazos das Notas Técnicas só são lidos para o BP-e.');
+  });
+});
+
 describe('o que o monitor não lê', () => {
   it('não diz "nenhuma queda" de um serviço sem leitura', async () => {
     const r = await call('list_sefaz_incidents', { document: 'BPe', uf: 'SP' });
