@@ -191,6 +191,7 @@ describe('fonte desconhecida (tolerant reader)', () => {
       'availability',
       'svrs',
       'sefapr',
+      'sefazms',
     ]);
   });
 });

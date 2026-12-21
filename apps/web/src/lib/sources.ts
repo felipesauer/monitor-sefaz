@@ -12,6 +12,7 @@ export const SOURCE_LABEL: Readonly<Record<string, string>> = {
   availability: 'portal da Receita',
   integranotas: 'IntegraNotas',
   sefapr: 'Monitor Nacional DF-e (SEFA-PR)',
+  sefazms: 'página da SEFAZ-MS',
 } satisfies Record<StatusSourceValue, string>;
 
 /** Precedência entre as fontes oficiais, a mesma do consenso da coleta. */

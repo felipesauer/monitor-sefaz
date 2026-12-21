@@ -27,6 +27,9 @@ export type ServiceStateValue = z.infer<typeof serviceStateSchema>;
  *   publicam. `latencyMs` aqui é a latência de REDE real do fetch (ms).
  * - `sefapr`: API pública do Monitor Nacional DF-e, da SEFA-PR, com o `cStat` real
  *   dos autorizadores próprios que nenhuma página pública cobre (BP-e e NF3e).
+ * - `sefazms`: página oficial de disponibilidade da SEFAZ-MS, com o estado do
+ *   webservice de status de cada documento de MS com autorizador próprio; o `cStat`
+ *   é derivado do estado, como na Receita.
  * Opcional para compatibilidade com dados gravados antes deste campo; ausente é
  * tratado como `integranotas`.
  */
