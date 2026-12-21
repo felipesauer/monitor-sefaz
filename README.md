@@ -719,6 +719,10 @@ Sem o binding `HISTORY` o Worker não tem o que servir: `/status`, `/summary` e
 
     docker compose up --build   # http://localhost:3333
 
+Os canais de aviso (`NOTIFY_*`) saem do `.env` da raiz: o compose os repassa ao contêiner,
+porque o `.env` não entra na imagem. É o caminho para receber os avisos no Teams ou no
+Google Chat sem que a URL do canal saia do seu servidor.
+
 ## Configuração
 
 O front escolhe a fonte de dados por variável de ambiente: com `VITE_API_BASE_URL`

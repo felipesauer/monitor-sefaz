@@ -101,7 +101,16 @@ describe('IntegrationsPage', () => {
     const anchors = within(nav)
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'));
-    expect(anchors).toEqual(['#selo', '#quadro', '#rss', '#terminal', '#ia', '#api', '#npm']);
+    expect(anchors).toEqual([
+      '#selo',
+      '#quadro',
+      '#rss',
+      '#avisos',
+      '#terminal',
+      '#ia',
+      '#api',
+      '#npm',
+    ]);
     for (const href of anchors) {
       expect(document.getElementById(href!.slice(1))).not.toBeNull();
     }

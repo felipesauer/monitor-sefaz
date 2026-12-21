@@ -14,6 +14,7 @@ import {
   API_ROUTES,
   MCP_LOCAL_CONFIG,
   NPM_PACKAGES,
+  SELF_HOST_ALERTS,
   badgeHtml,
   badgeMarkdown,
   badgeUrl,
@@ -42,6 +43,7 @@ const SECTIONS = [
   { id: 'selo', label: 'Selo' },
   { id: 'quadro', label: 'Quadro' },
   { id: 'rss', label: 'RSS' },
+  { id: 'avisos', label: 'Avisos no chat' },
   { id: 'terminal', label: 'Terminal' },
   { id: 'ia', label: 'IA (MCP)' },
   { id: 'api', label: 'API' },
@@ -227,6 +229,37 @@ export function IntegrationsPage() {
         >
           <CodeBlock label={`RSS da SEFAZ-${uf}`} code={feedUrl(site, uf)} />
           <CodeBlock label="RSS de todos os estados" code={feedUrl(site)} />
+        </Section>
+
+        <Section
+          id="avisos"
+          title="Avisos no Teams, no Google Chat e em outros canais"
+          intro="Para receber as quedas, as voltas e as publicações oficiais num canal de chat, rode o monitor no seu servidor. O envio sai de lá, e a URL do canal fica só com você: o monitor público não guarda endereço de webhook de ninguém."
+        >
+          <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm leading-relaxed">
+            <li>
+              Crie a URL de entrada do canal. No <strong>Teams</strong>, em <em>Workflows</em>, use
+              o modelo “Postar em um canal quando uma solicitação de webhook for recebida”. No{' '}
+              <strong>Google Chat</strong>, abra <em>Apps e integrações</em> e depois{' '}
+              <em>Webhooks</em>.
+            </li>
+            <li>
+              Ponha a URL no <code className="font-mono text-[13px]">.env</code> e suba o monitor
+              com o Docker. A coleta roda a cada 5 minutos e avisa a cada mudança.
+            </li>
+          </ol>
+          <CodeBlock label="Avisos no Teams e no Google Chat" code={SELF_HOST_ALERTS} />
+          <p className="text-sm leading-relaxed" style={dim}>
+            O mesmo vale para Discord, Slack, Telegram e um webhook assinado com HMAC.{' '}
+            <a
+              className={link}
+              href="https://github.com/felipesauer/monitor-sefaz#notificações"
+              target="_blank"
+              rel="noopener"
+            >
+              Todos os canais e tipos de aviso
+            </a>
+          </p>
         </Section>
 
         <Section
