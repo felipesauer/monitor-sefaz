@@ -26,7 +26,7 @@
     "fastify": "^5.12.9",
     "ioredis": "^6.0.0",
     "node-cron": "^4.6.0",
-    "tough-cookie": "^5.1.2",
+    "tough-cookie": "^6.1.1",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
