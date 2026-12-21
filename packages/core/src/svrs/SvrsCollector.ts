@@ -1,30 +1,13 @@
 import {
   Catalog,
-  CSTAT_DOWN,
-  CSTAT_OPERATIONAL,
-  CSTAT_SLOWDOWN,
   Environment,
   type AuthorizerCode,
   type DocumentType,
 } from '@monitor-sefaz/catalog';
-import { ServiceState } from '../domain/types.js';
+import { stateToCStat } from '../domain/cstat.js';
 import type { CollectedStatus } from '../availability/AvailabilityCollector.js';
 import type { SvrsProvider } from './SvrsProvider.js';
 import type { SvrsAuthorizer, SvrsAuthorizerStatus } from './SvrsParser.js';
-
-function stateToCStat(state: ServiceState): number | null {
-  switch (state) {
-    case ServiceState.Operational:
-    case ServiceState.Contingency:
-      return CSTAT_OPERATIONAL; // 107
-    case ServiceState.SlowDown:
-      return CSTAT_SLOWDOWN; // 108
-    case ServiceState.Down:
-      return CSTAT_DOWN; // 109
-    default:
-      return null;
-  }
-}
 
 /** Mapeia o autorizador do portal SVRS para o `AuthorizerCode` do catálogo. */
 function toAuthorizerCode(a: SvrsAuthorizer): AuthorizerCode {

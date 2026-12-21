@@ -4,7 +4,7 @@ import type {
   SummaryDTO,
   TechnicalNotesFileDTO,
 } from '@monitor-sefaz/contracts';
-import { DocumentType } from '@monitor-sefaz/contracts/lite';
+import { DocumentType, STATUS_SOURCES } from '@monitor-sefaz/contracts/lite';
 
 /**
  * Conferência do formato dos dados que a home lê (status, resumo e Notas
@@ -46,7 +46,7 @@ const arrayOf =
 
 const ENVIRONMENTS = ['production', 'homologation'] as const;
 const STATES = ['OPERATIONAL', 'CONTINGENCY', 'SLOWDOWN', 'DOWN', 'ERROR'] as const;
-const SOURCES = ['integranotas', 'availability', 'svrs'] as const;
+const isKnownSource = oneOf(STATUS_SOURCES);
 const isDocument = oneOf(Object.values(DocumentType));
 const isEnvironment = oneOf(ENVIRONMENTS);
 
@@ -62,7 +62,7 @@ const isService = shape({
   latencyMs: isNumber,
   latencyKind: optional(oneOf(['server', 'source'])),
   latencyFrom: optional(oneOf(['sao-paulo'])),
-  source: optional(oneOf(SOURCES)),
+  source: optional(isString),
   error: nullable(isString),
   checkedAt: isString,
   sourceCheckedAt: optional(isString),
@@ -85,8 +85,17 @@ export function readStatusSnapshot(raw: unknown): StatusSnapshotDTO | null {
   return {
     environment: raw.environment as StatusSnapshotDTO['environment'],
     generatedAt: raw.generatedAt as string,
-    services: (raw.services as unknown[]).filter(isService) as ServiceStatusDTO[],
+    services: (raw.services as unknown[]).filter(isService).map(withKnownSource),
   };
+}
+
+/**
+ * Como o `source` tolerante do contrato: a fonte que esta versão não conhece sai
+ * do serviço, e o serviço fica. Uma fonte nova na coleta não esconde o serviço.
+ */
+function withKnownSource(service: unknown): ServiceStatusDTO {
+  const { source, ...rest } = service as Record<string, unknown>;
+  return (isKnownSource(source) ? { ...rest, source } : rest) as unknown as ServiceStatusDTO;
 }
 
 /**
@@ -122,7 +131,7 @@ const isSummary = shape({
   sources: optional(
     arrayOf(
       shape({
-        source: oneOf(SOURCES),
+        source: isString,
         official: isBoolean,
         collected: isNumber,
         expected: isNumber,
@@ -136,7 +145,9 @@ const isSummary = shape({
 /** Resumo agregado; formato errado lança, como `summarySchema.parse`. */
 export function asSummary(raw: unknown): SummaryDTO {
   if (!isSummary(raw)) throw new Error('resumo em formato inesperado');
-  return raw as SummaryDTO;
+  const summary = raw as SummaryDTO;
+  if (!summary.sources) return summary;
+  return { ...summary, sources: summary.sources.filter((s) => isKnownSource(s.source)) };
 }
 
 const isTechnicalNotesFile = shape({

@@ -6,6 +6,7 @@ import type {
   ServiceStateValue,
   ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
+import { sourceRank } from './sources.js';
 import { DOCUMENTS, svcOf } from './ufFacts.js';
 
 /**
@@ -200,8 +201,6 @@ const SEVERITY: Record<ServiceStateValue, number> = {
   OPERATIONAL: 0,
 };
 
-const SOURCE_RANK: Record<string, number> = { svrs: 0, availability: 1 };
-
 /**
  * Estado de um SVC em produção, pelo details.json: o pior estado
  * entre as operações publicadas pela fonte de maior precedência. `null`
@@ -220,7 +219,7 @@ export function svcState(
       d.operations.length > 0
   );
   const best = candidates.reduce<AuthorizerDetailDTO | undefined>(
-    (b, d) => (!b || (SOURCE_RANK[d.source] ?? 9) < (SOURCE_RANK[b.source] ?? 9) ? d : b),
+    (b, d) => (!b || sourceRank(d.source) < sourceRank(b.source) ? d : b),
     undefined
   );
   if (!best) return null;

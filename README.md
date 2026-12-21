@@ -43,7 +43,7 @@ Mais detalhes de cada página em [O site](#o-site).
 
 - **216 serviços monitorados**: os 8 documentos × 27 UFs, resolvendo sozinho qual
   autorizador atende cada estado (próprio, SVRS, SVAN, Ambiente Nacional…).
-- **Consenso multi-fonte**: cruza três fontes com precedência para as oficiais, em
+- **Consenso multi-fonte**: cruza quatro fontes com precedência para as oficiais, em
   vez de depender de uma só; se uma cai, as outras sustentam.
 - **Notificações multicanal**: Discord, Slack, Telegram ou webhook quando um serviço
   cai/volta, entra em contingência, ou sai uma Nota Técnica; e avisos no próprio
@@ -55,10 +55,10 @@ Mais detalhes de cada página em [O site](#o-site).
 
 ## O que ele monitora
 
-Os oito documentos fiscais eletrônicos, nas 27 UFs, **216 serviços** no total. Em 207
-deles há status lido das fontes públicas; os outros 9 (o BP-e de MG, MS, MT, PR e SP e a
-NF3e de MG, MS, MT e PR, com autorizador próprio) não aparecem em nenhuma página pública
-de disponibilidade, e o site mostra só se o servidor deles responde:
+Os oito documentos fiscais eletrônicos, nas 27 UFs, **216 serviços** no total. Em 214
+deles há status lido das fontes públicas; os outros 2 (a NF3e de MS e MT, com autorizador
+próprio) não aparecem em nenhuma fonte pública, e o site mostra só se o servidor deles
+responde:
 
 - NF-e: Nota Fiscal Eletrônica (modelo 55)
 - NFC-e: Nota Fiscal de Consumidor Eletrônica (modelo 65)
@@ -140,9 +140,15 @@ por consenso, com precedência para as oficiais:
 
 1. **SVRS**: portal de disponibilidade do SVRS (oficial).
 2. **Receita**: página de disponibilidade da NF-e/CT-e (oficial).
-3. **IntegraNotas**: API pública (não-oficial), mais completa.
+3. **SEFA-PR**: API pública do [Monitor Nacional DF-e](https://monitornacionaldfe.com.br/)
+   (oficial), só para os autorizadores próprios do BP-e e da NF3e, que não têm outra fonte.
+4. **IntegraNotas**: API pública (não-oficial), mais completa.
 
-As duas fontes oficiais decidem o estado de cada serviço; o IntegraNotas preenche
+A coleta faz duas requisições por rodada à API da SEFA-PR, sem novas tentativas, e para de
+chamá-la quando ela recusa por limite (HTTP 429), até o prazo que ela informa, ou por 30
+minutos depois de 4 falhas seguidas. Nesse intervalo, os serviços dela ficam sem leitura.
+
+As fontes oficiais decidem o estado de cada serviço; o IntegraNotas preenche
 as UFs e documentos que elas não publicam. Uma fonte que falha não derruba as demais,
 e há um **piso de cobertura (75%)** abaixo do qual a coleta é considerada degradada e
 não é publicada, evitando exibir "tudo no ar" por engano.
@@ -152,16 +158,16 @@ não é publicada, evitando exibir "tudo no ar" por engano.
 Quem decide o estado de cada documento. "n/a" é sem fonte pública: o serviço aparece como
 **Sem dados**, ou só no modo `soap`.
 
-| Documento | SVRS (oficial)                      | Receita (oficial)                   | IntegraNotas (não oficial) | Detalhe por operação no painel |
-| --------- | ----------------------------------- | ----------------------------------- | -------------------------- | ------------------------------ |
-| NF-e      | SVRS e RS                           | 14 autorizadores, com SVC-AN/SVC-RS | 27 UFs                     | Sim, produção e homologação    |
-| NFC-e     | SVRS e RS (página da própria NFC-e) | n/a                                 | 27 UFs                     | Só SVRS e RS                   |
-| CT-e      | SVRS                                | 8 autorizadores, com SVSP           | 27 UFs                     | Sim, produção e homologação    |
-| MDF-e     | SVRS (27 UFs)                       | derivado da linha do SVRS           | 27 UFs                     | Sim (SVRS)                     |
-| DC-e      | página do MDF-e no SVRS             | derivado da linha do SVRS           | 27 UFs                     | Não                            |
-| BP-e      | SVRS (22 UFs)                       | n/a                                 | n/a                        | Só SVRS                        |
-| NFCom     | SVRS (24 UFs)                       | n/a                                 | 27 UFs                     | Só SVRS                        |
-| NF3e      | SVRS (23 UFs)                       | n/a                                 | n/a                        | Só SVRS                        |
+| Documento | SVRS (oficial)                      | Receita (oficial)                   | SEFA-PR (oficial)   | IntegraNotas (não oficial) | Detalhe por operação no painel |
+| --------- | ----------------------------------- | ----------------------------------- | ------------------- | -------------------------- | ------------------------------ |
+| NF-e      | SVRS e RS                           | 14 autorizadores, com SVC-AN/SVC-RS | n/a                 | 27 UFs                     | Sim, produção e homologação    |
+| NFC-e     | SVRS e RS (página da própria NFC-e) | n/a                                 | n/a                 | 27 UFs                     | Só SVRS e RS                   |
+| CT-e      | SVRS                                | 8 autorizadores, com SVSP           | n/a                 | 27 UFs                     | Sim, produção e homologação    |
+| MDF-e     | SVRS (27 UFs)                       | derivado da linha do SVRS           | n/a                 | 27 UFs                     | Sim (SVRS)                     |
+| DC-e      | página do MDF-e no SVRS             | derivado da linha do SVRS           | n/a                 | 27 UFs                     | Não                            |
+| BP-e      | SVRS (22 UFs)                       | n/a                                 | MG, MS, MT, PR e SP | n/a                        | Só SVRS                        |
+| NFCom     | SVRS (24 UFs)                       | n/a                                 | n/a                 | 27 UFs                     | Só SVRS                        |
+| NF3e      | SVRS (23 UFs)                       | n/a                                 | MG e PR             | n/a                        | Só SVRS                        |
 
 Além do estado por UF, cada coleta publica o **detalhe por serviço** em
 `details.json`: as operações de cada autorizador (autorização, consulta, eventos,
@@ -196,9 +202,12 @@ opcional e desativada por padrão.
   do SVRS na página do MDF-e (mesma infraestrutura), não uma medição da DC-e.
 - **NFC-e dos autorizadores próprios sem fonte oficial.** A Receita só publica a NF-e; a
   NFC-e de SP, MG, PR e dos demais autorizadores próprios vem do IntegraNotas.
-- **Autorizadores próprios sem fonte pública.** O BP-e de MG, MS, MT, PR e SP e o NF3e de
-  MG, MS, MT e PR não têm página oficial nem IntegraNotas: ficam fora da coleta padrão (o mapa
-  os mostra como **Sem leitura**) e só são lidos no modo `soap`, que exige certificado A1. Na
+- **BP-e e NF3e dos autorizadores próprios pela SEFA-PR.** O BP-e de MG, MS, MT, PR e SP e a
+  NF3e de MG e PR não têm página própria de disponibilidade: o estado e o cStat são os da
+  consulta de status que a SEFA-PR faz a cada minuto. Leitura com mais de 15 minutos não vale.
+- **Autorizadores próprios sem fonte pública.** A NF3e de MS e MT não tem página oficial nem
+  IntegraNotas, e a SEFA-PR a publica no SVRS, e não no autorizador do estado: ela fica fora da coleta padrão (o mapa
+  a mostra como **Sem leitura**) e só é lida no modo `soap`, que exige certificado A1. Na
   página da UF, quando o servidor deles responde à conexão de teste feita de São Paulo, o card
   diz **Servidor responde**: o servidor está acessível, mas isso não confirma que esteja
   autorizando notas.

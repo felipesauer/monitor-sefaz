@@ -14,7 +14,7 @@ import {
   averageLatency,
   detailSnapshotSchema,
   fromEnvironment,
-  historyFileSchema,
+  isKnownStatusSource,
   isUp,
   technicalNotesFileSchema,
   type HistoryFileDTO,
@@ -37,6 +37,8 @@ import {
 import type { SourceHealth } from '@monitor-sefaz/core';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 import { buildNotificationEvents } from './notifyEvents.js';
+import { loadHistory } from './historyFile.js';
+import { fileBreakerStore } from './sefaPrBreaker.js';
 import { kvConfigFromEnv, kvRestStore, putRound } from './kvHistory.js';
 import { carryDetails, parsePreviousDetails } from './detailCarry.js';
 import { reconcileTechnicalNotes, technicalNoteEvents } from './technicalNotes.js';
@@ -111,11 +113,12 @@ const MIN_COVERAGE_RATIO = Number(process.env.MIN_COVERAGE_RATIO ?? DEFAULT_MIN_
  * são descartadas do diagnóstico (não quebram o summary).
  */
 function toSourceHealthDTOs(sources: SourceHealth[]): SourceHealthDTO[] {
-  const KNOWN = new Set(['integranotas', 'availability', 'svrs']);
   return sources
-    .filter((s) => KNOWN.has(s.source))
+    .filter((s): s is SourceHealth & { source: SourceHealthDTO['source'] } =>
+      isKnownStatusSource(s.source)
+    )
     .map((s) => ({
-      source: s.source as SourceHealthDTO['source'],
+      source: s.source,
       official: s.official,
       collected: s.collected,
       expected: s.expected,
@@ -186,17 +189,6 @@ function readJsonOrNull(path: string): unknown {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
     return null;
-  }
-}
-
-function loadHistory(path: string): HistoryFileDTO {
-  if (!existsSync(path)) {
-    return { updatedAt: new Date(0).toISOString(), series: {} };
-  }
-  try {
-    return historyFileSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-  } catch {
-    return { updatedAt: new Date(0).toISOString(), series: {} };
   }
 }
 
@@ -358,7 +350,12 @@ async function main(): Promise<void> {
   // que as oficiais não publicam.
   const catalog = new Catalog();
   const pages: PageLog = new Map();
-  const collector = ConsensusCollector.createForNode(catalog, MIN_COVERAGE_RATIO, pages);
+  const collector = ConsensusCollector.createForNode(
+    catalog,
+    MIN_COVERAGE_RATIO,
+    pages,
+    fileBreakerStore(join(outDir, 'sefapr-breaker.json'))
+  );
   const productionHosts = catalog.listAll(Environment.Production).map((e) => hostKey(e.url));
   const { services: collected, sources: sourceHealth } = await collector.collectWithDiagnostics();
   // A latência por servidor é medida DEPOIS da coleta, com todos os hosts de uma
