@@ -1,5 +1,20 @@
 # @monitor-sefaz/core
 
+## 0.9.0
+
+### Minor Changes
+
+- 3a234c4: Área do BP-e: `newsItemSchema` ganha `summary`, `taxReform` e `rollout` (o cronograma de
+  implantação da Nota Técnica), os avisos no navegador aceitam `BPE` e `BPE_NT`, e o core lê os
+  avisos, as notícias e os schemas do portal DF-e do SVRS com `parseSvrsPublications`.
+  No MCP, o `list_sefaz_news` mostra a data de produção das Notas Técnicas que a têm.
+- 4d7d6be: Nova fonte de status: a API pública do Monitor Nacional DF-e, da SEFA-PR (`SefaPrCollector`). Ela traz o `cStat` real da consulta de status dos autorizadores próprios que nenhuma página pública cobre: o BP-e de MG, MS, MT, PR e SP e a NF3e de MG e PR. Só devolve o serviço quando o autorizador do catálogo é o mesmo que a SEFA-PR publica, recusa a resposta de outro documento ou ambiente, e descarta leitura com mais de 15 minutos. Faz uma requisição por documento, sem novas tentativas. O `StatusCollectorLike` ganha o `expectedServices()` opcional, para a cobertura de uma fonte que cobre só parte do documento não virar drift falso; no `SefaPrCollector`, ele conta só os autorizadores que a SEFA-PR publicou na última rodada. No contrato, o enum `statusSource` ganha `sefapr`. O `ConsensusCollector.createForNode()` já a inclui, atrás de um disjuntor (`withSefaPrBreaker`) que para de chamar a API até o prazo de um 429 ou por 30 minutos depois de 4 falhas seguidas; quem roda um processo por coleta passa um `SefaPrBreakerStore` para guardar o estado.
+
+### Patch Changes
+
+- 2b7817c: Dependências do cliente dos portais atualizadas: `tough-cookie` 6 e `http-cookie-agent` 9 (as duas agora só em ESM, como o core já era; Node 22 ou mais novo, como o projeto já pedia). Nada muda na API do pacote.
+- 4d7d6be: Os schemas passam a ler uma fonte de status que ainda não conhecem sem recusar o registro: no serviço, no ponto de histórico e no evento, o `source` desconhecido vira `undefined`; no resumo, a saúde dessa fonte sai da lista. Valor que não é texto continua recusado, e o JSON Schema de saída continua listando só as fontes do contrato. Novos `STATUS_SOURCES` e `isKnownStatusSource()`, também na entrada `/lite` (sem o Zod), para quem precisa filtrar ou listar as fontes. Quem lê um arquivo para completá-lo e gravá-lo de volta (como o histórico da coleta) deve validar pelo schema e gravar o JSON lido, senão apaga a fonte que ainda não conhece. No core, o `stateToCStat` das três fontes virou uma função só. A única diferença é a contingência na fonte da Receita, que passa a dar 107 em vez de `null`; essa fonte não produz esse estado hoje.
+
 ## 0.8.2
 
 ### Patch Changes
