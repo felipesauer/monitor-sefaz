@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import type { NewsFileDTO, NewsItemDTO } from '@monitor-sefaz/contracts';
-import { addRollouts, MAX_NOTE_ATTEMPTS, parseRolloutTable } from '../src/rollout.js';
+import {
+  addRollouts,
+  isNetworkError,
+  MAX_NOTE_ATTEMPTS,
+  parseRolloutTable,
+} from '../src/rollout.js';
 import { ACTS_LABEL } from '../src/newsSources.js';
 
 const cell = (x: number, y: number, width: number, str: string) => ({ x, y, width, str });
@@ -171,6 +176,36 @@ describe('addRollouts', () => {
     expect(current.items[0]!.note).toBeUndefined();
   });
 
+  it('timeout ou rede inalcançável não gasta tentativa: a NT segue na fila', async () => {
+    const offline = Object.assign(new Error('timeout of 30000ms exceeded'), {
+      code: 'ECONNABORTED',
+    });
+    const download = vi.fn(() => Promise.reject(offline));
+    let current = feed([note('longe', { noteAttempts: 1 })]);
+    for (let round = 0; round < MAX_NOTE_ATTEMPTS + 2; round += 1) {
+      const result = await addRollouts(current, download, () => Promise.resolve(details));
+      expect(result.failed).toEqual(['Nota Técnica longe: timeout of 30000ms exceeded']);
+      current = result.feed;
+    }
+    expect(download).toHaveBeenCalledTimes(MAX_NOTE_ATTEMPTS + 2);
+    expect(current.items[0]).toMatchObject({ noteAttempts: 1 });
+    const back = await addRollouts(
+      current,
+      () => Promise.resolve(new Uint8Array([1])),
+      () => Promise.resolve(details)
+    );
+    expect(back.feed.items[0]!.note).toEqual(details.note);
+  });
+
+  it('o PDF que o leitor não entende gasta tentativa', async () => {
+    const result = await addRollouts(
+      feed([note('ilegivel')]),
+      () => Promise.resolve(new Uint8Array([1])),
+      () => Promise.reject(new Error('Invalid PDF structure'))
+    );
+    expect(result.feed.items[0]).toMatchObject({ noteAttempts: 1 });
+  });
+
   it('PDFs quebrados no topo não travam a leitura dos outros nas rodadas seguintes', async () => {
     const download = (url: string) =>
       Promise.resolve(/=n[123]$/.test(url) ? null : new Uint8Array([1]));
@@ -233,5 +268,29 @@ describe('addRollouts', () => {
     );
     expect(result.feed.items[0]!.documents).toEqual([]);
     expect(result.feed.items[0]).not.toHaveProperty('deadlines');
+  });
+});
+
+describe('isNetworkError', () => {
+  const coded = (code: string) => Object.assign(new Error(code), { code });
+
+  it('reconhece timeout, conexão recusada e rede inalcançável', () => {
+    for (const code of ['ECONNABORTED', 'ETIMEDOUT', 'ECONNREFUSED', 'ENETUNREACH', 'ENOTFOUND']) {
+      expect(isNetworkError(coded(code))).toBe(true);
+    }
+  });
+
+  it('reconhece a falha de IPv4 e IPv6 juntas', () => {
+    const both = new AggregateError([coded('ETIMEDOUT'), coded('ENETUNREACH')], 'connect');
+    expect(isNetworkError(both)).toBe(true);
+    expect(isNetworkError(new AggregateError([coded('ETIMEDOUT'), new Error('x')]))).toBe(false);
+  });
+
+  it('não confunde erro de leitura ou resposta com erro de rede', () => {
+    expect(isNetworkError(new Error('timeout'))).toBe(false);
+    expect(isNetworkError(coded('ERR_BAD_RESPONSE'))).toBe(false);
+    expect(isNetworkError(new AggregateError([]))).toBe(false);
+    expect(isNetworkError('ETIMEDOUT')).toBe(false);
+    expect(isNetworkError(null)).toBe(false);
   });
 });
