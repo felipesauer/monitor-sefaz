@@ -55,9 +55,9 @@ describe('SefazMsCollector', () => {
       page([model('BP-e (MS)', 'Vermelho'), model('NF3-e (MS)', 'Amarelo')])
     ).collect();
 
-    expect(services.map((s) => [s.document, s.state])).toEqual([
-      ['BPe', ServiceState.Down],
-      ['NF3e', ServiceState.SlowDown],
+    expect(services.map((s) => [s.document, s.state, s.cStat])).toEqual([
+      ['BPe', ServiceState.Down, 109],
+      ['NF3e', ServiceState.SlowDown, 108],
     ]);
   });
 
