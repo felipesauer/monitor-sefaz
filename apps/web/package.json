@@ -11,7 +11,8 @@
     "lint": "eslint src scripts e2e playwright.config.ts",
     "test": "vitest run",
     "e2e": "playwright test",
-    "readme": "node scripts/update-readme.js"
+    "readme": "node scripts/update-readme.js",
+    "social-images": "node scripts/social-images.js"
   },
   "dependencies": {
     "@monitor-sefaz/catalog": "workspace:*",
