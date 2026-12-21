@@ -22,6 +22,64 @@ const NAMED_ENTITIES: Record<string, string> = {
   quot: '"',
   apos: "'",
   nbsp: ' ',
+  // As letras e a pontuação do português que os portais escrevem por nome (`&ecirc;`).
+  aacute: 'á',
+  agrave: 'à',
+  acirc: 'â',
+  atilde: 'ã',
+  auml: 'ä',
+  eacute: 'é',
+  egrave: 'è',
+  ecirc: 'ê',
+  euml: 'ë',
+  iacute: 'í',
+  igrave: 'ì',
+  icirc: 'î',
+  iuml: 'ï',
+  oacute: 'ó',
+  ograve: 'ò',
+  ocirc: 'ô',
+  otilde: 'õ',
+  ouml: 'ö',
+  uacute: 'ú',
+  ugrave: 'ù',
+  ucirc: 'û',
+  uuml: 'ü',
+  Aacute: 'Á',
+  Agrave: 'À',
+  Acirc: 'Â',
+  Atilde: 'Ã',
+  Auml: 'Ä',
+  Eacute: 'É',
+  Egrave: 'È',
+  Ecirc: 'Ê',
+  Euml: 'Ë',
+  Iacute: 'Í',
+  Igrave: 'Ì',
+  Icirc: 'Î',
+  Iuml: 'Ï',
+  Oacute: 'Ó',
+  Ograve: 'Ò',
+  Ocirc: 'Ô',
+  Otilde: 'Õ',
+  Ouml: 'Ö',
+  Uacute: 'Ú',
+  Ugrave: 'Ù',
+  Ucirc: 'Û',
+  Uuml: 'Ü',
+  ccedil: 'ç',
+  Ccedil: 'Ç',
+  ordm: 'º',
+  ordf: 'ª',
+  ndash: '–',
+  mdash: '—',
+  hellip: '…',
+  laquo: '«',
+  raquo: '»',
+  ldquo: '“',
+  rdquo: '”',
+  lsquo: '‘',
+  rsquo: '’',
 };
 
 /** Decodifica as entidades XML/HTML mais comuns, incluindo as numéricas. */
@@ -36,7 +94,7 @@ export function decodeEntities(text: string): string {
         ? String.fromCodePoint(value)
         : match;
     }
-    return NAMED_ENTITIES[code.toLowerCase()] ?? match;
+    return NAMED_ENTITIES[code] ?? NAMED_ENTITIES[code.toLowerCase()] ?? match;
   });
 }
 

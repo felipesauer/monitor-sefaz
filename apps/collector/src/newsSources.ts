@@ -2,6 +2,7 @@ import { parseSvrsPublications, parseTechnicalNotes } from '@monitor-sefaz/core'
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { actYear, type NewsCategory } from '@monitor-sefaz/contracts';
 import { actDate } from './actContent.js';
+import { CGIBS_NEWS, parseCgibsNews } from './cgibs.js';
 import { govBrMonthUrl, parseGovBrListing } from './govBrListing.js';
 import { isAboutDfe, type NewsCandidate } from './news.js';
 
@@ -131,6 +132,11 @@ const receitaNews = (name: string, monthsBack: number, now = new Date()): NewsSo
  * - Receita Federal: a listagem de notícias do mês e do anterior (o `/RSS`
  *   da raiz devolve as páginas da estrutura do site, não as notícias),
  *   filtrada para documento fiscal eletrônico e reforma tributária.
+ * - Ministério da Fazenda e Comitê Gestor do IBS: as notícias, com o mesmo
+ *   filtro. São eles que anunciam acordo e mudança de calendário da reforma
+ *   antes do ato sair (ex.: o adiamento de 19/12/2026, no CGIBS).
+ * - Fora: o STF responde 403 a cliente automático, e o `in.gov.br` (DOU)
+ *   redireciona toda busca para a página da Imprensa Nacional.
  * - Portal do BP-e no SVRS: avisos, notícias e pacotes de schemas do BP-e.
  */
 export const NEWS_SOURCES: readonly NewsSource[] = [
@@ -155,6 +161,26 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
   },
   receitaNews('receita-noticias', 0),
   receitaNews('receita-noticias-mes-anterior', 1),
+  {
+    // A raiz das notícias vem da mais nova para a mais antiga; a listagem do mês
+    // da Fazenda, não (ela não ordena nem por data de modificação).
+    name: 'fazenda-noticias',
+    label: 'Ministério da Fazenda',
+    category: 'news',
+    url: 'https://www.gov.br/fazenda/pt-br/assuntos/noticias',
+    parse: parseGovBrListing,
+    take: 30,
+    relevant: (entry) => isAboutDfe(`${entry.title} ${entry.summary ?? ''}`),
+  },
+  {
+    name: 'cgibs-noticias',
+    label: 'Comitê Gestor do IBS',
+    category: 'news',
+    url: CGIBS_NEWS,
+    parse: parseCgibsNews,
+    take: 20,
+    relevant: (entry) => isAboutDfe(`${entry.title} ${entry.summary ?? ''}`),
+  },
   bpePortal('bpe-avisos', 'Avisos', 10),
   {
     // O SVRS anuncia aqui parada que também pega o BP-e, como a de 31/08/2025, que

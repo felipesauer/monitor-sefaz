@@ -102,4 +102,10 @@ describe('decodeEntities', () => {
   it('decodifica entidades nomeadas e numéricas e mantém as desconhecidas', () => {
     expect(decodeEntities('a &amp; b &#233; &#xE7; &foo;')).toBe('a & b é ç &foo;');
   });
+
+  it('decodifica as letras do português escritas por nome, respeitando a caixa', () => {
+    expect(decodeEntities('Comit&ecirc; &Eacute; a&ccedil;&atilde;o 1&ordm; &AMP;')).toBe(
+      'Comitê É ação 1º &'
+    );
+  });
 });
