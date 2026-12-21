@@ -106,6 +106,14 @@ describe('actDate', () => {
     expect(actDate('Ato Conjunto RFB/CGIBS Nº 7, de 11 de novembro DE 2026')).toBe('2026-11-11');
     expect(actDate('Ato Técnico Conjunto nº 14/2026')).toBeNull();
   });
+
+  it('lê a data do cabeçalho do PDF, que vem com espaço antes da vírgula', () => {
+    // Texto real do PDF do Ato Técnico Conjunto nº 13/2026 e do Ato Conjunto nº 12/2026.
+    expect(
+      actDate('ATO TÉCNICO CONJUNTO SUFIS / CGIBS Nº 13 , DE 30 DE NOVEMBRO DE 2026 Publicado(a)')
+    ).toBe('2026-11-30');
+    expect(actDate('ATO CONJUNTO RFB / CGIBS Nº 12 , DE 9 DE DEZEMBRO DE 2026')).toBe('2026-12-09');
+  });
 });
 
 describe('fetchNewsSources', () => {
