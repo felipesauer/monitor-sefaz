@@ -73,6 +73,20 @@ export const MCP_LOCAL_CONFIG = JSON.stringify(
   2
 );
 
+/**
+ * O .env e o comando para receber os avisos no Teams e no Google Chat rodando o
+ * monitor no próprio servidor. As URLs dos canais ficam só com quem hospeda.
+ */
+export const SELF_HOST_ALERTS = [
+  '# .env na raiz do repositório',
+  'NOTIFY_TEAMS_WEBHOOK_URL=https://...',
+  'NOTIFY_GOOGLE_CHAT_WEBHOOK_URL=https://chat.googleapis.com/v1/spaces/...',
+  '# Opcional: só estes tipos de aviso',
+  'NOTIFY_EVENTS=SERVICE_DOWN,SERVICE_RECOVERED,TECHNICAL_NOTE',
+  '',
+  'docker compose up --build',
+].join('\n');
+
 /** Os caminhos da API, com o que cada um responde. */
 export const API_ROUTES: readonly { path: string; description: string }[] = [
   { path: '/api/v1/status', description: 'O estado atual de todos os serviços' },

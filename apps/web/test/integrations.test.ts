@@ -1,6 +1,10 @@
+// @vitest-environment node
+// Lê o docker-compose.yml do disco: o URL do jsdom não serve para o fs.
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   MCP_LOCAL_CONFIG,
+  SELF_HOST_ALERTS,
   badgeHtml,
   badgeMarkdown,
   badgeUrl,
@@ -56,5 +60,20 @@ describe('trechos da aba de integrações', () => {
       '-y',
       '@monitor-sefaz/mcp',
     ]);
+  });
+
+  it('só pede no .env variáveis de aviso que o docker compose passa ao contêiner', () => {
+    const compose = readFileSync(new URL('../../../docker-compose.yml', import.meta.url), 'utf8');
+    const vars = SELF_HOST_ALERTS.match(/^NOTIFY_[A-Z_]+/gm) ?? [];
+
+    expect(vars).toEqual([
+      'NOTIFY_TEAMS_WEBHOOK_URL',
+      'NOTIFY_GOOGLE_CHAT_WEBHOOK_URL',
+      'NOTIFY_EVENTS',
+    ]);
+    for (const name of vars) {
+      expect(compose).toContain(`${name}: \${${name}:-}`);
+    }
+    expect(SELF_HOST_ALERTS).toContain('docker compose up --build');
   });
 });
