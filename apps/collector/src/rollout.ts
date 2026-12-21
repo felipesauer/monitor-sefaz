@@ -27,10 +27,38 @@ const MAX_FAILURES_IN_A_ROW = 3;
 /**
  * Quantas vezes o PDF de uma publicação é tentado. Um link quebrado, que não é
  * PDF ou que o leitor não entende voltaria ao topo da fila em toda rodada e,
- * com três assim, travaria a leitura de todos os outros. Cinco dá margem para
- * algumas horas de portal fora (o feed é lido no máximo de hora em hora).
+ * com três assim, travaria a leitura de todos os outros. Erro de rede não conta
+ * (ver `isNetworkError`): só gasta tentativa a resposta que chegou e não serve.
  */
 export const MAX_NOTE_ATTEMPTS = 5;
+
+/** Códigos de erro de quem não chegou a falar com o portal. */
+const NETWORK_ERROR_CODES = new Set([
+  'ECONNABORTED',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ENOTFOUND',
+  'ERR_NETWORK',
+  'ETIMEDOUT',
+]);
+
+/**
+ * O portal não respondeu: timeout, conexão recusada ou rede inalcançável. Os
+ * hosts federais (portal do CT-e, da NF-e, Receita) somem assim do runner do
+ * Actions em boa parte das rodadas, e respondem do Brasil em menos de 1 s. Isso
+ * não diz nada do PDF, então não gasta tentativa; o freio de três falhas
+ * seguidas por rodada continua valendo.
+ */
+export function isNetworkError(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false;
+  const { code, errors } = err as { code?: unknown; errors?: unknown };
+  if (typeof code === 'string' && NETWORK_ERROR_CODES.has(code)) return true;
+  // IPv4 e IPv6 tentados juntos: o Node junta as duas falhas num AggregateError.
+  return Array.isArray(errors) && errors.length > 0 && errors.every(isNetworkError);
+}
 
 /** Uma célula de data, como as NTs escrevem. */
 const DATE_CELL =
@@ -144,7 +172,7 @@ const needsRollout = (item: NewsItemDTO): boolean =>
 /**
  * Lê o PDF das Notas Técnicas que ainda não têm cronograma, as mais recentes
  * primeiro. Cada NT é lida uma vez só; a que falha fica para a próxima rodada,
- * até `MAX_NOTE_ATTEMPTS` vezes.
+ * até `MAX_NOTE_ATTEMPTS` vezes (erro de rede não conta).
  */
 export async function addRollouts(
   feed: NewsFileDTO,
@@ -153,6 +181,7 @@ export async function addRollouts(
   max = MAX_ROLLOUT_DOWNLOADS
 ): Promise<{ feed: NewsFileDTO; added: number; failed: string[] }> {
   const details = new Map<string, NoteDetails>();
+  // Só as falhas que gastam tentativa: o erro de rede fica de fora.
   const failedIds = new Set<string>();
   const failed: string[] = [];
   let failuresInARow = 0;
@@ -171,7 +200,7 @@ export async function addRollouts(
       failuresInARow = 0;
     } catch (err) {
       failuresInARow += 1;
-      failedIds.add(item.id);
+      if (!isNetworkError(err)) failedIds.add(item.id);
       failed.push(`${item.title}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
