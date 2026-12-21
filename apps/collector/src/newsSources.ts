@@ -1,8 +1,8 @@
 import { parseSvrsPublications, parseTechnicalNotes } from '@monitor-sefaz/core';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { actYear, type NewsCategory } from '@monitor-sefaz/contracts';
-import { parseFeed } from './newsFeed.js';
 import { actDate } from './actContent.js';
+import { govBrMonthUrl, parseGovBrListing } from './govBrListing.js';
 import { isAboutDfe, type NewsCandidate } from './news.js';
 
 /** Uma publicação como a fonte a entrega, antes de virar candidata do feed. */
@@ -104,6 +104,23 @@ const jointActs = (name: string, list: string): NewsSource => ({
   take: 10,
 });
 
+const RECEITA_NEWS = 'https://www.gov.br/receitafederal/pt-br/assuntos/noticias';
+
+/**
+ * Notícias da Receita: a listagem do mês corrente (`monthsBack` 0) ou do
+ * anterior (1, para a virada do mês), filtradas para o que trata de documento
+ * fiscal eletrônico e da reforma tributária.
+ */
+const receitaNews = (name: string, monthsBack: number, now = new Date()): NewsSource => ({
+  name,
+  label: 'Receita Federal',
+  category: 'news',
+  url: govBrMonthUrl(RECEITA_NEWS, now, monthsBack),
+  parse: parseGovBrListing,
+  take: 30,
+  relevant: (entry) => isAboutDfe(`${entry.title} ${entry.summary ?? ''}`),
+});
+
 /**
  * As fontes buscadas a cada atualização do feed. As Notas Técnicas não estão
  * aqui: entram pelo `technical-notes.json` que a coleta de status já mantém.
@@ -111,8 +128,9 @@ const jointActs = (name: string, list: string): NewsSource => ({
  * - Informes Técnicos e Ajustes SINIEF: listas do Portal da NF-e, no mesmo
  *   formato da lista de NTs (o parser é o mesmo do core). Os Ajustes SINIEF
  *   são os atos do CONFAZ que mudam os documentos fiscais eletrônicos.
- * - Receita Federal: o RSS das notícias (`/RSS` dos sites do gov.br), filtrado
- *   para o que trata de documento fiscal eletrônico e da reforma tributária.
+ * - Receita Federal: a listagem de notícias do mês e do anterior (o `/RSS`
+ *   da raiz devolve as páginas da estrutura do site, não as notícias),
+ *   filtrada para documento fiscal eletrônico e reforma tributária.
  * - Portal do BP-e no SVRS: avisos, notícias e pacotes de schemas do BP-e.
  */
 export const NEWS_SOURCES: readonly NewsSource[] = [
@@ -135,15 +153,8 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     take: 10,
     order: newestActFirst,
   },
-  {
-    name: 'receita-noticias',
-    label: 'Receita Federal',
-    category: 'news',
-    url: 'https://www.gov.br/receitafederal/pt-br/assuntos/noticias/RSS',
-    parse: parseFeed,
-    take: 30,
-    relevant: (entry) => isAboutDfe(`${entry.title} ${entry.summary ?? ''}`),
-  },
+  receitaNews('receita-noticias', 0),
+  receitaNews('receita-noticias-mes-anterior', 1),
   bpePortal('bpe-avisos', 'Avisos', 10),
   {
     // O SVRS anuncia aqui parada que também pega o BP-e, como a de 31/08/2025, que
