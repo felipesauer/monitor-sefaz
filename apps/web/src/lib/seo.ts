@@ -185,7 +185,7 @@ export function newsMeta(siteUrl: string, lastmod: string): PageMeta {
   return tabMeta({ kind: 'news' }, siteUrl, lastmod, {
     title: 'Notícias da SEFAZ: Notas Técnicas, Informes e Ajustes SINIEF',
     description:
-      'Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita, da Fazenda e do CGIBS sobre NF-e, NFC-e, CT-e, MDF-e e outros DF-e, atualizadas de hora em hora.',
+      'Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita, Fazenda e CGIBS sobre NF-e, NFC-e, CT-e, MDF-e e outros DF-e, de hora em hora.',
     ogTitle: 'Notícias da SEFAZ e dos DF-e | Monitor SEFAZ',
     crumb: 'Notícias',
   });
