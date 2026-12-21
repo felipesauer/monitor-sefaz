@@ -92,6 +92,12 @@ export const newsItemSchema = z.object({
   note: noteContentSchema.optional(),
   /** As datas de obrigatoriedade do BP-e, quando a publicação é um ato que as fixa. */
   deadlines: z.array(deadlineSchema).optional(),
+  /**
+   * Quantas vezes a leitura do PDF falhou (download, formato ou arquivo que não é
+   * PDF). Depois de `MAX_NOTE_ATTEMPTS`, a coleta desiste dele, para um link
+   * quebrado não ocupar a fila para sempre. Some quando a leitura dá certo.
+   */
+  noteAttempts: z.number().int().nonnegative().optional(),
 });
 export type NewsItemDTO = z.infer<typeof newsItemSchema>;
 
@@ -100,8 +106,10 @@ export type NewsItemDTO = z.infer<typeof newsItemSchema>;
  * portais usam no título das Notas Técnicas dela.
  */
 export function isTaxReform(text: string): boolean {
-  return /(?:^|[^A-Za-z])(?:IBS|CBS|RTC|CGIBS)(?![A-Za-z])|reforma tribut[áa]ria|split payment/i.test(
-    text
+  // As siglas só em maiúsculas: "ibs" ou "rtc" num endereço não são o imposto.
+  return (
+    /(?:^|[^A-Za-z])(?:IBS|CBS|RTC|CGIBS)(?![A-Za-z])/.test(text) ||
+    /reforma tribut[áa]ria|split payment/i.test(text)
   );
 }
 
@@ -112,8 +120,12 @@ export const newsFileSchema = z.object({
 });
 export type NewsFileDTO = z.infer<typeof newsFileSchema>;
 
-/** Quantas publicações o `news.json` guarda; as mais antigas saem primeiro. */
-export const NEWS_MAX_ITEMS = 150;
+/**
+ * Quantas publicações o `news.json` guarda; as mais antigas saem primeiro. Eram
+ * 150: com os avisos, as notícias e os atos do BP-e, o limite passou a expulsar
+ * dezenas de NTs de 2025 dos outros documentos.
+ */
+export const NEWS_MAX_ITEMS = 200;
 
 /**
  * Ano de um ato numerado como "número/ano": "Ajuste SINIEF 01/20" → 2020,

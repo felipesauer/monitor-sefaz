@@ -93,6 +93,12 @@ describe('avisos do SVRS na página do CT-e', () => {
       },
     ]);
   });
+
+  it('página reconhecida sem aviso do BP-e é lista vazia, não o erro de formato', () => {
+    const source = NEWS_SOURCES.find((s) => s.name === 'svrs-avisos-cte')!;
+    const html = `<article class="conteudo-lista__item"><header><time datetime="21/08/2025"></time><h2 class="conteudo-lista__item__titulo"><a id="#2" href="#">Bloqueio no CT-e</a></h2></header><p>Parada só do CTe.</p></article>`;
+    expect(sourceCandidates(source, html)).toEqual([]);
+  });
 });
 
 describe('actDate', () => {

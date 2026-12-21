@@ -13,8 +13,23 @@ describe('readActContent', () => {
     ]);
   });
 
-  it('PDF sem texto (imagem) não vira "não trata do BP-e"', () => {
-    expect(readActContent(' 1 ')).toMatchObject({ aboutBpe: true, excerpts: [IMAGE_ONLY] });
+  it('PDF sem texto (imagem) fica com o aviso, sem ser marcado como do BP-e por suposição', () => {
+    expect(readActContent(' 1 ')).toMatchObject({ aboutBpe: false, excerpts: [IMAGE_ONLY] });
+  });
+
+  it('transporte de passageiros por fretamento ou no CT-e OS não é BP-e', () => {
+    const text =
+      'Art. 5º O CT-e OS, modelo 67, será emitido no transporte de passageiros por fretamento. ' +
+      'Art. 6º A NFGas, modelo 76, será emitida a partir de 1º de janeiro de 2027.';
+    expect(readActContent(text)).toMatchObject({ aboutBpe: false, excerpts: [], deadlines: [] });
+  });
+
+  it('o transporte de passageiros sem ser fretamento continua sendo do BP-e', () => {
+    const text = 'VI - ... b) aéreo de passageiros: 1º de março de 2027;';
+    expect(readActContent(text)).toMatchObject({
+      aboutBpe: true,
+      deadlines: [{ what: 'aéreo de passageiros', date: '2027-03-01' }],
+    });
   });
 
   it('lê a data do cabeçalho, e não a da lei que ele cita', () => {

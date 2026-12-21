@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import type { NewsFileDTO, NewsItemDTO } from '@monitor-sefaz/contracts';
-import { addRollouts, parseRolloutTable } from '../src/rollout.js';
+import { addRollouts, MAX_NOTE_ATTEMPTS, parseRolloutTable } from '../src/rollout.js';
+import { ACTS_LABEL } from '../src/newsSources.js';
 
 const cell = (x: number, y: number, width: number, str: string) => ({ x, y, width, str });
 
@@ -86,7 +87,7 @@ describe('parseRolloutTable', () => {
 const note = (id: string, over: Partial<NewsItemDTO> = {}): NewsItemDTO => ({
   id,
   title: `Nota Técnica ${id}`,
-  link: `https://www.cte.fazenda.gov.br/${id}`,
+  link: `https://www.cte.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=${id}`,
   source: 'Portal do CT-e',
   category: 'technical-note',
   documents: [DocumentType.BPe],
@@ -118,7 +119,9 @@ describe('addRollouts', () => {
       download,
       () => Promise.resolve(details)
     );
-    expect(download.mock.calls).toEqual([['https://www.cte.fazenda.gov.br/nova']]);
+    expect(download.mock.calls).toEqual([
+      ['https://www.cte.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=nova'],
+    ]);
     expect(result.added).toBe(1);
     expect(result.feed.items[0]).toMatchObject(details);
   });
@@ -140,5 +143,95 @@ describe('addRollouts', () => {
     const download = vi.fn(() => Promise.reject(new Error('timeout')));
     await addRollouts(feed(['a', 'b', 'c', 'd', 'e'].map((id) => note(id))), download);
     expect(download).toHaveBeenCalledTimes(3);
+  });
+
+  it('não baixa link que não é arquivo de um portal oficial', async () => {
+    const download = vi.fn(() => Promise.resolve(new Uint8Array([1])));
+    const result = await addRollouts(
+      feed([
+        note('fora', { link: 'https://exemplo.com/nt.pdf' }),
+        note('pagina', { link: 'https://www.cte.fazenda.gov.br/portal/listaConteudo.aspx' }),
+        note('interno', { link: 'http://169.254.169.254/latest/meta-data/x.pdf' }),
+      ]),
+      download,
+      () => Promise.resolve(details)
+    );
+    expect(download).not.toHaveBeenCalled();
+    expect(result.added).toBe(0);
+  });
+
+  it('conta as falhas de cada PDF e desiste depois de MAX_NOTE_ATTEMPTS', async () => {
+    const download = vi.fn(() => Promise.resolve(null));
+    let current = feed([note('quebrada')]);
+    for (let round = 0; round < MAX_NOTE_ATTEMPTS + 2; round += 1) {
+      current = (await addRollouts(current, download, () => Promise.resolve(details))).feed;
+    }
+    expect(download).toHaveBeenCalledTimes(MAX_NOTE_ATTEMPTS);
+    expect(current.items[0]).toMatchObject({ noteAttempts: MAX_NOTE_ATTEMPTS });
+    expect(current.items[0]!.note).toBeUndefined();
+  });
+
+  it('PDFs quebrados no topo não travam a leitura dos outros nas rodadas seguintes', async () => {
+    const download = (url: string) =>
+      Promise.resolve(/=n[123]$/.test(url) ? null : new Uint8Array([1]));
+    const first = await addRollouts(
+      feed(['n1', 'n2', 'n3', 'n4', 'n5'].map((id) => note(id))),
+      download,
+      () => Promise.resolve(details)
+    );
+    expect(first.added).toBe(0);
+    const second = await addRollouts(first.feed, download, () => Promise.resolve(details));
+    expect(second.added).toBe(2);
+    expect(second.feed.items.filter((i) => i.note).map((i) => i.id)).toEqual(['n4', 'n5']);
+  });
+
+  it('a leitura que dá certo depois de uma falha zera o contador', async () => {
+    const result = await addRollouts(
+      feed([note('volta', { noteAttempts: 2 })]),
+      () => Promise.resolve(new Uint8Array([1])),
+      () => Promise.resolve(details)
+    );
+    expect(result.feed.items[0]).not.toHaveProperty('noteAttempts');
+    expect(result.feed.items[0]!.note).toEqual(details.note);
+  });
+
+  it('num ato, guarda as datas e a data do cabeçalho e marca o BP-e quando o texto trata dele', async () => {
+    const read = vi.fn((_bytes: Uint8Array, act: boolean) =>
+      Promise.resolve({
+        ...details,
+        rollout: [],
+        deadlines: [{ what: 'aéreo de passageiros', date: '2027-03-01' }],
+        publishedAt: '2026-11-11',
+        aboutBpe: act,
+      })
+    );
+    const result = await addRollouts(
+      feed([
+        note('ato', {
+          source: ACTS_LABEL,
+          category: 'legislation',
+          documents: [],
+          publishedAt: null,
+        }),
+      ]),
+      () => Promise.resolve(new Uint8Array([1])),
+      read
+    );
+    expect(read).toHaveBeenCalledWith(expect.any(Uint8Array), true);
+    expect(result.feed.items[0]).toMatchObject({
+      documents: [DocumentType.BPe],
+      deadlines: [{ what: 'aéreo de passageiros', date: '2027-03-01' }],
+      publishedAt: '2026-11-11',
+    });
+  });
+
+  it('num ato que não trata do BP-e, não acrescenta o documento', async () => {
+    const result = await addRollouts(
+      feed([note('ato', { source: ACTS_LABEL, category: 'legislation', documents: [] })]),
+      () => Promise.resolve(new Uint8Array([1])),
+      () => Promise.resolve({ ...details, rollout: [], aboutBpe: false })
+    );
+    expect(result.feed.items[0]!.documents).toEqual([]);
+    expect(result.feed.items[0]).not.toHaveProperty('deadlines');
   });
 });

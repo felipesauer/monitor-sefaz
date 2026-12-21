@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HistoryFileDTO, NfseFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
 import {
+  escapeXml,
   feedPath,
   feedTitle,
   NFSE_FEED_PATH,
@@ -206,5 +207,13 @@ describe('anúncio do relatório mensal no feed geral', () => {
   it('não entra no feed de uma UF', () => {
     const xml = renderIncidentFeed(history, status, SITE, 'SP', file);
     expect(xml).not.toContain('Relatório de');
+  });
+});
+
+describe('escapeXml', () => {
+  it('tira os caracteres que o XML 1.0 não aceita, para um aviso não invalidar o feed', () => {
+    expect(escapeXml('Parada\u0001 <SVRS> & "BP-e"\u000B\uFFFF\tok\n')).toBe(
+      'Parada &lt;SVRS&gt; &amp; &quot;BP-e&quot;\tok\n'
+    );
   });
 });

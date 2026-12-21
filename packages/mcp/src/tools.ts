@@ -685,7 +685,7 @@ const listChanges: Tool = {
       },
       note: {
         type: 'string',
-        maxLength: 20,
+        maxLength: MAX_QUERY,
         description: 'Número de uma Nota Técnica, como "2026.006", para ver tudo dela.',
       },
     },

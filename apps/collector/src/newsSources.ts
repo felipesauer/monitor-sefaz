@@ -34,6 +34,13 @@ export interface NewsSource {
   /** Filtro de relevância, para fontes que falam de outros assuntos. */
   readonly relevant?: (entry: SourceEntry) => boolean;
   /**
+   * Recorte da página aplicado antes do `take`, quando a fonte é uma lista maior
+   * do que o que interessa (os avisos do CT-e que citam o BP-e). Fica fora do
+   * `parse` para uma página reconhecida, mas sem nada do recorte, não virar o
+   * erro de "formato mudou".
+   */
+  readonly only?: (entry: SourceEntry) => boolean;
+  /**
    * Ordem da lista antes de pegar o topo, para fontes que não listam da mais
    * recente para a mais antiga.
    */
@@ -73,8 +80,8 @@ const bpePortal = (name: string, path: string, take: number, only?: RegExp): New
   label: 'Portal do BP-e (SVRS)',
   category: 'news',
   url: `${BPE_PORTAL}/${path}`,
-  parse: (html) =>
-    parseSvrsPublications(html, `${BPE_PORTAL}/${path}`).filter((p) => !only || only.test(p.title)),
+  parse: (html) => parseSvrsPublications(html, `${BPE_PORTAL}/${path}`),
+  ...(only ? { only: (entry: SourceEntry) => only.test(entry.title) } : {}),
   take,
   documents: [DocumentType.BPe],
 });
@@ -145,10 +152,8 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     label: 'Portal DF-e do SVRS',
     category: 'news',
     url: CTE_NOTICES,
-    parse: (html) =>
-      parseSvrsPublications(html, CTE_NOTICES).filter((p) =>
-        /\bBP-?e\b/i.test(`${p.title} ${p.summary}`)
-      ),
+    parse: (html) => parseSvrsPublications(html, CTE_NOTICES),
+    only: (entry) => /\bBP-?e\b/i.test(`${entry.title} ${entry.summary ?? ''}`),
     take: 10,
     documents: [DocumentType.BPe],
   },
@@ -175,7 +180,9 @@ export function sourceCandidates(source: NewsSource, body: string): NewsCandidat
   if (entries.length === 0) {
     throw new Error('nenhuma publicação reconhecida na resposta');
   }
-  const ordered = source.order ? [...entries].sort(source.order) : entries;
+  const only = source.only;
+  const kept = only ? entries.filter((entry) => only(entry)) : entries;
+  const ordered = source.order ? [...kept].sort(source.order) : kept;
   return ordered
     .slice(0, source.take)
     .filter((entry) => (source.relevant ? source.relevant(entry) : true))

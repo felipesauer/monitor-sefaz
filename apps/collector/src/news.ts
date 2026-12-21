@@ -203,8 +203,8 @@ export function reconcileNews(
 }
 
 /**
- * Quantas publicações de cada categoria ficam no feed mesmo quando o limite
- * já foi preenchido por outras mais novas.
+ * Quantas publicações de cada categoria, por fonte, ficam no feed mesmo quando
+ * o limite já foi preenchido por outras mais novas.
  */
 export const NEWS_MIN_PER_CATEGORY = 10;
 
@@ -212,20 +212,22 @@ export const NEWS_MIN_PER_CATEGORY = 10;
  * Corta o feed (já em ordem, da mais recente para a mais antiga) em `maxItems`
  * sem deixar uma categoria sumir: as Notas Técnicas saem às dezenas por ano e,
  * só pela data, ocupavam o feed inteiro, e os Ajustes SINIEF (datados pelo ano
- * do ato) nunca apareciam. Cada categoria guarda as suas
- * `NEWS_MIN_PER_CATEGORY` mais recentes; o que sobra do limite vai para as mais
- * novas do feed todo, e quem sai é a mais antiga de uma categoria com sobra.
+ * do ato) nunca apareciam. Cada categoria guarda, de cada fonte, as suas
+ * `NEWS_MIN_PER_CATEGORY` mais recentes: os atos da Receita e do CGIBS, mais
+ * novos, também são legislação e, numa reserva só da categoria, tiravam os
+ * Ajustes SINIEF de novo. O que sobra do limite vai para as mais novas do feed
+ * todo, e quem sai é a mais antiga de uma categoria e fonte com sobra.
  */
 export function capFeed(sorted: readonly NewsItemDTO[], maxItems: number): NewsItemDTO[] {
   const items = [...sorted];
-  const perCategory = new Map<NewsCategory, number>();
-  for (const item of items)
-    perCategory.set(item.category, (perCategory.get(item.category) ?? 0) + 1);
+  const reserve = (item: NewsItemDTO) => `${item.category}|${item.source}`;
+  const perReserve = new Map<string, number>();
+  for (const item of items) perReserve.set(reserve(item), (perReserve.get(reserve(item)) ?? 0) + 1);
   for (let i = items.length - 1; i >= 0 && items.length > maxItems; i -= 1) {
-    const category = items[i]!.category;
-    const count = perCategory.get(category) ?? 0;
+    const key = reserve(items[i]!);
+    const count = perReserve.get(key) ?? 0;
     if (count > NEWS_MIN_PER_CATEGORY) {
-      perCategory.set(category, count - 1);
+      perReserve.set(key, count - 1);
       items.splice(i, 1);
     }
   }

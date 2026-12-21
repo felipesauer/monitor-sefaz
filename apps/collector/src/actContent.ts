@@ -15,11 +15,24 @@ export interface ActContent {
 }
 
 const NAMES_BPE = /\bBP-e\b|bilhete de passagem/i;
-const ABOUT_BPE = /\bBP-e\b|bilhete de passagem|de passageiros/i;
+const PASSENGERS = /de passageiros/i;
+/**
+ * O transporte de passageiros que não é do BP-e: o fretamento e o CT-e OS
+ * (modelo 67) também levam passageiros.
+ */
+const NOT_BPE = /\bCT-e(?:\s|-)?OS\b|modelo 67|fretamento/i;
+
+/**
+ * Se um trecho do ato trata do BP-e: nomeia o documento, ou fala do transporte
+ * de passageiros sem ser o fretamento ou o CT-e OS. Os atos que só mudam uma
+ * data nem nomeiam o BP-e: dizem "aéreo de passageiros".
+ */
+const isAboutBpe = (part: string): boolean =>
+  NAMES_BPE.test(part) || (PASSENGERS.test(part) && !NOT_BPE.test(part));
 
 /** O que vai no lugar dos trechos quando o PDF é uma imagem, como o do Ato Técnico nº 14/2026. */
 export const IMAGE_ONLY =
-  'O PDF deste ato é uma imagem, e o monitor não lê o texto dele: abra o link para ver o que ele diz do BP-e.';
+  'O PDF deste ato é uma imagem, e o monitor não lê o texto dele: abra o link para ver o que ele diz.';
 
 const MAX_EXCERPTS = 20;
 const MAX_TEXT = 240;
@@ -59,9 +72,10 @@ export function actDate(text: string): string | null {
 const DEADLINE = /^(?:[a-z]\)|[IVXLC]+ -)?\s*(.{5,200}?):\s*(\d{1,2})º? de (\p{L}+) de (20\d{2})/iu;
 
 export function readActContent(text: string): ActContent {
-  // Sem texto não dá para dizer que o ato não trata do BP-e.
+  // Sem texto não dá para dizer se o ato trata do BP-e: ele fica no feed geral,
+  // sem entrar na página nem nos avisos do BP-e por suposição.
   if (!/\p{L}{4}/u.test(text)) {
-    return { aboutBpe: true, excerpts: [IMAGE_ONLY], deadlines: [], date: null };
+    return { aboutBpe: false, excerpts: [IMAGE_ONLY], deadlines: [], date: null };
   }
   const parts = text
     .replace(/https?:\/\/\S+/g, ' ')
@@ -74,7 +88,7 @@ export function readActContent(text: string): ActContent {
       /;(?: e)?\s|\s(?=Art\. \d+º?\.? \p{Lu})|(?<=\.)\s(?=(?:Art\.|§|Parágrafo|CAPÍTULO))|(?<=[:;.]) (?=(?:[a-z]\)|[IVXLC]+ -) )/u
     )
     .map((part) => part.trim())
-    .filter((part) => ABOUT_BPE.test(part));
+    .filter(isAboutBpe);
   const deadlines = parts.flatMap((part) => {
     const match = DEADLINE.exec(part);
     const date = match ? isoDate(match[2]!, match[3]!, match[4]!) : null;

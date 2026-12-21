@@ -144,17 +144,92 @@ export function parseIncidents(body: unknown): IncidentArchive {
   return { since, updatedAt: body.updatedAt, runs, readSince };
 }
 
-/** Tira o cronograma ou o conteúdo da NT que vier fora do formato, e mantém a publicação. */
+/** O maior trecho de texto de portal que chega ao assistente, por campo. */
+const MAX_PORTAL_TEXT = 600;
+
+/**
+ * Texto de portal ou de PDF numa linha só, sem caracteres de controle nem de
+ * formatação (direção, largura zero) e com tamanho limitado. Vale para tudo que
+ * sai do `news.json`: o texto vai para o contexto do assistente como dado.
+ */
+export function cleanPortalText(value: string, max = MAX_PORTAL_TEXT): string {
+  const clean = value.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+}
+
+const text = (value: unknown): string | null =>
+  typeof value === 'string' ? cleanPortalText(value) : null;
+
+const textOrNull = (value: unknown): string | null | undefined =>
+  value === null ? null : (text(value) ?? undefined);
+
+/** Os itens de uma lista que passam em `read`; os que não passam saem. */
+function listOf<T>(value: unknown, read: (entry: unknown) => T | null): T[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.flatMap((entry) => {
+    const ok = read(entry);
+    return ok === null ? [] : [ok];
+  });
+}
+
+const IMPACTS: readonly NoteContent['impact'][number][] = ['event', 'layout', 'validation', 'tax'];
+
+function readNote(value: unknown): NoteContent | null {
+  if (!isRecord(value)) return null;
+  const impact = listOf(value.impact, (i) =>
+    IMPACTS.includes(i as NoteContent['impact'][number])
+      ? (i as NoteContent['impact'][number])
+      : null
+  );
+  const changes = listOf(value.changes, text);
+  const events = listOf(value.events, (e) => {
+    const code = isRecord(e) ? text(e.code) : null;
+    const name = isRecord(e) ? text(e.name) : null;
+    return code !== null && name !== null ? { code, name } : null;
+  });
+  const rules = listOf(value.rules, (r) => {
+    const cStat = isRecord(r) ? text(r.cStat) : null;
+    const message = isRecord(r) ? text(r.message) : null;
+    return cStat !== null && message !== null ? { cStat, message } : null;
+  });
+  return impact && changes && events && rules ? { impact, changes, events, rules } : null;
+}
+
+function readRolloutRow(value: unknown): RolloutRow | null {
+  if (!isRecord(value)) return null;
+  const version = text(value.version);
+  const scope = textOrNull(value.scope);
+  const homologation = textOrNull(value.homologation);
+  const production = textOrNull(value.production);
+  if (version === null || scope === undefined || homologation === undefined) return null;
+  if (production === undefined) return null;
+  return { version, scope, homologation, production };
+}
+
+function readDeadline(value: unknown): { what: string; date: string } | null {
+  const what = isRecord(value) ? text(value.what) : null;
+  const date = isRecord(value) ? text(value.date) : null;
+  return what !== null && date !== null ? { what, date } : null;
+}
+
+/**
+ * Limpa o texto de portal de uma publicação e tira o cronograma, o conteúdo da NT
+ * ou as datas que vierem fora do formato, mantendo a publicação.
+ */
 function checkNote(item: NewsItem): NewsItem {
-  const { note, rollout, deadlines, ...rest } = item;
-  const noteOk =
-    isRecord(note) &&
-    [note.impact, note.changes, note.events, note.rules].every((list) => Array.isArray(list));
+  const { note, rollout, deadlines, summary, ...rest } = item;
+  const readNoteOk = readNote(note);
+  const rows = listOf(rollout, readRolloutRow);
+  const dates = listOf(deadlines, readDeadline);
+  const cleanSummary = text(summary);
   return {
     ...rest,
-    ...(Array.isArray(rollout) && rollout.every(isRecord) ? { rollout } : {}),
-    ...(noteOk ? { note } : {}),
-    ...(Array.isArray(deadlines) && deadlines.every(isRecord) ? { deadlines } : {}),
+    title: cleanPortalText(rest.title),
+    source: cleanPortalText(rest.source),
+    ...(cleanSummary !== null ? { summary: cleanSummary } : {}),
+    ...(rows ? { rollout: rows } : {}),
+    ...(readNoteOk ? { note: readNoteOk } : {}),
+    ...(dates ? { deadlines: dates } : {}),
   };
 }
 

@@ -1,6 +1,7 @@
 import { extractTextItems, getDocumentProxy } from 'unpdf';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import {
+  isPortalFileLink,
   isTaxReform,
   type DeadlineDTO,
   type NewsFileDTO,
@@ -22,6 +23,14 @@ export const MAX_ROLLOUT_DOWNLOADS = 8;
 
 /** Falhas seguidas que encerram a leitura: o portal provavelmente caiu. */
 const MAX_FAILURES_IN_A_ROW = 3;
+
+/**
+ * Quantas vezes o PDF de uma publicação é tentado. Um link quebrado, que não é
+ * PDF ou que o leitor não entende voltaria ao topo da fila em toda rodada e,
+ * com três assim, travaria a leitura de todos os outros. Cinco dá margem para
+ * algumas horas de portal fora (o feed é lido no máximo de hora em hora).
+ */
+export const MAX_NOTE_ATTEMPTS = 5;
 
 /** Uma célula de data, como as NTs escrevem. */
 const DATE_CELL =
@@ -125,14 +134,17 @@ export async function readNotePdf(bytes: Uint8Array, act = false): Promise<NoteD
 
 const needsRollout = (item: NewsItemDTO): boolean =>
   item.note === undefined &&
-  item.link !== null &&
+  // Só arquivos dos portais oficiais: o link vem raspado de uma página de portal.
+  isPortalFileLink(item.link) &&
+  (item.noteAttempts ?? 0) < MAX_NOTE_ATTEMPTS &&
   (isAct(item) ||
     (item.category === 'technical-note' &&
       item.documents.some((d) => ROLLOUT_DOCUMENTS.includes(d))));
 
 /**
  * Lê o PDF das Notas Técnicas que ainda não têm cronograma, as mais recentes
- * primeiro. Cada NT é lida uma vez só; a que falha fica para a próxima rodada.
+ * primeiro. Cada NT é lida uma vez só; a que falha fica para a próxima rodada,
+ * até `MAX_NOTE_ATTEMPTS` vezes.
  */
 export async function addRollouts(
   feed: NewsFileDTO,
@@ -141,9 +153,16 @@ export async function addRollouts(
   max = MAX_ROLLOUT_DOWNLOADS
 ): Promise<{ feed: NewsFileDTO; added: number; failed: string[] }> {
   const details = new Map<string, NoteDetails>();
+  const failedIds = new Set<string>();
   const failed: string[] = [];
   let failuresInARow = 0;
-  for (const item of feed.items.filter(needsRollout).slice(0, max)) {
+  // Os que já falharam vão para o fim da fila (a ordem é estável): um PDF quebrado
+  // não passa na frente de um que nunca foi tentado.
+  const queue = feed.items
+    .filter(needsRollout)
+    .sort((a, b) => (a.noteAttempts ?? 0) - (b.noteAttempts ?? 0))
+    .slice(0, max);
+  for (const item of queue) {
     if (failuresInARow >= MAX_FAILURES_IN_A_ROW) break;
     try {
       const bytes = await download(item.link!);
@@ -152,25 +171,30 @@ export async function addRollouts(
       failuresInARow = 0;
     } catch (err) {
       failuresInARow += 1;
+      failedIds.add(item.id);
       failed.push(`${item.title}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
   const items = feed.items.map((item) => {
     const found = details.get(item.id);
-    return found
-      ? {
-          ...item,
-          rollout: found.rollout,
-          taxReform: item.taxReform || found.taxReform,
-          note: found.note,
-          publishedAt: item.publishedAt ?? found.publishedAt ?? null,
-          ...(found.deadlines?.length ? { deadlines: found.deadlines } : {}),
-          // O título do ato não cita o BP-e; o texto dele, sim.
-          ...(found.aboutBpe
-            ? { documents: [...new Set([...item.documents, DocumentType.BPe])] }
-            : {}),
-        }
-      : item;
+    if (!found) {
+      return failedIds.has(item.id)
+        ? { ...item, noteAttempts: (item.noteAttempts ?? 0) + 1 }
+        : item;
+    }
+    // A leitura deu certo: o contador de falhas não vale mais.
+    const rest: NewsItemDTO = { ...item };
+    delete rest.noteAttempts;
+    return {
+      ...rest,
+      rollout: found.rollout,
+      taxReform: item.taxReform || found.taxReform,
+      note: found.note,
+      publishedAt: item.publishedAt ?? found.publishedAt ?? null,
+      ...(found.deadlines?.length ? { deadlines: found.deadlines } : {}),
+      // O título do ato não cita o BP-e; o texto dele, sim.
+      ...(found.aboutBpe ? { documents: [...new Set([...item.documents, DocumentType.BPe])] } : {}),
+    };
   });
   return { feed: { ...feed, items }, added: details.size, failed };
 }
