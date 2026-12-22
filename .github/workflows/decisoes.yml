@@ -1,0 +1,53 @@
+name: Decisões
+
+# Confere o registro de decisões em .mnema/ (assinaturas e integridade, pelo
+# `mnema verify`) e se docs/decisoes/ está em dia com ele. Roda à parte do CI
+# porque o mnema pede Node 24, e o portão do projeto roda em Node 22.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.mnema/**'
+      - 'docs/decisoes/**'
+      - 'apps/web/src/lib/decisions.ts'
+      - 'apps/web/scripts/update-decisions.js'
+      - '.github/workflows/decisoes.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.mnema/**'
+      - 'docs/decisoes/**'
+      - 'apps/web/src/lib/decisions.ts'
+      - 'apps/web/scripts/update-decisions.js'
+      - '.github/workflows/decisoes.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: decisoes-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Versão fixa: suba de propósito, conferindo o `mnema export --madr` da nova.
+  MNEMA_VERSION: 0.1.10
+
+jobs:
+  decisoes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npm install -g "@mnema/code@${MNEMA_VERSION}"
+
+      - name: Registro íntegro
+        run: mnema verify
+
+      - name: docs/decisoes em dia
+        run: pnpm --filter @monitor-sefaz/web decisoes --check

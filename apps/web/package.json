@@ -12,6 +12,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "readme": "node scripts/update-readme.js",
+    "decisoes": "node scripts/update-decisions.js",
     "social-images": "node scripts/social-images.js"
   },
   "dependencies": {
