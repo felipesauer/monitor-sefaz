@@ -34,7 +34,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: coleta-parada
+  group: collection-stalled
   cancel-in-progress: false
 
 jobs:

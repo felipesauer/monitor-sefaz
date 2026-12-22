@@ -70,7 +70,7 @@ export interface FreshnessResult {
 
 /**
  * Lê a rodada, mede a idade e, no marco certo, manda `COLLECTION_STALE` pelos
- * canais configurados e pede ao Actions o `coleta-parada.yml`, que abre (ou
+ * canais configurados e pede ao Actions o `collection-stalled.yml`, que abre (ou
  * comenta) uma issue no repositório: assim o aviso chega por e-mail do GitHub
  * mesmo sem nenhum NOTIFY_*. Nunca lança: o vigia não pode derrubar o despacho
  * da coleta.
