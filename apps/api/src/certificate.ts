@@ -5,6 +5,22 @@ import type { AppConfig } from './config.js';
 
 type CertificateConfig = Pick<AppConfig, 'certPath' | 'certPassphrase' | 'statusSource'>;
 
+/**
+ * Por que o OpenSSL recusou o PFX. Só a causa: a mensagem do erro não vai para o
+ * log, e a senha nunca entra no texto.
+ */
+function invalidReason(error: unknown): string {
+  const { code, message } = error as NodeJS.ErrnoException;
+  if (code === 'ERR_CRYPTO_UNSUPPORTED_OPERATION' || /unsupported pkcs12/i.test(message ?? '')) {
+    return (
+      'formato PKCS#12 antigo, que o Node não lê por padrão. Reexporte o certificado num ' +
+      'formato atual ou rode com NODE_OPTIONS=--openssl-legacy-provider'
+    );
+  }
+  if (/mac verify failure/i.test(message ?? '')) return 'senha incorreta';
+  return 'o arquivo não é um certificado PFX válido';
+}
+
 /** Carrega e valida o certificado A1 sem expor informações sensíveis. */
 export function loadCertificate(
   config: CertificateConfig,
@@ -43,8 +59,8 @@ export function loadCertificate(
           pfx,
           passphrase: config.certPassphrase,
         };
-      } catch {
-        warn(`Certificado A1 em "${config.certPath}": arquivo inválido ou senha incorreta.`);
+      } catch (error) {
+        warn(`Certificado A1 em "${config.certPath}": ${invalidReason(error)}.`);
       }
     }
   }

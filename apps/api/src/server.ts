@@ -25,16 +25,13 @@ import { HybridStatusSource } from './sources/HybridStatusSource.js';
 function loadDotEnv(): void {
   const here = dirname(fileURLToPath(import.meta.url));
   const candidates = [resolve(here, '../../../.env'), resolve(process.cwd(), '.env')];
-
   for (const path of candidates) {
     if (!existsSync(path)) continue;
-
     try {
       process.loadEnvFile(path);
     } catch {
-      // Arquivo ilegível/malformado: ignora e usa só o ambiente do processo.
+      // arquivo ilegível/malformado: ignora e usa só o ambiente do processo
     }
-
     return;
   }
 }
@@ -43,22 +40,14 @@ function loadDotEnv(): void {
 async function main(): Promise<void> {
   loadDotEnv();
   const config = loadConfig();
-
-  // Carrega e valida o certificado A1 antes de iniciar as conexões com o Redis.
-  // O certificado é opcional, exceto quando a fonte SOAP está configurada.
+  // Certificado A1 opcional para mTLS, validado antes de abrir o Redis: só a
+  // fonte SOAP o exige, e sem ele válido ela para aqui.
   const certificate = loadCertificate(config);
-
-  const redis = new Redis(config.redisUrl, {
-    maxRetriesPerRequest: null,
-  });
-
+  const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
   // Conexão dedicada para subscribe (não pode emitir comandos normais).
-  const subscriber = new Redis(config.redisUrl, {
-    maxRetriesPerRequest: null,
-  });
+  const subscriber = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
 
   const store = new RedisStatusStore(redis, () => Date.now(), config.historyRetentionMs);
-
   const broadcaster = new StatusBroadcaster(subscriber);
   await broadcaster.start();
 
@@ -68,15 +57,11 @@ async function main(): Promise<void> {
   // Opt-in: 'soap' (consulta direta, exige cert A1) ou 'availability' (só
   // scraping da página oficial).
   let source: StatusSource;
-
   if (config.statusSource === 'soap') {
     const checker = CheckerFactory.create({
       certificate,
-      options: {
-        timeoutMs: config.timeoutMs,
-      },
+      options: { timeoutMs: config.timeoutMs },
     });
-
     source = new SoapStatusSource(
       new BatchChecker(checker, config.concurrency),
       new CatalogAuthorizerRegistry()
@@ -101,7 +86,6 @@ async function main(): Promise<void> {
 
   // Notificador externo (opcional): ativo só se houver NOTIFY_* no ambiente.
   const notifier = new Notifier(parseNotifierConfig(process.env));
-
   if (notifier.enabled) {
     app.log.info('Notificações externas habilitadas');
   }
@@ -109,39 +93,24 @@ async function main(): Promise<void> {
   const scheduler = new Scheduler(
     source,
     store,
-    {
-      cronExpression: config.cronExpression,
-      environments: config.environments,
-    },
-    {
-      info: (m) => app.log.info(m),
-      error: (m) => app.log.error(m),
-    },
+    { cronExpression: config.cronExpression, environments: config.environments },
+    { info: (m) => app.log.info(m), error: (m) => app.log.error(m) },
     notifier
   );
 
   const shutdown = async (): Promise<void> => {
     app.log.info('Encerrando...');
-
     scheduler.stop();
-
     await broadcaster.stop();
     await app.close();
-
     redis.disconnect();
     subscriber.disconnect();
-
     process.exit(0);
   };
-
   process.on('SIGINT', () => void shutdown());
   process.on('SIGTERM', () => void shutdown());
 
-  await app.listen({
-    port: config.port,
-    host: config.host,
-  });
-
+  await app.listen({ port: config.port, host: config.host });
   scheduler.start();
 }
 
