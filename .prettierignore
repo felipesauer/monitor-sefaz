@@ -17,3 +17,7 @@ pnpm-lock.yaml
 # Instruções geradas pelo mnema (`mnema instructions`): ele as reescreve a cada
 # atualização, então reformatá-las aqui só criaria diff a cada upgrade.
 .github/instructions/mnema-instructions.instructions.md
+
+# Decisões geradas do registro do mnema (`pnpm --filter @monitor-sefaz/web decisoes`):
+# o workflow decisoes.yml compara a pasta byte a byte com o que o mnema gera.
+docs/decisoes/

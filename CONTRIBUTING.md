@@ -12,6 +12,20 @@ desenvolvimento, os padrões do projeto e como estender o monitor.
 - Falhas de segurança: não abra issue pública: veja o [SECURITY.md](SECURITY.md).
 - Participar do projeto implica seguir o [Código de Conduta](CODE_OF_CONDUCT.md).
 
+## Decisões já tomadas
+
+O projeto registra cada escolha que alguém poderia questionar (uma biblioteca, uma fonte de dados,
+um caminho recusado) com o motivo e as alternativas que ficaram de fora. A lista está em
+[docs/decisoes/](docs/decisoes/README.md).
+
+- Antes de propor algo grande, veja se o assunto já foi decidido. Se discordar, abra uma issue
+  citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
+- Nas revisões, um pedido de ajuste cita a decisão por trás dele, com link.
+- Trabalha com um agente de IA? O [AGENTS.md](AGENTS.md) traz as regras do repositório, e o
+  registro das decisões fica em `.mnema/`, mantido com o [mnema](https://mnema.work). Com o mnema
+  ligado ao agente, ele recebe as decisões em vigor ao abrir a sessão e as que valem para cada
+  arquivo ao editá-lo. É opcional: para contribuir, não precisa instalar nada.
+
 ## Ambiente
 
 Requer Node 22.12 ou superior e pnpm.
