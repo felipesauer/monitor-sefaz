@@ -1,15 +1,16 @@
 /**
- * Índice em português das decisões do projeto, em `docs/decisoes/README.md`.
+ * Índice em português das decisões do projeto, em `docs/decisions/README.md`.
  *
  * Os arquivos `adr-*.md` da pasta saem do `mnema export --madr` (o registro fica
- * em `.mnema/`); aqui só se lê o cabeçalho de cada um para montar a lista. O
- * script `scripts/update-decisions.js` chama o mnema e grava o resultado.
+ * em `.mnema/`); aqui só se lê o cabeçalho de cada um para montar a lista e dar
+ * o nome do arquivo. O script `scripts/update-decisions.js` chama o mnema e
+ * grava o resultado.
  */
 
 export type DecisionStatus = 'accepted' | 'proposed' | 'rejected' | 'superseded';
 
 export interface DecisionEntry {
-  /** Nome do arquivo na pasta, como `adr-49-o-news-json-passa-a-ter-teto.md`. */
+  /** Nome do arquivo: o que o mnema deu ao ler, e o da pasta depois de `withFileNames`. */
   readonly file: string;
   /** Rótulo do registro, como `ADR-49`. Pode se repetir entre decisões antigas. */
   readonly label: string;
@@ -62,6 +63,28 @@ export function parseMadr(file: string, content: string): DecisionEntry {
 
 const labelNumber = (label: string): number => Number(label.replace('ADR-', ''));
 
+/**
+ * Dá a cada decisão o nome do arquivo na pasta: `adr-049.md`. O mnema nomeia
+ * pelo título, que é em português, e nomes de arquivo aqui são em inglês. Um
+ * rótulo repetido (decisões antigas, de antes de o registro ser unificado) leva
+ * o começo do id, como `adr-001-01a17a19.md`. Lança se dois nomes coincidirem.
+ */
+export function withFileNames(entries: readonly DecisionEntry[]): DecisionEntry[] {
+  const perLabel = new Map<string, number>();
+  for (const e of entries) perLabel.set(e.label, (perLabel.get(e.label) ?? 0) + 1);
+  const named = entries.map((e) => {
+    const number = String(labelNumber(e.label)).padStart(3, '0');
+    const suffix = (perLabel.get(e.label) ?? 0) > 1 ? `-${e.id.slice(0, 8)}` : '';
+    return { ...e, file: `adr-${number}${suffix}.md` };
+  });
+  const seen = new Set<string>();
+  for (const e of named) {
+    if (seen.has(e.file)) throw new Error(`dois arquivos com o nome ${e.file}`);
+    seen.add(e.file);
+  }
+  return named;
+}
+
 /** Mais nova primeiro: o número do rótulo, e o arquivo para desempatar repetidos. */
 function byNewest(a: DecisionEntry, b: DecisionEntry): number {
   return labelNumber(b.label) - labelNumber(a.label) || a.file.localeCompare(b.file);
@@ -85,9 +108,9 @@ function table(entries: readonly DecisionEntry[], last: Column): string {
   return [`| Decisão | Assunto | ${last.header} |`, '| --- | --- | --- |', ...rows].join('\n');
 }
 
-export const DECISIONS_COMMAND = 'pnpm --filter @monitor-sefaz/web decisoes';
+export const DECISIONS_COMMAND = 'pnpm --filter @monitor-sefaz/web decisions';
 
-/** O `README.md` de `docs/decisoes/`, a partir dos arquivos MADR da pasta. */
+/** O `README.md` de `docs/decisions/`, a partir dos arquivos MADR da pasta. */
 export function renderDecisionsIndex(entries: readonly DecisionEntry[]): string {
   const of = (status: DecisionStatus) => entries.filter((e) => e.status === status);
   const accepted = of('accepted');

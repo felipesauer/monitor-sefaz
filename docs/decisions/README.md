@@ -1,0 +1,84 @@
+<!-- Gerado por `pnpm --filter @monitor-sefaz/web decisions` a partir do registro em .mnema/. Não edite à mão. -->
+
+# Decisões do projeto
+
+Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar (uma biblioteca, uma fonte de dados, um caminho recusado) fica registrada com o motivo e as alternativas que ficaram de fora.
+
+Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
+
+54 em vigor, 5 substituídas.
+
+## Em vigor
+
+| Decisão | Assunto | Data |
+| --- | --- | --- |
+| [ADR-59](adr-059.md) | As decisões ficam em docs/decisions/ com arquivos de nome neutro (adr-049.md; rótulo repetido leva o começo do id), gerados por mnema export --madr, com um índice em português, o script pnpm decisions e o workflow decisions.yml em Node 24; nomes de pastas e arquivos sempre em inglês | 2026-12-22 |
+| [ADR-57](adr-057.md) | O monitor-sefaz mostra o mnema de forma indireta, pelo que serve a quem contribui: decisões legíveis em docs/, seção no CONTRIBUTING, revisões citando a decisão com link e um job de mnema verify no CI; nada no site público do status | 2026-12-22 |
+| [ADR-56](adr-056.md) | ADR: Certificado A1 da API validado no boot com createSecureContext; a causa da recusa (senha, formato PKCS#12 antigo, arquivo não PFX) vai no aviso, e só STATUS_SOURCE=soap para sem certificado válido (PR #309, ajustada pelo mantenedor) | 2026-12-22 |
+| [ADR-55](adr-055.md) | Da issue #292, seguem a data do ato lida do PDF e as notícias da Fazenda e do CGIBS pela listagem do gov.br; STF, busca no DOU, categoria nova e temas ficam para depois, e a get_sefaz_situation não entra por ora | 2026-12-21 |
+| [ADR-54](adr-054.md) | Na leitura do PDF das NTs, erro de rede (timeout, conexão recusada ou inalcançável) não gasta tentativa: só conta para o limite de 5 quando o portal responde e o PDF não serve | 2026-12-21 |
+| [ADR-53](adr-053.md) | O épico #264 fecha no merge da PR da SEFAZ-MS, e a API do Worker (filtros e rotas) segue numa issue nova do contribuidor | 2026-12-21 |
+| [ADR-52](adr-052.md) | Webhook por inscrição (proposta da #266) fica para depois de medir a demanda: por ora o monitor não guarda URL de webhook de terceiros e documenta na aba Integrações as alternativas, inclusive o notifier para Teams e Google Chat | 2026-12-21 |
+| [ADR-51](adr-051.md) | A API do Worker ganha filtros de estado e documento no /status e as rotas /incidents e /news, como propôs o contribuidor na #266, com a CPU medida contra os 10 ms do plano Free e o OpenAPI atualizado | 2026-12-21 |
+| [ADR-50](adr-050.md) | A página oficial de disponibilidade da SEFAZ-MS entra como fonte de status (BP-e, NF3e e os outros documentos de MS), implementada pelo mantenedor, fechando a última etapa do épico #264 | 2026-12-21 |
+| [ADR-49](adr-049.md) | O news.json passa a ter teto de 200 itens, com as 10 mais recentes garantidas por categoria e fonte (não só por categoria), e o resto do ADR-39 continua igual | 2026-12-21 |
+| [ADR-47](adr-047.md) | O mantenedor corrige os achados da revisão das PRs #266/#267 do épico #264 em vez de devolvê-las ao contribuidor, para liberar o BP-e logo | 2026-12-21 |
+| [ADR-46](adr-046.md) | Vulnerabilidades em dependências indiretas são corrigidas por pnpm.overrides (cross-spawn, minimatch, glob, css-what), e atualizações do dependabot que conflitam no lockfile entram agrupadas numa PR própria | 2026-12-21 |
+| [ADR-45](adr-045.md) | O front é medido em todo PR: Lighthouse mobile com piso que reprova (acessibilidade e SEO 95, boas práticas 90; desempenho só avisa) e testes no navegador com Playwright sobre o site buildado | 2026-12-21 |
+| [ADR-44](adr-044.md) | A home é montada para o celular: código por página, histórico compacto em arquivo próprio (history-compact.json), validação sem Zod pela entrada @monitor-sefaz/contracts/lite e hidratação em fatias por Suspense | 2026-12-21 |
+| [ADR-43](adr-043.md) | O site adota a identidade e o protótipo visual novos (índigo, Space Grotesk só nos títulos, faixa escura com números, cartões, esqueletos) e navega entre páginas sem recarregar, sobre o HTML pré-renderizado, com páginas próprias para SVRS, SVAN e SVSP | 2026-12-21 |
+| [ADR-42](adr-042.md) | O catálogo mapeia a contingência do CT-e por UF (SVC-RS para AP, MS, MT, PE, RR e SP; SVC-SP para as outras 21), com um teste que impede um estado de cair num SVC na mesma infraestrutura do seu autorizador | 2026-12-21 |
+| [ADR-41](adr-041.md) | Novos canais de aviso: Microsoft Teams pelo formato de fluxo do Workflows (Adaptive Card 1.4), Google Chat e assinatura HMAC-SHA256 opcional no webhook genérico | 2026-12-21 |
+| [ADR-40](adr-040.md) | Os PDFs do Portal da NF-e abrem no leitor a partir de uma cópia feita pela coleta em Node (data/pdf/, as 40 mais recentes), e os dos outros portais pela rota /pdf do Worker, restrita a NF-e, CT-e e DF-e/SVRS | 2026-12-21 |
+| [ADR-38](adr-038.md) | O MCP é um pacote próprio (@monitor-sefaz/mcp), sem dependências e só de leitura, que implementa o protocolo à mão, com stdio pelo npm e POST /mcp sem sessão no Worker, conferido depois de cada deploy | 2026-12-21 |
+| [ADR-37](adr-037.md) | O monitor se distribui por canais gerados no build ou sem custo de runtime: RSS geral e por UF, selo SVG servido pelo Worker, OpenAPI 3.1 estático, quadro embed.html, llms.txt, calendário .ics da manutenção do SVRS, o CLI @monitor-sefaz/cli e a aba Integrações | 2026-12-21 |
+| [ADR-36](adr-036.md) | Avisos no navegador por Web Push: a assinatura (por UF e por assunto: NT, NFSE) fica no KV, o envio sai do passo da coleta com web-push, e o par VAPID é gerado e guardado no KV em vez de configurado à mão | 2026-12-21 |
+| [ADR-35](adr-035.md) | A disponibilidade de longo prazo sai de contadores diários por serviço (uptime-daily.json, 200 dias), de um arquivo de ocorrências de 90 dias (incidents.json) e de um relatório mensal imutável (monthly-reports.json), cuja restauração é obrigatória na coleta | 2026-12-21 |
+| [ADR-34](adr-034.md) | A NFS-e Nacional entra no escopo, medida só por sonda de disponibilidade nas APIs Sefin e ADN (produção e produção restrita), sem emitir nota, com página própria, avisos e relatório mensal | 2026-12-21 |
+| [ADR-33](adr-033.md) | Os servidores que recusam IPs da Cloudflare são medidos por sondas Globalping no Brasil, em rodízio e com teto de 12 testes por rodada, caindo para ping TCP quando pedem certificado de cliente e para a estimativa pela conexão quando a API falha | 2026-12-21 |
+| [ADR-32](adr-032.md) | A latência exibida vem de São Paulo: um Worker de sonda separado (monitor-sefaz-probe, placement gcp:southamerica-east1) manda um ClientHello TLS montado à mão por TCP; os EUA ficam como reserva e quem só aceita TCP recebe valor estimado | 2026-12-21 |
+| [ADR-31](adr-031.md) | A latência passa a ser medida no servidor de cada autorizador: handshake TLS com o TCP já aberto, mediana da última hora, depois da coleta; a latência da página da fonte fica como reserva | 2026-12-21 |
+| [ADR-30](adr-030.md) | O Worker vigia a coleta: 30 min sem rodada nova geram COLLECTION_STALE nos canais do notifier (de novo a cada 6 h) e uma issue no GitHub pelo coleta-parada.yml, com um cron de 3 h no Actions como rede de segurança | 2026-12-21 |
+| [ADR-29](adr-029-01a298f0.md) | O Worker deixa de coletar e só serve a rodada que o collect.yml grava no KV, numa chave só (round:v2), com uma escrita por coleta gravada assim que o status fica pronto | 2026-12-21 |
+| [ADR-29](adr-029-01a2990a.md) | A página do BP-e (/bpe/) fica ligada só pelo rodapé, como a da NFS-e Nacional, sem aba própria no cabeçalho | 2026-12-21 |
+| [ADR-28](adr-028.md) | As Notas Técnicas passam a ser coletadas por documento, das listas oficiais de cada um, e a primeira leitura de um documento só semeia, sem notificar | 2026-12-07 |
+| [ADR-27](adr-027.md) | O cliente dos portais soma a ISRG Root YR às CAs do Node, embutida no core, em vez de desligar a verificação TLS ou depender da CA do sistema | 2026-12-07 |
+| [ADR-25](adr-025-01a250ed.md) | O IntegraNotas passa a ser lido pela rota pública nova /api/sefaz/<doc>, com parse estrito do formato estados[].situacao | 2026-12-07 |
+| [ADR-25](adr-025-01a250f1.md) | As cinco PRs abertas do dependabot (#89, #90, #91, #94, #97) entram juntas numa PR própria, com o ioredis-mock 9 e a correção da regra nova do @eslint/js 10 | 2026-12-07 |
+| [ADR-24](adr-024.md) | NF3e e NFCom entram: o critério de estabilidade passa a ser relativo às páginas do SVRS já em produção, descontando quedas do portal inteiro | 2026-11-11 |
+| [ADR-23](adr-023.md) | O tempo de acesso à fonte passa a ser medido com a conexão já aberta, para refletir a fonte e não a distância do runner | 2026-11-11 |
+| [ADR-22](adr-022.md) | O history.json estático guarda 7 dias com um ponto por hora por serviço, em vez do teto de bytes que cortava a ~10 h | 2026-11-11 |
+| [ADR-20](adr-020.md) | O cabeçalho perde os três modos de layout; os números do modo métricas vão para o banner e o modo Operação vira o endereço #tv | 2026-11-11 |
+| [ADR-19](adr-019.md) | Refinos do painel a partir de status pages de referência: ocorrências derivadas do histórico por autorizador, manutenção do SVRS, horário de Brasília, Panorama abaixo do mapa e card compacto | 2026-11-11 |
+| [ADR-18](adr-018.md) | Layout do painel: proposta C (grade de cards) com o mapa, e os cards agrupados por estado, cada grupo com a bandeira da UF | 2026-11-11 |
+| [ADR-17](adr-017.md) | O novo layout do painel entra no plano como estudo e medição primeiro, em .study/layout.md, sem código até a proposta ser decidida | 2026-11-11 |
+| [ADR-16](adr-016.md) | O histórico ganha a janela de 6h: o historyPeriodSchema do contracts passa a aceitar '6h' (minor), e o painel oferece 6h, 24h e 72h | 2026-11-11 |
+| [ADR-15](adr-015.md) | O painel mostra uma fonte por autorizador na seção de operações, com o SVRS antes da Receita, e só lê o detalhe do estático | 2026-11-11 |
+| [ADR-14](adr-014.md) | Camada de detalhe lê as páginas já baixadas pelo consenso, só para o documento dono de cada página, com uma linha por fonte | 2026-11-11 |
+| [ADR-13](adr-013.md) | O histórico compacto ganha um store único no contracts, e a rota pública /collect do Worker passa a responder 410 | 2026-11-10 |
+| [ADR-12](adr-012.md) | Dados da coleta passam de execução em execução pelo cache do Actions, e o agendamento fica num workflow à parte, sem commit de dados | 2026-11-10 |
+| [ADR-11](adr-011.md) | Coleta pesada sai do Worker: o Worker só dispara o Actions a cada 5 min, e o Actions grava o histórico no KV e publica no Pages sem commit | 2026-11-10 |
+| [ADR-9](adr-009.md) | Despachante no Worker dispara a coleta do Actions a cada 5 minutos, com teto de tamanho para os dados no repositório | 2026-11-10 |
+| [ADR-8](adr-008.md) | Corrigir URLs de NF-e/NFC-e e o SVSP do CT-e só com a lista oficial e o endpoint-check raso; validação SOAP fica para quando houver certificado | 2026-11-10 |
+| [ADR-7](adr-007.md) | Migrar para zod 4 numa PR própria, com bump do @monitor-sefaz/contracts, depois de medir o esforço | 2026-11-10 |
+| [ADR-3](adr-003-01a1c6af.md) | Certificado A1 de terceiro só em uso local: nunca commitado, enviado a serviço externo ou posto em segredo de CI | 2026-11-10 |
+| [ADR-2](adr-002-01a17a19.md) | Modelo do painel: camada de detalhe por autorizador×ambiente×serviço, sem trocar a chave documento:UF | 2026-10-26 |
+| [ADR-2](adr-002-01a1c6af.md) | Medições do estudo rodam em workflow disparado à mão no Actions, nunca como processo na máquina do mantenedor | 2026-11-10 |
+| [ADR-1](adr-001-01a17a19.md) | Fase 1 de cobertura: NF3e e NFCom, mais os pré-requisitos P1 e P2 | 2026-10-26 |
+| [ADR-1](adr-001-01a1c6af.md) | Adotar react 19 e lucide-react 1.x em PRs próprias que substituem as do dependabot | 2026-11-10 |
+
+## Substituídas
+
+| Decisão | Assunto | Substituída por |
+| --- | --- | --- |
+| [ADR-58](adr-058.md) | As decisões ficam legíveis em docs/decisoes/ como MADR gerado por mnema export --madr, com um índice em português e um workflow próprio em Node 24 que roda mnema verify e acusa MADR desatualizado; a página do mnema site entra no Pages quando o comando funcionar | ADR-59 |
+| [ADR-39](adr-039.md) | As abas Contingência e Notícias não custam CPU do Worker: a contingência é calculada no navegador e o news.json sai de um passo do collect.yml no máximo de hora em hora, com teto de 150 itens e as 10 mais recentes garantidas por categoria | ADR-49 |
+| [ADR-21](adr-021.md) | NF3e e NFCom entram com fetch ok em pelo menos 98% somando as três janelas de amostragem e layout estável | ADR-24 |
+| [ADR-10](adr-010.md) | NF3e e NFCom entram se a amostragem manual mostrar fetch ok em pelo menos 99% das amostras e layout estável | ADR-21 |
+| [ADR-3](adr-003-01a17a19.md) | NFS-e fica fora do escopo do monitor por ora | ADR-34 |
+
+## De onde vem esta pasta
+
+O registro fica em `.mnema/`, mantido com o [mnema](https://mnema.work): cada decisão é assinada e guardada no próprio repositório. Com o mnema ligado ao agente de IA (Claude Code, Codex, Copilot e outros), o agente recebe as decisões em vigor ao abrir a sessão, e as de cada arquivo ao editá-lo. É opcional: para contribuir, não precisa instalar nada.
+
+Os arquivos `adr-*.md` saem do `mnema export --madr`, no formato [MADR](https://adr.github.io/madr/); por isso os títulos das seções de cada um estão em inglês. Notas registradas depois de uma decisão, como uma correção, ainda não aparecem neles: `mnema show <id>` mostra a decisão com tudo o que veio depois, e o id está no cabeçalho de cada arquivo.
