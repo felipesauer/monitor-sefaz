@@ -1,15 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { Redis } from 'ioredis';
-import {
-  BatchChecker,
-  CatalogAuthorizerRegistry,
-  CheckerFactory,
-  type ClientCertificate,
-} from '@monitor-sefaz/core';
+import { BatchChecker, CatalogAuthorizerRegistry, CheckerFactory } from '@monitor-sefaz/core';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 import { loadConfig } from './config.js';
+import { loadCertificate } from './certificate.js';
 import { buildApp } from './app.js';
 import { RedisStatusStore } from './store/RedisStatusStore.js';
 import { Scheduler } from './scheduler/Scheduler.js';
@@ -44,6 +40,9 @@ function loadDotEnv(): void {
 async function main(): Promise<void> {
   loadDotEnv();
   const config = loadConfig();
+  // Certificado A1 opcional para mTLS, validado antes de abrir o Redis: só a
+  // fonte SOAP o exige, e sem ele válido ela para aqui.
+  const certificate = loadCertificate(config);
   const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
   // Conexão dedicada para subscribe (não pode emitir comandos normais).
   const subscriber = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
@@ -51,15 +50,6 @@ async function main(): Promise<void> {
   const store = new RedisStatusStore(redis, () => Date.now(), config.historyRetentionMs);
   const broadcaster = new StatusBroadcaster(subscriber);
   await broadcaster.start();
-
-  // Carrega o certificado A1 opcional para mTLS.
-  let certificate: ClientCertificate | undefined;
-  if (config.certPath) {
-    certificate = {
-      pfx: readFileSync(config.certPath),
-      passphrase: config.certPassphrase,
-    };
-  }
 
   // Seleciona a fonte de status. Padrão: consenso multi-fonte (SVRS e página
   // oficial, as duas oficiais, com o IntegraNotas preenchendo lacunas), o MESMO motor
