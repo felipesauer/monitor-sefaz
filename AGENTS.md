@@ -50,9 +50,9 @@ onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além
 13. **Dados coletados**: o `collect.yml` publica os JSONs direto no GitHub Pages, sem commit; o estado entre coletas passa pelo cache
     do Actions. Os arquivos de `apps/web/public/data/` no repositório ficaram congelados e servem só para desenvolvimento local:
     não edite nem commite esses JSONs. (sem check)
-14. **Decisões geradas**: `docs/decisoes/` sai do registro em `.mnema/`. Mudou o registro (decisão nova ou mudança de estado)? Rode
-    `pnpm --filter @monitor-sefaz/web decisoes` (exige o comando `mnema`, que pede Node 24) e commite a pasta junto. Não edite esses
-    arquivos à mão. Check: `.github/workflows/decisoes.yml` (roda `mnema verify` e falha com a pasta desatualizada).
+14. **Decisões geradas**: `docs/decisions/` sai do registro em `.mnema/`. Mudou o registro (decisão nova ou mudança de estado)? Rode
+    `pnpm --filter @monitor-sefaz/web decisions` (exige o comando `mnema`, que pede Node 24) e commite a pasta junto. Não edite esses
+    arquivos à mão. Check: `.github/workflows/decisions.yml` (roda `mnema verify` e falha com a pasta desatualizada).
 
 ## Nunca
 
@@ -68,8 +68,8 @@ onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além
   Telegram, Teams, Google Chat e webhook assinado). `packages/cli`: o status e a vigia no terminal
   (`npx @monitor-sefaz/cli status MT`, `watch MT --doc NFe`). `packages/mcp`: servidor MCP para assistentes de IA (stdio pelo npm; HTTP no Worker, em `/mcp`).
 - `apps/collector`: coleta e `endpoint-check`; `apps/web`: dashboard (Vite, pré-render); `apps/api`; `apps/worker`: Cloudflare Worker (API, selo SVG em `/badge`, MCP e vigia da coleta).
-- `.github/workflows/`: `ci.yml` (o portão), `collect.yml` (disparado a cada 5 minutos pelo Cron Trigger do Worker; o `collect-schedule.yml`, de hora em hora, é a rede de segurança), `coleta-parada.yml` (abre uma issue quando a coleta para e o `collect.yml` a fecha), `deploy-pages.yml`, `deploy-worker.yml`, `drift-check.yml`, `e2e.yml` (testes no navegador), `endpoint-check.yml`, `decisoes.yml` (registro de decisões íntegro e `docs/decisoes/` em dia), `lighthouse.yml`, `release.yml`, `study-sampling.yml` e `study-lighthouse.yml` (estudos, manuais).
-- Guia humano: `CONTRIBUTING.md`. Decisões do projeto, com motivo e alternativas: `docs/decisoes/`.
+- `.github/workflows/`: `ci.yml` (o portão), `collect.yml` (disparado a cada 5 minutos pelo Cron Trigger do Worker; o `collect-schedule.yml`, de hora em hora, é a rede de segurança), `coleta-parada.yml` (abre uma issue quando a coleta para e o `collect.yml` a fecha), `deploy-pages.yml`, `deploy-worker.yml`, `drift-check.yml`, `e2e.yml` (testes no navegador), `endpoint-check.yml`, `decisions.yml` (registro de decisões íntegro e `docs/decisions/` em dia), `lighthouse.yml`, `release.yml`, `study-sampling.yml` e `study-lighthouse.yml` (estudos, manuais).
+- Guia humano: `CONTRIBUTING.md`. Decisões do projeto, com motivo e alternativas: `docs/decisions/`.
 
 <!-- mnema:begin v6 (written by mnema; `mnema instructions --remove` takes it out) -->
 

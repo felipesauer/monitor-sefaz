@@ -18,6 +18,6 @@ pnpm-lock.yaml
 # atualização, então reformatá-las aqui só criaria diff a cada upgrade.
 .github/instructions/mnema-instructions.instructions.md
 
-# Decisões geradas do registro do mnema (`pnpm --filter @monitor-sefaz/web decisoes`):
-# o workflow decisoes.yml compara a pasta byte a byte com o que o mnema gera.
-docs/decisoes/
+# Decisões geradas do registro do mnema (`pnpm --filter @monitor-sefaz/web decisions`):
+# o workflow decisions.yml compara a pasta byte a byte com o que o mnema gera.
+docs/decisions/

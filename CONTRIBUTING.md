@@ -16,7 +16,7 @@ desenvolvimento, os padrões do projeto e como estender o monitor.
 
 O projeto registra cada escolha que alguém poderia questionar (uma biblioteca, uma fonte de dados,
 um caminho recusado) com o motivo e as alternativas que ficaram de fora. A lista está em
-[docs/decisoes/](docs/decisoes/README.md).
+[docs/decisions/](docs/decisions/README.md).
 
 - Antes de propor algo grande, veja se o assunto já foi decidido. Se discordar, abra uma issue
   citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.

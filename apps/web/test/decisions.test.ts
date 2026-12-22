@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseMadr, renderDecisionsIndex, type DecisionEntry } from '../src/lib/decisions.js';
+import {
+  parseMadr,
+  renderDecisionsIndex,
+  withFileNames,
+  type DecisionEntry,
+} from '../src/lib/decisions.js';
 
 /** Um arquivo no formato que o `mnema export --madr` grava. */
 const madr = (status: string, title: string, id = '01a29b7e-e82a-7000-8811-7e149e91b3fc') =>
@@ -21,9 +26,12 @@ Motivo.
 describe('parseMadr', () => {
   it('lê estado, data, id, título e o rótulo pelo nome do arquivo', () => {
     expect(
-      parseMadr('adr-58-as-decisoes.md', madr('accepted', 'As decisões ficam legíveis'))
+      parseMadr(
+        'adr-58-as-decisoes-ficam-legiveis.md',
+        madr('accepted', 'As decisões ficam legíveis')
+      )
     ).toEqual({
-      file: 'adr-58-as-decisoes.md',
+      file: 'adr-58-as-decisoes-ficam-legiveis.md',
       label: 'ADR-58',
       title: 'As decisões ficam legíveis',
       status: 'accepted',
@@ -82,5 +90,40 @@ describe('renderDecisionsIndex', () => {
     expect(index).toContain('[mnema](https://mnema.work)');
     expect(index).toContain('`mnema show <id>`');
     expect(index).toContain('É opcional: para contribuir, não precisa instalar nada.');
+  });
+});
+
+describe('withFileNames', () => {
+  const entry = (
+    label: string,
+    id: string,
+    file = 'adr-1-titulo-em-portugues.md'
+  ): DecisionEntry => ({
+    file,
+    label,
+    title: 'Título',
+    status: 'accepted',
+    date: '2026-12-21',
+    id,
+  });
+
+  it('troca o nome em português do mnema por um neutro, com o número em três dígitos', () => {
+    const [named] = withFileNames([entry('ADR-49', '01a29928-2dc9', 'adr-49-o-news-json.md')]);
+    expect(named?.file).toBe('adr-049.md');
+  });
+
+  it('desempata rótulo repetido pelo começo do id', () => {
+    const files = withFileNames([
+      entry('ADR-1', '01a17a19-db53'),
+      entry('ADR-1', '01a1c6af-0f6d'),
+      entry('ADR-2', '01a17a19-dc31'),
+    ]).map((e) => e.file);
+    expect(files).toEqual(['adr-001-01a17a19.md', 'adr-001-01a1c6af.md', 'adr-002.md']);
+  });
+
+  it('lança se dois nomes coincidirem', () => {
+    expect(() =>
+      withFileNames([entry('ADR-1', '01a17a19-aaaa'), entry('ADR-1', '01a17a19-bbbb')])
+    ).toThrow('dois arquivos com o nome adr-001-01a17a19.md');
   });
 });
