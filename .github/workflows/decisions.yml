@@ -31,7 +31,7 @@ permissions:
 
 env:
   # Versão fixa: suba de propósito, conferindo o `mnema export --madr` da nova.
-  MNEMA_VERSION: 0.1.10
+  MNEMA_VERSION: 0.1.11
 
 jobs:
   decisions:
