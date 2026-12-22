@@ -320,12 +320,12 @@ regularidade (o cron do Actions não garante isso). Quando a última rodada no K
 passa de 30 minutos, ele manda `COLLECTION_STALE` uma vez e repete a cada 6 horas
 enquanto a coleta seguir parada; o painel também passa a mostrar que os status
 podem estar desatualizados. No mesmo momento, ele pede ao Actions o
-`coleta-parada.yml`, que abre uma issue com o rótulo `coleta-parada`, atribuída
+`collection-stalled.yml`, que abre uma issue com o rótulo `coleta-parada`, atribuída
 ao dono do repositório, e comenta nela a cada novo aviso. Assim o aviso chega
 por e-mail do GitHub mesmo sem nenhum canal configurado. A issue diz onde olhar
 (token do despachante ou do KV vencido) e o `collect.yml` a fecha sozinho na
 primeira rodada boa. Se o próprio token do despachante venceu, o Worker não
-consegue pedir nada; para esse caso o `coleta-parada.yml` também roda pelo cron
+consegue pedir nada; para esse caso o `collection-stalled.yml` também roda pelo cron
 do Actions a cada 3 horas, lê a idade da rodada no Worker (ou a hora da última
 coleta boa, se o Worker não responder) e abre a issue.
 

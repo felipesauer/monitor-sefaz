@@ -10,7 +10,7 @@
 export const COLLECT_WORKFLOW = 'collect.yml';
 
 /** Workflow que abre (ou atualiza) a issue de coleta parada. */
-export const STALE_ISSUE_WORKFLOW = 'coleta-parada.yml';
+export const STALE_ISSUE_WORKFLOW = 'collection-stalled.yml';
 
 export interface DispatchEnv {
   /** Token fine-grained: só este repositório, Actions: read and write. */

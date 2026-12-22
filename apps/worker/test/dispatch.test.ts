@@ -53,15 +53,15 @@ describe('dispatchWorkflow', () => {
     const fetchImpl = vi.fn(async () => new Response(null, { status: 204 }));
     const result = await dispatchWorkflow(
       env,
-      'coleta-parada.yml',
+      'collection-stalled.yml',
       { minutes_since: '31' },
       fetchImpl as unknown as typeof fetch
     );
 
-    expect(result).toEqual({ ok: true, status: 204, detail: 'coleta-parada.yml despachado' });
+    expect(result).toEqual({ ok: true, status: 204, detail: 'collection-stalled.yml despachado' });
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(
-      'https://api.github.com/repos/dono/repo/actions/workflows/coleta-parada.yml/dispatches'
+      'https://api.github.com/repos/dono/repo/actions/workflows/collection-stalled.yml/dispatches'
     );
     expect(JSON.parse(init.body as string)).toEqual({
       ref: 'main',

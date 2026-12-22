@@ -18,7 +18,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  # Só para fechar a issue de coleta parada (coleta-parada.yml) quando a
+  # Só para fechar a issue de coleta parada (collection-stalled.yml) quando a
   # coleta volta.
   issues: write
 
@@ -129,7 +129,7 @@ jobs:
 
       - name: Fechar o aviso de coleta parada
         # A rodada chegou ao KV, então o vigia do Worker já a vê: fecha a issue
-        # que o coleta-parada.yml abriu, se houver. Uma chamada de API por
+        # que o collection-stalled.yml abriu, se houver. Uma chamada de API por
         # coleta; falhar aqui não atrapalha nada.
         if: steps.kv.outcome == 'success'
         continue-on-error: true

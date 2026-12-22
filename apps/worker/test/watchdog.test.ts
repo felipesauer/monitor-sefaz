@@ -97,7 +97,7 @@ describe('checkFreshness', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, { body: string }];
     expect(url).toBe(
-      'https://api.github.com/repos/dono/repo/actions/workflows/coleta-parada.yml/dispatches'
+      'https://api.github.com/repos/dono/repo/actions/workflows/collection-stalled.yml/dispatches'
     );
     expect(JSON.parse(init.body)).toEqual({
       ref: 'main',
