@@ -6,6 +6,7 @@ import {
   type EnvironmentValue,
 } from '@monitor-sefaz/contracts';
 import type { StatusStore } from '../store/StatusStore.js';
+import { lastRound } from './lastRound.js';
 import { SummaryService } from '../services/SummaryService.js';
 import { UptimeCalculator } from '../services/UptimeCalculator.js';
 
@@ -23,7 +24,6 @@ export interface StatusRoutesDeps {
   readonly store: StatusStore;
   readonly summaryService: SummaryService;
   readonly uptimeCalculator: UptimeCalculator;
-  readonly now: () => number;
 }
 
 /**
@@ -31,7 +31,7 @@ export interface StatusRoutesDeps {
  * schemas Zod de `@monitor-sefaz/contracts`, garantindo contrato único API↔Web.
  */
 export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDeps): void {
-  const { store, summaryService, uptimeCalculator, now } = deps;
+  const { store, summaryService, uptimeCalculator } = deps;
 
   // Prova de vida: o processo responde, com ou sem o Redis.
   app.get('/api/v1/health', async () => ({ status: 'ok' }));
@@ -44,13 +44,14 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
 
   app.get('/api/v1/status', async (request) => {
     const query = statusQuerySchema.parse(request.query);
+    const at = await lastRound(store, query.env);
     const all = await store.getSnapshot(query.env);
     const services = all
       .filter((s) => (query.document ? s.document === query.document : true))
       .filter((s) => (query.uf ? s.uf === query.uf.toUpperCase() : true));
     return {
       environment: query.env,
-      generatedAt: new Date(now()).toISOString(),
+      generatedAt: new Date(at).toISOString(),
       services,
     };
   });
@@ -74,8 +75,9 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
 
   app.get('/api/v1/summary', async (request) => {
     const env: EnvironmentValue = statusQuerySchema.parse(request.query).env;
+    const at = await lastRound(store, env);
     const services = await store.getSnapshot(env);
-    return summaryService.build(env, services, new Date(now()).toISOString());
+    return summaryService.build(env, services, new Date(at).toISOString());
   });
 
   app.get<{ Params: { id: string } }>('/api/v1/services/:id/history', async (request) => {

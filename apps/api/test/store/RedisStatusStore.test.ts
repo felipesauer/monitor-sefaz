@@ -59,6 +59,39 @@ describe('RedisStatusStore', () => {
     expect(states).toContain('SLOWDOWN');
   });
 
+  it('guarda a hora da última rodada, que sobrevive a um reinício', async () => {
+    await redis.flushall();
+    const store = new RedisStatusStore(redis, () => 1_000_000);
+    expect(await store.getLastRoundAt('production')).toBeNull();
+    await store.saveSnapshot('production', [makeService()]);
+    const restarted = new RedisStatusStore(redis, () => 9_000_000);
+    expect(await restarted.getLastRoundAt('production')).toBe(1_000_000);
+    expect(await restarted.getLastRoundAt('homologation')).toBeNull();
+  });
+
+  it('num snapshot gravado por uma versão anterior, usa a leitura mais recente', async () => {
+    const store = new RedisStatusStore(redis);
+    await store.saveSnapshot('production', [
+      makeService(),
+      makeService({ id: 'NFe:MG', checkedAt: '2026-06-02T11:05:00.000Z' }),
+    ]);
+    await redis.del('round:production');
+    expect(await store.getLastRoundAt('production')).toBe(Date.parse('2026-06-02T11:05:00.000Z'));
+  });
+
+  it('tira do snapshot só os serviços sem leitura desde o limite', async () => {
+    await redis.flushall();
+    const store = new RedisStatusStore(redis);
+    const limit = Date.parse('2026-06-02T11:00:00.000Z');
+    await store.saveSnapshot('production', [
+      makeService(),
+      makeService({ id: 'NF3e:MT', checkedAt: '2026-06-02T10:59:59.000Z' }),
+    ]);
+    expect(await store.removeStale('production', limit)).toEqual(['NF3e:MT']);
+    expect((await store.getSnapshot('production')).map((s) => s.id)).toEqual(['NFe:SP']);
+    expect(await store.removeStale('production', limit)).toEqual([]);
+  });
+
   it('acusa o erro que o Redis devolve dentro da transação', async () => {
     const store = new RedisStatusStore(redis);
     const transaction = redis.multi();

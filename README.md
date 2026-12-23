@@ -619,6 +619,12 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/incidents`            | Incidentes derivados da série                                                                   |
 | GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
 
+O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada, também depois
+de reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia ou abaixo do
+piso de cobertura não é gravada e sai no log como erro, e um serviço sem leitura há mais de 1
+hora sai do snapshot. As rotas de dados respondem 503 com o Redis fora, e `/status` e `/summary`
+também enquanto não houver a primeira rodada.
+
 O Cloudflare Worker expõe um subconjunto (`/status`, `/summary`, `/health` e o
 histórico acumulado em `/history` e `/services/:id/history`), o selo em SVG
 (`/badge/:uf.svg` e `/badge/:documento/:uf.svg`, veja [Feed RSS e selos](#feed-rss-e-selos)),

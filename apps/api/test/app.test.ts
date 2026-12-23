@@ -11,6 +11,8 @@ function createEmptyStore(): StatusStore {
     ping: async () => {},
     saveSnapshot: async () => {},
     getSnapshot: async () => [],
+    getLastRoundAt: async () => 0,
+    removeStale: async () => [],
     getService: async () => null,
     getHistory: async () => [],
     publishUpdates: async () => {},

@@ -50,7 +50,7 @@ describe('statusRoutes', () => {
     const redis = new RedisMock() as unknown as Redis;
     const store = new RedisStatusStore(redis, () => 1_000_000);
     await store.saveSnapshot('production', services);
-    app = await buildApp({ store, now: () => 1_000_000 });
+    app = await buildApp({ store });
   });
 
   it('GET /api/v1/health responde ok', async () => {
@@ -64,6 +64,21 @@ describe('statusRoutes', () => {
     expect(res.statusCode).toBe(200);
     const parsed = statusSnapshotSchema.parse(res.json());
     expect(parsed.services).toHaveLength(2);
+  });
+
+  it('generatedAt é a hora da última rodada, e não a do pedido', async () => {
+    for (const path of ['/api/v1/status', '/api/v1/summary']) {
+      const res = await app.inject(path);
+      expect(res.json().generatedAt, path).toBe(new Date(1_000_000).toISOString());
+    }
+  });
+
+  it('sem rodada gravada, responde 503 em vez de um painel vazio e em dia', async () => {
+    for (const path of ['/api/v1/status', '/api/v1/summary']) {
+      const res = await app.inject(`${path}?env=homologation`);
+      expect(res.statusCode, path).toBe(503);
+      expect(res.json().message).toBe('Ainda não há rodada gravada de homologation');
+    }
   });
 
   it('GET /api/v1/status filtra por UF', async () => {

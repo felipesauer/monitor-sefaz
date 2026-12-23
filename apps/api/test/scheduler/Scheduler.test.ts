@@ -5,7 +5,7 @@ import type {
   ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
-import { RESTORE_MAX_AGE_MS, Scheduler } from '../../src/scheduler/Scheduler.js';
+import { RESTORE_MAX_AGE_MS, Scheduler, STALE_SERVICE_MS } from '../../src/scheduler/Scheduler.js';
 import type { DailyDigest } from '../../src/services/DailyDigest.js';
 import type { StatusStore } from '../../src/store/StatusStore.js';
 import type { StatusSource } from '../../src/sources/StatusSource.js';
@@ -32,10 +32,12 @@ function makeStore() {
     getSnapshot: vi.fn(async () => []),
     getService: vi.fn(async () => null),
     getHistory: vi.fn(async () => []),
+    removeStale: vi.fn(async () => []),
     publishUpdates: vi.fn(async () => undefined),
   } as unknown as StatusStore & {
     publishUpdates: ReturnType<typeof vi.fn>;
     saveSnapshot: ReturnType<typeof vi.fn>;
+    removeStale: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -43,6 +45,7 @@ function makeSource(sequence: ServiceStatusDTO['state'][]): StatusSource {
   let call = 0;
   return {
     name: 'fake',
+    expectedServices: () => 1,
     collect: vi.fn(async () => [service(sequence[Math.min(call++, sequence.length - 1)]!)]),
   };
 }
@@ -74,13 +77,57 @@ describe('Scheduler', () => {
     expect(changed[0]?.state).toBe('DOWN');
   });
 
-  it('não persiste quando a fonte retorna vazio (ex: homologação no scraping)', async () => {
+  it('não persiste nem reclama quando a fonte não atende o ambiente (homologação)', async () => {
     const store = makeStore();
-    const source: StatusSource = { name: 'empty', collect: async () => [] };
-    const scheduler = new Scheduler(source, store, opts, logger);
+    const error = vi.fn();
+    const source: StatusSource = {
+      name: 'empty',
+      expectedServices: () => 0,
+      collect: async () => [],
+    };
+    const scheduler = new Scheduler(source, store, opts, { info: () => {}, error });
 
     await scheduler.runOnce('homologation');
     expect(store.saveSnapshot).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [0, 'vazia'],
+    [2, 'abaixo de 75%'],
+  ])('com %i de 4 serviços (rodada %s), não grava e registra o erro', async (count) => {
+    const store = makeStore();
+    const error = vi.fn();
+    const source: StatusSource = {
+      name: 'fake',
+      expectedServices: () => 4,
+      collect: async () => Array.from({ length: count }, () => service('OPERATIONAL')),
+    };
+    const scheduler = new Scheduler(source, store, opts, { info: () => {}, error });
+
+    await scheduler.runOnce('production');
+    expect(store.saveSnapshot).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+      `Rodada de production [fake] abaixo do piso: ${count} de 4 serviços (mínimo 3). Nada foi gravado.`
+    );
+  });
+
+  it('tira do painel o serviço sem leitura há mais de uma hora, e diz qual', async () => {
+    const store = makeStore();
+    store.removeStale.mockResolvedValue(['NF3e:MT']);
+    const error = vi.fn();
+    const at = Date.parse('2026-12-23T12:00:00.000Z');
+    const scheduler = new Scheduler(
+      makeSource(['OPERATIONAL']),
+      store,
+      opts,
+      { info: () => {}, error },
+      undefined,
+      () => at
+    );
+    await scheduler.runOnce('production');
+    expect(store.removeStale).toHaveBeenCalledWith('production', at - STALE_SERVICE_MS);
+    expect(error).toHaveBeenCalledWith('Sem leitura há mais de 1 h, fora do painel: NF3e:MT');
   });
 
   it('notifica os eventos de transição, mas não no baseline', async () => {
@@ -159,7 +206,9 @@ describe('Scheduler', () => {
     expect(notify.mock.calls.flatMap(([events]) => events.map((e) => e.type))).toEqual([
       'SERVICE_DOWN',
     ]);
-    expect(error).toHaveBeenCalledWith('Rodada de production não gravada: Redis indisponível: OOM');
+    expect(error).toHaveBeenCalledWith(
+      'Falha ao gravar a rodada de production: Redis indisponível: OOM'
+    );
     expect(info).not.toHaveBeenCalledWith(expect.stringContaining('Rodada production'));
   });
 
@@ -213,6 +262,7 @@ describe('Scheduler', () => {
     let most = 0;
     const source: StatusSource = {
       name: 'lenta',
+      expectedServices: () => 1,
       collect: async () => {
         most = Math.max(most, ++running);
         await new Promise<void>((resolve) => releases.push(resolve));

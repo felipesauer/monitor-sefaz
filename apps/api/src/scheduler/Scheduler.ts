@@ -1,4 +1,5 @@
 import cron, { type ScheduledTask } from 'node-cron';
+import { DEFAULT_MIN_COVERAGE_RATIO } from '@monitor-sefaz/catalog';
 import { type EnvironmentValue, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { describeFailures, detectTransitions, type Notifier } from '@monitor-sefaz/notifier';
 import type { StatusStore } from '../store/StatusStore.js';
@@ -22,6 +23,12 @@ export interface SchedulerLogger {
  * o que se sabia antes geraria uma leva de avisos sobre mudanças antigas.
  */
 export const RESTORE_MAX_AGE_MS = 6 * 60 * 60_000;
+
+/**
+ * Tempo sem leitura até um serviço sair do snapshot: 12 rodadas na cadência padrão. Antes
+ * disso vale o último estado, para uma falha passageira da fonte não o tirar do painel.
+ */
+export const STALE_SERVICE_MS = 60 * 60_000;
 
 /**
  * Agenda e executa as rodadas de checagem. Coleta o status via uma `StatusSource`
@@ -117,7 +124,18 @@ export class Scheduler {
   public async runOnce(env: EnvironmentValue): Promise<void> {
     try {
       const services = await this.source.collect(env);
-      if (services.length === 0) {
+      // O mesmo piso da coleta do site: abaixo dele a fonte falhou, e gravar o pouco que
+      // veio faria a coleta parecer em dia.
+      const expected = this.source.expectedServices(env);
+      if (expected === 0 && services.length === 0) {
+        return;
+      }
+      const minimum = Math.max(1, Math.floor(expected * DEFAULT_MIN_COVERAGE_RATIO));
+      if (services.length < minimum) {
+        this.logger.error(
+          `Rodada de ${env} [${this.source.name}] abaixo do piso: ${services.length} de ` +
+            `${expected} serviços (mínimo ${minimum}). Nada foi gravado.`
+        );
         return;
       }
       await this.restoreLastState(env);
@@ -152,10 +170,14 @@ export class Scheduler {
       try {
         await this.store.saveSnapshot(env, services);
         await this.store.publishUpdates(env, changed);
+        const stale = await this.store.removeStale(env, this.now() - STALE_SERVICE_MS);
+        if (stale.length > 0) {
+          this.logger.error(`Sem leitura há mais de 1 h, fora do painel: ${stale.join(', ')}`);
+        }
       } catch (err) {
         saved = false;
         this.logger.error(
-          `Rodada de ${env} não gravada: ${err instanceof Error ? err.message : err}`
+          `Falha ao gravar a rodada de ${env}: ${err instanceof Error ? err.message : err}`
         );
       }
 

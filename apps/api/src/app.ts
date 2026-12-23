@@ -21,8 +21,6 @@ export interface BuildAppDeps {
   readonly trustProxy?: string | false;
   /** Diretório do front buildado a servir como estático (produção). */
   readonly webDistDir?: string;
-  /** Função de tempo, injetável para testes determinísticos. */
-  readonly now?: () => number;
   readonly logger?: boolean;
 }
 
@@ -68,7 +66,6 @@ export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
     store: deps.store,
     summaryService: new SummaryService(),
     uptimeCalculator: new UptimeCalculator(),
-    now: deps.now ?? (() => Date.now()),
   });
 
   if (deps.broadcaster) {

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { Catalog, Environment } from '@monitor-sefaz/catalog';
 import {
   DocumentType,
   ServiceState,
@@ -25,6 +26,17 @@ describe('AvailabilityStatusSource', () => {
 
   it('retorna vazio para homologação (página oficial é só produção)', async () => {
     expect(await source.collect('homologation')).toEqual([]);
+  });
+
+  it('espera só os documentos da página oficial, e nada em homologação', () => {
+    const real = new AvailabilityStatusSource();
+    const catalog = new Catalog();
+    expect(real.expectedServices('production')).toBe(
+      [DocumentType.NFe, DocumentType.NFCe, DocumentType.CTe, DocumentType.MDFe, DocumentType.DCe]
+        .map((doc) => catalog.list(doc, Environment.Production).length)
+        .reduce((a, b) => a + b, 0)
+    );
+    expect(real.expectedServices('homologation')).toBe(0);
   });
 
   it('adapta o status coletado para o DTO da API', async () => {

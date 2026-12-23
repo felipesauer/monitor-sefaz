@@ -8,7 +8,7 @@ import {
   type EnvironmentValue,
   type ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
-import { Environment } from '@monitor-sefaz/catalog';
+import { Catalog, Environment } from '@monitor-sefaz/catalog';
 import { serviceId } from '../store/mappers.js';
 import type { StatusSource } from './StatusSource.js';
 
@@ -24,8 +24,19 @@ export class AvailabilityStatusSource implements StatusSource {
 
   constructor(
     private readonly collector = new AvailabilityCollector(new HttpAvailabilityProvider()),
-    private readonly now: () => number = () => Date.now()
+    private readonly now: () => number = () => Date.now(),
+    private readonly catalog = new Catalog()
   ) {}
+
+  /** Só os documentos da página oficial: ela não chega ao piso do catálogo inteiro. */
+  public expectedServices(env: EnvironmentValue): number {
+    if (env !== 'production') {
+      return 0;
+    }
+    return this.collector
+      .supportedDocuments()
+      .reduce((sum, doc) => sum + this.catalog.list(doc, Environment.Production).length, 0);
+  }
 
   public async collect(env: EnvironmentValue): Promise<ServiceStatusDTO[]> {
     if (env !== 'production') {

@@ -16,6 +16,7 @@ function rootMessage(err: Error & { previousErrors?: Error[] }): string {
  *
  * Layout de chaves:
  * - `snapshot:{env}`       HASH  field=`{id}` → JSON do `ServiceStatusDTO`
+ * - `round:{env}`          STRING  hora (ms) da última rodada gravada
  * - `hist:{env}:{id}`      ZSET  score=timestamp(ms), member=JSON compacto
  *
  * O histórico é podado a cada escrita (`ZREMRANGEBYSCORE`) para manter apenas a
@@ -50,6 +51,10 @@ export class RedisStatusStore implements StatusStore {
     return `snapshot:${env}`;
   }
 
+  private roundKey(env: EnvironmentValue): string {
+    return `round:${env}`;
+  }
+
   private historyKey(env: EnvironmentValue, id: string): string {
     return `hist:${env}:${id}`;
   }
@@ -80,6 +85,7 @@ export class RedisStatusStore implements StatusStore {
       pipeline.pexpire(historyKey, this.retentionMs);
     }
     pipeline.hset(this.snapshotKey(env), fields);
+    pipeline.set(this.roundKey(env), ts);
     const results = await this.run(() => pipeline.exec());
     // O `exec` resolve mesmo quando um comando falha: o erro vem no resultado dele.
     const failure = results?.find(([err]) => err)?.[0];
@@ -91,6 +97,26 @@ export class RedisStatusStore implements StatusStore {
   public async getSnapshot(env: EnvironmentValue): Promise<ServiceStatusDTO[]> {
     const all = await this.run(() => this.redis.hgetall(this.snapshotKey(env)));
     return Object.values(all).map((raw) => JSON.parse(raw) as ServiceStatusDTO);
+  }
+
+  public async getLastRoundAt(env: EnvironmentValue): Promise<number | null> {
+    const raw = await this.run(() => this.redis.get(this.roundKey(env)));
+    if (raw !== null) {
+      return Number(raw);
+    }
+    // Snapshot gravado por uma versão sem esta chave: vale a leitura mais recente dele.
+    const snapshot = await this.getSnapshot(env);
+    return snapshot.length === 0 ? null : Math.max(...snapshot.map((s) => Date.parse(s.checkedAt)));
+  }
+
+  public async removeStale(env: EnvironmentValue, before: number): Promise<string[]> {
+    const ids = (await this.getSnapshot(env))
+      .filter((s) => Date.parse(s.checkedAt) < before)
+      .map((s) => s.id);
+    if (ids.length > 0) {
+      await this.run(() => this.redis.hdel(this.snapshotKey(env), ...ids));
+    }
+    return ids;
   }
 
   public async getService(env: EnvironmentValue, id: string): Promise<ServiceStatusDTO | null> {

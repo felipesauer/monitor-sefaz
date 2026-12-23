@@ -8,7 +8,7 @@ import {
   type EnvironmentValue,
   type ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
-import { Environment } from '@monitor-sefaz/catalog';
+import { Catalog, Environment } from '@monitor-sefaz/catalog';
 import { serviceId } from '../store/mappers.js';
 import type { StatusSource } from './StatusSource.js';
 
@@ -27,8 +27,13 @@ export class HybridStatusSource implements StatusSource {
 
   constructor(
     private readonly collector: StatusCollectorLike = ConsensusCollector.createForNode(),
-    private readonly now: () => number = () => Date.now()
+    private readonly now: () => number = () => Date.now(),
+    private readonly catalog = new Catalog()
   ) {}
+
+  public expectedServices(env: EnvironmentValue): number {
+    return env === 'production' ? this.catalog.listAll(Environment.Production).length : 0;
+  }
 
   public async collect(env: EnvironmentValue): Promise<ServiceStatusDTO[]> {
     if (env !== 'production') {
