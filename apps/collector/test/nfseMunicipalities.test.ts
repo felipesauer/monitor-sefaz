@@ -141,7 +141,7 @@ describe('parseMunicipalities', () => {
           ['Aporá', 'inactive', '2026-11-02'],
           ['Muquém do São Francisco', 'issuer', null],
         ],
-        SE: [['GRACCHO CARDOSO', 'issuer', '2025-05-01']],
+        SE: [['Graccho Cardoso', 'issuer', '2025-05-01']],
         SP: [
           ['Adamantina', 'issuer', '2025-05-01'],
           ['São Paulo', 'active', '2026-01-01'],
@@ -186,7 +186,9 @@ describe('parseMunicipalities', () => {
 describe('readableName', () => {
   it('põe os acentos pela tabela oficial, sem trocar a grafia do nome', () => {
     expect(readableName('RO', "ALTA FLORESTA D'OESTE")).toBe("Alta Floresta D'Oeste");
-    expect(readableName('PR', 'MUNHOZ DE MELLO')).toBe('MUNHOZ DE MELLO');
+    expect(readableName('PR', 'MUNHOZ DE MELLO')).toBe('Munhoz de Mello');
+    expect(readableName('TO', 'SAO VALERIO DA NATIVIDADE')).toBe('São Valério da Natividade');
+    expect(readableName('PR', 'MUNHOZ DE MELO')).toBe('Munhoz de Melo');
     // O nome é procurado só na própria UF: em RO não há Adamantina.
     expect(readableName('RO', 'ADAMANTINA')).toBe('ADAMANTINA');
   });

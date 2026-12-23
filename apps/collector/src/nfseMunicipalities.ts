@@ -6,7 +6,7 @@ import {
   type NfseMunicipalityRow,
   type NfseMunicipalityStatus,
 } from '@monitor-sefaz/contracts';
-import { MUNICIPALITY_NAMES } from './municipalityNames.js';
+import { ADHESION_NAMES, MUNICIPALITY_NAMES } from './municipalityNames.js';
 import { isRecord, loadStateFile, stringOr, type Warn } from './stateFile.js';
 import { readXlsxTable } from './xlsx.js';
 
@@ -56,7 +56,7 @@ const MAX_DROP = 0.05;
 const MAX_UNREADABLE = 0.01;
 
 /** Muda quando a leitura muda, para a mesma planilha ser lida de novo. */
-const READER_VERSION = 1;
+const READER_VERSION = 2;
 
 /** O que a coleta guarda de uma rodada para a outra (`nfse-municipalities-state.json`). */
 export interface MunicipalitiesState {
@@ -198,8 +198,8 @@ let officialNames: Map<string, string> | undefined;
 /** O nome com acentos, pela tabela oficial; sem ele lá, como veio. */
 export function readableName(uf: string, name: string): string {
   officialNames ??= new Map(
-    Object.entries(MUNICIPALITY_NAMES).flatMap(([code, names]) =>
-      names.split('|').map((n) => [`${code}:${plain(n)}`, n] as const)
+    [...Object.entries(ADHESION_NAMES), ...Object.entries(MUNICIPALITY_NAMES)].flatMap(
+      ([code, names]) => names.split('|').map((n) => [`${code}:${plain(n)}`, n] as const)
     )
   );
   return officialNames.get(`${uf}:${plain(name)}`) ?? name;
