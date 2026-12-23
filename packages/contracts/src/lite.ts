@@ -34,3 +34,12 @@ export {
   outageSpan,
   upcomingOutages,
 } from './maintenance-window.js';
+export { isPortalFileLink, newsSortKey, newsYear } from './news-item.js';
+export {
+  NOTE_DATES_MAX_AGE_MS,
+  latestNotes,
+  noteKey,
+  noteNumber,
+  noteVersion,
+} from './note-versions.js';
+export { CLASS_TRIB_NEWS_PREFIX, CLASS_TRIB_PAGE_URL } from './class-trib-source.js';

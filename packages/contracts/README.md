@@ -106,7 +106,8 @@ import { isUp, PERIOD_MS, expandAllSeries, uptimeDay } from '@monitor-sefaz/cont
 Ela traz `isUp`, `averageLatency`, `compareTechnicalNotes`, `technicalNoteSortKey`,
 `PERIOD_MS`, `LATENCY_BUCKET_MS`, `expandCompactHistory`, `expandAllSeries`, `uptimeDay`,
 `UPTIME_DAILY_TIME_ZONE`, `emptyUptimeDaily`, `monthlyUptime`, `emptyIncidentArchive`,
-`recordIncidentRound` e os enums `DocumentType` e `Environment`. Os schemas e os tipos continuam na entrada
+`recordIncidentRound`, as funções das publicações (`newsYear`, `newsSortKey`, `latestNotes`,
+`isPortalFileLink`) e os enums `DocumentType` e `Environment`. Os schemas e os tipos continuam na entrada
 principal.
 
 ## Licença

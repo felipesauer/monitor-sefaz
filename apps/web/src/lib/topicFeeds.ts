@@ -1,8 +1,5 @@
-import {
-  CLASS_TRIB_NEWS_PREFIX,
-  type IncidentArchiveDTO,
-  type NewsItemDTO,
-} from '@monitor-sefaz/contracts';
+import type { IncidentArchiveDTO, NewsItemDTO } from '@monitor-sefaz/contracts';
+import { CLASS_TRIB_NEWS_PREFIX } from '@monitor-sefaz/contracts/lite';
 import {
   AGENDA_KIND_LABEL,
   agendaDateLabel,

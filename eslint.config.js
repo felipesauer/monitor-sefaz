@@ -24,5 +24,29 @@ export default tseslint.config(
         { accessibility: 'explicit', overrides: { constructors: 'no-public' } },
       ],
     },
+  },
+  {
+    // A entrada principal do contracts traz o Zod, que a página inicial não usa (ADR-44).
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: [
+      'apps/web/src/entry-server.tsx',
+      'apps/web/src/lib/openapi.ts',
+      'apps/web/src/api/schemas.ts',
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@monitor-sefaz/contracts',
+              allowTypeImports: true,
+              message:
+                'Use @monitor-sefaz/contracts/lite: a entrada principal leva o Zod para a página.',
+            },
+          ],
+        },
+      ],
+    },
   }
 );

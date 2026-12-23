@@ -1,3 +1,4 @@
+import type { NewsItemDTO } from '@monitor-sefaz/contracts';
 import {
   DocumentType,
   latestNotes,
@@ -6,8 +7,7 @@ import {
   noteKey,
   noteNumber,
   noteVersion,
-  type NewsItemDTO,
-} from '@monitor-sefaz/contracts';
+} from '@monitor-sefaz/contracts/lite';
 import { bpeObligations, rolloutDate, type Obligation } from './bpe.js';
 import { DOC_LABEL } from './labels.js';
 

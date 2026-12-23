@@ -1,5 +1,5 @@
 import type { NewsItemDTO } from './news.js';
-import { newsSortKey } from './news.js';
+import { newsSortKey } from './news-item.js';
 
 /**
  * Qual Nota Técnica cada publicação do feed é, e qual versão dela é a atual. A coleta
