@@ -78,6 +78,12 @@ describe('buildDigestEvent (idempotente por dia)', () => {
     expect(buildDigestEvent(summary, null, new Date('2026-07-10T08:00:00.000Z'), null)).toBeNull();
   });
 
+  it('leva os serviços sem leitura, e 0 num resumo antigo que não os separa', () => {
+    const at = new Date('2026-07-10T08:00:00.000Z');
+    expect(buildDigestEvent({ ...summary, unread: 3 }, 8, at, null)!.payload!.unread).toBe(3);
+    expect(buildDigestEvent(summary, 8, at, null)!.payload!.unread).toBe(0);
+  });
+
   it('degradedSources vazio quando não há sources', () => {
     const clean = { ...summary, sources: undefined };
     const ev = buildDigestEvent(clean, 8, new Date('2026-07-10T08:00:00.000Z'), null);

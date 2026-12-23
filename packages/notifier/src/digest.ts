@@ -35,6 +35,7 @@ export function buildDigestEvent(
       total: summary.total,
       operational: summary.operational,
       failing: summary.failing,
+      unread: summary.unread ?? 0,
       availability: summary.availability,
       avgLatencyMs: summary.avgLatencyMs,
       degradedSources: (summary.sources ?? []).filter((s) => s.degraded).map((s) => s.source),

@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-89 em vigor, 6 substituídas.
+90 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-96](adr-096.md) | O resumo tem uma conta só, no contracts: "sem leitura" vai em unread e fica fora de failing e da disponibilidade | 2026-12-23 |
 | [ADR-95](adr-095.md) | A página 404.html é HTML sozinho, sem React, com links a partir da raiz do site; e a partir de 1280 px a busca volta ao cabeçalho como botão | 2026-12-23 |
 | [ADR-94](adr-094.md) | O navegador renova a assinatura dos avisos no máximo uma vez por dia, e desligar o último assunto cancela no navegador sem esperar o Worker | 2026-12-23 |
 | [ADR-93](adr-093.md) | O site se considera instalação própria quando a API responde no mesmo endereço do site, e nela as abas sem arquivo dizem que o dado não está disponível ali | 2026-12-23 |

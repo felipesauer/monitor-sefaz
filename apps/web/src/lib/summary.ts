@@ -1,11 +1,7 @@
-import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { averageLatency, isUp } from '@monitor-sefaz/contracts/lite';
+import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import { summarizeServices } from '@monitor-sefaz/contracts/lite';
 
-/**
- * Fora do ar ou instável. "Sem dados" (ERROR) fica de fora: é a fonte do monitor
- * que não respondeu, e não diz nada sobre a SEFAZ (ADR-19).
- */
-export const isFailing = (state: ServiceStateValue): boolean => !isUp(state) && state !== 'ERROR';
+export { isFailing } from '@monitor-sefaz/contracts/lite';
 
 /** O resumo de uma leitura, com o que falhou separado do que não foi lido. */
 export interface StatusCounts {
@@ -22,21 +18,18 @@ export interface StatusCounts {
 }
 
 /**
- * Conta a leitura a partir dos serviços. O `summary.json` e o `/api/v1/summary`
- * somam "sem leitura" em `failing`, então o site não os usa para isso.
+ * Conta a leitura com a mesma função da coleta e da API. A diferença é a tela poder
+ * dizer que não há disponibilidade (null) quando nenhum serviço foi lido.
  */
 export function countStatus(services: readonly ServiceStatusDTO[]): StatusCounts {
-  const up = services.filter((s) => isUp(s.state));
-  const failing = services.filter((s) => isFailing(s.state)).length;
-  const read = up.length + failing;
+  const { total, operational, failing, unread, availability, avgLatencyMs } =
+    summarizeServices(services);
   return {
-    total: services.length,
-    operational: up.length,
+    total,
+    operational,
     failing,
-    unread: services.length - read,
-    availability: read > 0 ? Number(((up.length / read) * 100).toFixed(1)) : null,
-    avgLatencyMs: averageLatency(
-      up.map((s) => s.latencyMs).filter((ms): ms is number => ms != null)
-    ),
+    unread,
+    availability: total > unread ? availability : null,
+    avgLatencyMs,
   };
 }

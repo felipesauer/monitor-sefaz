@@ -1,5 +1,6 @@
 export * from './schemas.js';
 export * from './availability.js';
+export * from './service-summary.js';
 export * from './compact-history.js';
 export * from './compact-history-store.js';
 export * from './detail.js';

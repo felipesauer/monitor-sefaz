@@ -132,6 +132,9 @@ export const summaryGroupSchema = z.object({
   key: z.string(),
   total: z.number(),
   operational: z.number(),
+  /** Sem leitura; ausente em resumos antigos. */
+  unread: z.number().optional(),
+  /** % no ar entre os serviços lidos, 0 a 100; 0 se nenhum foi lido. */
   availability: z.number(),
 });
 
@@ -163,7 +166,14 @@ export const summarySchema = z.object({
   generatedAt: z.string(),
   total: z.number(),
   operational: z.number(),
+  /** Fora do ar ou instáveis. Quem ficou sem leitura não entra aqui. */
   failing: z.number(),
+  /**
+   * Serviços sem leitura, porque a fonte do monitor não respondeu. Ausente em
+   * resumos antigos, que somavam esses serviços em `failing`.
+   */
+  unread: z.number().optional(),
+  /** % no ar entre os serviços lidos, 0 a 100; 0 se nenhum foi lido. */
   availability: z.number(),
   avgLatencyMs: z.number().nullable(),
   byDocument: z.array(summaryGroupSchema),

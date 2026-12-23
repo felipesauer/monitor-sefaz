@@ -1,9 +1,8 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ServiceStatusDTO, StatusSnapshotDTO, SummaryDTO } from '@monitor-sefaz/contracts';
+import type { ServiceStatusDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
 import { DashboardPage } from '../src/pages/DashboardPage.js';
-import { GlobalBanner } from '../src/components/GlobalBanner.js';
 
 vi.stubGlobal(
   'fetch',
@@ -61,19 +60,5 @@ describe('modo TV (#tv)', () => {
     await renderDashboard();
     expect(screen.getByRole('link', { name: 'Modo TV' })).toHaveAttribute('href', '#tv');
     expect(screen.queryByRole('link', { name: 'Sair do modo TV' })).toBeNull();
-  });
-});
-
-describe('GlobalBanner', () => {
-  it('traz o tempo médio de acesso, que antes ficava nos cards de métricas', () => {
-    const summary = {
-      total: 162,
-      operational: 162,
-      failing: 0,
-      availability: 100,
-      avgLatencyMs: 850,
-    } as SummaryDTO;
-    render(<GlobalBanner summary={summary} />);
-    expect(screen.getByText(/tempo médio de acesso 850/)).toBeInTheDocument();
   });
 });

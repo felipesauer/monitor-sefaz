@@ -13,8 +13,11 @@ function isUp(state: ServiceState): boolean {
 export interface StatusSummary {
   readonly total: number;
   readonly operational: number;
+  /** Fora do ar ou instáveis. Quem ficou sem leitura não entra aqui. */
   readonly failing: number;
-  /** Percentual de serviços no ar (operacional ou contingência), 0–100, 1 casa. */
+  /** Sem leitura (`Error`): a fonte não respondeu, e isso não diz nada sobre a SEFAZ. */
+  readonly unread: number;
+  /** Percentual no ar (operacional ou contingência) entre os lidos, 0–100, 1 casa. */
   readonly availability: number;
   /** Latência média (ms) considerando serviços no ar; inclui medições de 0ms. */
   readonly avgLatencyMs: number | null;
@@ -25,8 +28,10 @@ export class StatusReport {
   public summarize(results: readonly StatusResult[]): StatusSummary {
     const total = results.length;
     const operational = results.filter((r) => isUp(r.state)).length;
-    const failing = total - operational;
-    const availability = total === 0 ? 0 : Number(((operational / total) * 100).toFixed(1));
+    const unread = results.filter((r) => r.state === ServiceState.Error).length;
+    const read = total - unread;
+    const failing = read - operational;
+    const availability = read === 0 ? 0 : Number(((operational / read) * 100).toFixed(1));
 
     // Espelha averageLatency de @monitor-sefaz/contracts: inclui 0 (medição
     // legítima) e ignora negativos (ausência). Duplicado para não acoplar o core.
@@ -39,6 +44,6 @@ export class StatusReport {
         ? null
         : Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length);
 
-    return { total, operational, failing, availability, avgLatencyMs };
+    return { total, operational, failing, unread, availability, avgLatencyMs };
   }
 }

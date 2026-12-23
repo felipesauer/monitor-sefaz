@@ -17,6 +17,7 @@ describe('entrada lite', () => {
     for (const file of [
       'lite.ts',
       'availability.ts',
+      'service-summary.ts',
       'technical-notes.ts',
       'compact-history-expand.ts',
       'uptime-day.ts',

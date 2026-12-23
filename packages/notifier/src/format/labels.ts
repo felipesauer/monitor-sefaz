@@ -110,7 +110,9 @@ export function describeEvent(event: NotificationEventDTO): string {
     const total = typeof p.total === 'number' ? p.total : 'n/d';
     const degraded = Array.isArray(p.degradedSources) ? p.degradedSources : [];
     const degradedTxt = degraded.length > 0 ? ` · fontes degradadas: ${degraded.join(', ')}` : '';
-    return `Disponibilidade ${avail} · ${op}/${total} no ar${degradedTxt}`;
+    const unreadTxt =
+      typeof p.unread === 'number' && p.unread > 0 ? ` · ${p.unread} sem leitura` : '';
+    return `Disponibilidade ${avail} · ${op}/${total} no ar${unreadTxt}${degradedTxt}`;
   }
   if (event.type === 'COLLECTION_STALE') {
     const p = event.payload ?? {};
