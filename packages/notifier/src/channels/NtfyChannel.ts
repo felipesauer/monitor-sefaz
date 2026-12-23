@@ -1,7 +1,8 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { toNtfyPayload } from '../format/ntfy.js';
-import { postJson, type Channel, type DeliveryOptions } from './Channel.js';
+import { NTFY_LIMIT, ntfyMessage } from '../format/ntfy.js';
+import { postJson, type DeliveryOptions } from './Channel.js';
 import { DeliveryError } from './DeliveryError.js';
+import { TextChannel } from './TextChannel.js';
 
 /** O servidor e o tópico de uma URL do ntfy, como `https://ntfy.sh/meu-topico`. */
 function parseTopicUrl(raw: string): { server: string; topic: string } {
@@ -29,16 +30,23 @@ function parseTopicUrl(raw: string): { server: string; topic: string } {
  * URL ou token inválido vira erro no envio, não na criação: o Notifier isola cada
  * canal, e um ntfy mal configurado não derruba a coleta nem os outros avisos.
  */
-export class NtfyChannel implements Channel {
+export class NtfyChannel extends TextChannel {
   public readonly name = 'ntfy';
+  protected readonly limit = NTFY_LIMIT;
 
   constructor(
     private readonly topicUrl: string,
     private readonly opts: DeliveryOptions = {},
     private readonly token?: string
-  ) {}
+  ) {
+    super();
+  }
 
-  public async send(event: NotificationEventDTO): Promise<void> {
+  protected async post(
+    event: NotificationEventDTO,
+    text: string,
+    deadline?: number
+  ): Promise<void> {
     const { server, topic } = parseTopicUrl(this.topicUrl);
     const { token } = this;
     // O erro do fetch para um header inválido traz o valor inteiro; este não.
@@ -47,8 +55,8 @@ export class NtfyChannel implements Channel {
     }
     await postJson(
       server,
-      toNtfyPayload(event, topic),
-      this.opts,
+      ntfyMessage(event, topic, text),
+      { ...this.opts, deadline },
       token ? async () => ({ Authorization: `Bearer ${token}` }) : undefined
     );
   }

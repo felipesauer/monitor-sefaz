@@ -22,6 +22,8 @@ export interface NotifierConfig {
    * prontas para o log. Nunca trazem o valor de uma variável secreta.
    */
   readonly warnings?: readonly string[];
+  /** Teto de tempo (ms) por canal em cada `notify`; veja `DeliveryOptions.maxTotalMs`. */
+  readonly maxTotalMs?: number;
 }
 
 const EVENT_TYPES: ReadonlySet<string> = new Set(notificationEventTypeSchema.options);
@@ -110,5 +112,5 @@ export function parseNotifierConfig(env: Env, opts: DeliveryOptions = {}): Notif
   );
   const eventFilter = parseEventFilter(env.NOTIFY_EVENTS, warnings);
 
-  return { channels, eventFilter, warnings };
+  return { channels, eventFilter, warnings, maxTotalMs: opts.maxTotalMs };
 }

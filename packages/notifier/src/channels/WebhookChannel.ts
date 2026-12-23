@@ -18,13 +18,13 @@ export class WebhookChannel implements Channel {
     private readonly secret?: string
   ) {}
 
-  public async send(event: NotificationEventDTO): Promise<void> {
+  public async send(event: NotificationEventDTO, deadline?: number): Promise<void> {
     const secret = this.secret;
     const now = this.opts.now ?? Date.now;
     await postJson(
       this.url,
       event,
-      this.opts,
+      { ...this.opts, deadline },
       secret ? (body) => webhookSignatureHeaders(secret, body, now()) : undefined
     );
   }

@@ -16,7 +16,9 @@ export { labelFor, labelForEvent, describeEvent, type EventLabel } from './forma
 export {
   postJson,
   type Channel,
+  type ChannelMessage,
   type FetchLike,
+  type FetchResponse,
   type DeliveryOptions,
   type BodyHeaders,
 } from './channels/Channel.js';

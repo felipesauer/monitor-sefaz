@@ -6,7 +6,8 @@ import {
 } from '@monitor-sefaz/contracts';
 
 /** Um serviço com o mínimo que a detecção de transição precisa. */
-type ServiceLike = Pick<ServiceStatusDTO, 'id' | 'uf' | 'document' | 'state' | 'cStat' | 'source'>;
+type ServiceLike = Pick<ServiceStatusDTO, 'id' | 'uf' | 'document' | 'state' | 'cStat' | 'source'> &
+  Partial<Pick<ServiceStatusDTO, 'authorizer'>>;
 
 const CONTINGENCY = 'CONTINGENCY';
 /** Falha da leitura: não diz nada sobre a SEFAZ, então não é queda nem volta. */
@@ -71,6 +72,8 @@ export function detectTransitions(
       cStat: cur.cStat,
       source: cur.source,
       occurredAt,
+      // Quem lê o aviso quer saber de quem é a queda: os canais juntam por ele.
+      ...(cur.authorizer ? { payload: { authorizer: cur.authorizer } } : {}),
     };
 
     // Disponibilidade

@@ -20,6 +20,8 @@ export const CRON_INTERVAL_MS = 5 * 60_000;
 export const STALE_AFTER_MS = 30 * 60_000;
 /** Enquanto seguir parada, o aviso se repete neste intervalo. */
 export const REMIND_EVERY_MS = 6 * 60 * 60_000;
+/** Teto de tempo da entrega do aviso: a issue de coleta parada só é pedida depois dele. */
+const NOTIFY_MAX_MS = 15_000;
 
 /**
  * Vars do notifier que o Worker aceita como secrets (`wrangler secret put`). O
@@ -126,7 +128,7 @@ export async function checkFreshness(
           NOTIFY_WEBHOOK_URL: env.NOTIFY_WEBHOOK_URL,
           NOTIFY_WEBHOOK_SECRET: env.NOTIFY_WEBHOOK_SECRET,
         },
-        fetchImpl ? { fetchImpl } : {}
+        { maxTotalMs: NOTIFY_MAX_MS, ...(fetchImpl ? { fetchImpl } : {}) }
       )
     );
     for (const w of notifier.warnings) console.warn(`Configuração das notificações: ${w}`);

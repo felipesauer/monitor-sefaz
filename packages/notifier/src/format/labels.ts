@@ -39,7 +39,7 @@ function hourInBrasilia(iso: unknown): string {
 }
 
 /** Sigla de exibição de cada documento, com hífen como o público espera. */
-const DOC_LABEL: Record<string, string> = {
+export const DOC_LABEL: Readonly<Record<string, string>> = {
   NFe: 'NF-e',
   NFCe: 'NFC-e',
   CTe: 'CT-e',

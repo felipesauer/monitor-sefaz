@@ -75,15 +75,35 @@ for (const linha of describeFailures(resultado)) console.warn(linha); // "discor
 
 Nenhuma dessas linhas traz a URL do webhook nem o token: dá para pôr no log.
 
+## Quantas mensagens saem
+
+Uma queda do SVRS são mais de 150 eventos numa rodada. Nos canais que uma pessoa lê, eles saem
+juntos: uma mensagem por tipo de mudança, com uma linha por documento e autorizador.
+
+    🔴 Serviço fora do ar
+    SVRS: NF-e fora do ar em AC, AL, AP
+    CT-e fora do ar em MT, SP
+
+A mensagem que passa do limite do canal é dividida. O webhook genérico segue com um evento por
+envio, com o autorizador em `payload.authorizer`.
+
+Cada canal manda uma mensagem por vez (o webhook, até quatro) e, num HTTP 429, espera o que o
+canal pede no `Retry-After` antes de tentar de novo. Um `notify` leva no máximo 30 s por canal,
+com os canais em paralelo; o que não saiu até lá conta em `failed`. Para mudar o teto:
+`parseNotifierConfig(process.env, { maxTotalMs: 15_000 })`.
+
+`sent` e `failed` contam eventos, e não mensagens. Um canal próprio (a interface `Channel`)
+recebe um `send` por evento, a não ser que implemente `messages`.
+
 ## Teams e Google Chat
 
 - **Microsoft Teams**: no canal, abra _Workflows_ e crie um fluxo a partir do modelo
   "Postar em um canal quando uma solicitação de webhook for recebida". A URL que o fluxo
-  mostra vai em `NOTIFY_TEAMS_WEBHOOK_URL`. Cada evento chega como um Adaptive Card. Os
+  mostra vai em `NOTIFY_TEAMS_WEBHOOK_URL`. O aviso chega como um Adaptive Card. Os
   Incoming Webhooks antigos do Office 365 foram aposentados pela Microsoft e não são
   suportados.
 - **Google Chat**: no espaço, abra _Apps e integrações_ > _Webhooks_, adicione um webhook e
-  copie a URL para `NOTIFY_GOOGLE_CHAT_WEBHOOK_URL`. Cada evento chega como uma mensagem de
+  copie a URL para `NOTIFY_GOOGLE_CHAT_WEBHOOK_URL`. O aviso chega como uma mensagem de
   texto, com o título em negrito.
 
 As duas URLs dão acesso de escrita ao canal: guarde-as como segredo (secret do
