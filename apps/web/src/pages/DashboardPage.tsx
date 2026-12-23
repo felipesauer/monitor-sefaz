@@ -22,6 +22,7 @@ import { deriveIncidents } from '../lib/incidents.js';
 import { ServiceDetailPanel } from '../components/ServiceDetailPanel.js';
 import { Footer } from '../components/Footer.js';
 import { BrazilMap } from '../components/BrazilMap.js';
+import { LoadNotice } from '../components/LoadNotice.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { HydrateLater } from '../components/HydrateLater.js';
 import { UfGrid } from '../components/UfGrid.js';
@@ -131,6 +132,9 @@ export function DashboardPage() {
   );
   const shownUfs = ALL_UFS;
 
+  // O histórico, ou o status que dá a hora dele, não carregou: nada a esperar.
+  const seriesError = (!seriesData && series.isError) || (!statusData && status.isError);
+
   // Cada pedaço abaixo do topo hidrata depois, em fatias (HydrateLater). O
   // elemento é memorizado com os valores adiados: quando o status chega, o
   // React re-renderiza a página com urgência, e um pedaço ainda não hidratado
@@ -153,6 +157,7 @@ export function DashboardPage() {
               series={docsNear ? seriesData : undefined}
               documents={shownDocuments}
               end={statusData ? Date.parse(statusData.generatedAt) : undefined}
+              error={seriesError}
             />
           </div>
         </div>
@@ -167,6 +172,7 @@ export function DashboardPage() {
       docsRef,
       docsNear,
       seriesData,
+      seriesError,
       statusData,
     ]
   );
@@ -180,18 +186,21 @@ export function DashboardPage() {
           <RecentIncidents
             incidents={incidents}
             now={statusData ? Date.parse(statusData.generatedAt) : Date.now()}
-            loading={!(seriesData && statusData && lowerNear)}
+            loading={!(seriesData && statusData && lowerNear) && !seriesError}
+            error={seriesError}
           />
           <ProblemsCard
             series={lowerNear ? seriesData : undefined}
             end={statusData ? Date.parse(statusData.generatedAt) : undefined}
+            error={seriesError}
           />
         </div>
       </HydrateLater>
     ),
-    [lowerRef, incidents, statusData, seriesData, lowerNear]
+    [lowerRef, incidents, statusData, seriesData, seriesError, lowerNear]
   );
-  const statusError = status.isError;
+  // Uma atualização que falhou não apaga os estados que já estavam na tela.
+  const statusError = status.isError && !statusData;
   const statesPart = useMemo(
     () => (
       <HydrateLater>
@@ -303,6 +312,7 @@ export function DashboardPage() {
         services={all}
         generatedAt={status.data?.generatedAt}
         refreshIntervalMs={POLL_INTERVAL_MS}
+        error={!summary.data && summary.isError}
         tv={tv}
         series={seriesData}
       />
@@ -314,6 +324,8 @@ export function DashboardPage() {
             <ButtonLink href="#">Sair do modo TV</ButtonLink>
           </div>
         )}
+
+        <LoadNotice query={status} what="o status" />
 
         <MaintenanceNotice />
 
@@ -345,11 +357,6 @@ export function DashboardPage() {
           />
         )}
         <NoScriptNotice />
-        {status.isError && (
-          <p className="py-16 text-center text-sm" style={{ color: 'var(--down)' }}>
-            Não foi possível carregar o status. Tente novamente.
-          </p>
-        )}
         {statesPart}
       </main>
 

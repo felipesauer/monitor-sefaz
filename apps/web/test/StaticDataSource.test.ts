@@ -56,3 +56,48 @@ describe('StaticDataSource.getHistorySeries', () => {
     expect(series).toEqual(FULL.series);
   });
 });
+
+describe('StaticDataSource: arquivo que falta e arquivo que falhou', () => {
+  const OPTIONAL = [
+    ['getIncidentArchive', 'incidents.json'],
+    ['getUptimeDaily', 'uptime-daily.json'],
+    ['getNews', 'news.json'],
+    ['getDetails', 'details.json'],
+    ['getNfse', 'nfse.json'],
+    ['getMonthlyReports', 'monthly-reports.json'],
+    ['getBrazilLatency', 'brazil-latency.json'],
+    ['getTechnicalNotes', 'technical-notes.json'],
+  ] as const;
+
+  it('trata só o 404 como "ainda não existe"', async () => {
+    serve({});
+    const source = new StaticDataSource(BASE);
+    expect(await source.getNfse()).toBeNull();
+    const archive = await source.getIncidentArchive();
+    expect(archive.runs).toEqual([]);
+    expect(Date.parse(archive.since)).toBe(0);
+    for (const [method] of OPTIONAL) await expect(source[method]()).resolves.toBeDefined();
+  });
+
+  it('lança com 503, em vez de devolver um arquivo vazio', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('fora', { status: 503 }))
+    );
+    const source = new StaticDataSource(BASE);
+    for (const [method] of OPTIONAL) {
+      await expect(source[method](), method).rejects.toThrow('HTTP 503');
+    }
+  });
+
+  it('lança com o arquivo fora do formato', async () => {
+    serve(Object.fromEntries(OPTIONAL.map(([, file]) => [file, { quebrado: true }])));
+    const source = new StaticDataSource(BASE);
+    for (const [method] of OPTIONAL) await expect(source[method](), method).rejects.toThrow();
+  });
+
+  it('um status.json fora do formato é erro, não um status vazio com a hora de agora', async () => {
+    serve({ 'status.json': { services: 'nenhum' } });
+    await expect(new StaticDataSource(BASE).getStatus()).rejects.toThrow('formato inesperado');
+  });
+});

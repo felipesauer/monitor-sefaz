@@ -173,10 +173,12 @@ describe('ContingencyPage', () => {
     );
     renderPage({});
     await waitFor(() =>
-      expect(
-        screen.getByText('Não foi possível carregar o status. Tente novamente.')
-      ).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar o status.')
     );
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeEnabled();
     expect(kpi('Em contingência agora')).toHaveTextContent('n/d');
+    // Sem leitura, não dá para afirmar que está tudo normal nem que não houve ativação.
+    expect(kpi('Em contingência agora')).not.toHaveTextContent('Todos no modo normal');
+    expect(kpi('Última ativação')).not.toHaveTextContent('Nenhuma');
   });
 });

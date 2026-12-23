@@ -37,6 +37,8 @@ interface UfHeroProps {
    * não houve nenhuma, `undefined` enquanto o arquivo de ocorrências carrega.
    */
   lastIncidentAt?: number | null;
+  /** O arquivo de ocorrências não carregou ou não existe: não dá para dizer quando foi. */
+  lastIncidentUnknown?: boolean;
   /** A ocorrência mais recente da UF (documento e duração), quando houve. */
   lastIncident?: Incident | null;
   /** Histórico de 7 dias de todas as séries; a faixa usa só as da UF. */
@@ -86,6 +88,7 @@ export function UfHero({
   refreshIntervalMs,
   lastIncidentAt,
   lastIncident,
+  lastIncidentUnknown = false,
   series,
   now,
   nfeContingency,
@@ -170,7 +173,9 @@ export function UfHero({
           </div>
           <div className="flex flex-col items-start gap-2 sm:items-end">
             {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-            <UpdateInfo generatedAt={generatedAt} refreshIntervalMs={refreshIntervalMs} />
+            {!error && (
+              <UpdateInfo generatedAt={generatedAt} refreshIntervalMs={refreshIntervalMs} />
+            )}
           </div>
         </div>
 
@@ -251,7 +256,7 @@ export function UfHero({
           <Kpi
             label="Última queda"
             small
-            loading={lastIncidentAt === undefined}
+            loading={lastIncidentAt === undefined && !lastIncidentUnknown}
             tone={lastIncidentAt === null ? 'ok' : undefined}
             context={
               lastIncident ? (
@@ -266,7 +271,11 @@ export function UfHero({
               )
             }
           >
-            {lastIncidentAt == null ? 'Nenhuma em 90 dias' : since(lastIncidentAt, now)}
+            {lastIncidentAt === undefined
+              ? NO_DATA
+              : lastIncidentAt === null
+                ? 'Nenhuma em 90 dias'
+                : since(lastIncidentAt, now)}
           </Kpi>
           <Kpi
             label="Contingência da NF-e"

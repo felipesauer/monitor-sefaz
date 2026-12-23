@@ -43,6 +43,7 @@ import {
   svcUfs,
 } from '../lib/contingency.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { LoadNotice } from '../components/LoadNotice.js';
 import { ALL_DOC_NAMES, DocNames, NoHyphenBreak } from '../components/DocNames.js';
 
 const weekdayTime = new Intl.DateTimeFormat('pt-BR', {
@@ -263,15 +264,17 @@ export function ContingencyPage() {
             loading={status.isLoading}
             tone={status.data && inContingency === 0 ? 'ok' : undefined}
             context={
-              <span>
-                {contingencyUfs.length > 0
-                  ? `Em ${shortList(contingencyUfs, 4)}`
-                  : recentContingency === null
-                    ? 'Todos no modo normal'
-                    : recentContingency === 0
-                      ? 'Nenhum nos últimos 7 dias'
-                      : `${recentContingency} ${recentContingency === 1 ? 'entrou' : 'entraram'} nos últimos 7 dias`}
-              </span>
+              status.data && (
+                <span>
+                  {contingencyUfs.length > 0
+                    ? `Em ${shortList(contingencyUfs, 4)}`
+                    : recentContingency === null
+                      ? 'Todos no modo normal'
+                      : recentContingency === 0
+                        ? 'Nenhum nos últimos 7 dias'
+                        : `${recentContingency} ${recentContingency === 1 ? 'entrou' : 'entraram'} nos últimos 7 dias`}
+                </span>
+              )
             }
           >
             {status.data ? (
@@ -306,7 +309,9 @@ export function ContingencyPage() {
                   ? lastService
                     ? `${DOC_LABEL[lastService.document] ?? lastService.document} em ${lastService.uf}`
                     : 'Nos últimos 7 dias'
-                  : 'Nenhuma nos últimos 7 dias'}
+                  : series.data
+                    ? 'Nenhuma nos últimos 7 dias'
+                    : 'O histórico não carregou'}
               </span>
             }
           >
@@ -374,11 +379,7 @@ export function ContingencyPage() {
           </h2>
           <NoScriptNotice />
           {status.isLoading && <SkeletonLines lines={3} label="Carregando o status ao vivo…" />}
-          {status.isError && (
-            <p className="text-sm" style={{ color: 'var(--down)' }}>
-              Não foi possível carregar o status. Tente novamente.
-            </p>
-          )}
+          <LoadNotice query={status} what="o status" />
           {status.data &&
             (activeByUf.length > 0 ? (
               <ul className="flex flex-wrap gap-3">

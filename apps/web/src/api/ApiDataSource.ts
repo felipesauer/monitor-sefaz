@@ -28,7 +28,7 @@ import {
   EMPTY_DETAILS,
   EMPTY_NEWS,
   fetchJson,
-  HttpError,
+  isNotFound,
   type DataSource,
   type HistorySeries,
   type StatusFilters,
@@ -45,6 +45,14 @@ import {
  * disso só repetiria o parse.
  */
 export const HISTORY_BLOB_TTL_MS = 60_000;
+
+/**
+ * Prazo de uma leitura ao vivo. Passado ele, a chamada falha e o modo híbrido
+ * usa o arquivo estático.
+ */
+export const LIVE_TIMEOUT_MS = 7_000;
+/** O histórico tem ~260 KB: um prazo curto o cortaria numa conexão lenta que ia chegar. */
+export const LIVE_HISTORY_TIMEOUT_MS = 20_000;
 
 export class ApiDataSource implements DataSource {
   /** O último blob `/history` pedido (a promise, para pedidos simultâneos dividirem a mesma). */
@@ -67,11 +75,15 @@ export class ApiDataSource implements DataSource {
     // parse tolerante aqui (que devolve {services:[]} sem lançar) neutralizaria
     // o fallback. A resiliência por-item fica só no StaticDataSource, que é o
     // último recurso e não tem para onde cair.
-    return asStatusSnapshot(await fetchJson(`${this.baseUrl}/api/v1/status?${params.toString()}`));
+    return asStatusSnapshot(
+      await fetchJson(`${this.baseUrl}/api/v1/status?${params.toString()}`, LIVE_TIMEOUT_MS)
+    );
   }
 
   public async getSummary(): Promise<SummaryDTO> {
-    return asSummary(await fetchJson(`${this.baseUrl}/api/v1/summary?env=production`));
+    return asSummary(
+      await fetchJson(`${this.baseUrl}/api/v1/summary?env=production`, LIVE_TIMEOUT_MS)
+    );
   }
 
   /**
@@ -95,13 +107,14 @@ export class ApiDataSource implements DataSource {
         });
         return { id, period, points };
       } catch (err) {
-        if (!(err instanceof HttpError && err.status === 404)) throw err;
+        if (!isNotFound(err)) throw err;
         this.historyBlobAvailable = false;
       }
     }
     return (await loadSchemas()).historyResponseSchema.parse(
       await fetchJson(
-        `${this.baseUrl}/api/v1/services/${encodeURIComponent(id)}/history?period=${period}`
+        `${this.baseUrl}/api/v1/services/${encodeURIComponent(id)}/history?period=${period}`,
+        LIVE_TIMEOUT_MS
       )
     );
   }
@@ -129,7 +142,9 @@ export class ApiDataSource implements DataSource {
     if (this.historyBlob && now - this.historyBlob.at < HISTORY_BLOB_TTL_MS) {
       return this.historyBlob.value;
     }
-    const value = fetchJson(`${this.baseUrl}/api/v1/history`).then(asCompactHistory);
+    const value = fetchJson(`${this.baseUrl}/api/v1/history`, LIVE_HISTORY_TIMEOUT_MS).then(
+      asCompactHistory
+    );
     const entry = { at: now, value };
     this.historyBlob = entry;
     value.catch(() => {

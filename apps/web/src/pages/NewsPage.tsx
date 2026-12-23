@@ -14,6 +14,7 @@ import { SVRS_MAINTENANCE, nextSvrsMaintenance } from '../lib/maintenance.js';
 import { TIME_ZONE } from '../lib/time.js';
 import { NO_DATA } from '../lib/labels.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { LoadNotice } from '../components/LoadNotice.js';
 import { DocNames } from '../components/DocNames.js';
 import { PushToggle } from '../components/PushToggle.js';
 
@@ -145,6 +146,7 @@ export function NewsPage() {
       <main className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
         <section aria-label="Publicações recentes" className="flex min-w-0 flex-col gap-4">
           {news.isLoading && <SkeletonLines lines={4} label="Carregando as publicações…" />}
+          <LoadNotice query={news} what="as publicações" />
           {news.data &&
             (items.length > 0 ? (
               <NewsList items={items} />

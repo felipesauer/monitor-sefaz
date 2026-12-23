@@ -21,12 +21,14 @@ import {
   medianRecoveryMs,
   mostAffectedUf,
   previousPeriodCount,
+  recordedArchive,
   summarizeIncidents,
 } from '../lib/incidentArchive.js';
 import { shortList } from '../lib/trends.js';
 import { IncidentDayChart, IncidentDayLegend } from '../components/IncidentDayChart.js';
 import { formatDuration } from '../lib/time.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { LoadNotice } from '../components/LoadNotice.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const dim = { color: 'var(--text-dim)' };
@@ -91,27 +93,26 @@ export function IncidentsPage() {
   const visible = page.key === filterKey ? page.size : PAGE_SIZE;
   const archive = useIncidentArchive();
   const archiveLoading = !archive.data && !archive.isError;
+  // Sem o arquivo (404) a consulta devolve um vazio com data zero: não há registro
+  // para contar, e "0 ocorrências" seria mentira.
+  const file = recordedArchive(archive.data);
   // O "agora" da página: o fim da janela e a duração das ocorrências em andamento.
-  const now = archive.data ? Math.max(Date.parse(archive.data.updatedAt), 0) || Date.now() : 0;
+  const now = file ? Math.max(Date.parse(file.updatedAt), 0) || Date.now() : 0;
 
-  const all = useMemo(
-    () => (archive.data ? incidentsFromArchive(archive.data) : []),
-    [archive.data]
-  );
+  const all = useMemo(() => (file ? incidentsFromArchive(file) : []), [file]);
   const shown = filterIncidents(all, {
     uf: ufFilter === 'ALL' ? undefined : ufFilter,
     document: docFilter === 'ALL' ? undefined : docFilter,
     since: now - days * 86_400_000,
   }).filter((i) => kind === 'ALL' || i.state === kind);
-  const perDay = archive.data ? incidentsPerDay(shown, now, days) : null;
+  const perDay = file ? incidentsPerDay(shown, now, days) : null;
   const top = mostAffectedUf(shown);
   const summary = summarizeIncidents(shown, now);
-  const since = archive.data ? Date.parse(archive.data.since) : 0;
-  const hasArchive = archive.data !== undefined && since > 0;
+  const since = file ? Date.parse(file.since) : 0;
   const median = medianRecoveryMs(shown);
   const longest = longestIncident(shown, now);
   // Comparação com os mesmos dias logo antes, com os mesmos filtros.
-  const previous = archive.data
+  const previous = file
     ? previousPeriodCount(
         all.filter((i) => kind === 'ALL' || i.state === kind),
         {
@@ -154,26 +155,26 @@ export function IncidentsPage() {
           <Kpi
             label="Ocorrências no período"
             loading={archiveLoading}
-            tone={archive.data && summary.ongoing > 0 ? 'bad' : undefined}
-            context={<span>{countContext}</span>}
+            tone={file && summary.ongoing > 0 ? 'bad' : undefined}
+            context={file && <span>{countContext}</span>}
           >
-            {archive.data ? summary.count : NO_DATA}
+            {file ? summary.count : NO_DATA}
           </Kpi>
           <Kpi
             label="Tempo médio até voltar"
             small
             loading={archiveLoading}
             context={
-              <span>
-                {median !== null
-                  ? `Metade voltou em até ${formatDuration(median)}`
-                  : 'Nenhuma voltou ainda'}
-              </span>
+              file && (
+                <span>
+                  {median !== null
+                    ? `Metade voltou em até ${formatDuration(median)}`
+                    : 'Nenhuma voltou ainda'}
+                </span>
+              )
             }
           >
-            {archive.data && summary.meanRecoveryMs !== null
-              ? formatDuration(summary.meanRecoveryMs)
-              : NO_DATA}
+            {summary.meanRecoveryMs !== null ? formatDuration(summary.meanRecoveryMs) : NO_DATA}
           </Kpi>
           <Kpi
             label="A mais longa"
@@ -187,20 +188,18 @@ export function IncidentsPage() {
                   {longest.end === null && ', ainda aberta'}
                 </span>
               ) : (
-                <span>Nenhuma no período</span>
+                file && <span>Nenhuma no período</span>
               )
             }
           >
-            {archive.data && summary.longestMs !== null
-              ? formatDuration(summary.longestMs)
-              : NO_DATA}
+            {summary.longestMs !== null ? formatDuration(summary.longestMs) : NO_DATA}
           </Kpi>
           <Kpi
             label="Estado com mais"
             small
             text
             loading={archiveLoading}
-            tone={archive.data && !top ? 'ok' : undefined}
+            tone={file && !top ? 'ok' : undefined}
             context={
               top ? (
                 <span>
@@ -209,11 +208,11 @@ export function IncidentsPage() {
                   {Math.round((top.count / Math.max(1, summary.count)) * 100)}%)
                 </span>
               ) : (
-                <span>Nenhum estado com queda</span>
+                file && <span>Nenhum estado com queda</span>
               )
             }
           >
-            {!archive.data ? NO_DATA : top ? (UF_NAME[top.uf] ?? top.uf) : 'Nenhum'}
+            {!file ? NO_DATA : top ? (UF_NAME[top.uf] ?? top.uf) : 'Nenhum'}
           </Kpi>
         </KpiStrip>
       </PageHero>
@@ -261,7 +260,7 @@ export function IncidentsPage() {
           <Select label="Tipo" value={kind} options={KINDS} onChange={(v) => setKind(v as Kind)} />
           <button
             type="button"
-            disabled={!archive.data || shown.length === 0}
+            disabled={!file || shown.length === 0}
             onClick={() =>
               download(
                 `ocorrencias-sefaz-${days}-dias.csv`,
@@ -277,23 +276,25 @@ export function IncidentsPage() {
           </button>
         </section>
 
-        <section className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6" style={card}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-semibold">Ocorrências por dia</h2>
-              <p className="text-sm" style={dim}>
-                Últimos {days} dias, pelo dia em que cada uma começou.
-              </p>
+        {(file || archiveLoading) && (
+          <section className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6" style={card}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-semibold">Ocorrências por dia</h2>
+                <p className="text-sm" style={dim}>
+                  Últimos {days} dias, pelo dia em que cada uma começou.
+                </p>
+              </div>
+              <IncidentDayLegend />
             </div>
-            <IncidentDayLegend />
-          </div>
-          {perDay ? (
-            <IncidentDayChart days={perDay} />
-          ) : (
-            // Mesmo tamanho do gráfico, para a página não pular quando o arquivo chega.
-            <div className="h-[152px]" />
-          )}
-        </section>
+            {perDay ? (
+              <IncidentDayChart days={perDay} />
+            ) : (
+              // Mesmo tamanho do gráfico, para a página não pular quando o arquivo chega.
+              <div className="h-[152px]" />
+            )}
+          </section>
+        )}
 
         {/* Altura mínima: a lista chega depois do HTML pronto, e sem essa reserva o
             rodapé (visível no celular enquanto carrega) pulava para baixo, com CLS
@@ -301,26 +302,28 @@ export function IncidentsPage() {
         <section className="min-h-[70vh] rounded-2xl border p-5 sm:p-6" style={card}>
           <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
             <History className="h-4 w-4" style={{ color: 'var(--link)' }} />
-            {archive.data
+            {file
               ? `${summary.count} ${summary.count === 1 ? 'ocorrência' : 'ocorrências'} no período`
               : 'Ocorrências no período'}
           </h2>
           {archive.isLoading && <SkeletonLines lines={4} label="Carregando as ocorrências…" />}
-          {archive.data && (
+          <LoadNotice query={archive} what="as ocorrências" className="mb-3" />
+          {archive.data && !file && (
+            <p className="text-sm" style={dim}>
+              O arquivo de ocorrências começa a ser gravado na próxima coleta.
+            </p>
+          )}
+          {file && (
             <IncidentList
               incidents={shown}
               showService
               now={now}
               limit={visible}
               onMore={() => setPage({ key: filterKey, size: visible + PAGE_SIZE })}
-              emptyText={
-                hasArchive
-                  ? 'Nenhuma ocorrência no período com esses filtros.'
-                  : 'O arquivo de ocorrências começa a ser gravado na próxima coleta.'
-              }
+              emptyText="Nenhuma ocorrência no período com esses filtros."
             />
           )}
-          {hasArchive && (
+          {file && (
             <p className="mt-4 text-xs leading-relaxed" style={dim}>
               Registro desde {dateFmt.format(since)}, horários de Brasília. Contingência conta como
               no ar e leituras sem dados da fonte não abrem ocorrência. Serviços do mesmo

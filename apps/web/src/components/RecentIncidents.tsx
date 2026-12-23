@@ -14,12 +14,15 @@ export function RecentIncidents({
   incidents,
   now,
   loading,
+  error,
   limit = 3,
 }: {
   incidents: readonly Incident[];
   /** Fim da janela (ms): a duração das ocorrências em andamento. */
   now: number;
   loading?: boolean;
+  /** O histórico não carregou: não dá para dizer que não houve queda. */
+  error?: boolean;
   limit?: number;
 }) {
   const shown = incidents.slice(0, limit);
@@ -43,6 +46,10 @@ export function RecentIncidents({
       </div>
       {loading ? (
         <SkeletonLines lines={3} label="Carregando o histórico…" />
+      ) : error ? (
+        <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
+          Não foi possível carregar o histórico das últimas 72 horas.
+        </p>
       ) : shown.length === 0 ? (
         <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
           Nenhuma queda ou instabilidade nas últimas 72 horas.

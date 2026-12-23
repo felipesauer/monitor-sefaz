@@ -98,6 +98,32 @@ describe('HybridDataSource.getHistorySeries', () => {
   });
 });
 
+describe('HybridDataSource com o arquivo estático fora', () => {
+  const failing = vi.fn(async () => {
+    throw new Error('HTTP 503');
+  });
+
+  it('usa só a fonte ao vivo no histórico', async () => {
+    const hybrid = new HybridDataSource(
+      source({
+        getHistorySeries: vi.fn(async () => ({ 'NFe:SP': AO_VIVO })),
+        getHistory: vi.fn(async () => ({ id: 'x', period: '24h', points: AO_VIVO })),
+      }),
+      source({ getHistorySeries: failing, getHistory: failing })
+    );
+    expect(await hybrid.getHistorySeries()).toEqual({ 'NFe:SP': AO_VIVO });
+    expect((await hybrid.getHistory('x', '24h')).points).toEqual(AO_VIVO);
+  });
+
+  it('lança quando as duas falham', async () => {
+    const hybrid = new HybridDataSource(
+      source({ getHistorySeries: failing }),
+      source({ getHistorySeries: failing })
+    );
+    await expect(hybrid.getHistorySeries()).rejects.toThrow('HTTP 503');
+  });
+});
+
 describe('HybridDataSource.getDetails', () => {
   it('lê o detalhe da fonte estática, que é onde a coleta o publica', async () => {
     const details = { generatedAt: '2026-11-11T01:31:13.963Z', authorizers: [] };

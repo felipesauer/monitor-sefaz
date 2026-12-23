@@ -12,8 +12,10 @@ import { IncidentList } from '../components/IncidentList.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { LoadNotice } from '../components/LoadNotice.js';
 import { STATE_META, STATE_SEVERITY } from '../components/serviceState.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
+import { recordedArchive } from '../lib/incidentArchive.js';
 import {
   AUTHORIZER_NAME,
   DOC_LABEL,
@@ -97,15 +99,16 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
     [status.data, code]
   );
   const byId = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
-  const now = archive.data ? Date.parse(archive.data.updatedAt) : 0;
+  const archived = recordedArchive(archive.data);
+  const now = archived ? Date.parse(archived.updatedAt) : 0;
   const incidents = useMemo(
     () =>
-      archive.data && now > 0
-        ? incidentsFromArchive(archive.data).filter(
+      archived && now > 0
+        ? incidentsFromArchive(archived).filter(
             (i) => i.authorizer === code && (i.end ?? Number.POSITIVE_INFINITY) >= now - 90 * DAY_MS
           )
         : [],
-    [archive.data, now, code]
+    [archived, now, code]
   );
   const lastStart = incidents.reduce<number | null>(
     (m, i) => (m === null || i.start > m ? i.start : m),
@@ -177,16 +180,16 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
           <Kpi
             label="Quedas em 90 dias"
             loading={!archive.data && !archive.isError}
-            tone={archive.data ? (incidents.length === 0 ? 'ok' : undefined) : undefined}
+            tone={archived ? (incidents.length === 0 ? 'ok' : undefined) : undefined}
             context={
-              archive.data ? (
+              archived ? (
                 <span>
                   {lastStart === null ? 'Nenhuma registrada' : `Última em ${formatDay(lastStart)}`}
                 </span>
               ) : null
             }
           >
-            {archive.data ? incidents.length : NO_DATA}
+            {archived ? incidents.length : NO_DATA}
           </Kpi>
           <Kpi
             label="Tempo de resposta"
@@ -209,11 +212,7 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
           </h2>
           <NoScriptNotice />
           {loading && <SkeletonLines lines={coverage.length} label={`Carregando o ${label}…`} />}
-          {status.isError && !status.data && (
-            <p className="text-sm" style={{ color: 'var(--down)' }}>
-              Não foi possível carregar o status. Tente novamente.
-            </p>
-          )}
+          <LoadNotice query={status} what="o status" />
           {status.data && (
             <ul className="flex flex-col divide-y" style={{ borderColor: 'var(--border)' }}>
               {coverage.map(({ document, ufs }) => {
@@ -291,7 +290,13 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
             {!archive.data && !archive.isError && (
               <SkeletonLines lines={3} label="Carregando as ocorrências…" />
             )}
-            {archive.data && (
+            <LoadNotice query={archive} what="as ocorrências" />
+            {archive.data && !archived && (
+              <p className="text-sm" style={dim}>
+                O arquivo de ocorrências começa a ser gravado na próxima coleta.
+              </p>
+            )}
+            {archived && (
               <IncidentList
                 incidents={incidents}
                 showService

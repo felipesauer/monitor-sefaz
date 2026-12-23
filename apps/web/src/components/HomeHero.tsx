@@ -13,6 +13,8 @@ interface HomeHeroProps {
   summary?: SummaryDTO;
   /** Snapshot atual, para dizer quais serviços estão com problema. */
   services?: ServiceStatusDTO[];
+  /** O status não carregou e não há nada para mostrar: para de dizer "Carregando". */
+  error?: boolean;
   generatedAt?: string;
   refreshIntervalMs: number;
   /** No modo TV o texto de apresentação sai: a tela é de quem já conhece o painel. */
@@ -21,13 +23,14 @@ interface HomeHeroProps {
   series?: HistorySeries;
 }
 
-export type Tone = 'ok' | 'warn' | 'bad' | 'loading';
+export type Tone = 'ok' | 'warn' | 'bad' | 'loading' | 'unknown';
 
 const TONE_COLOR: Record<Tone, string> = {
   ok: 'var(--brand-pulse)',
   warn: 'var(--hero-warn)',
   bad: 'var(--hero-bad)',
   loading: 'var(--hero-dim)',
+  unknown: 'var(--hero-warn)',
 };
 
 /**
@@ -46,7 +49,17 @@ const HERO_SCOPE = {
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
-function headline(summary: SummaryDTO | undefined): { tone: Tone; chip: string; title: string } {
+function headline(
+  summary: SummaryDTO | undefined,
+  error: boolean
+): { tone: Tone; chip: string; title: string } {
+  if (!summary && error) {
+    return {
+      tone: 'unknown',
+      chip: 'Sem leitura',
+      title: 'Não foi possível ler o status agora',
+    };
+  }
   if (!summary) {
     return { tone: 'loading', chip: 'Carregando', title: 'Lendo o status ao vivo da SEFAZ' };
   }
@@ -73,6 +86,9 @@ export function heroText(tone: Tone, failingUfs: number): string {
   if (tone === 'loading') {
     return 'Acompanhe em tempo real a autorização de NF-e, NFC-e, CT-e, MDF-e e demais documentos fiscais em todas as UFs.';
   }
+  if (tone === 'unknown') {
+    return 'O painel tenta de novo sozinho a cada minuto.';
+  }
   if (tone === 'ok') {
     return 'Autorização de NF-e, NFC-e, CT-e, MDF-e e demais documentos funcionando em todas as UFs.';
   }
@@ -90,12 +106,14 @@ export function heroText(tone: Tone, failingUfs: number): string {
 export function HomeHero({
   summary,
   services = [],
+  error = false,
   generatedAt,
   refreshIntervalMs,
   tv,
   series,
 }: HomeHeroProps) {
-  const { tone, chip, title } = headline(summary);
+  const { tone, chip, title } = headline(summary, error);
+  const loading = !summary && !error;
   const color = TONE_COLOR[tone];
 
   // O mesmo isUp do summary.failing: contingência está "no ar" e não entra aqui.
@@ -170,7 +188,9 @@ export function HomeHero({
           </div>
           {/* A hora da leitura e, logo abaixo, de onde vêm os números (protótipo). */}
           <div className="flex flex-col gap-1.5 sm:items-end">
-            <UpdateInfo generatedAt={generatedAt} refreshIntervalMs={refreshIntervalMs} />
+            {!(error && !summary) && (
+              <UpdateInfo generatedAt={generatedAt} refreshIntervalMs={refreshIntervalMs} />
+            )}
             <a
               href={`${pageHref(RANKING)}#como-medimos`}
               className="text-xs underline-offset-2 hover:underline"
@@ -184,7 +204,7 @@ export function HomeHero({
         <KpiStrip>
           <Kpi
             label="Serviços no ar"
-            loading={!summary}
+            loading={loading}
             context={
               trends ? (
                 <>
@@ -199,16 +219,18 @@ export function HomeHero({
               )
             }
           >
-            {summary && (
+            {summary ? (
               <>
                 {summary.operational}
                 <KpiUnit> / {summary.total}</KpiUnit>
               </>
+            ) : (
+              NO_DATA
             )}
           </Kpi>
           <Kpi
             label="Disponibilidade agora"
-            loading={!summary}
+            loading={loading}
             context={
               trends?.availabilityToday != null ? (
                 <span>
@@ -233,11 +255,11 @@ export function HomeHero({
               )
             }
           >
-            {summary && formatPercent(summary.availability)}
+            {summary ? formatPercent(summary.availability) : NO_DATA}
           </Kpi>
           <Kpi
             label="Tempo médio de acesso"
-            loading={!summary}
+            loading={loading}
             context={
               trends ? (
                 <>
@@ -267,11 +289,11 @@ export function HomeHero({
           </Kpi>
           <Kpi
             label="Com problema agora"
-            loading={!summary}
+            loading={loading}
             tone={summary ? (summary.failing === 0 ? 'ok' : 'bad') : undefined}
             context={
               failingUfs.length === 0 ? (
-                <span>Todos os estados operando</span>
+                summary && <span>Todos os estados operando</span>
               ) : (
                 <span className="min-w-0">
                   {failingUfs.slice(0, 5).map((uf, i) => (
@@ -291,7 +313,7 @@ export function HomeHero({
               )
             }
           >
-            {summary && (summary.failing === 0 ? 'Nenhum' : summary.failing)}
+            {!summary ? NO_DATA : summary.failing === 0 ? 'Nenhum' : summary.failing}
           </Kpi>
         </KpiStrip>
       </div>

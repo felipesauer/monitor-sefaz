@@ -16,6 +16,7 @@ import { PushToggle } from '../components/PushToggle.js';
 import { UfDocCards } from '../components/UfDocCards.js';
 import { CopyLinkButton } from '../components/CopyLinkButton.js';
 import { ServiceDetailPanel } from '../components/ServiceDetailPanel.js';
+import { LoadNotice } from '../components/LoadNotice.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { Footer } from '../components/Footer.js';
 import { MonthlyUptimeTable } from '../components/MonthlyUptimeTable.js';
@@ -232,6 +233,7 @@ export function UfPage({ uf }: { uf: UF }) {
         refreshIntervalMs={POLL_INTERVAL_MS}
         lastIncidentAt={lastIncidentAt}
         lastIncident={lastIncident}
+        lastIncidentUnknown={!archive.isPending && archiveNow <= 0}
         series={series.data}
         now={archiveNow}
         nfeContingency={svc}
@@ -250,11 +252,7 @@ export function UfPage({ uf }: { uf: UF }) {
             Documentos
           </h2>
           <NoScriptNotice />
-          {status.isError && (
-            <p className="py-10 text-center text-sm" style={{ color: 'var(--down)' }}>
-              Não foi possível carregar o status. Tente novamente.
-            </p>
-          )}
+          <LoadNotice query={status} what="o status" />
           {status.isLoading && (
             <UfDocCards loading documents={DOCUMENTS} services={[]} onSelect={() => {}} />
           )}
@@ -279,19 +277,22 @@ export function UfPage({ uf }: { uf: UF }) {
         </div>
 
         <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-          {archive.data && archiveNow > 0 && (
+          {(archiveNow > 0 || archive.isError) && (
             <section
               className="rounded-2xl border p-5 sm:p-6"
               style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
             >
               <h2 className="mb-3 text-xl font-semibold">Últimas ocorrências {ofUf(uf)}</h2>
-              <IncidentList
-                incidents={ufIncidents}
-                showService
-                now={archiveNow}
-                limit={10}
-                emptyText={`Nenhuma queda registrada ${inUf(uf)} nos últimos 90 dias.`}
-              />
+              <LoadNotice query={archive} what="as ocorrências" className="mb-3" />
+              {archiveNow > 0 && (
+                <IncidentList
+                  incidents={ufIncidents}
+                  showService
+                  now={archiveNow}
+                  limit={10}
+                  emptyText={`Nenhuma queda registrada ${inUf(uf)} nos últimos 90 dias.`}
+                />
+              )}
               <p className="mt-3 text-sm">
                 <a
                   href={pageHref(INCIDENTS)}

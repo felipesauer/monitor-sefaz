@@ -20,13 +20,13 @@ import {
   emptyUptimeDaily,
   emptyIncidentArchive,
 } from '@monitor-sefaz/contracts/lite';
-import { asSummary, asTechnicalNotes } from '../lib/homeShapes.js';
+import { asSummary, asTechnicalNotes, readStatusSnapshot } from '../lib/homeShapes.js';
 import { loadSchemas } from './loadSchemas.js';
 import {
   EMPTY_DETAILS,
   EMPTY_NEWS,
   fetchJson,
-  parseStatusSnapshot,
+  isNotFound,
   type DataSource,
   type HistorySeries,
   type StatusFilters,
@@ -41,10 +41,10 @@ export class StaticDataSource implements DataSource {
   constructor(private readonly base: string) {}
 
   public async getStatus(filters: StatusFilters = {}): Promise<StatusSnapshotDTO> {
-    const snapshot = parseStatusSnapshot(
-      await fetchJson(`${this.base}data/status.json`),
-      'estático'
-    );
+    // Um serviço fora do formato é descartado; o arquivo inteiro fora do formato é
+    // erro. Antes virava um status vazio com a hora de agora, como se fosse leitura.
+    const snapshot = readStatusSnapshot(await fetchJson(`${this.base}data/status.json`));
+    if (!snapshot) throw new Error('status.json em formato inesperado');
     if (!filters.document && !filters.uf) {
       return snapshot;
     }
@@ -86,95 +86,74 @@ export class StaticDataSource implements DataSource {
     }
   }
 
-  public async getTechnicalNotes(): Promise<TechnicalNotesFileDTO> {
-    // Tolerante: o technical-notes.json só existe depois que a coleta de NTs
-    // roda com sucesso. Se faltar (404) ou vier inválido, devolve vazio em vez
-    // de derrubar o dashboard, a seção simplesmente não aparece.
-    try {
-      return asTechnicalNotes(await fetchJson(`${this.base}data/technical-notes.json`));
-    } catch {
-      return { updatedAt: new Date(0).toISOString(), notes: [] };
-    }
+  public getTechnicalNotes(): Promise<TechnicalNotesFileDTO> {
+    return this.optional(
+      'technical-notes.json',
+      { updatedAt: new Date(0).toISOString(), notes: [] },
+      async (raw) => asTechnicalNotes(raw)
+    );
   }
 
-  public async getDetails(): Promise<DetailSnapshotDTO> {
-    // Tolerante como as Notas Técnicas: o details.json só existe depois da
-    // primeira coleta com a camada de detalhe. Faltando ou inválido, o painel
-    // mostra só o cabeçalho.
-    try {
-      return (await loadSchemas()).detailSnapshotSchema.parse(
-        await fetchJson(`${this.base}data/details.json`)
-      );
-    } catch {
-      return EMPTY_DETAILS;
-    }
+  public getDetails(): Promise<DetailSnapshotDTO> {
+    return this.optional('details.json', EMPTY_DETAILS, async (raw) =>
+      (await loadSchemas()).detailSnapshotSchema.parse(raw)
+    );
   }
 
-  public async getNews(): Promise<NewsFileDTO> {
-    // Tolerante: o news.json só existe depois da primeira rodada do feed. Sem
-    // ele, a aba de notícias avisa que ainda não há publicações.
-    try {
-      return (await loadSchemas()).newsFileSchema.parse(
-        await fetchJson(`${this.base}data/news.json`)
-      );
-    } catch {
-      return EMPTY_NEWS;
-    }
+  public getNews(): Promise<NewsFileDTO> {
+    return this.optional('news.json', EMPTY_NEWS, async (raw) =>
+      (await loadSchemas()).newsFileSchema.parse(raw)
+    );
   }
 
-  public async getUptimeDaily(): Promise<UptimeDailyDTO> {
-    // Tolerante: o arquivo só existe depois da primeira coleta que o grava.
-    // Sem ele, o relatório mensal não aparece.
-    try {
-      return (await loadSchemas()).uptimeDailySchema.parse(
-        await fetchJson(`${this.base}data/uptime-daily.json`)
-      );
-    } catch {
-      return emptyUptimeDaily();
-    }
+  public getUptimeDaily(): Promise<UptimeDailyDTO> {
+    return this.optional('uptime-daily.json', emptyUptimeDaily(), async (raw) =>
+      (await loadSchemas()).uptimeDailySchema.parse(raw)
+    );
   }
 
-  public async getIncidentArchive(): Promise<IncidentArchiveDTO> {
-    // Tolerante como o uptime-daily.json: sem o arquivo, a aba mostra que ainda não há registro.
-    try {
-      return (await loadSchemas()).incidentArchiveSchema.parse(
-        await fetchJson(`${this.base}data/incidents.json`)
-      );
-    } catch {
-      return emptyIncidentArchive();
-    }
+  public getIncidentArchive(): Promise<IncidentArchiveDTO> {
+    return this.optional('incidents.json', emptyIncidentArchive(), async (raw) =>
+      (await loadSchemas()).incidentArchiveSchema.parse(raw)
+    );
   }
 
-  public async getBrazilLatency(): Promise<BrazilLatencyDTO | null> {
-    // Tolerante: o arquivo só existe quando o Worker de São Paulo respondeu.
-    try {
-      return (await loadSchemas()).brazilLatencySchema.parse(
-        await fetchJson(`${this.base}data/brazil-latency.json`)
-      );
-    } catch {
-      return null;
-    }
+  public getBrazilLatency(): Promise<BrazilLatencyDTO | null> {
+    return this.optional('brazil-latency.json', null, async (raw) =>
+      (await loadSchemas()).brazilLatencySchema.parse(raw)
+    );
   }
 
-  public async getMonthlyReports(): Promise<MonthlyReportsFileDTO | null> {
-    // Tolerante: o arquivo só existe depois do primeiro mês fechado com a coleta.
-    try {
-      return (await loadSchemas()).monthlyReportsFileSchema.parse(
-        await fetchJson(`${this.base}data/monthly-reports.json`)
-      );
-    } catch {
-      return null;
-    }
+  public getMonthlyReports(): Promise<MonthlyReportsFileDTO | null> {
+    return this.optional('monthly-reports.json', null, async (raw) =>
+      (await loadSchemas()).monthlyReportsFileSchema.parse(raw)
+    );
   }
 
-  public async getNfse(): Promise<NfseFileDTO | null> {
-    // Tolerante: o arquivo só existe depois da primeira coleta que mediu a NFS-e.
+  public getNfse(): Promise<NfseFileDTO | null> {
+    return this.optional('nfse.json', null, async (raw) =>
+      (await loadSchemas()).nfseFileSchema.parse(raw)
+    );
+  }
+
+  /**
+   * Um arquivo que pode ainda não existir: a coleta só o grava depois da primeira
+   * rodada que o produz. Só o 404 devolve `missing`. Qualquer outra falha (rede,
+   * 5xx, formato errado) lança, para a página dizer que não conseguiu ler em vez
+   * de mostrar "0 ocorrências".
+   */
+  private async optional<T>(
+    file: string,
+    missing: T,
+    parse: (raw: unknown) => Promise<T>
+  ): Promise<T> {
+    let raw: unknown;
     try {
-      return (await loadSchemas()).nfseFileSchema.parse(
-        await fetchJson(`${this.base}data/nfse.json`)
-      );
-    } catch {
-      return null;
+      raw = await fetchJson(`${this.base}data/${file}`);
+    } catch (err) {
+      if (isNotFound(err)) return missing;
+      throw err;
     }
+    return parse(raw);
   }
 }

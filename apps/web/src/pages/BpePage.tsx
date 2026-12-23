@@ -11,10 +11,11 @@ import { Kpi, KpiStrip } from '../components/Kpi.js';
 import { NewsList } from '../components/NewsList.js';
 import { PageHero } from '../components/PageHero.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { LoadNotice } from '../components/LoadNotice.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { stateTextColor } from '../components/serviceState.js';
 import { bpeObligations, bpeSchedule, isBpe, type BpeNote, type RolloutPhase } from '../lib/bpe.js';
-import { filterIncidents } from '../lib/incidentArchive.js';
+import { filterIncidents, recordedArchive } from '../lib/incidentArchive.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import { AUTHORIZER_NAME, authorizerLabel, NO_DATA } from '../lib/labels.js';
 import { formatNewsDate, safeNewsLink } from '../lib/news.js';
@@ -236,20 +237,21 @@ export function BpePage() {
   const obligations = useMemo(() => bpeObligations(items), [items]);
   const reform = useMemo(() => items.filter((i) => i.taxReform), [items]);
   const schedule = useMemo(() => (today ? bpeSchedule(items, today) : []), [items, today]);
-  const now = archive.data ? Math.max(Date.parse(archive.data.updatedAt), 0) || Date.now() : 0;
+  const archived = recordedArchive(archive.data);
+  const now = archived ? Math.max(Date.parse(archived.updatedAt), 0) || Date.now() : 0;
   const incidents = useMemo(
     () =>
-      archive.data
-        ? filterIncidents(incidentsFromArchive(archive.data), {
+      archived
+        ? filterIncidents(incidentsFromArchive(archived), {
             document: 'BPe',
             since: now - DAYS * DAY_MS,
           })
         : [],
-    [archive.data, now]
+    [archived, now]
   );
 
   // O arquivo de falhas pode ser mais novo que os 90 dias: aí o período é o dele.
-  const since = archive.data ? Date.parse(archive.data.since) : 0;
+  const since = archived ? Date.parse(archived.since) : 0;
   const period = since > now - DAYS * DAY_MS ? `desde ${formatDate(since)}` : `em ${DAYS} dias`;
   const up = services.filter((s) => isUp(s.state)).length;
   const down = services.filter((s) => !isUp(s.state));
@@ -298,7 +300,7 @@ export function BpePage() {
             loading={archive.isLoading}
             context={<span>quedas e lentidão</span>}
           >
-            {archive.data ? incidents.length : NO_DATA}
+            {archived ? incidents.length : NO_DATA}
           </Kpi>
         </KpiStrip>
       </PageHero>
@@ -309,6 +311,7 @@ export function BpePage() {
             Quem autoriza, e como está agora
           </h2>
           {status.isLoading && <SkeletonLines lines={3} label="Carregando o status do BP-e…" />}
+          <LoadNotice query={status} what="o status do BP-e" />
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {byAuthorizer(services).map(([code, list]) => (
               <AuthorizerCard key={code} code={code} services={list} />
@@ -362,6 +365,8 @@ export function BpePage() {
           )}
           {loadingNews ? (
             <SkeletonLines lines={3} label="Carregando as datas…" />
+          ) : news.isError && !news.data ? (
+            <LoadNotice query={news} what="as datas das Notas Técnicas" />
           ) : schedule.length > 0 ? (
             <div className="rounded-2xl border" style={card}>
               <div
@@ -445,9 +450,10 @@ export function BpePage() {
               ))}
             </div>
           </div>
+          <LoadNotice query={news} what="as publicações" />
           {news.isLoading ? (
             <SkeletonLines lines={4} label="Carregando as publicações…" />
-          ) : items.length > 0 ? (
+          ) : !news.data ? null : items.length > 0 ? (
             <NewsList
               key={String(onlyReform)}
               items={onlyReform ? reform : items}
@@ -465,19 +471,20 @@ export function BpePage() {
           <h2 id="bpe-falhas" className="text-xl font-semibold">
             Falhas {period}
           </h2>
+          <LoadNotice query={archive} what="o histórico de falhas" />
           {archive.isLoading ? (
             <SkeletonLines lines={3} label="Carregando as falhas…" />
+          ) : !archive.data ? null : !archived ? (
+            <p className="text-sm" style={dim}>
+              O arquivo de ocorrências começa a ser gravado na próxima coleta.
+            </p>
           ) : (
             <IncidentList
               incidents={incidents}
               now={now}
               showService
               limit={10}
-              emptyText={
-                archive.data
-                  ? `Nenhuma queda ou lentidão do BP-e ${period}.`
-                  : 'O histórico de falhas não carregou. Recarregue a página para tentar de novo.'
-              }
+              emptyText={`Nenhuma queda ou lentidão do BP-e ${period}.`}
             />
           )}
         </section>
