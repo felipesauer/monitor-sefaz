@@ -73,7 +73,7 @@ const shortDate = new Intl.DateTimeFormat('pt-BR', {
 /**
  * Aba de ocorrências: o arquivo de 90 dias que a coleta guarda em
  * `incidents.json`, com filtro por estado, documento e período. Serve para
- * comprovar uma queda depois que ela saiu das 72h do painel.
+ * consultar uma queda depois que ela saiu das 72h do painel.
  */
 export function IncidentsPage() {
   const { toggle } = useTheme();
@@ -140,7 +140,7 @@ export function IncidentsPage() {
         intro={
           <>
             Cada vez que um webservice da SEFAZ ficou fora do ar ou instável nos últimos 90 dias,
-            com início, fim e duração, medido de 5 em 5 minutos. Serve para comprovar uma
+            com início, fim e duração, medido de 5 em 5 minutos. Serve para consultar uma
             indisponibilidade depois que ela sai do painel.
           </>
         }
