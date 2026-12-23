@@ -1,5 +1,17 @@
 # @monitor-sefaz/cli
 
+## 0.4.0
+
+### Minor Changes
+
+- 3a3b0b5: - `status` e `watch` saem com `2` também quando o BP-e, a NFCom ou a NF3e somem da leitura: hoje todos têm fonte pública, menos a NF3e do MT.
+  - `--url` aceita usuário e senha (`https://usuario:senha@endereco`), que vão só no cabeçalho; antes o comando falhava e mostrava a senha no erro.
+  - `--interval` vai até 86400 (um dia): acima de uns 24 dias o Node não esperava nada entre as leituras.
+
+### Patch Changes
+
+- b42b494: `--url` sem `http://` ou `https://` (como `localhost:3333`) sai na hora com código 1 e uma mensagem que diz o que falta, no `status` e no `watch`.
+
 ## 0.3.0
 
 ### Minor Changes
