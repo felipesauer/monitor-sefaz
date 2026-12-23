@@ -145,6 +145,18 @@ test.describe('Integrações', () => {
       const nav = page.getByRole('navigation', { name: 'Seções do site' });
       await expect(nav.getByRole('link', { name: 'Integrações' })).toBeInViewport();
     }
+
+    // A linha tem de caber com folga: a barra de rolagem do Windows tira uns 17px, que o
+    // Chrome do teste não mostra, e a letra varia um pouco de um sistema para outro.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const spill = await page
+      .getByRole('banner')
+      .locator('> div')
+      .evaluate((row) => {
+        document.documentElement.style.paddingRight = '32px';
+        return row.scrollWidth - row.clientWidth;
+      });
+    expect(spill, 'folga do cabeçalho em 1280px').toBe(0);
   });
 });
 

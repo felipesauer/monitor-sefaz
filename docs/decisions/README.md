@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-108 em vigor, 6 substituídas.
+109 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-115](adr-115.md) | A leitura do portal do SVRS com mais de 15 minutos fica de fora do consenso, pela conferência mais nova da página; sem horário na página, a leitura é aceita | 2026-12-23 |
 | [ADR-114](adr-114.md) | No MCP, list_sefaz_changes sem filtro responde por todos os documentos, com o parâmetro document opcional | 2026-12-23 |
 | [ADR-113](adr-113.md) | A Agenda tem aba própria no menu, junta a NFC-e com a NF-e, mostra as linhas antigas da tabela que ainda têm data adiante e não entra no seletor Receber alertas | 2026-12-23 |
 | [ADR-112](adr-112.md) | Fora do BP-e, a coleta lê só a tabela de datas da versão mais nova de cada NT dos últimos dois anos, com até 8 PDFs e 120 s por rodada e o freio de três falhas por portal | 2026-12-23 |

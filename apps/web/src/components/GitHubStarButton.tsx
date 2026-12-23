@@ -33,9 +33,10 @@ export function GitHubStarButton() {
       {/* O nome acessível sai do próprio conteúdo ("Star no GitHub 42 estrelas"),
           então contém o texto visível, como pede o WCAG 2.5.3. O espaço explícito
           separa o número no texto lido; o "estrelas" só existe para o leitor de tela. */}
+      {count && ' '}
       {count && (
-        <>
-          {' '}
+        // Em xl as sete abas dividem a linha com os botões, e o número não cabe com folga.
+        <span className="xl:hidden">
           <span
             className="rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium"
             style={{ background: 'var(--surface-2)', color: 'var(--text-dim)' }}
@@ -43,7 +44,7 @@ export function GitHubStarButton() {
             {count}
           </span>{' '}
           <span className="sr-only">estrelas</span>
-        </>
+        </span>
       )}
     </a>
   );

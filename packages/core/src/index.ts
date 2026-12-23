@@ -131,7 +131,7 @@ export {
 } from './svrs/SvrsParser.js';
 export { SvrsProvider, SVRS_URLS, type SvrsFetcher } from './svrs/SvrsProvider.js';
 export { createHttpSvrsFetcher } from './svrs/httpFetcher.js';
-export { SvrsCollector } from './svrs/SvrsCollector.js';
+export { SvrsCollector, SVRS_MAX_AGE_MS } from './svrs/SvrsCollector.js';
 
 // Consenso multi-fonte (precedência oficial)
 export {

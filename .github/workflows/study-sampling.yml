@@ -20,6 +20,10 @@ on:
       pages:
         description: 'Páginas do SVRS (/<Pagina>/Disponibilidade), separadas por vírgula'
         default: 'Nf3e,Nfcom,Mdfe,Bpe,Cte'
+      integranotas:
+        description: 'Medir também a idade das leituras do IntegraNotas, por 1 h'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -52,3 +56,31 @@ jobs:
           name: amostragem-${{ github.run_id }}
           path: ${{ runner.temp }}/sampling
           retention-days: 30
+
+  # A idade do `consultado_em` de cada documento, de 2 em 2 minutos: decide se dá para
+  # descartar leitura velha do IntegraNotas, e a partir de quanto tempo (#366).
+  integranotas-age:
+    if: inputs.integranotas
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Medir
+        run: |
+          echo 'documento idade_s' > ages.txt
+          for _ in $(seq 30); do
+            for doc in nfe nfce cte mdfe dce nfcom; do
+              at=$(curl -fsS --max-time 20 "https://integranotas.com.br/api/sefaz/$doc" | jq -r '.consultado_em // empty' || true)
+              read_at=$(date -u -d "${at:-x}" +%s 2>/dev/null || true)
+              echo "$doc ${read_at:+$(( $(date -u +%s) - read_at ))}" >> ages.txt
+            done
+            sleep 120
+          done
+          {
+            echo '| Documento | Leituras | Sem horário | Menor (s) | Mediana (s) | Maior (s) |'
+            echo '| --- | --- | --- | --- | --- | --- |'
+            for doc in nfe nfce cte mdfe dce nfcom; do
+              grep "^$doc " ages.txt | awk '{print $2}' | sort -n | awk -v d="$doc" '
+                $1 == "" { none++; next } { v[++n] = $1 }
+                END { printf "| %s | %d | %d | %s | %s | %s |\n", d, n + none, none, v[1], v[int((n + 1) / 2)], v[n] }'
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
