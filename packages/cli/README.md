@@ -34,6 +34,18 @@ com ou sem hífen):
 
     npx @monitor-sefaz/cli status MT --doc nfe
 
+A NFS-e Nacional não passa pela SEFAZ e é uma só para o país. Peça sem a UF:
+
+    npx @monitor-sefaz/cli status --doc nfse
+
+    NFS-e Nacional · atualizado em 15/12/2026 às 13:00 (Brasília)
+      ● Sefin Nacional                    No ar
+      ● ADN (Ambiente de Dados Nacional)  Fora do ar  HTTP 503
+
+A Sefin Nacional emite, e o ADN guarda e distribui as notas. O quadro e o código de saída olham só
+a produção; o `--json` traz também a produção restrita, que é o ambiente de testes. Os sistemas
+próprios das prefeituras não entram, e o `watch` ainda não cobre a NFS-e.
+
 ## Vigiando
 
 `watch` lê o status de novo a cada minuto e fica esperando. A primeira leitura mostra o
@@ -69,7 +81,7 @@ mudanças, para o stdout.
 
 | Opção               | O que faz                                    |
 | ------------------- | -------------------------------------------- |
-| `--doc <documento>` | Só um documento                              |
+| `--doc <documento>` | Só um documento, ou `nfse` sem a UF          |
 | `--json`            | Imprime os serviços em JSON (só no `status`) |
 | `--url <site>`      | Lê de outra instância do Monitor SEFAZ       |
 | `-h`, `--help`      | Ajuda                                        |
