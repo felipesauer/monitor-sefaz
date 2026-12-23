@@ -14,6 +14,11 @@ export interface Incident {
   /** Primeira leitura de volta ao normal; null se ainda não voltou. */
   end: number | null;
   /**
+   * Só na que terminou por falta de leitura: a última leitura, que é também o `end`. Ninguém
+   * viu o serviço voltar.
+   */
+  lastReadAt?: number;
+  /**
    * Numa lista de um estado só, o início da ocorrência que o junta aos outros do mesmo
    * autorizador, quando não é o dele: é por esse início que o registro é encontrado.
    */
@@ -93,10 +98,25 @@ export function mergeIncidentRuns(runs: readonly Incident[]): Incident[] {
     }
     for (const uf of run.ufs) if (!same.ufs.includes(uf)) same.ufs.push(uf);
     if (STATE_SEVERITY[run.state] > STATE_SEVERITY[same.state]) same.state = run.state;
-    same.end = same.end === null || run.end === null ? null : Math.max(same.end, run.end);
+    joinEnd(same, run);
   }
   for (const m of merged) m.ufs.sort();
   return merged.sort((a, b) => (b.end ?? Infinity) - (a.end ?? Infinity) || b.start - a.start);
+}
+
+/**
+ * O fim da ocorrência com mais um trecho: vale o do que terminou por último. No empate, uma
+ * volta lida vale mais que a falta de leitura.
+ */
+function joinEnd(incident: Incident, run: Incident): void {
+  if (incident.end === null) return;
+  if (run.end !== null) {
+    if (run.end < incident.end) return;
+    if (run.end === incident.end && run.lastReadAt !== undefined) return;
+  }
+  incident.end = run.end;
+  delete incident.lastReadAt;
+  if (run.lastReadAt !== undefined) incident.lastReadAt = run.lastReadAt;
 }
 
 /**
@@ -134,7 +154,16 @@ function archiveRuns(archive: IncidentArchiveDTO, since: number): Incident[] {
     const start = Date.parse(r.start);
     const end = r.end === null ? null : Date.parse(r.end);
     if (Number.isNaN(start) || (end !== null && (Number.isNaN(end) || end < since))) continue;
-    runs.push({ document, authorizer: r.authorizer, ufs: [uf], state: r.state, start, end });
+    runs.push({
+      document,
+      authorizer: r.authorizer,
+      ufs: [uf],
+      state: r.state,
+      start,
+      end,
+      // No trecho aberto, é só a leitura que faltou: ele ainda pode voltar.
+      ...(end !== null && r.lastReadAt !== undefined ? { lastReadAt: end } : {}),
+    });
   }
   return runs;
 }

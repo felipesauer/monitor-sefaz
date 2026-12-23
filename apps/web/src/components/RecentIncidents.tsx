@@ -5,6 +5,16 @@ import { dayKey, formatDate, formatDay, formatDuration, formatTime } from '../li
 import { STATE_META, STATE_PHRASE } from './serviceState.js';
 import { SkeletonLines } from './Skeleton.js';
 
+/** Como ela terminou: a volta, com o dia só quando não é o do começo, ou a falta de leitura. */
+function endText({ start, end, lastReadAt }: Incident): string {
+  if (end === null) return 'Ainda em andamento.';
+  const sameDay = dayKey(end) === dayKey(start);
+  if (lastReadAt !== undefined) {
+    return `Sem leitura desde ${sameDay ? '' : `${formatDate(end)} às `}${formatTime(end)}.`;
+  }
+  return `Voltou ${sameDay ? '' : `em ${formatDate(end)} `}às ${formatTime(end)}.`;
+}
+
 /**
  * As três ocorrências mais recentes da home, como no protótipo: a bolinha na
  * cor do estado, o que aconteceu, quem foi afetado e quando, com o link para
@@ -80,12 +90,7 @@ export function RecentIncidents({
                     {doc} {STATE_PHRASE[i.state]} · {authorizerLabel(i.authorizer)}
                   </span>
                   <span className="text-[13px]" style={{ color: 'var(--text-dim)' }}>
-                    {where}.{' '}
-                    {ongoing
-                      ? 'Ainda em andamento.'
-                      : dayKey(i.end!) === dayKey(i.start)
-                        ? `Voltou às ${formatTime(i.end!)}.`
-                        : `Voltou em ${formatDate(i.end!)} às ${formatTime(i.end!)}.`}
+                    {where}. {endText(i)}
                   </span>
                 </div>
                 <span
