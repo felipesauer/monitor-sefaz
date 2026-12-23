@@ -147,7 +147,9 @@ O check é raso de propósito, só verifica se há algo servindo naquele caminho
 já que validar o serviço exigiria certificado A1. Ele distingue "o caminho
 mudou" (404/410 ou DNS que não resolve, e aí falha) de "não deu para saber"
 (timeout, ou TLS exigindo certificado de cliente, que não falha). Roda semanal
-no CI, sem bloquear nada.
+no CI, sem bloquear nada: quando acha um caminho inválido, abre uma issue com o
+rótulo `endpoint-suspeito` e a lista dos endereços, e a fecha quando todos voltam
+a responder ou saem do catálogo.
 
 ## Publicação no npm
 

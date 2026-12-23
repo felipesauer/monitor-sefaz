@@ -7,6 +7,13 @@ name: Sanidade dos endpoints (catálogo)
 #
 # NON-BLOCKING, como o guard de drift: não roda no push, não bloqueia deploy nem
 # release. Só sinaliza para o mantenedor investigar.
+#
+# O sinal é uma issue com o rótulo `endpoint-suspeito`, atribuída ao dono do
+# repositório: abre quando um endpoint dá 404/410 ou some do DNS, ganha um
+# comentário por rodada enquanto ele seguir assim e fecha sozinha quando todos os
+# da lista voltam a responder. Falha de rede ou TLS é inconclusiva: não abre a
+# issue e, se for de um endpoint da lista, também não a fecha. A decisão e os
+# textos saem de apps/collector/src/endpointCheck.ts; aqui só se chama o `gh`.
 on:
   schedule:
     # Semanal (segunda, 07:41 UTC). Endpoint mudar de caminho é raro; o objetivo
@@ -19,13 +26,20 @@ permissions:
 
 concurrency:
   group: endpoint-check
-  cancel-in-progress: true
+  # false: cancelar no meio deixaria a issue atualizada pela metade.
+  cancel-in-progress: false
 
 jobs:
   endpoints:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Para a issue de endpoint suspeito. O token só chega ao passo que usa o gh.
+      issues: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -36,11 +50,67 @@ jobs:
       - name: Verificar endpoints
         id: endpoints
         continue-on-error: true
+        env:
+          ENDPOINT_CHECK_REPORT: ${{ runner.temp }}/endpoints.json
         run: pnpm --filter @monitor-sefaz/collector endpoint-check
 
-      - name: Anotar quando houver endpoint inválido
-        if: steps.endpoints.outcome == 'failure'
+      - name: Abrir, comentar ou fechar a issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          echo "::warning title=Endpoint suspeito::Algum endpoint do catálogo respondeu 404/410 ou parou de resolver em DNS. Confirme no portal do autorizador e atualize packages/catalog/src/endpoints.ts (veja o log do passo anterior)."
+          set -euo pipefail
+          label=endpoint-suspeito
+          report="$RUNNER_TEMP/endpoints.json"
+          previous="$RUNNER_TEMP/open-issue.md"
+          plan="$RUNNER_TEMP/endpoint-issue"
+
+          # Sem relatório, o check quebrou antes de terminar: não dá para concluir
+          # nada, então a issue fica como está.
+          if [ ! -s "$report" ]; then
+            echo "::error title=Check incompleto::O endpoint-check não gerou o relatório. A issue não foi alterada (veja o log do passo anterior)."
+            exit 1
+          fi
+
+          open=$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue view "$open" --json body --jq .body > "$previous"
+          fi
+          pnpm --filter @monitor-sefaz/collector endpoint-issue "$report" "$previous" "$plan"
+
+          action=$(cat "$plan/action")
+          title=$(cat "$plan/title")
+          case "$action" in
+            open)
+              gh label create "$label" --color D93F0B --description "Aviso automático: endpoint do catálogo com 404/410 ou sem DNS" --force >/dev/null
+              gh issue create --title "$title" --label "$label" --assignee "$OWNER" --body-file "$plan/body.md"
+              ;;
+            comment)
+              gh issue edit "$open" --title "$title" --body-file "$plan/body.md"
+              gh issue comment "$open" --body-file "$plan/comment.md"
+              ;;
+            update)
+              gh issue edit "$open" --title "$title" --body-file "$plan/body.md"
+              echo "Issue #$open segue aberta: endpoint da lista ficou sem conclusão (rede/TLS)."
+              ;;
+            close)
+              gh issue close "$open" --comment "$(cat "$plan/comment.md")"
+              ;;
+            none)
+              echo "Nenhum endpoint suspeito e nenhuma issue aberta."
+              ;;
+            *)
+              echo "::error::Ação desconhecida: $action"
+              exit 1
+              ;;
+          esac
+
+      - name: Anotar quando houver endpoint inválido
+        # Roda também se o passo da issue falhou: aí a anotação é o único aviso.
+        if: ${{ !cancelled() && steps.endpoints.outcome == 'failure' }}
+        run: |
+          echo "::warning title=Endpoint suspeito::O endpoint-check falhou. Se algum endpoint respondeu 404/410 ou parou de resolver em DNS, confirme no portal do autorizador e atualize packages/catalog/src/endpoints.ts (veja a issue endpoint-suspeito e o log do check)."
           # Run vermelho para dar visibilidade, sem afetar nenhum outro fluxo.
           exit 1
