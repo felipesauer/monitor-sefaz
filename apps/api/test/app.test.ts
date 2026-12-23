@@ -101,6 +101,46 @@ describe('buildApp (rate limit)', () => {
     expect(third.statusCode).toBe(429);
   });
 
+  const statusesFrom = async (ips: string[], remoteAddress?: string) => {
+    const codes: number[] = [];
+    for (const ip of ips) {
+      const res = await app!.inject({
+        method: 'GET',
+        url: '/api/v1/status',
+        headers: { 'x-forwarded-for': ip },
+        ...(remoteAddress ? { remoteAddress } : {}),
+      });
+      codes.push(res.statusCode);
+    }
+    return codes;
+  };
+
+  it('sem proxy confiável, ignora o X-Forwarded-For', async () => {
+    app = await buildApp({ store: createEmptyStore(), rateLimitMax: 2 });
+    expect(await statusesFrom(['1.1.1.1', '2.2.2.2', '3.3.3.3'])).toEqual([200, 200, 429]);
+  });
+
+  it.each(['uniquelocal', '10.0.0.0/8'])(
+    'atrás de um proxy confiável (%s), cada visitante tem a sua cota',
+    async (trustProxy) => {
+      app = await buildApp({ store: createEmptyStore(), rateLimitMax: 2, trustProxy });
+      const ips = ['1.1.1.1', '2.2.2.2', '1.1.1.1', '2.2.2.2', '1.1.1.1'];
+      expect(await statusesFrom(ips, '10.0.0.5')).toEqual([200, 200, 200, 200, 429]);
+    }
+  );
+
+  it('um visitante não escapa inventando IPs antes do que o proxy escreveu', async () => {
+    app = await buildApp({ store: createEmptyStore(), rateLimitMax: 2, trustProxy: '10.0.0.0/8' });
+    const forged = ['7.7.7.1, 1.1.1.1', '7.7.7.2, 1.1.1.1', '7.7.7.3, 1.1.1.1'];
+    expect(await statusesFrom(forged, '10.0.0.5')).toEqual([200, 200, 429]);
+  });
+
+  it('quem não vem do proxy da lista tem o X-Forwarded-For ignorado', async () => {
+    app = await buildApp({ store: createEmptyStore(), rateLimitMax: 2, trustProxy: '10.0.0.0/8' });
+    const ips = ['1.1.1.1', '2.2.2.2', '3.3.3.3'];
+    expect(await statusesFrom(ips, '203.0.113.9')).toEqual([200, 200, 429]);
+  });
+
   it('desativa o rate limit para /api/v1 quando rateLimitMax é 0', async () => {
     app = await buildApp({
       store: createEmptyStore(),

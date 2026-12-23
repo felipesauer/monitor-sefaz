@@ -33,6 +33,7 @@ services:
       SEFAZ_CONCURRENCY: ${SEFAZ_CONCURRENCY:-5}
       HISTORY_RETENTION_MS: ${HISTORY_RETENTION_MS:-259200000}
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-120}
+      TRUST_PROXY: ${TRUST_PROXY:-}
       # Canais de aviso, lidos do .env da raiz (o .env não entra na imagem).
       # Vazios, nenhum aviso sai. Veja a seção Notificações do README.
       NOTIFY_DISCORD_WEBHOOK_URL: ${NOTIFY_DISCORD_WEBHOOK_URL:-}

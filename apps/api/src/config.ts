@@ -23,14 +23,34 @@ export interface AppConfig {
   readonly timeoutMs: number;
   /** Retenção do histórico curto (ms). Padrão 72h. */
   readonly historyRetentionMs: number;
-  /** Token para endpoints protegidos (ex: disparo manual). Vazio = aberto. */
-  readonly adminToken: string;
   /** Caminho do certificado A1 (.pfx) para mTLS. Vazio = sem certificado. */
   readonly certPath: string;
   /** Senha do certificado A1. */
   readonly certPassphrase: string;
   /** Limite de requisições por janela (rate limit). */
   readonly rateLimitMax: number;
+  /**
+   * Proxies reversos em que a API confia para ler o IP do visitante: os IPs e CIDRs
+   * deles, separados por vírgula. `false` = nenhum.
+   */
+  readonly trustProxy: string | false;
+}
+
+/**
+ * Lê `TRUST_PROXY`. Recusa `true` e um número de proxies: nenhum dos dois confere quem
+ * está do outro lado da conexão, e bastaria inventar um `X-Forwarded-For` por pedido
+ * para escapar do limite. O Fastify ignora o número calado, então o erro sai aqui.
+ */
+export function parseTrustProxy(raw: string | undefined): string | false {
+  const value = (raw ?? '').trim();
+  if (value === '' || value === 'false' || value === '0') return false;
+  if (value === 'true' || /^\d+$/.test(value)) {
+    throw new Error(
+      `TRUST_PROXY não aceita "${value}": informe o IP ou o CIDR do proxy (ex.: 172.18.0.0/16), ` +
+        'ou "uniquelocal" para as redes privadas.'
+    );
+  }
+  return value;
 }
 
 function intEnv(name: string, fallback: number): number {
@@ -55,9 +75,9 @@ export function loadConfig(): AppConfig {
     concurrency: intEnv('SEFAZ_CONCURRENCY', 5),
     timeoutMs: intEnv('SEFAZ_TIMEOUT_MS', 15_000),
     historyRetentionMs: intEnv('HISTORY_RETENTION_MS', 72 * 60 * 60 * 1000),
-    adminToken: process.env.ADMIN_TOKEN ?? '',
     certPath: process.env.SEFAZ_CERT_PATH ?? '',
     certPassphrase: process.env.SEFAZ_CERT_PASSPHRASE ?? '',
     rateLimitMax: intEnv('RATE_LIMIT_MAX', 120),
+    trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   };
 }
