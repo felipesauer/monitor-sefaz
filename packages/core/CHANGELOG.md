@@ -1,5 +1,17 @@
 # @monitor-sefaz/core
 
+## 0.12.0
+
+### Minor Changes
+
+- f2d1910: `createHttpPageFetcher`: baixa uma página de portal como texto, com prazo para a resposta inteira e teto de bytes. Lança quando o status não é 200.
+- 95531a0: Paradas programadas que o SVRS anuncia. O `@monitor-sefaz/contracts` ganha o `maintenanceFileSchema` (o `maintenance.json` da coleta: as próximas paradas com data, os avisos sem data e o que o quadro "Janela de Manutenção" do portal diz do próximo domingo) e as funções `nextSvrsWindow`, `isWindowClear`, `freshWindow`, `outageSpan` e `upcomingOutages`, também na entrada `lite`. No `@monitor-sefaz/core`, o `parseSvrsMaintenanceWindow` lê esse quadro, o `parseSvrsPublications` devolve também quem publicou (`agency`), e o texto dos avisos não traz mais a folha de estilo colada do Word.
+- ce94349: As fontes dos portais (Receita e SVRS) desistem em 5 s de um servidor que não abre a conexão, em vez de esperar os 20 s da página em cada tentativa. Uma página que conectou e está lenta continua com o prazo inteiro.
+- 3a3b0b5: O `AvailabilityCollector` lê a "Última Verificação" da página da Receita, a publica em `sourceCheckedAt` e descarta a página com mais de 30 minutos (`AVAILABILITY_MAX_AGE_MS`): parada no ar, ela seguia dizendo que estava tudo operacional. O parser do SVRS também deixa de aceitar um ícone verde ao lado de um cStat 108 ou 109, e conta o serviço caído que vier com outro nome na linha.
+- dbea096: - `createHttpSefazMsFetcher` tenta a página da SEFAZ-MS mais uma vez quando ela falha: a NF3e de MS não tem outra fonte, e ficava sem leitura na rodada.
+  - No `collectWithDiagnostics`, a fonte que falhou inteira traz o motivo em `error`.
+- c9a679c: O `SvrsCollector` descarta a leitura do portal do SVRS com mais de 15 minutos (`SVRS_MAX_AGE_MS`): se o robô do SVRS travar com a página no ar, os serviços passam para a próxima fonte, em vez de seguirem no ar.
+
 ## 0.11.0
 
 ### Minor Changes

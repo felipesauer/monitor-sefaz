@@ -1,5 +1,17 @@
 # @monitor-sefaz/mcp
 
+## 0.6.0
+
+### Minor Changes
+
+- 7b9409c: `get_sefaz_timeline` e `list_sefaz_changes` trazem as datas de homologação e produção das Notas Técnicas de todos os documentos, e não só do BP-e. `list_sefaz_changes` aceita `document` para filtrar; sem ele, responde por todos. Quando um aviso posterior do portal mexe nas datas de uma NT, a resposta avisa e dá o link (`laterNotice` no conteúdo estruturado). Pedir NFC-e traz também as Notas Técnicas da NF-e, que valem para as duas.
+- 3a3b0b5: - `list_sefaz_changes` aceita "NT 2026.006", como o `get_sefaz_timeline`; antes dizia que a NT não tinha prazo lido.
+  - `list_sefaz_news` com `document: "NFCe"` traz também as Notas Técnicas da NF-e, que valem para as duas.
+  - `get_sefaz_timeline` com `note` e sem `document` procura em todos os documentos, e a resposta traz no máximo as 60 publicações mais recentes.
+  - `get_svrs_maintenance` devolve `stale: null` e `notices: null` quando não consegue ler os avisos.
+  - O servidor local confere `--url` ao iniciar, aceita `--help` e `--version`, e lê instância com usuário e senha no endereço sem mostrá-los no erro.
+- 1ab8106: `get_svrs_maintenance` agora traz o que o portal do SVRS diz do próximo domingo (`portal`) e as paradas anunciadas com data (`outages`). `get_sefaz_status` deixa de falar em manutenção no domingo que o portal desmentiu e liga a queda à parada anunciada para agora. Quem implementa a própria `DataSource` precisa do novo método `maintenance()`.
+
 ## 0.5.0
 
 ### Minor Changes

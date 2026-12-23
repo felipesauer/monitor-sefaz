@@ -1,5 +1,27 @@
 # @monitor-sefaz/notifier
 
+## 0.8.0
+
+### Minor Changes
+
+- b42b494: `NOTIFY_UFS` e `NOTIFY_DOCUMENTS` filtram os avisos de um serviço (queda, volta e contingência) por estado e documento; um valor que não existe gera um aviso de configuração. O aviso de Nota Técnica e o de publicação oficial levam o link do documento em todos os canais de texto, e no ntfy tocar nele abre a página. No Slack, `&`, `<` e `>` do texto passam a ser escapados.
+- b42b494: Um canal que redireciona (HTTP 301, 302, 303, 307 ou 308) conta como falha, com uma mensagem que manda configurar o endereço final. Antes o `fetch` seguia o redirecionamento com um GET sem corpo, e o aviso perdido contava como enviado. O Google Apps Script, que redireciona depois de processar, segue contando como entregue. Um `FetchLike` próprio passa a receber `redirect: 'manual'` nas opções.
+
+  O aviso de um serviço só sai em português ("NF-e fora do ar em SP"), como os agrupados, e o de quem sai da contingência já fora do ar ou lento deixa de ser verde. `NOTIFY_DIGEST_HOUR` inválida, ou com um `NOTIFY_EVENTS` sem `DAILY_DIGEST`, gera um aviso de configuração.
+
+- b42b494: O aviso que um canal não recebeu pode ser tentado de novo na rodada seguinte, só nele: o `notify` devolve `undelivered` (o evento e os nomes dos canais) e aceita essa lista como segundo argumento, dentro do mesmo teto de tempo. O `pendingToRetry` descarta o que já não vale ou passou de 1 hora.
+
+### Patch Changes
+
+- f2d1910: O título do aviso `OFFICIAL_PUBLICATION` passa de "Nova publicação no Portal da NF-e" para "Nova publicação oficial": ele também leva atos publicados no portal do CT-e e as mudanças da tabela cClassTrib, do portal do SVRS.
+- Updated dependencies [7b9409c]
+- Updated dependencies [f2d1910]
+- Updated dependencies [6629d2b]
+- Updated dependencies [1571371]
+- Updated dependencies [95531a0]
+- Updated dependencies [8dcbba8]
+  - @monitor-sefaz/contracts@0.24.0
+
 ## 0.7.0
 
 ### Minor Changes

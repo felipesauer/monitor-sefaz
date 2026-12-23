@@ -1,5 +1,16 @@
 # @monitor-sefaz/contracts
 
+## 0.24.0
+
+### Minor Changes
+
+- 7b9409c: `newsItemSchema` ganha dois campos opcionais: `rolloutReadAt`, com a hora em que a tabela de datas da Nota Técnica foi lida, e `dateNotice`, com as Notas Técnicas (documento e número) cujas datas um aviso do portal muda. `rollout` passa a vir também nas Notas Técnicas dos outros documentos, sem o `note`, que segue só no BP-e e nos atos. Novas funções para lidar com as versões de uma NT: `noteNumber`, `noteVersion`, `noteKey`, `latestNotes` e `isSchemaPackage`. Os arquivos sem os campos novos continuam válidos.
+- f2d1910: Contrato do `cclasstrib.json`: a tabela oficial de CST e cClassTrib do IBS e da CBS, lida uma vez por dia, com o que entrou, saiu e mudou em cada leitura (`classTribFileSchema`, `CLASS_TRIB_PAGE_URL`). No `news.json`, cada leitura com mudança é uma publicação da categoria `technical-report`, com o `id` começando por `CLASS_TRIB_NEWS_PREFIX`. Nenhuma categoria nova: quem valida o feed com o contrato antigo segue lendo.
+- 6629d2b: Contrato novo para a adesão dos municípios à NFS-e Nacional (`nfse-municipalities.json`): `nfseMunicipalitiesFileSchema`, com a data da lista oficial, quando ela foi conferida e, por UF, cada município com o nome, o estado e o início de vigência do convênio. `nfseMunicipalityStatusSchema` separa quem só aderiu (`inactive`) de quem já opera (`active`) e de quem opera com o emissor nacional habilitado (`issuer`).
+- 1571371: `nfseServiceSchema` ganha o campo opcional `unread`: a rodada ficou sem leitura daquela API da NFS-e, porque a coleta não conseguiu conectar mas uma sonda no Brasil alcançou o servidor. Com `unread: true`, `status` e `since` repetem a última leitura, e `httpStatus`, `handshakeMs` e `responseMs` vêm `null`: mostre "sem leitura", e não o estado. Os arquivos sem o campo continuam válidos, e quem lê com o contrato antigo ignora o campo.
+- 95531a0: Paradas programadas que o SVRS anuncia. O `@monitor-sefaz/contracts` ganha o `maintenanceFileSchema` (o `maintenance.json` da coleta: as próximas paradas com data, os avisos sem data e o que o quadro "Janela de Manutenção" do portal diz do próximo domingo) e as funções `nextSvrsWindow`, `isWindowClear`, `freshWindow`, `outageSpan` e `upcomingOutages`, também na entrada `lite`. No `@monitor-sefaz/core`, o `parseSvrsMaintenanceWindow` lê esse quadro, o `parseSvrsPublications` devolve também quem publicou (`agency`), e o texto dos avisos não traz mais a folha de estilo colada do Word.
+- 8dcbba8: `normalizeServiceId` acerta a caixa de um id de serviço (`nfe:sp` vira `NFe:SP`), e `COLLECTION_STALE_AFTER_MS` e `COLLECTION_REMIND_EVERY_MS` dizem quando sai o aviso de coleta parada. No `uptimeResponseSchema`, `uptime` e `totalChecks` passam a contar só as checagens com leitura: "sem dados" (`ERROR`) é falha da fonte, e não da SEFAZ. O formato não muda. O `COLLECTION_STALE` mandado pelo self-host traz `payload.environment` e, se nenhuma rodada foi gravada desde o início da API, vem sem `payload.lastCollectionAt`.
+
 ## 0.23.0
 
 ### Minor Changes
