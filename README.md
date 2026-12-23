@@ -733,6 +733,9 @@ com uma mudança sua, clone o repositório e rode:
 
     docker compose up --build
 
+Usa um painel de Docker, como o EasyPanel ou o Coolify? Siga o guia
+[Subir o monitor num painel de Docker](docs/deploy-paineis.md).
+
 Os canais de aviso (`NOTIFY_*`) saem do `.env` ao lado do `docker-compose.yml`: o compose os
 repassa ao contêiner, porque o `.env` não entra na imagem. É o caminho para receber os avisos no Teams ou no
 Google Chat sem que a URL do canal saia do seu servidor. O Redis não tem senha, então o
