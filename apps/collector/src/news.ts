@@ -10,6 +10,7 @@ import {
 } from '@monitor-sefaz/contracts';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { publishedAtFromTitle } from '@monitor-sefaz/core';
+import { mergeSameNews } from './sameNews.js';
 import { isLinkWithoutPlus } from './technicalNotes.js';
 
 /** Uma publicação lida de uma fonte, antes de entrar no feed. */
@@ -140,7 +141,8 @@ function mergeDocuments(...lists: readonly (readonly DocumentType[])[]): Documen
  * novo. Função pura.
  *
  * - Dedup pelo link normalizado e, entre fontes, pelo título: a mesma
- *   publicação não aparece duas vezes.
+ *   publicação não aparece duas vezes. As notícias dos órgãos ainda são comparadas
+ *   por semelhança do título (`mergeSameNews`), inclusive as que já estavam no feed.
  * - Quem já estava no feed guarda o `firstSeenAt`; a data de publicação é
  *   preenchida se a fonte passou a informá-la.
  * - O feed sai ordenado da publicação mais recente para a mais antiga e
@@ -199,7 +201,8 @@ export function reconcileNews(
     });
   }
 
-  return { updatedAt: now, items: capFeed([...byId.values()].sort(compareNewsItems), maxItems) };
+  const items = mergeSameNews([...byId.values()]).sort(compareNewsItems);
+  return { updatedAt: now, items: capFeed(items, maxItems) };
 }
 
 /**
