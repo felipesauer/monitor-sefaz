@@ -10,6 +10,7 @@ import {
 } from '@monitor-sefaz/contracts';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { publishedAtFromTitle } from '@monitor-sefaz/core';
+import { normalizeLink } from './normalizeLink.js';
 import { mergeSameNews } from './sameNews.js';
 import { isLinkWithoutPlus } from './technicalNotes.js';
 
@@ -107,22 +108,6 @@ export const GENERAL_SOURCES: readonly string[] = [
   'Ministério da Fazenda',
   'Comitê Gestor do IBS',
 ];
-
-/**
- * Link sem o que muda de uma visita para outra: o `AspxAutoDetectCookieSupport`
- * que os portais da Receita penduram na URL, e a barra final.
- */
-export function normalizeLink(link: string): string {
-  try {
-    const url = new URL(link);
-    url.searchParams.delete('AspxAutoDetectCookieSupport');
-    url.hash = '';
-    url.hostname = url.hostname.toLowerCase();
-    return url.toString().replace(/\/$/, '');
-  } catch {
-    return link.trim();
-  }
-}
 
 /** Título para comparar: sem acento, caixa e espaços repetidos. */
 function normalizeTitle(title: string): string {

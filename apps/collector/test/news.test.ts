@@ -5,13 +5,13 @@ import {
   detectDocuments,
   isAboutDfe,
   newsId,
-  normalizeLink,
   NEWS_MIN_PER_CATEGORY,
   reconcileNews,
   shouldRefreshNews,
   technicalNotesToNews,
   type NewsCandidate,
 } from '../src/news.js';
+import { normalizeLink } from '../src/normalizeLink.js';
 
 const AT = '2026-12-12T12:00:00.000Z';
 const LATER = '2026-12-12T13:00:00.000Z';

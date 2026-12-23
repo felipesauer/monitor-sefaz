@@ -7,6 +7,7 @@ import {
 } from '@monitor-sefaz/contracts';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import type { TechnicalNote } from '@monitor-sefaz/core';
+import { normalizeLink } from './normalizeLink.js';
 import { stringOr, keepValid, loadStateFile, type Warn } from './stateFile.js';
 
 /**
@@ -36,9 +37,13 @@ function documentOf(n: { document?: string }): string {
   return n.document ?? DocumentType.NFe;
 }
 
-/** Chave de identidade de uma NT (documento + título + link) para dedup entre coletas. */
+/**
+ * Chave de identidade de uma NT (documento + título + link) para dedup entre coletas.
+ * O link vai normalizado, como no feed de notícias: se o portal pendurar nele o
+ * `AspxAutoDetectCookieSupport`, a lista inteira não volta como nova.
+ */
 function noteKey(n: { title: string; link: string | null; document?: string }): string {
-  return `${documentOf(n)}|${n.title}|${n.link ?? ''}`;
+  return `${documentOf(n)}|${n.title}|${n.link ? normalizeLink(n.link) : ''}`;
 }
 
 /**

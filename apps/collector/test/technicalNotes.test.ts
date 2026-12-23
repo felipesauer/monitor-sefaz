@@ -48,6 +48,21 @@ describe('reconcileTechnicalNotes', () => {
     expect(file.notes.filter((n) => n.document === DocumentType.CTe)).toHaveLength(2);
   });
 
+  it('o portal pendurar o parâmetro de cookie no link não faz a lista voltar como nova', () => {
+    const link = 'https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=tPfSKHC+1jQ=';
+    const known: TechnicalNotesFileDTO = {
+      updatedAt: AT,
+      notes: [{ title: 'NT-1', link, firstSeenAt: AT }],
+    };
+    const { file, fresh } = reconcileTechnicalNotes(
+      known,
+      [note('NT-1', `${link}&AspxAutoDetectCookieSupport=1`), note('NT-2', `${link}x`)],
+      LATER
+    );
+    expect(fresh.map((n) => n.title)).toEqual(['NT-2']);
+    expect(file.notes.find((n) => n.title === 'NT-1')).toMatchObject({ link, firstSeenAt: AT });
+  });
+
   it('a mesma NT em dois documentos conta duas vezes', () => {
     const known: TechnicalNotesFileDTO = {
       updatedAt: AT,
