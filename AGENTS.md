@@ -65,7 +65,7 @@ onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além
 
 - `packages/contracts`: tipos compartilhados. `packages/catalog`: endpoints e autorizadores (só dados). `packages/core`: motor de
   coleta (consenso, parsers, envelopes SOAP, checkers). `packages/notifier`: notificações (Discord, Slack,
-  Telegram, Teams, Google Chat e webhook assinado). `packages/cli`: o status e a vigia no terminal
+  Telegram, Teams, Google Chat, ntfy e webhook assinado). `packages/cli`: o status e a vigia no terminal
   (`npx @monitor-sefaz/cli status MT`, `watch MT --doc NFe`). `packages/mcp`: servidor MCP para assistentes de IA (stdio pelo npm; HTTP no Worker, em `/mcp`).
 - `apps/collector`: coleta e `endpoint-check`; `apps/web`: dashboard (Vite, pré-render); `apps/api`; `apps/worker`: Cloudflare Worker (API, selo SVG em `/badge`, MCP e vigia da coleta).
 - `.github/workflows/`: `ci.yml` (o portão), `collect.yml` (disparado a cada 5 minutos pelo Cron Trigger do Worker; o `collect-schedule.yml`, de hora em hora, é a rede de segurança), `collection-stalled.yml` (abre uma issue quando a coleta para e o `collect.yml` a fecha), `deploy-pages.yml`, `deploy-worker.yml`, `docker-publish.yml` (publica a imagem do self-host no GHCR a cada push na `main`), `docker-smoke.yml` (builda a imagem do self-host e confere se ela sobe sem internet), `drift-check.yml`, `e2e.yml` (testes no navegador), `endpoint-check.yml`, `decisions.yml` (registro de decisões íntegro e `docs/decisions/` em dia), `lighthouse.yml`, `release.yml`, `study-sampling.yml` e `study-lighthouse.yml` (estudos, manuais).

@@ -2,6 +2,7 @@ import type { NotificationEventType } from '@monitor-sefaz/contracts';
 import type { Channel, DeliveryOptions } from './channels/Channel.js';
 import { DiscordChannel } from './channels/DiscordChannel.js';
 import { GoogleChatChannel } from './channels/GoogleChatChannel.js';
+import { NtfyChannel } from './channels/NtfyChannel.js';
 import { SlackChannel } from './channels/SlackChannel.js';
 import { TeamsChannel } from './channels/TeamsChannel.js';
 import { TelegramChannel } from './channels/TelegramChannel.js';
@@ -30,6 +31,7 @@ export interface NotifierConfig {
  * - NOTIFY_TELEGRAM_BOT_TOKEN + NOTIFY_TELEGRAM_CHAT_ID (ambos obrigatórios)
  * - NOTIFY_TEAMS_WEBHOOK_URL (webhook de um fluxo do Workflows do Teams)
  * - NOTIFY_GOOGLE_CHAT_WEBHOOK_URL (webhook de um espaço do Google Chat)
+ * - NOTIFY_NTFY_URL (tópico do ntfy; + NOTIFY_NTFY_TOKEN opcional, para tópico protegido)
  * - NOTIFY_WEBHOOK_URL (+ NOTIFY_WEBHOOK_SECRET opcional, para assinar com HMAC-SHA256)
  * - NOTIFY_EVENTS (ex.: "SERVICE_DOWN,SERVICE_RECOVERED")
  */
@@ -51,6 +53,10 @@ export function parseNotifierConfig(env: Env, opts: DeliveryOptions = {}): Notif
 
   const googleChat = env.NOTIFY_GOOGLE_CHAT_WEBHOOK_URL;
   if (googleChat) channels.push(new GoogleChatChannel(googleChat, opts));
+
+  const ntfy = env.NOTIFY_NTFY_URL;
+  const ntfyToken = env.NOTIFY_NTFY_TOKEN?.trim() || undefined;
+  if (ntfy) channels.push(new NtfyChannel(ntfy, opts, ntfyToken));
 
   const webhook = env.NOTIFY_WEBHOOK_URL;
   const webhookSecret = env.NOTIFY_WEBHOOK_SECRET?.trim() || undefined;

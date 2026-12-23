@@ -298,13 +298,13 @@ Eventos:
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou há 30 min ou mais. |
 | `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN da NFS-e caiu / voltou.          |
 
-Canais: **Discord**, **Slack**, **Telegram**, **Microsoft Teams**, **Google Chat** e
-**webhook genérico** (recebe o evento como JSON cru; com `NOTIFY_WEBHOOK_SECRET`, cada envio
+Canais: **Discord**, **Slack**, **Telegram**, **Microsoft Teams**, **Google Chat**,
+**ntfy** (push no celular, sem conta) e **webhook genérico** (recebe o evento como JSON cru; com `NOTIFY_WEBHOOK_SECRET`, cada envio
 leva uma assinatura HMAC-SHA256 que o receptor confere, veja o
 [README do notifier](packages/notifier/README.md#assinatura-do-webhook)). As variáveis
 (`NOTIFY_DISCORD_WEBHOOK_URL`, `NOTIFY_SLACK_WEBHOOK_URL`, `NOTIFY_TELEGRAM_BOT_TOKEN` +
 `NOTIFY_TELEGRAM_CHAT_ID`, `NOTIFY_TEAMS_WEBHOOK_URL`, `NOTIFY_GOOGLE_CHAT_WEBHOOK_URL`,
-`NOTIFY_WEBHOOK_URL`, `NOTIFY_WEBHOOK_SECRET`, `NOTIFY_EVENTS`, `NOTIFY_DIGEST_HOUR`) estão
+`NOTIFY_NTFY_URL`, `NOTIFY_NTFY_TOKEN`, `NOTIFY_WEBHOOK_URL`, `NOTIFY_WEBHOOK_SECRET`, `NOTIFY_EVENTS`, `NOTIFY_DIGEST_HOUR`) estão
 documentadas em
 [`.env.example`](.env.example). Funciona tanto no caminho estático (via GitHub
 Actions) quanto no self-host (API), inclusive o resumo diário: a

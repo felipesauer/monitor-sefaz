@@ -69,6 +69,7 @@ describe('trechos da aba de integrações', () => {
     expect(vars).toEqual([
       'NOTIFY_TEAMS_WEBHOOK_URL',
       'NOTIFY_GOOGLE_CHAT_WEBHOOK_URL',
+      'NOTIFY_NTFY_URL',
       'NOTIFY_EVENTS',
     ]);
     for (const name of vars) {

@@ -74,13 +74,14 @@ export const MCP_LOCAL_CONFIG = JSON.stringify(
 );
 
 /**
- * O .env e o comando para receber os avisos no Teams e no Google Chat rodando o
- * monitor no próprio servidor. As URLs dos canais ficam só com quem hospeda.
+ * O .env e o comando para receber os avisos no Teams, no Google Chat e no celular
+ * (ntfy) rodando o monitor no próprio servidor. As URLs dos canais ficam só com quem hospeda.
  */
 export const SELF_HOST_ALERTS = [
   '# .env na raiz do repositório',
   'NOTIFY_TEAMS_WEBHOOK_URL=https://...',
   'NOTIFY_GOOGLE_CHAT_WEBHOOK_URL=https://chat.googleapis.com/v1/spaces/...',
+  'NOTIFY_NTFY_URL=https://ntfy.sh/meu-topico',
   '# Opcional: só estes tipos de aviso',
   'NOTIFY_EVENTS=SERVICE_DOWN,SERVICE_RECOVERED,TECHNICAL_NOTE',
   '',
@@ -114,7 +115,7 @@ export const NPM_PACKAGES: readonly { name: string; description: string }[] = [
   },
   {
     name: '@monitor-sefaz/notifier',
-    description: 'Avisos de queda em Slack, Discord, Telegram, Teams, Google Chat e webhook.',
+    description: 'Avisos de queda em Slack, Discord, Telegram, Teams, Google Chat, ntfy e webhook.',
   },
   {
     name: '@monitor-sefaz/core',
