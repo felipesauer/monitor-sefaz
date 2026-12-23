@@ -1,5 +1,16 @@
 # @monitor-sefaz/contracts
 
+## 0.25.0
+
+### Minor Changes
+
+- 7aac0eb: `require()` do pacote funciona nos Nodes que carregam ESM com ele (20.19, 22.12 ou mais novo); antes falhava com `ERR_PACKAGE_PATH_NOT_EXPORTED`. O `import` não muda.
+
+### Patch Changes
+
+- Updated dependencies [7aac0eb]
+  - @monitor-sefaz/catalog@0.8.0
+
 ## 0.24.0
 
 ### Minor Changes
