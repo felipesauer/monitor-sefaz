@@ -205,8 +205,10 @@ export type SummaryDTO = z.infer<typeof summarySchema>;
  * - SOURCE_DEGRADED/SOURCE_RECOVERED: uma fonte oficial ficou degradada (sinal de
  *   drift, Fase 8) ou voltou a cobrir o esperado.
  * - DAILY_DIGEST: resumo periódico de saúde (Fase 7).
- * - COLLECTION_STALE: a coleta parou (o Worker não vê rodada nova há tempo
- *   demais). `payload.lastCollectionAt` e `payload.minutesSince` dizem desde quando.
+ * - COLLECTION_STALE: a coleta parou: o Worker, ou a API no self-host, não vê rodada
+ *   nova há tempo demais. `payload.minutesSince` e, quando se sabe,
+ *   `payload.lastCollectionAt` dizem desde quando; o self-host manda também
+ *   `payload.environment`.
  * - BRAZIL_PROBE_STALE: a medida de latência feita de São Paulo parou de chegar.
  *   `payload.lastMeasuredAt`, `payload.minutesSince` e `payload.reason` dizem
  *   desde quando e o último erro.
@@ -329,8 +331,9 @@ export type HistoryFileDTO = z.infer<typeof historyFileSchema>;
 export const uptimeResponseSchema = z.object({
   id: z.string(),
   period: historyPeriodSchema,
-  /** Percentual de checagens operacionais no período (0–100). */
+  /** % no ar entre as checagens com leitura, 0 a 100; 0 se nenhuma teve (`totalChecks` 0). */
   uptime: z.number(),
+  /** Checagens com leitura. As que ficaram sem dados (`ERROR`) não entram. */
   totalChecks: z.number(),
   operationalChecks: z.number(),
   avgLatencyMs: z.number().nullable(),

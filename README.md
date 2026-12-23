@@ -338,9 +338,21 @@ leva uma assinatura HMAC-SHA256 que o receptor confere, veja o
 `NOTIFY_NTFY_URL`, `NOTIFY_NTFY_TOKEN`, `NOTIFY_WEBHOOK_URL`, `NOTIFY_WEBHOOK_SECRET`, `NOTIFY_EVENTS`, `NOTIFY_UFS`,
 `NOTIFY_DOCUMENTS`, `NOTIFY_DIGEST_HOUR`) estão
 documentadas em
-[`.env.example`](.env.example). Funciona tanto no caminho estático (via GitHub
-Actions) quanto no self-host (API), inclusive o resumo diário: a
-`NOTIFY_DIGEST_HOUR` é a hora UTC, e ele sai uma vez por dia.
+[`.env.example`](.env.example). A `NOTIFY_DIGEST_HOUR` é a hora UTC do resumo diário, que
+sai uma vez por dia.
+
+A coleta do GitHub Actions, com o Worker, manda todos os eventos da tabela. O
+[self-host](#deploy) (API) usa os mesmos canais e manda só os que saem da coleta dele:
+
+- `SERVICE_DOWN`, `SERVICE_RECOVERED`, `CONTINGENCY_ENTERED` e `CONTINGENCY_EXITED`;
+- `DAILY_DIGEST`, com a `NOTIFY_DIGEST_HOUR` definida;
+- `COLLECTION_STALE`, quando nenhuma rodada é gravada por 30 minutos (fonte bloqueada, portal
+  que mudou, Redis recusando escrita), e de novo a cada 6 horas enquanto seguir assim. Quem
+  avisa é a própria API: se o contêiner ou o servidor parar, nada sai. Reiniciar a API recomeça
+  a contagem.
+
+As Notas Técnicas, as outras publicações, a fonte degradada, a NFS-e Nacional e a medida de São
+Paulo só são lidas na coleta do Actions, e o self-host não avisa sobre elas.
 
 Para receber só o que interessa, `NOTIFY_EVENTS` escolhe os tipos de aviso, `NOTIFY_UFS` as UFs
 (`MT,MS`) e `NOTIFY_DOCUMENTS` os documentos (`NFe,CTe`), em listas separadas por vírgula. As duas
@@ -677,8 +689,8 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/summary`              | Agregado: disponibilidade, no ar, com problema, latência média, por documento e por autorizador |
 | GET    | `/history`              | As 72 h de todos os serviços, no formato compacto do Worker                                     |
 | GET    | `/services/:id/history` | Série histórica (`?period=6h\|24h\|72h`)                                                        |
-| GET    | `/services/:id/uptime`  | Uptime %, total de checagens, latência média                                                    |
-| GET    | `/incidents`            | Incidentes derivados da série                                                                   |
+| GET    | `/services/:id/uptime`  | Uptime %, total de checagens com leitura, latência média                                        |
+| GET    | `/incidents`            | Quedas e instabilidades derivadas da série                                                      |
 | GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
 
 O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada, também depois
@@ -686,7 +698,9 @@ de reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada va
 piso de cobertura não é gravada e sai no log como erro, e um serviço sem leitura há mais de 1
 hora sai do snapshot. As rotas de dados respondem 503 com o Redis fora, e as do conjunto
 (`/status`, `/summary`, `/history` e `/incidents`) também enquanto não houver a primeira
-rodada. O `/stream` aceita outra origem, como as outras rotas, e até 20 conexões abertas por IP
+rodada. "Sem leitura" (`ERROR`) fica fora do uptime e dos incidentes: é falha da fonte, e não da
+SEFAZ. Um serviço que não existe responde 404, e o `:id` (`NFe:SP`) aceita maiúsculas ou
+minúsculas. O `/stream` aceita outra origem, como as outras rotas, e até 20 conexões abertas por IP
 (`TRUST_PROXY` vale aqui também).
 
 Os JSONs que o site oficial publica não vão na imagem. A API serve no mesmo endereço os que
