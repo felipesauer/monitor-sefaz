@@ -22,7 +22,7 @@ import {
 import { TIME_ZONE, formatTimeFrom } from '../lib/time.js';
 import { NO_DATA } from '../lib/labels.js';
 import { SkeletonLines } from '../components/Skeleton.js';
-import { missingFileText } from '../lib/selfHost.js';
+import { collectedFileHref, missingFileText } from '../lib/selfHost.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { DocNames } from '../components/DocNames.js';
 import { PushToggle } from '../components/PushToggle.js';
@@ -160,7 +160,7 @@ function AgendaCard() {
  * do protótipo fica para quando o site tiver como enviar.
  */
 export function FeedCard() {
-  const href = `${import.meta.env.BASE_URL}${feedPath()}`;
+  const href = collectedFileHref(feedPath());
   return (
     <section
       aria-labelledby="receba"

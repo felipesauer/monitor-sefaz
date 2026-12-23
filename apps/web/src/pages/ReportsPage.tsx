@@ -12,7 +12,7 @@ import { PageHero } from '../components/PageHero.js';
 import { Footer } from '../components/Footer.js';
 import { Kpi, KpiStrip } from '../components/Kpi.js';
 import { SkeletonLines } from '../components/Skeleton.js';
-import { isSelfHosted } from '../lib/selfHost.js';
+import { collectedFileHref, isSelfHosted } from '../lib/selfHost.js';
 import { LoadNotice, type LoadState } from '../components/LoadNotice.js';
 import { NfseMonth } from '../components/NfseMonth.js';
 import { STATE_META } from '../components/serviceState.js';
@@ -87,7 +87,7 @@ export function ReportsPage({ month }: { month: string | null }) {
 function FeedLink() {
   return (
     <a
-      href={`${import.meta.env.BASE_URL}${REPORTS_FEED_PATH}`}
+      href={collectedFileHref(REPORTS_FEED_PATH)}
       className="inline-flex items-center gap-1.5 self-start text-sm font-semibold hover:underline"
       style={link}
     >

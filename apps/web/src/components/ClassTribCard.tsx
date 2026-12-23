@@ -6,6 +6,7 @@ import { useClassTrib } from '../hooks/useStatus.js';
 import { TOPIC_FEEDS } from '../lib/feedPaths.js';
 import { formatDateTime, formatFullDate } from '../lib/time.js';
 import { LoadNotice } from './LoadNotice.js';
+import { collectedFileHref } from '../lib/selfHost.js';
 
 const dim = { color: 'var(--text-dim)' };
 
@@ -137,7 +138,7 @@ export function ClassTribCard() {
           Ver a tabela oficial
         </a>
         <a
-          href={`${import.meta.env.BASE_URL}${TOPIC_FEEDS.classTrib.path}`}
+          href={collectedFileHref(TOPIC_FEEDS.classTrib.path)}
           className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold"
         >
           <Rss className="h-3.5 w-3.5" aria-hidden="true" />

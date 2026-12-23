@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Bell, Rss, X } from 'lucide-react';
 import { PUSH_CHANGE_EVENT, storedUfs } from '../lib/push.js';
 import { pageHref, INTEGRATIONS } from '../lib/pages.js';
+import { collectedFileHref } from '../lib/selfHost.js';
 import { useHydrated } from '../hooks/useHydrated.js';
 import { PUSH_NAME } from '../lib/alerts.js';
 import { AlertPicker } from './AlertPicker.js';
@@ -126,7 +127,7 @@ export function AlertsMenu() {
               Prefere RSS?
             </span>
             <a
-              href={`${import.meta.env.BASE_URL}feed.xml`}
+              href={collectedFileHref('feed.xml')}
               className="font-semibold hover:underline"
               style={{ color: 'var(--link)' }}
             >

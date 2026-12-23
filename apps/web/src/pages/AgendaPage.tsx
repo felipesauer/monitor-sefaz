@@ -22,7 +22,7 @@ import { AGENDA_CALENDAR_PATH, TOPIC_FEEDS } from '../lib/feedPaths.js';
 import { NO_DATA } from '../lib/labels.js';
 import { formatNewsDate, safeNewsLink } from '../lib/news.js';
 import { BPE, HOME, pageHref } from '../lib/pages.js';
-import { missingFileText } from '../lib/selfHost.js';
+import { collectedFileHref, missingFileText } from '../lib/selfHost.js';
 import { dayKey } from '../lib/time.js';
 
 const dim = { color: 'var(--text-dim)' };
@@ -263,7 +263,6 @@ export function AgendaPage() {
     [items, today, document]
   );
   const loading = news.isLoading || agenda === null;
-  const base = import.meta.env.BASE_URL;
   const next = (entries: readonly AgendaEntry[] | undefined) => entries?.[0];
   const nextProduction = next(agenda?.production);
   const nextHomologation = next(agenda?.homologation);
@@ -444,7 +443,7 @@ export function AgendaPage() {
           </p>
           <div className="flex flex-wrap gap-2">
             <a
-              href={`${base}${AGENDA_CALENDAR_PATH}`}
+              href={collectedFileHref(AGENDA_CALENDAR_PATH)}
               className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-white"
               style={{ background: 'var(--accent)' }}
             >
@@ -452,7 +451,7 @@ export function AgendaPage() {
               Calendário (.ics)
             </a>
             <a
-              href={`${base}${TOPIC_FEEDS.agenda.path}`}
+              href={collectedFileHref(TOPIC_FEEDS.agenda.path)}
               type="application/rss+xml"
               className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold"
               style={{ borderColor: 'var(--border)', color: 'var(--text)' }}

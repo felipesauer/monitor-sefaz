@@ -4,6 +4,7 @@ import { ALERT_THEMES, chosenFeeds, findByPush, type AlertTheme } from '../lib/a
 import { useHydrated } from '../hooks/useHydrated.js';
 import { CodeBlock } from './CodeBlock.js';
 import { PushToggle } from './PushToggle.js';
+import { collectedFileHref } from '../lib/selfHost.js';
 
 const ICON: Record<AlertTheme['id'], LucideIcon> = {
   uf: MapPin,
@@ -112,7 +113,7 @@ export function AlertPicker({ theme: initial = 'uf', active = [], preselect = fa
   const withoutPush = picked.filter((s) => !s.push);
   const all = picked.length === theme.subjects.length;
   const feedUrl = (path: string) => {
-    const href = `${import.meta.env.BASE_URL}${path}`;
+    const href = collectedFileHref(path);
     return hydrated ? new URL(href, window.location.origin).href : href;
   };
 

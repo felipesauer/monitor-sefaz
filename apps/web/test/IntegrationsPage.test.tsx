@@ -95,6 +95,27 @@ describe('IntegrationsPage', () => {
     expect(code('Comandos do CLI')).toContain('status SP');
   });
 
+  it('numa instalação própria, o RSS e o selo vêm do site público, e a API é a dela', () => {
+    vi.stubEnv('VITE_API_BASE_URL', '/');
+    renderPage();
+    const pub = 'https://felipesauer.github.io/monitor-sefaz/';
+    expect(code('RSS da SEFAZ-SP')).toBe(`${pub}sefaz-sp/feed.xml`);
+    expect(code('RSS de todos os estados')).toBe(`${pub}feed.xml`);
+    expect(screen.getByRole('link', { name: 'RSS das ocorrências' })).toHaveAttribute(
+      'href',
+      `${pub}feed.xml`
+    );
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Ver no site público' })
+        .map((a) => a.getAttribute('href'))
+    ).toEqual([`${pub}integracoes/#selo`, `${pub}integracoes/#rss`]);
+    expect(screen.queryByRole('img', { name: /Selo da SEFAZ/ })).toBeNull();
+    expect(screen.queryByLabelText('Endereço do servidor MCP', { selector: 'pre' })).toBeNull();
+    expect(code('Exemplo com curl')).toBe(`curl ${SITE}api/v1/status`);
+    expect(screen.queryByText(/sem a API ao vivo/)).toBeNull();
+  });
+
   it('leva aos trechos pelo índice da página e lista os pacotes do npm', () => {
     renderPage();
     const nav = screen.getByRole('navigation', { name: 'Nesta página' });

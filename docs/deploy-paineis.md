@@ -17,7 +17,7 @@ São dois serviços:
 | Redis   | `redis:7-alpine`, ou o Redis do seu painel | 6379          | Guarda o último status e o histórico |
 
 - A imagem é pública, então não precisa de login. Ela serve para servidores amd64 e arm64.
-- O monitor precisa do Redis. Sem ele, o site não abre.
+- O monitor precisa do Redis. Sem ele, o site abre, mas sem nenhum dado.
 - Não precisa de certificado digital no modo padrão.
 - O monitor não tem tela de login. Quem souber o endereço consegue ver o painel.
 
@@ -131,7 +131,8 @@ Documentação do Coolify:
 
 ## Conferir se subiu
 
-1. Abra `https://seu-dominio/api/v1/health`. A resposta é `{"status":"ok"}`.
+1. Abra `https://seu-dominio/api/v1/ready`. A resposta é `{"status":"ok"}`. Se vier um erro 503, o
+   monitor subiu, mas não alcança o Redis: confira o `REDIS_URL`.
 2. Abra o seu domínio. A primeira coleta começa assim que o monitor sobe, e os dados aparecem
    quando ela termina. Depois, ele coleta a cada 5 minutos.
 
@@ -208,11 +209,12 @@ Redis apaga.
 
 ## Se algo der errado
 
-| O que acontece                                     | O que olhar                                                                                       |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| O site não abre e o log fala de conexão recusada   | O `REDIS_URL` está errado ou o Redis não subiu. O monitor só abre a porta depois de conectar nele |
-| O log mostra `NOAUTH`                              | O Redis tem senha, e o `REDIS_URL` está sem ela. Copie a URL inteira do painel                    |
-| O log mostra `TRUST_PROXY não aceita`              | Troque `true` ou o número por `uniquelocal`                                                       |
-| O painel diz que está no ar, mas o domínio dá erro | A porta de destino do domínio precisa ser `3333`                                                  |
-| A API responde 429                                 | O `TRUST_PROXY` está vazio, e todos dividem o mesmo limite                                        |
-| `permissão de leitura negada` no certificado       | Refaça o `chown` e o `chmod` acima                                                                |
+| O que acontece                                         | O que olhar                                                                      |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| O site abre sem dados e o log fala de conexão recusada | O `REDIS_URL` está errado ou o Redis não subiu                                   |
+| O log mostra `NOAUTH`                                  | O Redis tem senha, e o `REDIS_URL` está sem ela. Copie a URL inteira do painel   |
+| O log mostra `TRUST_PROXY não aceita`                  | Troque `true` ou o número por `uniquelocal`                                      |
+| O log mostra outra variável com `não aceita`           | O monitor não sobe com um valor inválido. A mensagem traz um exemplo do que vale |
+| O painel diz que está no ar, mas o domínio dá erro     | A porta de destino do domínio precisa ser `3333`                                 |
+| A API responde 429                                     | O `TRUST_PROXY` está vazio, e todos dividem o mesmo limite                       |
+| `permissão de leitura negada` no certificado           | Refaça o `chown` e o `chmod` acima                                               |
