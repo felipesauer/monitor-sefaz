@@ -19,6 +19,12 @@ O que o monitor não leu aparece em "Sem leitura": não dá para dizer se está 
 do MT, por exemplo, não tem fonte pública. Quando a leitura tem mais de 20 minutos, o
 quadro avisa que a coleta pode estar parada.
 
+Também aceita o nome do estado (com ou sem acento) e o prefixo `SEFAZ-`:
+
+    npx @monitor-sefaz/cli status "Mato Grosso"
+    npx @monitor-sefaz/cli status "Sao Paulo"
+    npx @monitor-sefaz/cli status SEFAZ-MT
+
 Sem a UF, lista só os estados com algum serviço fora do normal, e o que ficou sem leitura:
 
     npx @monitor-sefaz/cli status
@@ -67,6 +73,9 @@ mudanças, para o stdout.
 | `--url <site>`      | Lê de outra instância do Monitor SEFAZ       |
 | `-h`, `--help`      | Ajuda                                        |
 | `-v`                | Versão                                       |
+
+As opções `--interval`, `--until-ok` e `--max-wait` são exclusivas do `watch`; usá-las em
+`status` retorna código `1` e indica o comando correto.
 
 ## Em scripts
 

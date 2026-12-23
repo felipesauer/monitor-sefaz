@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { UF_INFO } from '@monitor-sefaz/catalog';
 import { EXIT_ERROR, EXIT_OK, EXIT_PROBLEM, formatUf, parseArgs, run } from '../src/index.js';
+import { UF_NAMES, parseUf } from '../src/uf.js';
 import { ALL_OK, NO_BPE, NOW, SNAPSHOT, fakeFetch, makeIO, withService } from './helpers.js';
 
 describe('run status UF', () => {
@@ -45,6 +47,46 @@ describe('run status UF', () => {
     expect(await run(['status', 'XX'], io)).toBe(EXIT_ERROR);
     expect(err.join('\n')).toContain('UF inválida: XX');
   });
+
+  it.each([
+    ['Mato Grosso', 'MT'],
+    ['São Paulo', 'SP'],
+    ['Sao Paulo', 'SP'],
+    ['SEFAZ-MT', 'MT'],
+    ['sefaz sp', 'SP'],
+  ])('aceita %s como %s', async (input, uf) => {
+    const { io, out } = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', input], io)).not.toBe(EXIT_ERROR);
+    expect(out.join('\n')).toContain(`SEFAZ-${uf}`);
+  });
+
+  it('mantém os nomes aceitos alinhados ao catálogo das 27 UFs', () => {
+    expect(Object.keys(UF_NAMES)).toHaveLength(27);
+    for (const [uf, info] of Object.entries(UF_INFO)) {
+      expect(UF_NAMES[uf as keyof typeof UF_NAMES]).toBe(info.nome);
+      expect(parseUf(info.nome)).toBe(uf);
+    }
+  });
+
+  it('aceita o nome do estado também no watch', async () => {
+    const { io, out } = makeIO(fakeFetch(SNAPSHOT));
+    expect(await run(['watch', 'Mato Grosso'], io)).toBe(EXIT_PROBLEM);
+    expect(out.join('\n')).toContain('SEFAZ-MT');
+  });
+});
+
+describe('run status com opção do watch', () => {
+  it.each(['--until-ok', '--interval=60', '--interval', '--max-wait=2', '--max-wait'])(
+    'recusa %s antes da leitura',
+    async (option) => {
+      const fetchImpl = vi.fn(fakeFetch(ALL_OK));
+      const { io, err } = makeIO(fetchImpl);
+      const args = option.includes('=') || option === '--until-ok' ? [option] : [option, '60'];
+      expect(await run(['status', 'MT', ...args], io)).toBe(EXIT_ERROR);
+      expect(err.join('\n')).toContain(`${option.split('=')[0]} vale só no watch`);
+      expect(fetchImpl).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('run status sem UF', () => {
