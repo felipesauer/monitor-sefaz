@@ -746,10 +746,11 @@ async function main(): Promise<void> {
         if (staleSent > 0) nextState = { ...nextState, brazilProbeAlertedAt: generatedAt };
       }
 
-      // Fonte oficial degradada: avisa quando ela entra e lembra a cada 6 h. Só marca
+      // Fonte oficial degradada: avisa depois de meia hora assim e lembra a cada 6 h. Só marca
       // como avisada a que algum canal recebeu.
       const alertedAt: Record<string, string> = { ...state.sourceDegradedAlertedAt };
-      const plan = planSourceAlerts(summary.sources, alertedAt, generatedAt);
+      const rounds = state.sourceDegradedRounds ?? {};
+      const plan = planSourceAlerts(summary.sources, alertedAt, rounds, generatedAt);
       for (const event of plan.events) {
         const { sent: degradedSent } = await notify([event]);
         if (degradedSent > 0) alertedAt[event.source!] = generatedAt;
@@ -760,6 +761,9 @@ async function main(): Promise<void> {
       }
       if (JSON.stringify(alertedAt) !== JSON.stringify(state.sourceDegradedAlertedAt ?? {})) {
         nextState = { ...nextState, sourceDegradedAlertedAt: alertedAt };
+      }
+      if (JSON.stringify(plan.rounds) !== JSON.stringify(rounds)) {
+        nextState = { ...nextState, sourceDegradedRounds: plan.rounds };
       }
 
       if (nextState !== state) saveNotifierState(statePath, nextState);

@@ -5,6 +5,9 @@ name: Guard de drift (fontes ao vivo)
 # vivo (1 fetch por fonte) e avisa se alguma fonte OFICIAL cair abaixo do piso de
 # cobertura, sinal de que o parser parou de casar (drift).
 #
+# Às vezes a máquina do Actions fica sem rota até a rede federal, e isso parece drift.
+# Por isso a falha só vale depois de confirmada em outra máquina (o segundo job).
+#
 # É NON-BLOCKING e SEPARADO do pipeline: não roda no push nem antes do deploy, e
 # uma falha aqui não impede coleta nem publicação. Só sinaliza (anotação + run
 # vermelho opcional) para o mantenedor investigar.
@@ -26,6 +29,8 @@ jobs:
   drift:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      outcome: ${{ steps.drift.outcome }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -35,17 +40,31 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # continue-on-error: o resultado é capturado no id do step; o job não é
-      # abortado por um drift. A conclusão do step (success/failure) fica visível.
+      # continue-on-error: quem deixa o run vermelho é a confirmação, abaixo.
       - name: Verificar drift ao vivo
         id: drift
         continue-on-error: true
         run: pnpm --filter @monitor-sefaz/collector drift-check
 
-      - name: Anotar quando houver drift
-        if: steps.drift.outcome == 'failure'
-        run: |
-          echo "::warning title=Drift detectado::Uma fonte oficial veio abaixo do piso de cobertura na coleta ao vivo. Provável mudança de HTML do portal, verifique os parsers (veja o log do passo anterior)."
-          # Marca o job como falho para o run aparecer vermelho (visibilidade),
-          # sem afetar coleta/deploy (workflows independentes).
-          exit 1
+  confirm:
+    name: Confirmar em outra máquina
+    needs: drift
+    if: needs.drift.outputs.outcome == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # A falha aqui deixa o run vermelho, sem afetar coleta nem deploy (workflows independentes).
+      - name: Verificar drift ao vivo de novo
+        run: pnpm --filter @monitor-sefaz/collector drift-check
+
+      - name: Anotar o drift confirmado
+        if: failure()
+        run: echo "::warning title=Drift detectado::Uma fonte oficial veio abaixo do piso de cobertura em duas máquinas. O log do passo anterior diz qual e se ela respondeu."

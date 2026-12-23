@@ -375,8 +375,8 @@ que mudou de formato) vira um aviso só, com a contagem e os primeiros títulos;
 `payload.items` traz a lista inteira. As Notas Técnicas seguem no aviso próprio,
 `TECHNICAL_NOTE`, com o mesmo resumo por documento.
 
-O aviso de fonte degradada (`SOURCE_DEGRADED`) sai uma vez, quando a fonte oficial cai abaixo
-do piso de cobertura, e se repete a cada 6 horas enquanto ela seguir assim; quando
+O aviso de fonte degradada (`SOURCE_DEGRADED`) sai uma vez, quando a fonte oficial passa 6
+coletas seguidas (meia hora) abaixo do piso de cobertura, e se repete a cada 6 horas enquanto ela seguir assim; quando
 ela volta, sai um `SOURCE_RECOVERED`.
 
 O aviso de coleta parada sai do Worker, que roda a cada 5 minutos com

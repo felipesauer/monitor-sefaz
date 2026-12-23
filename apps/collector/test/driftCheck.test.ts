@@ -22,23 +22,17 @@ describe('evaluateDrift', () => {
     expect(r.degradedOfficial).toEqual([]);
   });
 
-  it('drift quando uma fonte OFICIAL não-isenta (svrs) está degradada', () => {
-    const r = evaluateDrift([
-      src('svrs', true, true), // SVRS degradada → drift real (não está na allowlist)
-      src('integranotas', false, false),
-    ]);
+  it('drift quando uma fonte OFICIAL está degradada', () => {
+    const r = evaluateDrift([src('svrs', true, true), src('integranotas', false, false)]);
     expect(r.drift).toBe(true);
     expect(r.degradedOfficial).toEqual(['svrs']);
   });
 
-  it('availability degradada NÃO conta como drift (bloqueio de IP conhecido)', () => {
-    const r = evaluateDrift([
-      src('svrs', true, false),
-      src('availability', true, true), // inalcançável do Actions, ignorada por padrão
-      src('integranotas', false, false),
-    ]);
-    expect(r.drift).toBe(false);
-    expect(r.degradedOfficial).toEqual([]);
+  it('a página da Receita conta como as outras', () => {
+    const r = evaluateDrift([src('svrs', true, false), src('availability', true, true)]);
+    expect(r.drift).toBe(true);
+    expect(r.degradedOfficial).toEqual(['availability']);
+    expect(r.lines[1]).toContain('[oficial] availability: 3/135 (2%) (DEGRADADA)');
   });
 
   it('terceiro (não-oficial) degradado NÃO conta como drift', () => {
@@ -47,15 +41,16 @@ describe('evaluateDrift', () => {
     expect(r.degradedOfficial).toEqual([]);
   });
 
-  it('a allowlist é configurável (vazia = availability volta a contar)', () => {
-    const r = evaluateDrift([src('availability', true, true)], new Set());
-    expect(r.drift).toBe(true);
-    expect(r.degradedOfficial).toEqual(['availability']);
-  });
-
-  it('linha da fonte ignorada é marcada como inalcançável', () => {
-    const r = evaluateDrift([src('svrs', true, false), src('availability', true, true)]);
-    expect(r.lines[0]).toContain('[oficial] svrs');
-    expect(r.lines[1]).toContain('inalcançável, ignorada');
+  it('separa a fonte que não respondeu da que respondeu pela metade', () => {
+    const r = evaluateDrift([
+      { ...src('svrs', true, true), collected: 0, coverage: 0, error: 'timeout' },
+      { ...src('sefapr', true, true), collected: 0, coverage: 0 },
+      { ...src('availability', true, true), collected: 81, coverage: 0.6 },
+    ]);
+    expect(r.problems).toEqual([
+      'svrs: nenhum serviço lido (timeout).',
+      'sefapr: nenhum serviço lido (sem conexão, ou a página mudou por inteiro).',
+      'availability: só 81 de 135 serviços lidos. Uma das páginas falhou ou mudou de formato.',
+    ]);
   });
 });
