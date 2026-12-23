@@ -17,6 +17,8 @@ import { isLinkWithoutPlus } from './technicalNotes.js';
 
 /** Uma publicação lida de uma fonte, antes de entrar no feed. */
 export interface NewsCandidate {
+  /** Chave própria, para publicações que dividem o mesmo link; sem ela, vale `newsId`. */
+  readonly id?: string;
   readonly title: string;
   readonly link: string | null;
   readonly source: string;
@@ -115,8 +117,9 @@ function normalizeTitle(title: string): string {
   return title.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-/** Chave estável de uma publicação: o link normalizado, ou a fonte com o título. */
-export function newsId(item: Pick<NewsCandidate, 'link' | 'source' | 'title'>): string {
+/** Chave estável de uma publicação: a própria, o link normalizado, ou a fonte com o título. */
+export function newsId(item: Pick<NewsCandidate, 'id' | 'link' | 'source' | 'title'>): string {
+  if (item.id) return item.id;
   return item.link ? normalizeLink(item.link) : `${item.source}|${normalizeTitle(item.title)}`;
 }
 
