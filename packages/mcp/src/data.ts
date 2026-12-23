@@ -41,6 +41,11 @@ export interface IncidentRun {
   state: State;
   start: string;
   end: string | null;
+  /**
+   * A última leitura do serviço, quando ele deixou de ser lido no meio do trecho. Com 24
+   * horas sem leitura o trecho termina nela, sem ninguém ter visto a volta.
+   */
+  lastReadAt?: string;
 }
 
 export interface IncidentArchive {
@@ -188,7 +193,7 @@ export function parseIncidents(body: unknown): IncidentArchive {
   if (!isRecord(body) || typeof body.updatedAt !== 'string' || !Array.isArray(body.runs)) {
     throw new Error('o incidents.json veio num formato inesperado');
   }
-  const runs = body.runs.filter(
+  const valid = body.runs.filter(
     (r): r is IncidentRun =>
       isRecord(r) &&
       typeof r.id === 'string' &&
@@ -196,6 +201,10 @@ export function parseIncidents(body: unknown): IncidentArchive {
       isState(r.state) &&
       typeof r.start === 'string' &&
       (r.end === null || typeof r.end === 'string')
+  );
+  // Uma data ruim aqui não descarta a queda: ela só perde o "sem leitura desde".
+  const runs = valid.map(({ lastReadAt, ...run }) =>
+    isInstant(lastReadAt) ? { ...run, lastReadAt } : run
   );
   const since = typeof body.since === 'string' ? body.since : body.updatedAt;
   const readSince = isRecord(body.readSince)
