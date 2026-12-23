@@ -64,6 +64,7 @@ import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
 import { loadIncidentArchive, updateIncidentArchive } from './incidentArchive.js';
 import { loadMonthlyReports, updateMonthlyReports } from './monthlyReports.js';
 import { parseNfseDaily, recordNfseDaily, seedNfseDaily } from './nfseDaily.js';
+import { repairNfse } from './nfseRepair.js';
 import {
   BRAZIL_STALE_AFTER_MS,
   brazilLatencyFile,
@@ -508,14 +509,21 @@ async function main(): Promise<void> {
     const { samples, note } = await confirmNfse(await checkNfse(), nfseReachFromEnv(process.env));
     if (note) console.log(note);
     console.log(describeNfse(samples));
-    const previousNfse = parseNfseWindow(readJsonOrNull(nfseWindowPath));
+    const repair = repairNfse(parseNfseWindow(readJsonOrNull(nfseWindowPath)), nfseDaily);
+    if (repair.rounds) {
+      console.log(
+        `NFS-e Nacional: ${repair.rounds} rodadas antigas sem rota passaram a "sem leitura" ` +
+          `(${repair.incidents} quedas a menos)`
+      );
+    }
+    const previousNfse = repair.window;
     const nfseWindow = recordNfse(previousNfse, generatedAt, samples);
     nfseNotifications = nfseEvents(previousNfse, nfseWindow, generatedAt);
     nfseNow = nfseStates(nfseWindow);
     for (const e of nfseNotifications) console.log(`NFS-e Nacional: ${e.type} ${e.serviceId}`);
     writeFileSync(nfseWindowPath, JSON.stringify(nfseWindow));
     nfseDaily = recordNfseDaily(
-      seedNfseDaily(nfseDaily, previousNfse, uptimeDay(generatedAt)),
+      seedNfseDaily(repair.daily, previousNfse, uptimeDay(generatedAt)),
       samples,
       nfseNotifications,
       generatedAt
@@ -738,10 +746,11 @@ async function main(): Promise<void> {
         if (staleSent > 0) nextState = { ...nextState, brazilProbeAlertedAt: generatedAt };
       }
 
-      // Fonte oficial degradada: avisa quando ela entra e lembra a cada 6 h. Só marca
+      // Fonte oficial degradada: avisa depois de meia hora assim e lembra a cada 6 h. Só marca
       // como avisada a que algum canal recebeu.
       const alertedAt: Record<string, string> = { ...state.sourceDegradedAlertedAt };
-      const plan = planSourceAlerts(summary.sources, alertedAt, generatedAt);
+      const rounds = state.sourceDegradedRounds ?? {};
+      const plan = planSourceAlerts(summary.sources, alertedAt, rounds, generatedAt);
       for (const event of plan.events) {
         const { sent: degradedSent } = await notify([event]);
         if (degradedSent > 0) alertedAt[event.source!] = generatedAt;
@@ -752,6 +761,9 @@ async function main(): Promise<void> {
       }
       if (JSON.stringify(alertedAt) !== JSON.stringify(state.sourceDegradedAlertedAt ?? {})) {
         nextState = { ...nextState, sourceDegradedAlertedAt: alertedAt };
+      }
+      if (JSON.stringify(plan.rounds) !== JSON.stringify(rounds)) {
+        nextState = { ...nextState, sourceDegradedRounds: plan.rounds };
       }
 
       if (nextState !== state) saveNotifierState(statePath, nextState);

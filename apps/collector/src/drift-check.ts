@@ -24,8 +24,8 @@ async function main(): Promise<void> {
 
   if (report.drift) {
     console.error(
-      `\n⚠️  DRIFT: fonte(s) oficial(is) degradada(s): ${report.degradedOfficial.join(', ')}.` +
-        ` Provável mudança de HTML do portal, verifique os parsers.`
+      `\n⚠️  DRIFT: fonte(s) oficial(is) degradada(s): ${report.degradedOfficial.join(', ')}.\n` +
+        report.problems.map((p) => `  ${p}`).join('\n')
     );
     process.exit(1);
   }
