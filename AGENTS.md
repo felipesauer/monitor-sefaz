@@ -42,7 +42,8 @@ onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além
    apps (`api`, `collector`, `web`, `worker`) estão em `ignore` em `.changeset/config.json`. Check: o `release.yml` só versiona o que tem
    changeset; a falta do arquivo no PR é (sem check).
 10. **Não mexa nos campos `main`, `types` e `exports` dos `package.json` de `packages/`**: apontam para `src/` de propósito, e o
-    `publishConfig` os troca para `dist/` só ao publicar. (sem check)
+    `publishConfig` os troca para `dist/` só ao publicar. (sem check) No `publishConfig`, a condição é `default`, e não `import`, para o
+    `require()` funcionar (ADR-128). Check: `packages/catalog/test/publishConfig.test.ts`.
 11. **Commits** no estilo Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`), mensagem descritiva. Os merges são só squash (squash-only): o título da PR vira o
     commit na `main`, então segue Conventional Commits. (sem check): não há commitlint nem hook.
 12. **Branch**: parta de `main` com nome descritivo (`feat/minha-mudanca`); PR para `main` seguindo `.github/pull_request_template.md`
