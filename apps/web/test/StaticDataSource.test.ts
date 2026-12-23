@@ -65,6 +65,7 @@ describe('StaticDataSource: arquivo que falta e arquivo que falhou', () => {
     ['getClassTrib', 'cclasstrib.json'],
     ['getDetails', 'details.json'],
     ['getNfse', 'nfse.json'],
+    ['getMaintenance', 'maintenance.json'],
     ['getMonthlyReports', 'monthly-reports.json'],
     ['getBrazilLatency', 'brazil-latency.json'],
     ['getTechnicalNotes', 'technical-notes.json'],

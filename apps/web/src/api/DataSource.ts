@@ -6,6 +6,7 @@ import type {
   HistoryResponseDTO,
   BrazilLatencyDTO,
   IncidentArchiveDTO,
+  MaintenanceFileDTO,
   NewsFileDTO,
   NfseFileDTO,
   MonthlyReportsFileDTO,
@@ -52,6 +53,8 @@ export interface DataSource {
   getNfse(): Promise<NfseFileDTO | null>;
   /** Os relatórios fixos dos meses fechados (monthly-reports.json); null sem arquivo. */
   getMonthlyReports(): Promise<MonthlyReportsFileDTO | null>;
+  /** As paradas que o SVRS anuncia (o maintenance.json da coleta); null sem leitura. */
+  getMaintenance(): Promise<MaintenanceFileDTO | null>;
 }
 
 /** Snapshot de detalhe vazio: a seção do painel simplesmente não aparece. */

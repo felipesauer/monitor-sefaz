@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { HistoryPointDTO } from '@monitor-sefaz/contracts';
 import { deriveIncidents } from '../src/lib/incidents.js';
-import { inSvrsMaintenance, nextSvrsMaintenance } from '../src/lib/maintenance.js';
+import { sundayWindow } from '../src/lib/maintenance.js';
 import { dayKey, formatDuration, formatTime } from '../src/lib/time.js';
 
 const pt = (iso: string, state: HistoryPointDTO['state']): HistoryPointDTO => ({
@@ -60,16 +60,18 @@ describe('deriveIncidents', () => {
 
 describe('manutenção do SVRS', () => {
   it('reconhece domingo das 7h às 9h de Brasília (10h–12h UTC)', () => {
-    expect(inSvrsMaintenance(Date.parse('2026-11-15T10:30:00Z'))).toBe(true);
-    expect(inSvrsMaintenance(Date.parse('2026-11-15T12:00:00Z'))).toBe(false);
-    expect(inSvrsMaintenance(Date.parse('2026-11-14T10:30:00Z'))).toBe(false);
+    expect(sundayWindow(null, Date.parse('2026-11-15T10:30:00Z')).now).toBe(true);
+    expect(sundayWindow(null, Date.parse('2026-11-15T12:00:00Z')).now).toBe(false);
+    expect(sundayWindow(null, Date.parse('2026-11-14T10:30:00Z')).now).toBe(false);
   });
 
   it('acha a próxima janela, e a atual quando ela já começou', () => {
     const sunday7 = Date.parse('2026-11-15T10:00:00Z');
-    expect(nextSvrsMaintenance(Date.parse('2026-11-11T03:00:00Z'))).toBe(sunday7);
-    expect(nextSvrsMaintenance(Date.parse('2026-11-15T11:00:00Z'))).toBe(sunday7);
-    expect(nextSvrsMaintenance(Date.parse('2026-11-15T12:30:00Z'))).toBe(sunday7 + 7 * 86_400_000);
+    expect(sundayWindow(null, Date.parse('2026-11-11T03:00:00Z')).start).toBe(sunday7);
+    expect(sundayWindow(null, Date.parse('2026-11-15T11:00:00Z')).start).toBe(sunday7);
+    expect(sundayWindow(null, Date.parse('2026-11-15T12:30:00Z')).start).toBe(
+      sunday7 + 7 * 86_400_000
+    );
   });
 });
 

@@ -1,10 +1,16 @@
 import {
+  maintenanceFileSchema,
   resilientStatusSnapshotSchema,
   statusSnapshotSchema,
   technicalNotesFileSchema,
 } from '@monitor-sefaz/contracts';
 import { describe, expect, it } from 'vitest';
-import { asStatusSnapshot, asTechnicalNotes, readStatusSnapshot } from '../src/lib/homeShapes.js';
+import {
+  asMaintenance,
+  asStatusSnapshot,
+  asTechnicalNotes,
+  readStatusSnapshot,
+} from '../src/lib/homeShapes.js';
 
 const service = {
   id: 'NFe:SP',
@@ -36,6 +42,33 @@ const notes = {
     },
     { title: 'NT antiga', link: 'https://exemplo', firstSeenAt: '2026-01-01T00:00:00.000Z' },
   ],
+};
+
+const notice = {
+  title: 'Manutenção Data Center SVRS',
+  link: 'https://dfe-portal.svrs.rs.gov.br/Nfe/Avisos/2944',
+  agency: 'SVRS',
+  documents: ['NFe'],
+  publishedAt: '2026-12-24',
+};
+const outage = {
+  ...notice,
+  id: '2944-20261227',
+  text: 'Será executada',
+  date: '2026-12-27',
+  start: '2026-12-27T10:00:00.000Z',
+  end: null,
+};
+const maintenance = {
+  updatedAt: '2026-12-24T12:00:00.000Z',
+  window: {
+    status: 'clear',
+    text: 'Não há manutenção',
+    sunday: '2026-12-27',
+    readAt: '2026-12-24T12:00:00.000Z',
+  },
+  outages: [outage],
+  notices: [notice],
 };
 
 /** Valores que quebram cada tipo de campo. */
@@ -108,6 +141,22 @@ describe('conferência da home sem Zod', () => {
         accepts(() => asTechnicalNotes(variant)),
         JSON.stringify(variant)
       ).toBe(technicalNotesFileSchema.safeParse(variant).success);
+    }
+  });
+
+  it('aceita as paradas anunciadas como o schema', () => {
+    const variants = [
+      maintenance,
+      ...mutations(maintenance),
+      ...mutations(maintenance.window).map((window) => ({ ...maintenance, window })),
+      ...mutations(outage).map((o) => ({ ...maintenance, outages: [o] })),
+      ...mutations(notice).map((n) => ({ ...maintenance, notices: [n] })),
+    ];
+    for (const variant of variants) {
+      expect(
+        accepts(() => asMaintenance(variant)),
+        JSON.stringify(variant)
+      ).toBe(maintenanceFileSchema.safeParse(variant).success);
     }
   });
 });

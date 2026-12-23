@@ -279,8 +279,11 @@ opcional e desativada por padrão.
   intervalo pode não aparecer no histórico.
 - **Manutenção do SVRS.** O SVRS tem janela de manutenção programada aos domingos, das 7h
   às 9h (horário de Brasília); o painel avisa, e quedas nesse intervalo são esperadas. Nem
-  todo domingo tem parada. A janela também sai como calendário para assinar (veja
-  [Feed RSS e selos](#feed-rss-e-selos)).
+  todo domingo tem parada: de hora em hora a coleta lê o quadro "Janela de Manutenção" e os
+  avisos do [portal do SVRS](https://dfe-portal.svrs.rs.gov.br) e grava o `maintenance.json`.
+  Se o quadro diz que não há manutenção, o painel diz isso, com a hora da leitura. Um aviso
+  com data vira uma faixa no site; sem uma data clara, aparece só o título com o link. A
+  manutenção também sai como calendário para assinar (veja [Feed RSS e selos](#feed-rss-e-selos)).
 - **Histórico.** O histórico de 72h vem do KV do Worker, com cada mudança de estado e a
   latência agregada por hora. Se o Worker cair, o painel usa o `history.json` estático: 7 dias, com um ponto por hora
   (o pior estado da hora) nas horas que já passaram inteiras da última hora. Os minigráficos leem a versão
@@ -467,8 +470,9 @@ Cada coleta publica, junto com o site:
               width="320" height="300" style="border:0" title="Status da SEFAZ-MT"></iframe>
 
 - **Calendário da manutenção do SVRS** (`data/manutencao-svrs.ics`): um evento semanal,
-  domingo das 7h às 9h (Brasília), a janela em que o SVRS faz as paradas programadas. Não
-  marca o horário como ocupado. Para assinar, use o endereço
+  domingo das 7h às 9h (Brasília), a janela em que o SVRS faz as paradas programadas, e um
+  evento para cada parada anunciada com data. O domingo sem manutenção, segundo o portal, sai
+  da série na sexta à noite. Não marca o horário como ocupado. Para assinar, use o endereço
   [felipesauer.github.io/monitor-sefaz/data/manutencao-svrs.ics](https://felipesauer.github.io/monitor-sefaz/data/manutencao-svrs.ics): no Google Agenda,
   em Outras agendas, "Do URL"; no Outlook, em Adicionar calendário, "Assinar da Web"; no
   Apple Calendário, em Arquivo, "Nova Assinatura de Calendário".
@@ -590,8 +594,8 @@ código.
   acesso e _sparkline_) ou para a **lista compacta**, uma linha por estado.
 - **Painel do serviço**: o estado e o que ele quer dizer, os números da janela, o histórico
   em faixas de tempo, as operações do autorizador, a contingência e quem cai junto.
-- **Manutenção programada do SVRS** (domingos, das 7h às 9h) avisada na tela; horários no fuso de
-  Brasília.
+- **Manutenção programada do SVRS** (a janela de domingo e as paradas anunciadas) avisada na
+  tela; horários no fuso de Brasília.
 - **Faixa do topo** da home com o estado do país numa frase, a hora da última leitura e quatro
   números: serviços no ar, disponibilidade, tempo médio de acesso e quantos estão com problema.
 - **Navegação sem recarregar**: os links entre as abas trocam só o conteúdo, sem piscar a página,

@@ -12,6 +12,7 @@ import type {
   TechnicalNotesFileDTO,
   BrazilLatencyDTO,
   IncidentArchiveDTO,
+  MaintenanceFileDTO,
   UptimeDailyDTO,
   NfseFileDTO,
   MonthlyReportsFileDTO,
@@ -191,6 +192,11 @@ export class ApiDataSource implements DataSource {
 
   /** A NFS-e Nacional idem (nfse.json no Pages). */
   public async getNfse(): Promise<NfseFileDTO | null> {
+    return null;
+  }
+
+  /** As paradas anunciadas idem (maintenance.json no Pages). */
+  public async getMaintenance(): Promise<MaintenanceFileDTO | null> {
     return null;
   }
 

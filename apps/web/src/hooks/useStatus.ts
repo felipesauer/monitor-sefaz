@@ -91,6 +91,16 @@ export function useMonthlyReports() {
   });
 }
 
+/** As paradas que o SVRS anuncia. A coleta lê o portal de hora em hora. */
+export function useMaintenance() {
+  return useQuery({
+    queryKey: ['maintenance'],
+    queryFn: () => dataSource.getMaintenance(),
+    refetchInterval: POLL_INTERVAL_MS * 5,
+    staleTime: POLL_INTERVAL_MS,
+  });
+}
+
 export function useNfse() {
   return useQuery({
     queryKey: ['nfse'],
