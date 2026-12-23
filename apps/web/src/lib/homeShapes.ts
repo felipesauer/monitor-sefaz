@@ -180,6 +180,7 @@ const isIncidentArchive = shape({
       state: oneOf(STATES),
       start: isString,
       end: nullable(isString),
+      lastReadAt: optional(isString),
     })
   ),
   readSince: optional((v) => isObject(v) && Object.values(v).every(isString)),

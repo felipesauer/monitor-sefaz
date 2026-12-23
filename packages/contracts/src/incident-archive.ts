@@ -25,6 +25,11 @@ export const incidentRunSchema = z.object({
   start: z.string(),
   /** Primeira leitura de volta ao ar; null enquanto não voltou. */
   end: z.string().nullable(),
+  /**
+   * A última leitura do serviço, quando ele deixou de ser lido no meio do trecho. Num trecho
+   * encerrado, diz que o `end` é ela: ninguém viu o serviço voltar.
+   */
+  lastReadAt: z.string().optional(),
 });
 export type IncidentRunDTO = z.infer<typeof incidentRunSchema>;
 

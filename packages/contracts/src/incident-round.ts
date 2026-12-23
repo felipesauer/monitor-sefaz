@@ -22,12 +22,21 @@ export function countsAsIncident(state: ServiceStateValue): boolean {
   return !isUp(state) && state !== 'ERROR';
 }
 
+/**
+ * Quanto tempo um trecho fica aberto sem leitura do serviço. Uma leitura perdida não quer
+ * dizer nada, mas sem limite o serviço que some da fonte ficaria fora do ar para sempre, e
+ * as quedas seguintes do mesmo autorizador entrariam na dele.
+ */
+export const UNREAD_INCIDENT_LIMIT_MS = 24 * 60 * 60_000;
+
 type RoundService = Pick<ServiceStatusDTO, 'id' | 'state' | 'authorizer'>;
 
 /**
  * Soma uma rodada ao arquivo: abre um trecho para o serviço que saiu do ar,
  * guarda o pior estado de um trecho aberto e fecha o trecho do serviço que
- * voltou. "Sem dados" não abre nem fecha nada. Devolve um objeto novo.
+ * voltou. "Sem dados" não abre nem fecha nada, até o serviço passar
+ * `UNREAD_INCIDENT_LIMIT_MS` sem leitura: aí o trecho termina na última. Devolve um
+ * objeto novo.
  */
 export function recordIncidentRound(
   archive: IncidentArchiveDTO,
@@ -38,8 +47,13 @@ export function recordIncidentRound(
   const open = new Map<string, IncidentRunDTO>();
   for (const r of runs) if (r.end === null) open.set(r.id, r);
 
+  const read = new Set<string>();
   for (const s of services) {
     const current = open.get(s.id);
+    if (current && s.state !== 'ERROR') {
+      delete current.lastReadAt;
+      read.add(s.id);
+    }
     if (countsAsIncident(s.state)) {
       if (!current) {
         const run: IncidentRunDTO = {
@@ -51,12 +65,21 @@ export function recordIncidentRound(
         };
         runs.push(run);
         open.set(s.id, run);
+        read.add(s.id);
       } else if (SEVERITY[s.state] > SEVERITY[current.state]) {
         current.state = s.state;
       }
     } else if (current && isUp(s.state)) {
       current.end = generatedAt;
       open.delete(s.id);
+    }
+  }
+
+  for (const [id, run] of open) {
+    if (read.has(id)) continue;
+    run.lastReadAt ??= archive.updatedAt;
+    if (Date.parse(generatedAt) - Date.parse(run.lastReadAt) > UNREAD_INCIDENT_LIMIT_MS) {
+      run.end = run.lastReadAt;
     }
   }
 

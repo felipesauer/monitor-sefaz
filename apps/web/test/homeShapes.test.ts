@@ -182,6 +182,7 @@ describe('conferência da home sem Zod', () => {
       archive,
       ...mutations(archive),
       ...mutations(run).map((r) => ({ ...archive, runs: [r] })),
+      ...mutations({ ...run, lastReadAt: run.start }).map((r) => ({ ...archive, runs: [r] })),
       ...mutations({ a: 'x' }).map((readSince) => ({ ...archive, readSince })),
     ];
     for (const variant of variants) {

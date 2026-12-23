@@ -22,14 +22,21 @@ describe('countsAsIncident', () => {
 });
 
 describe('recordIncidentRound', () => {
-  it('abre, agrava e fecha um trecho; "sem dados" não mexe em nada', () => {
+  it('abre, agrava e fecha um trecho; "sem dados" não abre nem fecha', () => {
     let a = emptyIncidentArchive();
     a = recordIncidentRound(a, [{ id: 'NFe:RS', authorizer: 'SVRS', state: 'SLOWDOWN' }], T(0));
     expect(a.since).toBe(T(0));
     a = recordIncidentRound(a, [{ id: 'NFe:RS', authorizer: 'SVRS', state: 'DOWN' }], T(5));
     a = recordIncidentRound(a, [{ id: 'NFe:RS', authorizer: 'SVRS', state: 'ERROR' }], T(10));
     expect(a.runs).toEqual([
-      { id: 'NFe:RS', authorizer: 'SVRS', state: 'DOWN', start: T(0), end: null },
+      {
+        id: 'NFe:RS',
+        authorizer: 'SVRS',
+        state: 'DOWN',
+        start: T(0),
+        end: null,
+        lastReadAt: T(5),
+      },
     ]);
     a = recordIncidentRound(a, [{ id: 'NFe:RS', authorizer: 'SVRS', state: 'OPERATIONAL' }], T(15));
     a = recordIncidentRound(a, [{ id: 'NFe:RS', authorizer: 'SVRS', state: 'DOWN' }], T(20));
@@ -47,6 +54,30 @@ describe('recordIncidentRound', () => {
     a = recordIncidentRound(a, [{ id: 'NFe:MT', authorizer: 'MT', state: 'DOWN' }], T(0));
     a = recordIncidentRound(a, [{ id: 'NFe:MT', authorizer: 'MT', state: 'CONTINGENCY' }], T(5));
     expect(a.runs[0]?.end).toBe(T(5));
+  });
+
+  describe('com o serviço que deixou de ser lido', () => {
+    const H = 60;
+    const ac = { id: 'NFe:AC', authorizer: 'SVRS', state: 'DOWN' as const };
+    const pi = { id: 'NFe:PI', authorizer: 'SVRS', state: 'OPERATIONAL' as const };
+    const start = () => recordIncidentRound(emptyIncidentArchive(), [ac, pi], T(0));
+
+    it('por menos de 24 horas, o trecho segue aberto e continua o mesmo na volta', () => {
+      let a = recordIncidentRound(start(), [pi], T(5));
+      a = recordIncidentRound(a, [pi], T(24 * H));
+      expect(a.runs).toEqual([expect.objectContaining({ end: null, lastReadAt: T(0) })]);
+      a = recordIncidentRound(a, [ac, pi], T(24 * H + 5));
+      expect(a.runs).toEqual([{ ...ac, start: T(0), end: null }]);
+    });
+
+    it('depois de 24 horas, ele termina na última leitura, e a queda seguinte é outra', () => {
+      let a = recordIncidentRound(start(), [pi], T(5));
+      a = recordIncidentRound(a, [{ ...ac, state: 'ERROR' }, pi], T(24 * H + 5));
+      expect(a.runs).toEqual([{ ...ac, start: T(0), end: T(0), lastReadAt: T(0) }]);
+      expect(incidentArchiveSchema.parse(a)).toEqual(a);
+      a = recordIncidentRound(a, [ac, pi], T(48 * H));
+      expect(a.runs[1]).toEqual({ ...ac, start: T(48 * H), end: null });
+    });
   });
 
   it('não altera o arquivo recebido', () => {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  emptyIncidentArchive,
   monthlyReportsFileSchema,
+  recordIncidentRound,
   type IncidentArchiveDTO,
   type UptimeDailyDTO,
 } from '@monitor-sefaz/contracts';
@@ -86,6 +88,32 @@ describe('monthIncidents', () => {
     expect(svrs).toMatchObject({ ufs: ['RS', 'SC'], state: 'DOWN' });
     expect(svrs.end).toBe(Date.parse('2026-11-20T13:00:00.000Z'));
     expect(incidents.some((i) => i.authorizer === 'SP' && i.end === null)).toBe(true);
+  });
+
+  it('o serviço que cai e some da fonte não engole as quedas seguintes do autorizador', () => {
+    const HOUR = 3_600_000;
+    const from = Date.parse('2026-12-03T12:00:00.000Z');
+    const piDown = new Set(['2026-12-08T12', '2026-12-15T12', '2026-12-22T12']);
+    let recorded = emptyIncidentArchive();
+    for (let t = from; t < from + 27 * 24 * HOUR; t += HOUR) {
+      const at = new Date(t).toISOString();
+      const down = piDown.has(at.slice(0, 13));
+      recorded = recordIncidentRound(
+        recorded,
+        [
+          { id: 'NFe:PI', authorizer: 'SVRS', state: down ? 'DOWN' : 'OPERATIONAL' },
+          // O AC é lido uma vez, fora do ar, e some.
+          ...(t === from ? [{ id: 'NFe:AC', authorizer: 'SVRS', state: 'DOWN' as const }] : []),
+        ],
+        at
+      );
+    }
+    expect(monthIncidents(recorded, '2026-12').map((i) => [i.ufs, i.end !== null])).toEqual([
+      [['AC'], true],
+      [['PI'], true],
+      [['PI'], true],
+      [['PI'], true],
+    ]);
   });
 });
 
