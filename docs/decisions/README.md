@@ -6,12 +6,15 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-70 em vigor, 6 substituídas.
+73 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-79](adr-079.md) | O notifier diz qual canal falhou e o que está mal configurado, mas nunca repassa o erro original do fetch | 2026-12-23 |
+| [ADR-78](adr-078.md) | Os canais lidos por pessoas recebem uma mensagem por tipo de mudança, em fila, respeitando o Retry-After até 30 s por canal; o webhook genérico segue com um evento por envio | 2026-12-23 |
+| [ADR-77](adr-077.md) | Nos canais de aviso, lentidão é "serviço instável" e falha de leitura não gera queda nem volta; o tipo do evento continua SERVICE_DOWN, com currentState SLOWDOWN | 2026-12-23 |
 | [ADR-76](adr-076.md) | Actions de terceiros são fixadas por SHA, com a versão no comentário; as actions/* oficiais seguem por tag | 2026-12-23 |
 | [ADR-75](adr-075.md) | A imagem do self-host é refeita toda semana, e a tag latest só muda depois que cada arquitetura passa no docker-smoke.yml | 2026-12-23 |
 | [ADR-74](adr-074.md) | O guia de painéis Docker traz um compose próprio, sem publicar porta, e orienta a não colar o docker-compose.yml do repositório | 2026-12-23 |

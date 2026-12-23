@@ -288,7 +288,7 @@ Eventos:
 
 | Evento                                       | Quando dispara                                             |
 | -------------------------------------------- | ---------------------------------------------------------- |
-| `SERVICE_DOWN` / `SERVICE_RECOVERED`         | Um serviço saiu / voltou ao ar.                            |
+| `SERVICE_DOWN` / `SERVICE_RECOVERED`         | Um serviço caiu ou ficou lento / voltou ao normal.         |
 | `CONTINGENCY_ENTERED` / `CONTINGENCY_EXITED` | Entrou / saiu de contingência (SVC).                       |
 | `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada, com o documento.              |
 | `OFFICIAL_PUBLICATION`                       | Novo Ajuste SINIEF ou Informe Técnico no Portal da NF-e.   |
