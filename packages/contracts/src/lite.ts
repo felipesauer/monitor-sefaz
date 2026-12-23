@@ -6,6 +6,7 @@
  */
 export { DocumentType, Environment } from '@monitor-sefaz/catalog';
 export { averageLatency, isUp } from './availability.js';
+export { isFailing, summarizeServices, type ServiceSummary } from './service-summary.js';
 export { compareTechnicalNotes, technicalNoteSortKey } from './technical-notes.js';
 export {
   LATENCY_BUCKET_MS,

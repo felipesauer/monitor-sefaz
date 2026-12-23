@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const push = vi.hoisted(() => ({
   PUSH_CHANGE_EVENT: 'monitor-sefaz:avisos',
@@ -43,7 +43,10 @@ describe('AlertsMenu', () => {
     open();
     pick('Mato Grosso (MT)');
     pick('Neste navegador');
-    expect(await screen.findByRole('button', { name: /Ativar avisos/ })).toBeEnabled();
+    // O botão nasce desabilitado, enquanto o painel confere o navegador e o Worker.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Ativar avisos/ })).toBeEnabled()
+    );
     expect(
       screen.getByText(/quando a SEFAZ-MT cair, voltar ou entrar em contingência/)
     ).toBeInTheDocument();

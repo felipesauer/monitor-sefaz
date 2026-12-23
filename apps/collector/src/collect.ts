@@ -11,11 +11,9 @@ import {
 } from '@monitor-sefaz/core';
 import { Catalog, DEFAULT_MIN_COVERAGE_RATIO, Environment, type UF } from '@monitor-sefaz/catalog';
 import {
-  averageLatency,
   detailSnapshotSchema,
   fromEnvironment,
   isKnownStatusSource,
-  isUp,
   type HistoryFileDTO,
   type HistoryPointDTO,
   type ServiceStatusDTO,
@@ -28,6 +26,7 @@ import {
   COMPACT_HISTORY_STEP_MS,
   PERIOD_MS,
   pruneCompactHistory,
+  summarizeServices,
   uptimeDay,
 } from '@monitor-sefaz/contracts';
 import type { SourceHealth } from '@monitor-sefaz/core';
@@ -142,36 +141,10 @@ function buildSummary(
   generatedAt: string,
   sources?: SourceHealth[]
 ): SummaryDTO {
-  const total = services.length;
-  const operational = services.filter((s) => isUp(s.state)).length;
-  const group = (keyOf: (s: ServiceStatusDTO) => string): SummaryDTO['byDocument'] => {
-    const map = new Map<string, { total: number; operational: number }>();
-    for (const s of services) {
-      const b = map.get(keyOf(s)) ?? { total: 0, operational: 0 };
-      b.total += 1;
-      if (isUp(s.state)) b.operational += 1;
-      map.set(keyOf(s), b);
-    }
-    return [...map.entries()]
-      .map(([key, b]) => ({
-        key,
-        total: b.total,
-        operational: b.operational,
-        availability: b.total === 0 ? 0 : Number(((b.operational / b.total) * 100).toFixed(1)),
-      }))
-      .sort((a, b) => a.key.localeCompare(b.key));
-  };
-  const latencies = services.filter((s) => isUp(s.state)).map((s) => s.latencyMs);
   return {
     environment: 'production',
     generatedAt,
-    total,
-    operational,
-    failing: total - operational,
-    availability: total === 0 ? 0 : Number(((operational / total) * 100).toFixed(1)),
-    avgLatencyMs: averageLatency(latencies),
-    byDocument: group((s) => s.document),
-    byAuthorizer: group((s) => s.authorizer),
+    ...summarizeServices(services),
     ...(sources ? { sources: toSourceHealthDTOs(sources) } : {}),
   };
 }

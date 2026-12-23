@@ -40,9 +40,18 @@ describe('StatusReport', () => {
 
     expect(summary.total).toBe(4);
     expect(summary.operational).toBe(2);
-    expect(summary.failing).toBe(2);
-    expect(summary.availability).toBe(50);
+    expect(summary.failing).toBe(1);
+    expect(summary.unread).toBe(1);
+    expect(summary.availability).toBe(66.7);
     expect(summary.avgLatencyMs).toBe(150);
+  });
+
+  it('fonte fora do ar não vira falha da SEFAZ', () => {
+    const summary = report.summarize([
+      result(ServiceState.Operational, 100),
+      result(ServiceState.Error, 0),
+    ]);
+    expect(summary).toMatchObject({ failing: 0, unread: 1, availability: 100 });
   });
 
   it('retorna disponibilidade 0 e latência nula para lista vazia', () => {
