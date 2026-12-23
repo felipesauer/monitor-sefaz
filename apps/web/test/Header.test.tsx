@@ -35,6 +35,28 @@ describe('Header no celular', () => {
     expect(document.getElementById('busca-celular')).toBeNull();
   });
 
+  it('a tecla "/" abre a busca quando ela não está à vista, e Esc fecha', () => {
+    // O jsdom não lê o CSS do Tailwind: esconde a busca da linha como o `hidden` faria.
+    const style = document.createElement('style');
+    style.textContent = '.hidden { display: none; }';
+    document.head.append(style);
+    renderHeader();
+    fireEvent.keyDown(document.body, { key: '/' });
+    const input = document.querySelector<HTMLInputElement>('#busca-celular input')!;
+    expect(input).toHaveFocus();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(document.getElementById('busca-celular')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Buscar estado' })).toHaveFocus();
+    style.remove();
+  });
+
+  it('a tecla "/" só põe o cursor na busca quando ela já está à vista', () => {
+    renderHeader();
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(document.getElementById('busca-celular')).toBeNull();
+    expect(screen.getByRole('combobox')).toHaveFocus();
+  });
+
   it('deixa as abas rolarem de lado sem a barra de rolagem', () => {
     renderHeader();
     const nav = screen.getByRole('navigation', { name: 'Seções do site' });

@@ -48,6 +48,10 @@ describe('mostAffectedUf', () => {
 });
 
 describe('incidentsCsv', () => {
+  it('começa com a marca de UTF-8, para o Excel não trocar os acentos', () => {
+    expect(incidentsCsv(list, NOW).startsWith('\uFEFFinicio;')).toBe(true);
+  });
+
   it('sai com cabeçalho, horário de Brasília e fim vazio para a que segue aberta', () => {
     const csv = incidentsCsv(list.slice(1, 3), NOW).trim().split('\n');
     expect(csv[0]).toBe('inicio;fim;duracao_min;documento;autorizador;estado;ufs');

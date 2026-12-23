@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { ALL_UFS, UF_INFO, type UF } from '@monitor-sefaz/catalog';
 import { navigate } from '../lib/navigation.js';
+import { pageHref } from '../lib/pages.js';
 
 const OPTIONS = [...ALL_UFS]
   .sort((a, b) => UF_INFO[a].nome.localeCompare(UF_INFO[b].nome, 'pt-BR'))
@@ -26,52 +27,55 @@ export function matchUf(text: string): UF | null {
 }
 
 /**
- * Busca do cabeçalho: digite o estado (nome ou sigla) e vá direto para a
- * página dele. A tecla "/" põe o cursor na busca, como no protótipo.
+ * Os estados que o texto pode ser: um só quando ele aponta um estado certo, ou
+ * todos os que têm uma palavra que começa assim ("mato" → os dois Mato Grosso).
+ */
+export function searchUfs(text: string): UF[] {
+  const exact = matchUf(text);
+  if (exact) return [exact];
+  const q = normalize(text).replace(/^sefaz[-\s]?/, '');
+  if (!q) return [];
+  return OPTIONS.filter((o) => ` ${normalize(UF_INFO[o.uf].nome)}`.includes(` ${q}`)).map(
+    (o) => o.uf
+  );
+}
+
+/**
+ * Busca do cabeçalho: digite o estado (nome, parte do nome ou sigla) e vá para a
+ * página dele. Quando mais de um casa, lista os que casam.
  */
 export function UfSearch({
-  className,
+  className = '',
   autoFocus,
 }: {
   className?: string;
-  /** No celular a busca abre por um botão: já entra com o cursor nela. */
+  /** A busca aberta por um botão já entra com o cursor nela. */
   autoFocus?: boolean;
 }) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState('');
-  const [miss, setMiss] = useState(false);
+  /** O que a última busca achou; `null` enquanto ninguém buscou o texto atual. */
+  const [found, setFound] = useState<UF[] | null>(null);
+  const miss = found?.length === 0;
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus();
   }, [autoFocus]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        inputRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  const go = (text: string): boolean => {
-    const uf = matchUf(text);
-    if (uf) navigate({ kind: 'uf', uf });
-    return uf !== null;
+  const search = (text: string) => {
+    const ufs = searchUfs(text);
+    if (ufs.length === 1) navigate({ kind: 'uf', uf: ufs[0]! });
+    setFound(ufs.length === 1 || !text.trim() ? null : ufs);
   };
 
   return (
     <form
       role="search"
-      className={className}
+      className={`relative ${className}`}
       onSubmit={(e) => {
         e.preventDefault();
-        setMiss(!go(value));
+        search(value);
       }}
     >
       <label
@@ -91,14 +95,14 @@ export function UfSearch({
           style={{ color: 'var(--text)' }}
           onChange={(e) => {
             setValue(e.target.value);
-            setMiss(false);
+            setFound(null);
             // Escolher uma opção da lista já leva à página.
-            if (OPTIONS.some((o) => o.label === e.target.value)) go(e.target.value);
+            if (OPTIONS.some((o) => o.label === e.target.value)) search(e.target.value);
           }}
         />
         <kbd
           aria-hidden
-          className="hidden rounded border px-1.5 font-mono text-[11px] xl:inline"
+          className="hidden rounded border px-1.5 font-mono text-[11px] md:inline"
           style={{ color: 'var(--text-dim)' }}
         >
           /
@@ -109,10 +113,30 @@ export function UfSearch({
           <option key={o.uf} value={o.label} />
         ))}
       </datalist>
-      {miss && (
-        <p role="alert" className="sr-only">
-          Nenhum estado com esse nome.
-        </p>
+      {found && (
+        <div
+          className="absolute inset-x-0 top-full z-30 mt-1.5 rounded-[10px] border p-1.5 text-sm"
+          style={{ background: 'var(--surface)', boxShadow: 'var(--shadow-lift)' }}
+        >
+          <p role="status" className="px-2 py-1 text-xs" style={{ color: 'var(--text-dim)' }}>
+            {miss ? 'Nenhum estado com esse nome.' : `${found.length} estados com esse nome:`}
+          </p>
+          {!miss && (
+            <ul className="max-h-60 overflow-y-auto">
+              {found.map((uf) => (
+                <li key={uf}>
+                  <a
+                    href={pageHref({ kind: 'uf', uf })}
+                    className="flex min-h-9 items-center rounded-md px-2 font-medium hover:bg-[var(--surface-2)]"
+                    style={{ color: 'var(--link)' }}
+                  >
+                    {UF_INFO[uf].nome} ({uf})
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </form>
   );

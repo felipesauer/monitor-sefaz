@@ -292,6 +292,17 @@ describe('prerender', () => {
     for (const name of others) expect(file(files, name), name).not.toMatch(home);
   });
 
+  it('gera a página de endereço não encontrado em português, fora do sitemap', () => {
+    const html = file(files, '404.html');
+    expect(html).toContain('<html lang="pt-BR">');
+    expect(html).toContain('<h1>Página não encontrada</h1>');
+    expect(html).toContain('content="noindex"');
+    expect(html).toContain('>Mato Grosso</a>');
+    // Aparece em qualquer caminho: um link relativo quebraria em /a/b/.
+    for (const [, href] of html.matchAll(/href="([^"]*)"/g)) expect(href).toMatch(/^\//);
+    expect(file(files, 'sitemap.xml')).not.toContain('404');
+  });
+
   it('marca a aba atual no menu do cabeçalho', () => {
     expect(file(files, 'index.html')).toMatch(/href="\/" aria-current="page"[^>]*>Painel</);
     expect(file(files, 'noticias/index.html')).toMatch(

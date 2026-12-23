@@ -188,5 +188,6 @@ export function incidentsCsv(incidents: readonly Incident[], now: number): strin
     i.state === 'DOWN' ? 'fora do ar' : 'instável',
     i.ufs.join(' '),
   ]);
-  return [head, ...rows].map((r) => r.map(csvCell).join(';')).join('\n') + '\n';
+  // Sem a marca (BOM) no começo, o Excel lê o arquivo como ANSI e troca os acentos.
+  return '\uFEFF' + [head, ...rows].map((r) => r.map(csvCell).join(';')).join('\n') + '\n';
 }

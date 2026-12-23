@@ -30,6 +30,7 @@ import { REPORTS_FEED_PATH, REPORTS_SEED_ID, renderReportsFeed } from './lib/rep
 import { ALL_UFS } from '@monitor-sefaz/catalog';
 import { renderOpenApi } from './lib/openapi.js';
 import { EMBED_PATH, renderEmbed } from './lib/embed.js';
+import { NOT_FOUND_PATH, renderNotFound } from './lib/notFound.js';
 
 /**
  * Entrada do pré-render, compilada pelo build SSR (`vite build --ssr`).
@@ -206,6 +207,7 @@ export function prerender({
     { path: 'robots.txt', content: renderRobots(siteUrl) },
     { path: 'openapi.json', content: renderOpenApi(apiBaseUrl, siteUrl) },
     { path: EMBED_PATH, content: renderEmbed(siteUrl) },
+    { path: NOT_FOUND_PATH, content: renderNotFound(base) },
     ...(googleFile
       ? [{ path: googleFile, content: `google-site-verification: ${googleFile}` }]
       : []),

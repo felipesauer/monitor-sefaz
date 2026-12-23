@@ -463,7 +463,9 @@ function UfSectionsImpl({
                 <ButtonLink
                   href={pageHref({ kind: 'uf', uf: g.uf })}
                   arrow
-                  className="hidden sm:inline-flex"
+                  // `hidden` perderia para o `inline-flex` do ButtonLink, e o botão tomava o
+                  // lugar do nome do estado no celular.
+                  className="max-sm:hidden"
                 >
                   SEFAZ-{g.uf}
                 </ButtonLink>
