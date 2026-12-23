@@ -6,6 +6,7 @@ import {
   PROJECT_USER_AGENT,
 } from '@monitor-sefaz/core';
 import { compareNewsItems, newsItemSchema, type NewsFileDTO } from '@monitor-sefaz/contracts';
+import { CLASS_TRIB_FILE, classTribNews, refreshClassTrib } from './classTrib.js';
 import {
   DEFAULT_NEWS_REFRESH_MS,
   reconcileNews,
@@ -53,6 +54,9 @@ async function main(): Promise<void> {
   const path = join(dataDir, 'news.json');
   const known = loadNews(path);
   const now = new Date();
+  // Uma vez por dia, em paralelo com o resto e com prazo; nunca lança. O que mudou entra
+  // no feed na atualização seguinte dele, que pode ser esta.
+  const classTrib = refreshClassTrib(join(dataDir, CLASS_TRIB_FILE), now);
 
   const retryPath = join(dataDir, 'news-retry.json');
   const retry = existsSync(retryPath) ? parseRetryState(readFileSync(retryPath, 'utf8')) : NO_RETRY;
@@ -90,7 +94,11 @@ async function main(): Promise<void> {
     if (plan === 'all' || failures.length < sources.length) {
       file = reconcileNews(
         known,
-        [...technicalNotesToNews(notes.notes), ...candidates],
+        [
+          ...technicalNotesToNews(notes.notes),
+          ...classTribNews(await classTrib, now.getTime()),
+          ...candidates,
+        ],
         now.toISOString()
       );
       const fresh = file.items.filter((item) => item.firstSeenAt === file.updatedAt).length;

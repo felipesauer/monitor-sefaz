@@ -35,4 +35,8 @@ export const TOPIC_FEEDS = {
     path: `${pagePath(NEWS)}notas-tecnicas.xml`,
     title: 'Monitor SEFAZ: Notas Técnicas de todos os documentos',
   },
+  classTrib: {
+    path: `${pagePath(NEWS)}cclasstrib.xml`,
+    title: 'Monitor SEFAZ: mudanças na tabela cClassTrib do IBS e da CBS',
+  },
 } as const;

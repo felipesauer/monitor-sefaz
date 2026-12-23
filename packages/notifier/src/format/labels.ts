@@ -14,7 +14,7 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   CONTINGENCY_ENTERED: { title: '🟠 Entrou em contingência', color: 0xf1_74_25 },
   CONTINGENCY_EXITED: { title: '🟢 Saiu de contingência', color: 0x2e_ca_8b },
   TECHNICAL_NOTE: { title: '📄 Nova Nota Técnica', color: 0x00_99_ff },
-  OFFICIAL_PUBLICATION: { title: '📰 Nova publicação no Portal da NF-e', color: 0x00_99_ff },
+  OFFICIAL_PUBLICATION: { title: '📰 Nova publicação oficial', color: 0x00_99_ff },
   SOURCE_DEGRADED: { title: '⚠️ Fonte oficial degradada', color: 0xf1_74_25 },
   SOURCE_RECOVERED: { title: '🟢 Fonte oficial normalizada', color: 0x2e_ca_8b },
   DAILY_DIGEST: { title: '📊 Resumo diário', color: 0x00_99_ff },

@@ -62,6 +62,7 @@ describe('StaticDataSource: arquivo que falta e arquivo que falhou', () => {
     ['getIncidentArchive', 'incidents.json'],
     ['getUptimeDaily', 'uptime-daily.json'],
     ['getNews', 'news.json'],
+    ['getClassTrib', 'cclasstrib.json'],
     ['getDetails', 'details.json'],
     ['getNfse', 'nfse.json'],
     ['getMonthlyReports', 'monthly-reports.json'],

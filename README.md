@@ -112,6 +112,13 @@ NF-e, CT-e, SPED, CBS/IBS). O feed é gerado no
 GitHub Actions pelo `collect.yml` (`pnpm --filter @monitor-sefaz/collector news`), sem repetir
 publicação que aparece em mais de uma fonte, e guarda as mais recentes em `news.json`.
 
+O mesmo passo lê uma vez por dia a
+[tabela de CST e cClassTrib do IBS e da CBS](https://dfe-portal.svrs.rs.gov.br/DFE/TabelaClassificacaoTributaria)
+no portal do SVRS e compara com a leitura anterior: códigos que entraram, saíram ou mudaram (nome,
+vigência, redução de alíquota, documentos aceitos, anexo). Cada leitura com mudança vira uma publicação só
+no feed, com aviso (`OFFICIAL_PUBLICATION`) e RSS (`noticias/cclasstrib.xml`), e aparece na aba
+Notícias. A leitura fica em `cclasstrib.json`. É automática: vale a tabela oficial.
+
 A página **BP-e** (`/bpe/`) junta o que é do Bilhete de Passagem: o status por autorizador, as
 publicações e o histórico de falhas. Além das fontes acima, o feed lê os avisos, as
 notícias e os pacotes de schemas do [portal do BP-e no SVRS](https://dfe-portal.svrs.rs.gov.br/Bpe),
@@ -296,7 +303,7 @@ Eventos:
 | `SERVICE_DOWN` / `SERVICE_RECOVERED`         | Um serviço caiu ou ficou lento / voltou ao normal.         |
 | `CONTINGENCY_ENTERED` / `CONTINGENCY_EXITED` | Entrou / saiu de contingência (SVC).                       |
 | `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada, com o documento.              |
-| `OFFICIAL_PUBLICATION`                       | Novo Ajuste SINIEF ou Informe Técnico no Portal da NF-e.   |
+| `OFFICIAL_PUBLICATION`                       | Ajuste SINIEF, Informe Técnico ou mudança no cClassTrib.   |
 | `SOURCE_DEGRADED` / `SOURCE_RECOVERED`       | Uma fonte oficial ficou degradada (drift) / voltou.        |
 | `DAILY_DIGEST`                               | Resumo diário de saúde (opcional, por hora configurável).  |
 | `COLLECTION_STALE`                           | A coleta parou: nenhuma rodada nova há 30 min ou mais.     |

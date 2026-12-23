@@ -198,8 +198,9 @@ export type SummaryDTO = z.infer<typeof summarySchema>;
  *   de DOWN/RECOVERED: contingência conta como "no ar", então os dois podem
  *   coexistir numa mesma coleta.
  * - TECHNICAL_NOTE: nova Nota Técnica publicada (Fase 6).
- * - OFFICIAL_PUBLICATION: novo Ajuste SINIEF ou Informe Técnico no Portal da NF-e,
- *   lido pelo feed de notícias. `payload.category` (`legislation` ou
+ * - OFFICIAL_PUBLICATION: novo Ajuste SINIEF ou Informe Técnico no Portal da NF-e, ou
+ *   mudança na tabela de cClassTrib do IBS/CBS, lidos pelo feed de notícias (a tabela
+ *   sai como `technical-report`). `payload.category` (`legislation` ou
  *   `technical-report`), `payload.title`, `payload.link` e `payload.documents`.
  * - SOURCE_DEGRADED/SOURCE_RECOVERED: uma fonte oficial ficou degradada (sinal de
  *   drift, Fase 8) ou voltou a cobrir o esperado.

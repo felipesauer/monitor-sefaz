@@ -2,6 +2,7 @@ import { asCompactHistory } from '../lib/compactHistoryShape.js';
 import { asStatusSnapshot } from '../lib/homeShapes.js';
 import { loadSchemas } from './loadSchemas.js';
 import type {
+  ClassTribFileDTO,
   CompactHistoryDTO,
   DetailSnapshotDTO,
   HistoryPeriod,
@@ -166,6 +167,11 @@ export class ApiDataSource implements DataSource {
   /** O feed de notícias também só sai do Actions (news.json no Pages). */
   public async getNews(): Promise<NewsFileDTO> {
     return EMPTY_NEWS;
+  }
+
+  /** A tabela de cClassTrib idem (cclasstrib.json no Pages). */
+  public async getClassTrib(): Promise<ClassTribFileDTO | null> {
+    return null;
   }
 
   /** A disponibilidade por dia também só sai do Actions (uptime-daily.json no Pages). */

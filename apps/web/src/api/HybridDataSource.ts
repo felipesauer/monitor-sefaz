@@ -1,4 +1,5 @@
 import type {
+  ClassTribFileDTO,
   DetailSnapshotDTO,
   HistoryPeriod,
   HistoryResponseDTO,
@@ -122,6 +123,11 @@ export class HybridDataSource implements DataSource {
   public getNews(): Promise<NewsFileDTO> {
     // O feed de notícias também só sai do Actions: delega à estática.
     return this.history.getNews();
+  }
+
+  public getClassTrib(): Promise<ClassTribFileDTO | null> {
+    // A tabela de cClassTrib também só sai do Actions.
+    return this.history.getClassTrib();
   }
 
   public getUptimeDaily(): Promise<UptimeDailyDTO> {
