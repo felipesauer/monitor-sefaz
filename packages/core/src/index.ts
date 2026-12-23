@@ -142,6 +142,11 @@ export {
 } from './consensus/ConsensusCollector.js';
 
 export { PROJECT_USER_AGENT } from './http/portalClient.js';
+export {
+  createHttpPageFetcher,
+  type PageFetcher,
+  type PageFetcherOptions,
+} from './http/pageFetcher.js';
 
 // Notas Técnicas (listas de conteúdo dos portais, por documento)
 export {
