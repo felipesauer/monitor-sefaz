@@ -1,7 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { App } from './App.js';
 import { loadPageView, type PageView } from './pageViews.js';
-import { internalLink, linkPage, navigate, setNavigationListener } from './lib/navigation.js';
+import {
+  internalLink,
+  linkPage,
+  loadFully,
+  navigate,
+  setNavigationListener,
+} from './lib/navigation.js';
 import { pageFromKnownPath, pagePath, type Page } from './lib/pages.js';
 
 interface Shown {
@@ -18,6 +24,7 @@ interface Shown {
  */
 export function Root({ page, View }: { page: Page; View: PageView }) {
   const [shown, setShown] = useState<Shown>({ page, View, scroll: null });
+  const current = useRef<Pick<Shown, 'page' | 'View'>>({ page, View });
   const seq = useRef(0);
   const siteUrl = useRef<string | null>(null);
 
@@ -35,11 +42,26 @@ export function Root({ page, View }: { page: Page; View: PageView }) {
 
     const show = (next: Page, hash: string, y: number) => {
       const n = ++seq.current;
-      void loadPageView(next).then((NextView) => {
-        if (n !== seq.current) return;
-        setShown({ page: next, View: NextView, scroll: { hash, y } });
-        void updateHead(next, siteUrl.current ?? '');
-      });
+      const scroll = { hash, y };
+      // A própria página (uma âncora, ou o link dela): só rola. Montar de novo
+      // apagaria o que a pessoa escolheu nela.
+      if (pagePath(next) === pagePath(current.current.page)) {
+        setShown({ ...current.current, scroll });
+        return;
+      }
+      loadPageView(next).then(
+        (NextView) => {
+          if (n !== seq.current) return;
+          current.current = { page: next, View: NextView };
+          setShown({ ...current.current, scroll });
+          // Sem o código do título, a página nova já está na tela: fica o título antigo.
+          updateHead(next, siteUrl.current ?? '').catch(() => {});
+        },
+        () => {
+          // O endereço já é o da página nova: recarregar abre ela.
+          if (n === seq.current) loadFully();
+        }
+      );
     };
 
     const stop = setNavigationListener((next, hash) => show(next, hash, 0));
@@ -52,7 +74,7 @@ export function Root({ page, View }: { page: Page; View: PageView }) {
     const onPop = (e: PopStateEvent) => {
       const next = pageFromKnownPath(window.location.pathname, base);
       if (!next) {
-        window.location.reload();
+        loadFully();
         return;
       }
       const y = (e.state as { scrollY?: number } | null)?.scrollY ?? 0;
@@ -63,7 +85,8 @@ export function Root({ page, View }: { page: Page; View: PageView }) {
       const anchor = (e.target as Element | null)?.closest?.('a[href]');
       if (anchor instanceof HTMLAnchorElement) {
         const link = linkPage(anchor, base);
-        if (link) void loadPageView(link.page);
+        // Só adianta o download; se falhar, o clique trata.
+        if (link) loadPageView(link.page).catch(() => {});
       }
     };
     document.addEventListener('click', onClick);
