@@ -163,6 +163,11 @@ export const test = base.extend<{ pageErrors: Error[] }>({
       await page.route('**/data/monthly-reports.json', (route) =>
         route.fulfill({ json: monthlyReportsFixture() })
       );
+      // Contagem fixa, e larga: sem isto o número só aparecia quando a API do GitHub
+      // respondia ao CI, e o cabeçalho passava ou não da tela conforme a sorte.
+      await page.route('https://api.github.com/repos/felipesauer/monitor-sefaz', (route) =>
+        route.fulfill({ json: { stargazers_count: 1234 } })
+      );
       await use(errors);
       expect(errors.map((e) => e.message)).toEqual([]);
     },

@@ -145,6 +145,19 @@ test.describe('Integrações', () => {
       const nav = page.getByRole('navigation', { name: 'Seções do site' });
       await expect(nav.getByRole('link', { name: 'Integrações' })).toBeInViewport();
     }
+
+    // No Windows a barra de rolagem tira uns 17px da página, e o Chrome do teste não a
+    // mostra: a linha tem de caber também com esse tanto a menos.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(page.getByRole('link', { name: /Star no GitHub/ })).toContainText('1,2 mil');
+    const spill = await page
+      .getByRole('banner')
+      .locator('> div')
+      .evaluate((row) => {
+        document.documentElement.style.paddingRight = '17px';
+        return row.scrollWidth - row.clientWidth;
+      });
+    expect(spill, 'cabeçalho com barra de rolagem em 1280px').toBe(0);
   });
 });
 

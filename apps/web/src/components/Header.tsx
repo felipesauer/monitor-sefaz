@@ -64,7 +64,7 @@ export function Header({ onToggleTheme, homeHref, currentTab }: HeaderProps) {
       className="sticky top-0 z-20 border-b backdrop-blur"
       style={{ background: 'color-mix(in srgb, var(--surface) 88%, transparent)' }}
     >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 xl:flex-nowrap xl:gap-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 xl:flex-nowrap xl:gap-4">
         {homeHref ? (
           <a href={homeHref} className="flex min-w-0 shrink-0 items-center gap-3">
             {brand}
@@ -74,8 +74,8 @@ export function Header({ onToggleTheme, homeHref, currentTab }: HeaderProps) {
         )}
 
         {/* A partir de 1280px as abas ficam na mesma linha da marca; abaixo disso a
-            linha quebra e elas descem para baixo de tudo (order-last). Com seis abas,
-            em 1024 a linha única passava da tela. */}
+            linha quebra e elas descem para baixo de tudo (order-last). Com sete abas,
+            a linha só cabe em 1280 com elas e os espaços mais justos (xl). */}
         {searchOpen && (
           <div
             id="busca-celular"

@@ -69,7 +69,7 @@ export function SiteNav({ current, className }: { current?: SiteTab; className?:
               <a
                 href={pageHref(page)}
                 aria-current={active ? 'page' : undefined}
-                className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors hover:bg-[var(--surface-2)]"
+                className="inline-flex min-h-9 items-center whitespace-nowrap rounded-lg px-3 text-sm font-medium xl:px-2.5 transition-colors hover:bg-[var(--surface-2)]"
                 style={
                   active
                     ? { background: 'var(--tab-active-bg)', color: 'var(--tab-active-text)' }
