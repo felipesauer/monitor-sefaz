@@ -112,7 +112,8 @@ async function main(): Promise<void> {
       parseDigestHour(process.env.NOTIFY_DIGEST_HOUR),
       notifier,
       new RedisDigestState(redis),
-      new SummaryService()
+      new SummaryService(),
+      (failure) => app.log.error(`Resumo diário: ${failure}`)
     )
   );
 

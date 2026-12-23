@@ -78,14 +78,14 @@ export const MCP_LOCAL_CONFIG = JSON.stringify(
  * (ntfy) rodando o monitor no próprio servidor. As URLs dos canais ficam só com quem hospeda.
  */
 export const SELF_HOST_ALERTS = [
-  '# .env na raiz do repositório',
+  '# .env ao lado do docker-compose.yml',
   'NOTIFY_TEAMS_WEBHOOK_URL=https://...',
   'NOTIFY_GOOGLE_CHAT_WEBHOOK_URL=https://chat.googleapis.com/v1/spaces/...',
   'NOTIFY_NTFY_URL=https://ntfy.sh/meu-topico',
   '# Opcional: só estes tipos de aviso',
   'NOTIFY_EVENTS=SERVICE_DOWN,SERVICE_RECOVERED,TECHNICAL_NOTE',
   '',
-  'docker compose up --build',
+  'docker compose up -d',
 ].join('\n');
 
 /** Os caminhos da API, com o que cada um responde. */

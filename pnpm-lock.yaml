@@ -76,18 +76,6 @@ importers:
       '@monitor-sefaz/notifier':
         specifier: workspace:*
         version: link:../../packages/notifier
-      axios:
-        specifier: ^1.22.0
-        version: 1.22.0
-      axios-cookiejar-support:
-        specifier: ^7.0.1
-        version: 7.0.1(axios@1.22.0)(tough-cookie@6.1.1)(undici@7.30.2)
-      cheerio:
-        specifier: ^1.2.0
-        version: 1.2.0
-      fast-xml-parser:
-        specifier: ^5.12.1
-        version: 5.12.1
       fastify:
         specifier: ^5.12.10
         version: 5.12.10
@@ -97,9 +85,6 @@ importers:
       node-cron:
         specifier: ^4.6.0
         version: 4.6.0
-      tough-cookie:
-        specifier: ^6.1.1
-        version: 6.1.1
       tsx:
         specifier: ^4.23.16
         version: 4.23.16
@@ -1463,13 +1448,6 @@ packages:
 
   avvio@9.3.1:
     resolution: {integrity: sha512-QyTKW61/qlba+cUQBm/sT9X8lri4UdomqSDwCnrnj1IvLVDRRiXRkz4CgBRWB+/cmfC7SK5WQc8T1vSdGvaUcQ==}
-
-  axios-cookiejar-support@7.0.1:
-    resolution: {integrity: sha512-fjG6g7/rBjpdnvR3pB+zcqY+7a0CaHSylpg6pChCriW/mJMV7Kl6Ogqv2uuqmSK7oPysEZthQCOi6MVbu0Ro4Q==}
-    engines: {node: '>=22.0.0'}
-    peerDependencies:
-      axios: '>=0.20.0'
-      tough-cookie: '>=4.0.0'
 
   axios@1.22.0:
     resolution: {integrity: sha512-lVasoE0YvI6ep7jo1dAsukB7lV6VO7uqQZv03ylIc4g7Y2Vamnl0Fim+EBPgp24gUPgqbDXRAMvynAW4KK119g==}
@@ -3852,14 +3830,6 @@ snapshots:
     dependencies:
       '@fastify/error': 4.3.0
       fastq: 1.20.5
-
-  axios-cookiejar-support@7.0.1(axios@1.22.0)(tough-cookie@6.1.1)(undici@7.30.2):
-    dependencies:
-      axios: 1.22.0
-      http-cookie-agent: 9.0.0(tough-cookie@6.1.1)(undici@7.30.2)
-      tough-cookie: 6.1.1
-    transitivePeerDependencies:
-      - undici
 
   axios@1.22.0:
     dependencies:

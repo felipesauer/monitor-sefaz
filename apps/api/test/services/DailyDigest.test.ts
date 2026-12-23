@@ -1,7 +1,7 @@
 import RedisMock from 'ioredis-mock';
 import type { Redis } from 'ioredis';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NotificationEventDTO, ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import type { Notifier } from '@monitor-sefaz/notifier';
 import { DailyDigest } from '../../src/services/DailyDigest.js';
 import { SummaryService } from '../../src/services/SummaryService.js';
@@ -24,7 +24,7 @@ const services = (['OPERATIONAL', 'DOWN'] as const).map(
 
 describe('DailyDigest', () => {
   let redis: Redis;
-  const notify = vi.fn(async (_events: NotificationEventDTO[]) => ({ sent: 1, failed: 0 }));
+  const notify = vi.fn<Notifier['notify']>(async () => ({ sent: 1, failed: 0 }));
 
   const create = (hour: number | null = 8, enabled = true) =>
     new DailyDigest(
@@ -65,6 +65,24 @@ describe('DailyDigest', () => {
     const digest = create();
     expect(await digest.sendIfDue('production', services, at('08:05'))).toBe(false);
     expect(await digest.sendIfDue('production', services, at('08:10'))).toBe(true);
+  });
+
+  it('conta qual canal não entregou, e por quê', async () => {
+    notify.mockResolvedValueOnce({
+      sent: 0,
+      failed: 1,
+      failures: [{ channel: 'discord', reason: 'HTTP 404', status: 404, events: 1 }],
+    });
+    const onFailure = vi.fn();
+    const digest = new DailyDigest(
+      8,
+      { enabled: true, notify } as unknown as Notifier,
+      new RedisDigestState(redis),
+      new SummaryService(),
+      onFailure
+    );
+    await digest.sendIfDue('production', services, at('08:05'));
+    expect(onFailure.mock.calls).toEqual([['discord: HTTP 404 (1 aviso)']]);
   });
 
   it('não repete o resumo quando o Redis lê mas recusa a escrita', async () => {

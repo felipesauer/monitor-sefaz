@@ -2,7 +2,7 @@ name: Decisões
 
 # Confere o registro de decisões em .mnema/ (assinaturas e integridade, pelo
 # `mnema verify`) e se docs/decisions/ está em dia com ele. Roda à parte do CI
-# porque o mnema pede Node 24, e o portão do projeto roda em Node 22.
+# porque o mnema roda aqui no Node 24, e o portão do projeto, no Node 26.
 on:
   pull_request:
     branches: [main]

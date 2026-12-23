@@ -1,7 +1,7 @@
 name: Refazer a imagem do self-host (semanal)
 
 # Dispara o `docker-publish.yml` toda semana. Ele só roda sozinho quando o código muda,
-# e uma correção de segurança do Alpine ou do Node na imagem base (node:22-alpine)
+# e uma correção de segurança do Alpine ou do Node na imagem base (node:26-alpine)
 # ficaria esperando a próxima mudança.
 #
 # Fica num workflow à parte pelo mesmo motivo do `collect-schedule.yml`: o GitHub
