@@ -6,12 +6,14 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-133 em vigor, 6 substituídas.
+135 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-141](adr-141.md) | A API do self-host não sobe com variável de ambiente numérica, de fonte ou de cron inválida, e o erro diz o nome, o valor e um exemplo | 2026-12-23 |
+| [ADR-140](adr-140.md) | Numa instalação própria, os links de RSS e do calendário levam ao site público, e o endereço que não existe responde 404 | 2026-12-23 |
 | [ADR-139](adr-139.md) | No arquivo de ocorrências, o serviço que passa 24 horas sem leitura tem a queda aberta encerrada na última leitura que a viu | 2026-12-23 |
 | [ADR-138](adr-138.md) | As ocorrências da home e do RSS saem do incidents.json; a home soma a ele a leitura ao vivo mais nova, e sem o arquivo valem as séries do histórico | 2026-12-23 |
 | [ADR-137](adr-137.md) | Nos gráficos de um ponto por hora, o pior estado da hora vai num campo à parte (worstState), e "sem dados" só aparece na hora sem nenhuma leitura boa | 2026-12-23 |
