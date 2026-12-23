@@ -16,6 +16,13 @@ export interface SchedulerLogger {
 }
 
 /**
+ * Idade máxima de uma leitura do snapshot para servir de estado anterior depois
+ * de um reinício. Cobre um redeploy ou uma manutenção; acima disso, comparar com
+ * o que se sabia antes geraria uma leva de avisos sobre mudanças antigas.
+ */
+export const RESTORE_MAX_AGE_MS = 6 * 60 * 60_000;
+
+/**
  * Agenda e executa as rodadas de checagem. Coleta o status via uma `StatusSource`
  * (SOAP ou scraping da página oficial), persiste no store e publica os serviços
  * que mudaram de estado (para o fan-out em tempo real). Roda dentro da API.
@@ -24,6 +31,8 @@ export class Scheduler {
   private task: ScheduledTask | null = null;
   /** Último estado conhecido por `{env}:{id}` para detectar transições. */
   private readonly lastState = new Map<string, string>();
+  /** Restauração do `lastState` por ambiente, feita uma vez e esperada por todas as rodadas. */
+  private readonly restored = new Map<EnvironmentValue, Promise<void>>();
 
   constructor(
     private readonly source: StatusSource,
@@ -31,7 +40,9 @@ export class Scheduler {
     private readonly options: SchedulerOptions,
     private readonly logger: SchedulerLogger,
     /** Notificador opcional; quando habilitado, dispara eventos de transição. */
-    private readonly notifier?: Notifier
+    private readonly notifier?: Notifier,
+    /** Função de tempo, injetável para testes. */
+    private readonly now: () => number = () => Date.now()
   ) {}
 
   /** Inicia o cron e dispara uma rodada imediata. */
@@ -55,6 +66,31 @@ export class Scheduler {
     }
   }
 
+  /**
+   * Carrega do snapshot o estado que os serviços tinham antes do reinício, para a
+   * primeira rodada já acusar o que mudou com a API fora do ar. Duas rodadas
+   * simultâneas no boot (a imediata e a do cron) esperam a mesma leitura.
+   */
+  private restoreLastState(env: EnvironmentValue): Promise<void> {
+    const pending = this.restored.get(env) ?? this.readLastState(env);
+    this.restored.set(env, pending);
+    return pending;
+  }
+
+  private async readLastState(env: EnvironmentValue): Promise<void> {
+    try {
+      for (const service of await this.store.getSnapshot(env)) {
+        if (this.now() - Date.parse(service.checkedAt) <= RESTORE_MAX_AGE_MS) {
+          this.lastState.set(`${env}:${service.id}`, service.state);
+        }
+      }
+    } catch (err) {
+      this.logger.error(
+        `Estado anterior de ${env} não lido; a rodada só semeia: ${err instanceof Error ? err.message : err}`
+      );
+    }
+  }
+
   /** Executa uma única rodada para um ambiente. */
   public async runOnce(env: EnvironmentValue): Promise<void> {
     try {
@@ -62,6 +98,7 @@ export class Scheduler {
       if (services.length === 0) {
         return;
       }
+      await this.restoreLastState(env);
 
       // Reconstrói o estado ANTERIOR (para o diff de eventos) e detecta os serviços
       // que mudaram, tudo lendo o lastState antes de atualizá-lo.
