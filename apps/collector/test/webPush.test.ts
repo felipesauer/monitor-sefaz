@@ -6,6 +6,7 @@ import {
 } from '@monitor-sefaz/contracts';
 import {
   deliverPush,
+  MAX_PUSH_SUBSCRIPTIONS,
   ensureVapidKeys,
   messagesByUf,
   ntMessage,
@@ -28,10 +29,16 @@ function event(partial: Partial<NotificationEventDTO>): NotificationEventDTO {
   } as NotificationEventDTO;
 }
 
-const record = (endpoint: string, ufs: string[]) =>
+/** Chaves no formato que o navegador entrega; `p256dh` é um ponto de verdade da P-256. */
+const validKeys = {
+  p256dh: 'BIVLv_zGt-SU_f9ICqb3tJN2JTgmq0WhAGX9s5_vwwGZ8E_XH57sNK5UhDXgqV77lQ7Pi3X1DFk17zRg8Vtp9Rk',
+  auth: 'ypeBEsobvcr6wjGzmiPcTQ',
+};
+
+const record = (endpoint: string, ufs: string[], keys = validKeys) =>
   JSON.stringify({
     v: 1,
-    subscription: { endpoint, keys: { p256dh: 'k', auth: 'a' } },
+    subscription: { endpoint, keys },
     ufs,
     updatedAt: at,
   });
@@ -207,8 +214,71 @@ describe('deliverPush', () => {
     const result = await deliverPush([event({})], store, send);
     expect(send).toHaveBeenCalledTimes(2);
     expect(JSON.parse(send.mock.calls[0]![1] as string).title).toBe('SEFAZ-MT: NF-e fora do ar');
-    expect(result).toEqual({ subscriptions: 4, sent: 1, failed: 0, removed: 1 });
+    expect(result).toEqual({ subscriptions: 3, sent: 1, failed: 0, removed: 1 });
     expect(store.deleted).toEqual([`${PUSH_KEY_PREFIX}c`]);
+  });
+});
+
+describe('deliverPush com assinaturas que não servem', () => {
+  const endpoint = 'https://fcm.googleapis.com/fcm/send/x';
+  const offCurve = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]).toString('base64url');
+
+  it('apaga a de chave inválida, sem tentar enviar', async () => {
+    const store = memoryStore({
+      [`${PUSH_KEY_PREFIX}a`]: record(endpoint, ['MT'], { ...validKeys, p256dh: 'a' }),
+      [`${PUSH_KEY_PREFIX}b`]: record(endpoint, ['SP'], { ...validKeys, auth: 'b' }),
+      [`${PUSH_KEY_PREFIX}c`]: record(endpoint, ['MT'], { ...validKeys, p256dh: offCurve }),
+      [`${PUSH_KEY_PREFIX}d`]: record(endpoint, ['MT']),
+    });
+    const send = vi.fn(async () => 201);
+    const result = await deliverPush([event({})], store, send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ subscriptions: 1, sent: 1, failed: 0, removed: 3 });
+    expect(store.deleted.sort()).toEqual(['a', 'b', 'c'].map((k) => PUSH_KEY_PREFIX + k));
+  });
+
+  it('não apaga a que esta versão não entende por outro motivo', async () => {
+    const store = memoryStore({
+      [`${PUSH_KEY_PREFIX}a`]: record(endpoint, ['MT', 'ASSUNTO_NOVO']),
+      [`${PUSH_KEY_PREFIX}b`]: '{quebrado',
+    });
+    const result = await deliverPush([event({})], store, vi.fn());
+    expect(result).toEqual({ subscriptions: 0, sent: 0, failed: 0, removed: 0 });
+    expect(store.deleted).toEqual([]);
+  });
+
+  it('as inválidas não tiram o lugar das que servem no teto por coleta', async () => {
+    const entries: Record<string, string> = {};
+    for (let i = 0; i < MAX_PUSH_SUBSCRIPTIONS; i++) {
+      entries[`${PUSH_KEY_PREFIX}a${i}`] = record(endpoint, ['MT'], { p256dh: 'a', auth: 'b' });
+    }
+    entries[`${PUSH_KEY_PREFIX}b`] = record(endpoint, ['MT']);
+    const send = vi.fn(async () => 201);
+    const result = await deliverPush([event({})], memoryStore(entries), send);
+    expect(result).toMatchObject({ subscriptions: 1, sent: 1, removed: MAX_PUSH_SUBSCRIPTIONS });
+  });
+
+  it('se a exclusão falha, registra e segue', async () => {
+    const store = memoryStore({
+      [`${PUSH_KEY_PREFIX}a`]: record(endpoint, ['MT'], { ...validKeys, p256dh: 'a' }),
+      [`${PUSH_KEY_PREFIX}b`]: record(endpoint, ['MT']),
+    });
+    store.delete = vi.fn(async () => {
+      throw new Error('KV DELETE: HTTP 429');
+    });
+    const log = vi.fn();
+    const result = await deliverPush([event({})], store, async () => 201, log);
+    expect(result).toMatchObject({ sent: 1, removed: 0 });
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+
+  it('o teto vale para as que servem', async () => {
+    const entries: Record<string, string> = {};
+    for (let i = 0; i < MAX_PUSH_SUBSCRIPTIONS + 5; i++) {
+      entries[`${PUSH_KEY_PREFIX}${i}`] = record(endpoint, ['SP']);
+    }
+    const result = await deliverPush([event({})], memoryStore(entries), vi.fn());
+    expect(result.subscriptions).toBe(MAX_PUSH_SUBSCRIPTIONS);
   });
 });
 

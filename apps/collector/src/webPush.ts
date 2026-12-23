@@ -1,3 +1,4 @@
+import { ECDH } from 'node:crypto';
 import {
   PUSH_KEY_PREFIX,
   PUSH_VAPID_KEY,
@@ -314,18 +315,42 @@ export interface PushDeliveryResult {
   readonly removed: number;
 }
 
-/** Teto de assinaturas lidas por coleta, para a etapa não crescer sem limite. */
+/**
+ * Teto de assinaturas atendidas por coleta, para a etapa não crescer sem limite.
+ * Só as que dá para usar contam: uma inválida não tira o lugar de outra.
+ */
 export const MAX_PUSH_SUBSCRIPTIONS = 5000;
+const BATCH_SIZE = 20;
 
-async function inBatches<T>(items: readonly T[], size: number, fn: (item: T) => Promise<void>) {
-  for (let i = 0; i < items.length; i += size) {
-    await Promise.all(items.slice(i, i + size).map(fn));
+/** A assinatura gravada, `'invalid'` se a chave não serve para cifrar, ou `null` se é ilegível. */
+function readSubscription(raw: string): PushRecordDTO | 'invalid' | null {
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return null;
   }
+  const parsed = pushRecordSchema.safeParse(json);
+  if (!parsed.success) {
+    // Só a chave condena: um assunto que esta versão não conhece, por exemplo,
+    // pode ter sido gravado por um Worker mais novo.
+    const badKey = parsed.error.issues.some((i) =>
+      i.path.join('.').startsWith('subscription.keys.')
+    );
+    return badKey ? 'invalid' : null;
+  }
+  try {
+    ECDH.convertKey(parsed.data.subscription.keys.p256dh, 'prime256v1', 'base64url');
+  } catch {
+    return 'invalid'; // tem o formato certo, mas não é um ponto da curva
+  }
+  return parsed.data;
 }
 
 /**
  * Entrega os avisos desta coleta. Sem transição que interesse, não toca o KV.
- * Assinatura que o serviço de push dá como inexistente (404/410) é apagada.
+ * Assinatura que o serviço de push dá como inexistente (404/410), ou com chave que
+ * não serve para cifrar, é apagada.
  */
 export async function deliverPush(
   events: readonly NotificationEventDTO[],
@@ -337,20 +362,24 @@ export async function deliverPush(
   const empty = { subscriptions: 0, sent: 0, failed: 0, removed: 0 };
   if (messages.size === 0) return empty;
 
-  const keys = (await store.listKeys(PUSH_KEY_PREFIX)).slice(0, MAX_PUSH_SUBSCRIPTIONS);
+  const keys = await store.listKeys(PUSH_KEY_PREFIX);
+  let subscriptions = 0;
   let sent = 0;
   let failed = 0;
   let removed = 0;
 
-  await inBatches(keys, 20, async (key) => {
+  const deliver = async (key: string): Promise<void> => {
     const raw = await store.get(key).catch(() => null);
-    if (raw === null) return;
-    let record: PushRecordDTO;
-    try {
-      record = pushRecordSchema.parse(JSON.parse(raw));
-    } catch {
+    const record = raw === null ? null : readSubscription(raw);
+    if (record === null) return;
+    if (record === 'invalid') {
+      await store.delete(key).then(
+        () => void removed++,
+        (err: unknown) => log(`push: assinatura inválida não apagada (${String(err)})`)
+      );
       return;
     }
+    subscriptions++;
     for (const topic of record.ufs) {
       const message = messages.get(topic);
       if (!message) continue;
@@ -368,7 +397,13 @@ export async function deliverPush(
         log(`push: falha ao enviar (${err instanceof Error ? err.message : String(err)})`);
       }
     }
-  });
+  };
 
-  return { subscriptions: keys.length, sent, failed, removed };
+  for (let i = 0; i < keys.length && subscriptions < MAX_PUSH_SUBSCRIPTIONS;) {
+    const size = Math.min(BATCH_SIZE, MAX_PUSH_SUBSCRIPTIONS - subscriptions);
+    await Promise.all(keys.slice(i, i + size).map(deliver));
+    i += size;
+  }
+
+  return { subscriptions, sent, failed, removed };
 }

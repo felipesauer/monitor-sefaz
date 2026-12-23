@@ -387,11 +387,12 @@ pronto para copiar (veja [Feed RSS e selos](#feed-rss-e-selos)).
 
 Por dentro é Web Push. O navegador manda a assinatura ao Worker
 (`POST /push/subscribe`, com as UFs), que a guarda no KV, uma chave por
-assinatura e com limite por IP. Quem entrega é a coleta do Actions, no passo
-"Avisos no navegador", e só lê as assinaturas quando houve mudança: cifrar e
-assinar cada aviso não cabe nos 10 ms de CPU do Worker Free. Assinatura que o
-serviço de push dá como vencida é apagada. Leitura com falha (`ERROR`) não vira
-aviso.
+assinatura, com limite por IP e um limite de cadastros por dia. Quem entrega é a
+coleta do Actions, no passo "Avisos no navegador", e só lê as assinaturas quando
+houve mudança: cifrar e assinar cada aviso não cabe nos 10 ms de CPU do Worker
+Free. Assinatura que o serviço de push dá como vencida é apagada, e a que passa
+180 dias sem o navegador reenviar sai sozinha. Leitura com falha (`ERROR`) não
+vira aviso.
 
 As chaves VAPID não precisam de configuração: na primeira coleta o passo
 "Avisos no navegador" gera o par e guarda no KV (`push:vapid`), e o site busca a

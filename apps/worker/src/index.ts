@@ -23,6 +23,9 @@ import { publicKey, subscribe, unsubscribe, type PushEnv, type PushResult } from
 import { readRound } from './round.js';
 import { checkFreshness, type WatchdogEnv } from './watchdog.js';
 
+/** O runtime procura a classe do Durable Object nas exportações do Worker. */
+export { PushQuota } from './pushQuota.js';
+
 /** Bindings declarados no wrangler.toml, mais o secret do despachante. */
 export interface Env extends DispatchEnv, WatchdogEnv, PushEnv, McpEnv {
   /** KV com a rodada e o histórico. Ausente em dev sem `--kv`. */

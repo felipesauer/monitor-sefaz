@@ -74,12 +74,20 @@ export function isAllowedPushEndpoint(endpoint: string): boolean {
   return PUSH_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
 }
 
+/**
+ * As chaves da assinatura, no base64url sem `=` que o navegador entrega. `p256dh`
+ * é um ponto P-256 sem compressão: 65 bytes, o primeiro sempre 0x04 (daí o `B` e
+ * a letra de A a P). `auth` são 16 bytes. Fora disso não há como cifrar o aviso.
+ */
+const P256DH_KEY = /^B[A-P][\w-]{85}$/;
+const AUTH_KEY = /^[\w-]{22}$/;
+
 /** A assinatura como o navegador entrega (`PushSubscription.toJSON()`). */
 export const pushSubscriptionSchema = z.object({
   endpoint: z.string().max(1024).refine(isAllowedPushEndpoint, 'endpoint de push desconhecido'),
   keys: z.object({
-    p256dh: z.string().min(1).max(256),
-    auth: z.string().min(1).max(64),
+    p256dh: z.string().regex(P256DH_KEY, 'chave p256dh inválida'),
+    auth: z.string().regex(AUTH_KEY, 'chave auth inválida'),
   }),
 });
 export type PushSubscriptionDTO = z.infer<typeof pushSubscriptionSchema>;
