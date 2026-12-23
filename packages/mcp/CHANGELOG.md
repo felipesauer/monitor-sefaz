@@ -1,5 +1,11 @@
 # @monitor-sefaz/mcp
 
+## 0.4.0
+
+### Minor Changes
+
+- ab6a9d0: Ferramenta nova, `get_sefaz_uptime`: a disponibilidade da SEFAZ em porcentagem num mês (`AAAA-MM`) ou nos últimos dias (até 180), por UF e documento, com as leituras no ar e no total. Quem implementa `DataSource` precisa dos métodos novos `uptimeDaily()` e `monthlyReports()`.
+
 ## 0.3.0
 
 ### Minor Changes

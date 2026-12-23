@@ -1,5 +1,11 @@
 # @monitor-sefaz/notifier
 
+## 0.6.0
+
+### Minor Changes
+
+- b0f5f65: Exporta a regra do resumo diário: `buildDigestEvent` decide se o `DAILY_DIGEST` deve sair e monta o evento, `parseDigestHour` lê `NOTIFY_DIGEST_HOUR` e `utcDate` dá o dia do último envio.
+
 ## 0.5.3
 
 ### Patch Changes
