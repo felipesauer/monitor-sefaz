@@ -11,7 +11,9 @@ import {
   statusSnapshotSchema,
   summarySchema,
 } from '@monitor-sefaz/contracts';
-import worker, { readRound, ROUND_CACHE_SECONDS, type Env } from '../src/index.js';
+import * as entry from '../src/index.js';
+import worker, { type Env } from '../src/index.js';
+import { readRound, ROUND_CACHE_SECONDS } from '../src/round.js';
 
 const summary = summarySchema.parse({
   environment: 'production',
@@ -184,6 +186,14 @@ describe('Worker fetch com algo quebrado', () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toContain('SEFAZ-MT: sem dados');
     log.mockRestore();
+  });
+});
+
+describe('exportações do arquivo de entrada', () => {
+  it('são só o handler e classes: o runtime recusa constante, e o `wrangler dev` não sobe', () => {
+    for (const [name, value] of Object.entries(entry)) {
+      expect(typeof value, name).toBe(name === 'default' ? 'object' : 'function');
+    }
   });
 });
 

@@ -14,6 +14,13 @@ import { safeDecode } from './decode.js';
  * ficar bem ao lado deles num README.
  */
 
+/**
+ * Quanto o selo fica guardado no navegador e nos proxies de imagem (o do
+ * GitHub, por exemplo). A coleta grava uma rodada a cada 5 minutos: guardar
+ * menos que isso só gastaria requisições do plano Free.
+ */
+export const BADGE_MAX_AGE_SECONDS = 300;
+
 interface BadgeLook {
   readonly message: string;
   readonly color: string;

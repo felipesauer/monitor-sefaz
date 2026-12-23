@@ -6,8 +6,14 @@ import {
   statusSnapshotSchema,
   summarySchema,
 } from '@monitor-sefaz/contracts';
-import { badgeFor, parseBadgePath, renderBadgeSvg, textWidth } from '../src/badge.js';
-import worker, { BADGE_MAX_AGE_SECONDS, type Env } from '../src/index.js';
+import {
+  BADGE_MAX_AGE_SECONDS,
+  badgeFor,
+  parseBadgePath,
+  renderBadgeSvg,
+  textWidth,
+} from '../src/badge.js';
+import worker, { type Env } from '../src/index.js';
 
 const summary = summarySchema.parse({
   environment: 'production',
