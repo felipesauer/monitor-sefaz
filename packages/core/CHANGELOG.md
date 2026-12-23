@@ -1,5 +1,11 @@
 # @monitor-sefaz/core
 
+## 0.13.1
+
+### Patch Changes
+
+- cdb8bb2: Um portal que manda a resposta aos poucos, sem terminar, não prende mais a leitura. O `AxiosSoapClient`, o `HttpAvailabilityProvider` e os fetchers HTTP (SVRS, SEFA-PR, SEFAZ-MS, IntegraNotas, Notas Técnicas e PDFs) desistem quando a resposta inteira passa do dobro do `timeoutMs`, com o mesmo erro do timeout (`ECONNABORTED`). O `timeoutMs` continua valendo para a espera até a resposta começar e para o tempo parado.
+
 ## 0.13.0
 
 ### Minor Changes

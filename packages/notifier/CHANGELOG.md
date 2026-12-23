@@ -1,5 +1,19 @@
 # @monitor-sefaz/notifier
 
+## 0.10.0
+
+### Minor Changes
+
+- acd647c: O `Notifier` ganha o `deliveriesFor(events)`, que diz o que vai sair e para quais canais, e o `notify` aceita uma função chamada a cada mensagem entregue. Com os dois, quem usa o pacote guarda os avisos antes do envio e não os perde se o processo reiniciar no meio.
+
+### Patch Changes
+
+- Updated dependencies [cfa7847]
+- Updated dependencies [cfa7847]
+- Updated dependencies [06f343e]
+- Updated dependencies [cfa7847]
+  - @monitor-sefaz/contracts@0.26.0
+
 ## 0.9.0
 
 ### Minor Changes
