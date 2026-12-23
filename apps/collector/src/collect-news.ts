@@ -14,7 +14,7 @@ import {
 } from './news.js';
 import { NO_RETRY, nextRetryState, parseRetryState, planNewsFetch } from './newsRetry.js';
 import { CTE_PORTAL, NEWS_SOURCES, SVRS_PORTAL, fetchNewsSources } from './newsSources.js';
-import { syncPdfCopies } from './pdfCopies.js';
+import { DEFAULT_PDF_COPY_LIMITS, loadPdfFailures, syncPdfCopies } from './pdfCopies.js';
 import { addRollouts } from './rollout.js';
 import { stringOr, keepValid, loadStateFile } from './stateFile.js';
 import { loadTechnicalNotes } from './technicalNotes.js';
@@ -111,7 +111,16 @@ async function main(): Promise<void> {
 
   // Toda rodada, e não só quando o feed é atualizado: o que não baixou numa
   // rodada (limite por rodada, portal fora do ar) vem nas seguintes.
-  const copies = await syncPdfCopies(file, join(dataDir, 'pdf'), createHttpPdfFetcher());
+  const failuresPath = join(dataDir, 'pdf-failures.json');
+  const copies = await syncPdfCopies(
+    file,
+    join(dataDir, 'pdf'),
+    createHttpPdfFetcher(),
+    DEFAULT_PDF_COPY_LIMITS,
+    loadPdfFailures(failuresPath),
+    now.toISOString()
+  );
+  writeFileSync(failuresPath, JSON.stringify(copies.failures));
   if (copies.added || copies.removed || copies.failed) {
     console.log(
       `Notícias: cópias de PDF, ${copies.added} novas, ${copies.removed} apagadas, ${copies.failed} falharam`

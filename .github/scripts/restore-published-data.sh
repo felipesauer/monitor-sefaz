@@ -33,7 +33,7 @@ trap 'rm -f "$tmp"' EXIT
 required=(history.json technical-notes.json monthly-reports.json)
 optional=(
   last-state.json notifier-state.json status.json summary.json history-compact.json news.json
-  news-retry.json uptime-daily.json latency-window.json incidents.json
+  news-retry.json pdf-failures.json uptime-daily.json latency-window.json incidents.json
   brazil-latency.json brazil-latency-window.json nfse.json nfse-window.json
   nfse-daily.json globalping-memory.json sefapr-breaker.json details.json
 )

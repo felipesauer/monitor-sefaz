@@ -3,7 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import type { NewsFileDTO, NewsItemDTO } from '@monitor-sefaz/contracts';
-import { pdfCopyFileName, syncPdfCopies, wantedPdfCopies } from '../src/pdfCopies.js';
+import {
+  loadPdfFailures,
+  MAX_PDF_ATTEMPTS,
+  pdfCopyFileName,
+  syncPdfCopies,
+  wantedPdfCopies,
+  type PdfFailures,
+} from '../src/pdfCopies.js';
 
 const AT = '2026-12-16T02:00:00.000Z';
 const NFE = (c: string) => `https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=${c}`;
@@ -97,5 +104,78 @@ describe('cópias dos PDFs do Portal da NF-e', () => {
     });
     expect(ok).toHaveBeenCalledTimes(3);
     expect(result.feed.items.filter((i) => i.pdfCopy)).toHaveLength(3);
+  });
+});
+
+describe('PDFs que sempre falham', () => {
+  const at = (round: number) => new Date(Date.parse(AT) + round * 5 * 60_000).toISOString();
+  const links = Array.from({ length: 15 }, (_, i) => NFE(`n${i}`));
+  const items = feed(...links.map((link) => item(link, link)));
+  const allLimits = { maxFiles: 40, maxDownloads: 10, maxFailures: 3 };
+  const tooBig = new Error('maxContentLength size of 20000000 exceeded');
+
+  /** Roda as coletas com o estado que o `collect-news.ts` guarda. */
+  async function run(rounds: number, download: (link: string) => Promise<Uint8Array | null>) {
+    const dir = mkdtempSync(join(tmpdir(), 'pdf-'));
+    let failures: PdfFailures = {};
+    const calls: string[] = [];
+    for (let round = 0; round < rounds; round += 1) {
+      const result = await syncPdfCopies(
+        items,
+        dir,
+        (link) => {
+          calls.push(link);
+          return download(link);
+        },
+        allLimits,
+        failures,
+        at(round)
+      );
+      failures = result.failures;
+    }
+    return { copies: readdirSync(dir).length, failures, calls };
+  }
+
+  it('três no topo da lista não travam as cópias dos outros', async () => {
+    const bad = new Set(links.slice(0, 3));
+
+    const { copies, failures } = await run(12, async (link) => {
+      if (bad.has(link)) throw tooBig;
+      return PDF;
+    });
+
+    expect(copies).toBe(12);
+    expect(Object.keys(failures).sort()).toEqual([...bad].map(pdfCopyFileName).sort());
+  });
+
+  it('depois do limite de tentativas, o PDF ruim é baixado só uma vez por hora', async () => {
+    const { calls } = await run(12 * 24, async (link) => {
+      if (link === links[0]) throw tooBig;
+      return PDF;
+    });
+
+    const tries = calls.filter((link) => link === links[0]).length;
+    expect(tries).toBeGreaterThan(MAX_PDF_ATTEMPTS);
+    expect(tries).toBeLessThan(MAX_PDF_ATTEMPTS + 25);
+  });
+
+  it('erro de rede não gasta tentativa, mas também não trava o topo da fila', async () => {
+    const slow = new Set(links.slice(0, 3));
+
+    const { copies, failures } = await run(4, async (link) => {
+      if (slow.has(link)) throw Object.assign(new Error('timeout'), { code: 'ECONNABORTED' });
+      return PDF;
+    });
+
+    expect(copies).toBe(12);
+    expect(Object.values(failures).map((f) => f.attempts)).toEqual([0, 0, 0]);
+  });
+
+  it('lê o estado gravado e ignora o que não é uma falha', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'pdf-')), 'pdf-failures.json');
+    expect(loadPdfFailures(path)).toEqual({});
+    const good = { attempts: 2, at: AT };
+    writeFileSync(path, JSON.stringify({ 'a.pdf': good, 'b.pdf': { attempts: 'x' }, 'c.pdf': 1 }));
+    expect(loadPdfFailures(path)).toEqual({ 'a.pdf': good });
   });
 });
