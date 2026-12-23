@@ -1,31 +1,24 @@
 import { describe, it, expect } from 'vitest';
 import {
   DocumentType,
-  type HistoryFileDTO,
   type ServiceStatusDTO,
   type SourceHealthDTO,
 } from '@monitor-sefaz/contracts';
+import type { LastStateEntry, LastStateFile } from '../src/lastState.js';
 import {
-  previousFromHistory,
+  previousFromLastState,
   sourceDegradedEvents,
   buildNotificationEvents,
 } from '../src/notifyEvents.js';
 
 const AT = '2026-07-10T00:00:00.000Z';
 
-function history(series: Record<string, string[]>): HistoryFileDTO {
-  const out: HistoryFileDTO = { updatedAt: AT, series: {} };
-  for (const [id, states] of Object.entries(series)) {
-    out.series[id] = states.map((state, i) => ({
-      timestamp: `2026-07-09T0${i}:00:00.000Z`,
-      state: state as never,
-      cStat: null,
-      latencyMs: 0,
-      source: 'svrs',
-    }));
-  }
-  return out;
-}
+const last = (states: Record<string, LastStateEntry['state']>): LastStateFile => ({
+  v: 1,
+  services: Object.fromEntries(
+    Object.entries(states).map(([id, state]) => [id, { state, at: '2026-07-09T23:55:00.000Z' }])
+  ),
+});
 
 function svc(id: string, state: ServiceStatusDTO['state']): ServiceStatusDTO {
   const [document, uf] = id.split(':');
@@ -45,24 +38,17 @@ function svc(id: string, state: ServiceStatusDTO['state']): ServiceStatusDTO {
   };
 }
 
-describe('previousFromHistory', () => {
-  it('usa o ÚLTIMO ponto de cada série como estado anterior', () => {
-    const prev = previousFromHistory(history({ 'NFe:SP': ['OPERATIONAL', 'DOWN'] }));
-    expect(prev).toHaveLength(1);
-    expect(prev[0]).toMatchObject({
-      id: 'NFe:SP',
-      uf: 'SP',
-      document: DocumentType.NFe,
-      state: 'DOWN',
-    });
+describe('previousFromLastState', () => {
+  it('devolve o último estado conhecido de cada serviço', () => {
+    expect(previousFromLastState(last({ 'NFe:SP': 'DOWN' }))).toEqual([
+      { id: 'NFe:SP', uf: 'SP', document: DocumentType.NFe, state: 'DOWN', cStat: null },
+    ]);
   });
 
-  it('ignora ids malformados ou sem pontos', () => {
-    const h: HistoryFileDTO = {
-      updatedAt: AT,
-      series: { 'lixo-sem-dois-pontos': [], 'XXe:SP': [] },
-    };
-    expect(previousFromHistory(h)).toEqual([]);
+  it('ignora ids malformados', () => {
+    expect(
+      previousFromLastState(last({ 'lixo-sem-dois-pontos': 'DOWN', 'XXe:SP': 'DOWN' }))
+    ).toEqual([]);
   });
 });
 
@@ -101,7 +87,7 @@ describe('sourceDegradedEvents', () => {
 
 describe('buildNotificationEvents', () => {
   it('combina transições de estado e fontes degradadas', () => {
-    const h = history({ 'NFe:SP': ['OPERATIONAL'], 'NFe:RJ': ['OPERATIONAL'] });
+    const h = last({ 'NFe:SP': 'OPERATIONAL', 'NFe:RJ': 'OPERATIONAL' });
     const services = [svc('NFe:SP', 'DOWN'), svc('NFe:RJ', 'OPERATIONAL')];
     const sources: SourceHealthDTO[] = [
       {
@@ -120,13 +106,8 @@ describe('buildNotificationEvents', () => {
     expect(types).not.toContain('SERVICE_RECOVERED'); // RJ não mudou
   });
 
-  it('primeira coleta (history vazio) não gera transições', () => {
-    const events = buildNotificationEvents(
-      { updatedAt: AT, series: {} },
-      [svc('NFe:SP', 'DOWN')],
-      undefined,
-      AT
-    );
+  it('primeira coleta (sem estado anterior) não gera transições', () => {
+    const events = buildNotificationEvents(last({}), [svc('NFe:SP', 'DOWN')], undefined, AT);
     expect(events).toEqual([]); // baseline
   });
 });

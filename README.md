@@ -271,7 +271,7 @@ opcional e desativada por padrão.
   [Feed RSS e selos](#feed-rss-e-selos)).
 - **Histórico.** O histórico de 72h vem do KV do Worker, com cada mudança de estado e a
   latência agregada por hora. Se o Worker cair, o painel usa o `history.json` estático: 7 dias, com um ponto por hora
-  (o pior estado da hora) no que passou da última hora. Os minigráficos leem a versão
+  (o pior estado da hora) nas horas que já passaram inteiras da última hora. Os minigráficos leem a versão
   compacta dele, `history-compact.json`, com as mesmas 72h e o mesmo formato do Worker.
 - **Homologação só da Receita.** O detalhe de homologação existe para NF-e e CT-e, lido
   das páginas `hom.*` da Receita; o monitor não lê homologação no SVRS.

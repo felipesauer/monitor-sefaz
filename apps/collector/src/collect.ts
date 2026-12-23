@@ -43,6 +43,7 @@ import {
 } from '@monitor-sefaz/notifier';
 import { buildNotificationEvents } from './notifyEvents.js';
 import { loadHistory } from './historyFile.js';
+import { loadLastState, recordLastState } from './lastState.js';
 import { fileBreakerStore } from './sefaPrBreaker.js';
 import { kvConfigFromEnv, kvRestStore, putRound } from './kvHistory.js';
 import { carryDetails, parsePreviousDetails } from './detailCarry.js';
@@ -562,10 +563,11 @@ async function main(): Promise<void> {
 
   const snapshot: StatusSnapshotDTO = { environment: 'production', generatedAt, services };
   const summary = buildSummary(services, generatedAt, sourceHealth);
-  // Carrega o histórico ANTES do append: o último ponto de cada série é o estado
-  // anterior contra o qual detectamos transições para notificar.
   const previousHistory = loadHistory(join(outDir, 'history.json'));
-  // Um ponto por hora no que passou da última hora (ADR-22), e o teto de bytes
+  // O estado anterior, contra o qual detectamos as transições para notificar.
+  const lastStatePath = join(outDir, 'last-state.json');
+  const lastState = loadLastState(lastStatePath, previousHistory, generatedAt);
+  // Um ponto por hora nas horas que já passaram inteiras da última hora (ADR-22), e o teto de bytes
   // como trava: assim os 7 dias de retenção cabem no arquivo.
   const history = capHistoryBytes(
     downsampleHistory(
@@ -578,6 +580,7 @@ async function main(): Promise<void> {
   writeFileSync(join(outDir, 'status.json'), JSON.stringify(snapshot, null, 2));
   writeFileSync(join(outDir, 'summary.json'), JSON.stringify(summary, null, 2));
   writeFileSync(join(outDir, 'history.json'), JSON.stringify(history));
+  writeFileSync(lastStatePath, JSON.stringify(recordLastState(lastState, services, generatedAt)));
   // O site baixa esta versão compacta para os minigráficos e a disponibilidade:
   // o estado só muda de linha quando muda e a latência vem por hora, nas 72h
   // que a tela usa. O history.json inteiro (7 dias, ponto a ponto) segue para o
@@ -656,7 +659,7 @@ async function main(): Promise<void> {
   if (pushEventsFile) {
     try {
       const transitions = buildNotificationEvents(
-        previousHistory,
+        lastState,
         services,
         summary.sources,
         generatedAt
@@ -676,7 +679,7 @@ async function main(): Promise<void> {
     }
   }
 
-  // Notificação (opcional): compara com o estado anterior do histórico e dispara
+  // Notificação (opcional): compara com o último estado conhecido e dispara
   // os eventos aos canais configurados. Sem nenhuma var NOTIFY_*, é no-op. Roda
   // DEPOIS de publicar os JSONs, uma falha de entrega não deve impedir a coleta.
   const notifier = new Notifier(parseNotifierConfig(process.env));
@@ -696,7 +699,7 @@ async function main(): Promise<void> {
       let nextState: NotifierStateDTO = state;
       const now = new Date(generatedAt);
       const events = [
-        ...buildNotificationEvents(previousHistory, services, summary.sources, generatedAt),
+        ...buildNotificationEvents(lastState, services, summary.sources, generatedAt),
         ...technicalNoteEvents(freshNotes, generatedAt),
         ...nfseNotifications,
       ];

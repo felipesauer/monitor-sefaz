@@ -1,40 +1,30 @@
 import {
   DocumentType,
-  type HistoryFileDTO,
   type NotificationEventDTO,
   type ServiceStatusDTO,
   type SourceHealthDTO,
 } from '@monitor-sefaz/contracts';
 import { detectTransitions } from '@monitor-sefaz/notifier';
+import type { LastStateFile } from './lastState.js';
 import { KNOWN_UNREACHABLE_SOURCES } from './driftCheck.js';
 
+type PreviousService = Pick<
+  ServiceStatusDTO,
+  'id' | 'uf' | 'document' | 'state' | 'cStat' | 'source'
+>;
+
 /**
- * Reconstrói o "estado anterior" por serviço a partir do history.json: o ÚLTIMO
- * ponto de cada série é o estado com que comparar a coleta atual. É assim que o
- * caminho sem servidor (GitHub Actions) obtém o `prev` que o Scheduler mantém em
- * memória: o history versionado é a nossa memória entre execuções do cron.
+ * O "estado anterior" de cada serviço, do `last-state.json`: é assim que o caminho
+ * sem servidor (GitHub Actions) obtém o `prev` que o Scheduler mantém em memória.
  */
-export function previousFromHistory(
-  history: HistoryFileDTO
-): Pick<ServiceStatusDTO, 'id' | 'uf' | 'document' | 'state' | 'cStat' | 'source'>[] {
-  const prev: Pick<ServiceStatusDTO, 'id' | 'uf' | 'document' | 'state' | 'cStat' | 'source'>[] =
-    [];
-  for (const [id, points] of Object.entries(history.series)) {
-    const last = points[points.length - 1];
-    if (!last) continue;
+export function previousFromLastState(last: LastStateFile): PreviousService[] {
+  return Object.entries(last.services).flatMap(([id, { state }]) => {
     // id é "Document:UF" (ex.: "NFe:SP"); document precisa casar o enum.
     const [doc, uf] = id.split(':');
-    if (!doc || !uf || !(doc in DocumentType)) continue;
-    prev.push({
-      id,
-      uf,
-      document: DocumentType[doc as keyof typeof DocumentType],
-      state: last.state,
-      cStat: last.cStat,
-      source: last.source,
-    });
-  }
-  return prev;
+    if (!doc || !uf || !(doc in DocumentType)) return [];
+    const document = DocumentType[doc as keyof typeof DocumentType];
+    return [{ id, uf, document, state, cStat: null }];
+  });
 }
 
 /**
@@ -62,14 +52,20 @@ export function sourceDegradedEvents(
 
 /**
  * Monta todos os eventos de notificação de uma coleta: transições de estado
- * (serviço/contingência) via history + fontes oficiais degradadas.
+ * (serviço/contingência) + fontes oficiais degradadas. Um serviço sem dados nesta
+ * rodada (`ERROR`) não gera nada: o último estado conhecido dele continua guardado, e
+ * a queda ou a volta é avisada quando houver leitura.
  */
 export function buildNotificationEvents(
-  history: HistoryFileDTO,
+  last: LastStateFile,
   services: ServiceStatusDTO[],
   sources: SourceHealthDTO[] | undefined,
   occurredAt: string
 ): NotificationEventDTO[] {
-  const transitions = detectTransitions(previousFromHistory(history), services, occurredAt);
+  const transitions = detectTransitions(
+    previousFromLastState(last),
+    services.filter((s) => s.state !== 'ERROR'),
+    occurredAt
+  );
   return [...transitions, ...sourceDegradedEvents(sources, occurredAt)];
 }
