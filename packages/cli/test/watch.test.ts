@@ -155,6 +155,23 @@ describe('watch sem leitura ou com leitura velha', () => {
     const { io, err } = watchIO(sequenceFetch([snap(0, 'OPERATIONAL')]).fetchImpl);
     expect(await run(['watch', 'MT', '--max-wait', '30'], io)).toBe(EXIT_PROBLEM);
     expect(err.filter((l) => l.includes('Atenção'))).toHaveLength(1);
+    expect(err.at(-1)).toContain('a coleta parou');
+    expect(err.at(-1)).toContain('não é uma queda confirmada da SEFAZ');
+  });
+
+  it('sem --until-ok nem --max-wait, sai com 2 quando a leitura está ou fica velha', async () => {
+    const staleCalls = sequenceFetch([snap(-60, 'OPERATIONAL')]);
+    const alreadyStale = watchIO(staleCalls.fetchImpl);
+    expect(await run(['watch', 'MT', '--doc', 'nfe'], alreadyStale.io)).toBe(EXIT_PROBLEM);
+    expect(staleCalls.calls.count).toBe(1);
+    expect(alreadyStale.err.at(-1)).toContain('a coleta parou');
+    expect(alreadyStale.err.at(-1)).toContain('não é uma queda confirmada da SEFAZ');
+
+    const turnsStale = watchIO(sequenceFetch([snap(0, 'OPERATIONAL')]).fetchImpl);
+    expect(await run(['watch', 'MT', '--doc', 'nfe'], turnsStale.io)).toBe(EXIT_PROBLEM);
+    expect(turnsStale.slept.length).toBeGreaterThan(0);
+    expect(turnsStale.slept.length).toBeLessThan(30);
+    expect(turnsStale.err.at(-1)).toContain('a coleta parou');
   });
 
   it('vigiando, sai com 2 se o serviço some ou nunca teve leitura', async () => {
