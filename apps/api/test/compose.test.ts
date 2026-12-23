@@ -27,6 +27,10 @@ describe('docker-compose.yml', () => {
     }
   });
 
+  it('repassa a hora do resumo diário', () => {
+    expect(compose).toContain('NOTIFY_DIGEST_HOUR: ${NOTIFY_DIGEST_HOUR:-}');
+  });
+
   it('publica o Redis, que não tem senha, só na própria máquina', () => {
     expect(compose).toMatch(/- '127\.0\.0\.1:\$\{REDIS_PORT:-6379\}:6379'/);
   });

@@ -3,11 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { Redis } from 'ioredis';
 import { BatchChecker, CatalogAuthorizerRegistry, CheckerFactory } from '@monitor-sefaz/core';
-import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
+import { Notifier, parseDigestHour, parseNotifierConfig } from '@monitor-sefaz/notifier';
 import { loadConfig } from './config.js';
 import { loadCertificate } from './certificate.js';
 import { buildApp } from './app.js';
 import { RedisStatusStore } from './store/RedisStatusStore.js';
+import { RedisDigestState } from './store/DigestState.js';
+import { DailyDigest } from './services/DailyDigest.js';
+import { SummaryService } from './services/SummaryService.js';
 import { Scheduler } from './scheduler/Scheduler.js';
 import { StatusBroadcaster } from './realtime/StatusBroadcaster.js';
 import type { StatusSource } from './sources/StatusSource.js';
@@ -95,7 +98,14 @@ async function main(): Promise<void> {
     store,
     { cronExpression: config.cronExpression, environments: config.environments },
     { info: (m) => app.log.info(m), error: (m) => app.log.error(m) },
-    notifier
+    notifier,
+    undefined,
+    new DailyDigest(
+      parseDigestHour(process.env.NOTIFY_DIGEST_HOUR),
+      notifier,
+      new RedisDigestState(redis),
+      new SummaryService()
+    )
   );
 
   const shutdown = async (): Promise<void> => {

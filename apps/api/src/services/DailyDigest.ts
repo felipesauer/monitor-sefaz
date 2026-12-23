@@ -1,0 +1,47 @@
+import type { EnvironmentValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import { buildDigestEvent, utcDate, type Notifier } from '@monitor-sefaz/notifier';
+import type { DigestState } from '../store/DigestState.js';
+import type { SummaryService } from './SummaryService.js';
+
+/**
+ * Resumo diário (`DAILY_DIGEST`) do self-host, com a mesma regra da coleta do
+ * Actions: sai na primeira rodada a partir da hora configurada (UTC), uma vez por
+ * dia. O dia só conta como enviado quando algum canal entrega, então uma falha de
+ * rede é tentada de novo na rodada seguinte.
+ */
+export class DailyDigest {
+  /** Rodadas simultâneas no boot não podem mandar o resumo duas vezes. */
+  private sending = false;
+
+  constructor(
+    private readonly hour: number | null,
+    private readonly notifier: Notifier,
+    private readonly state: DigestState,
+    private readonly summaryService: SummaryService
+  ) {}
+
+  /** Manda o resumo se for a hora. Devolve se algum canal o entregou. */
+  public async sendIfDue(
+    env: EnvironmentValue,
+    services: ServiceStatusDTO[],
+    now: Date
+  ): Promise<boolean> {
+    if (this.hour === null || !this.notifier.enabled || this.sending) return false;
+    this.sending = true;
+    try {
+      const event = buildDigestEvent(
+        this.summaryService.build(env, services, now.toISOString()),
+        this.hour,
+        now,
+        await this.state.getLastDate()
+      );
+      if (!event) return false;
+      const { sent } = await this.notifier.notify([event]);
+      if (sent === 0) return false;
+      await this.state.setLastDate(utcDate(now));
+      return true;
+    } finally {
+      this.sending = false;
+    }
+  }
+}

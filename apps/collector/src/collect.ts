@@ -35,14 +35,19 @@ import {
   uptimeDay,
 } from '@monitor-sefaz/contracts';
 import type { SourceHealth } from '@monitor-sefaz/core';
-import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
+import {
+  Notifier,
+  parseNotifierConfig,
+  buildDigestEvent,
+  parseDigestHour,
+  utcDate,
+} from '@monitor-sefaz/notifier';
 import { buildNotificationEvents } from './notifyEvents.js';
 import { loadHistory } from './historyFile.js';
 import { fileBreakerStore } from './sefaPrBreaker.js';
 import { kvConfigFromEnv, kvRestStore, putRound } from './kvHistory.js';
 import { carryDetails, parsePreviousDetails } from './detailCarry.js';
 import { reconcileTechnicalNotes, technicalNoteEvents } from './technicalNotes.js';
-import { buildDigestEvent, parseDigestHour, utcDate } from './digest.js';
 import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
 import { downsampleHistory } from './historyDownsample.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
