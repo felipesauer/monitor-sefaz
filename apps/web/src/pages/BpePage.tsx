@@ -21,7 +21,7 @@ import { filterIncidents, recordedArchive } from '../lib/incidentArchive.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import { AUTHORIZER_NAME, authorizerLabel, NO_DATA } from '../lib/labels.js';
 import { formatNewsDate, safeNewsLink } from '../lib/news.js';
-import { HOME, pageHref } from '../lib/pages.js';
+import { AGENDA, HOME, pageHref } from '../lib/pages.js';
 import { SOURCE_LABEL } from '../lib/sources.js';
 import { dayKey, formatDate, formatTime } from '../lib/time.js';
 
@@ -341,7 +341,16 @@ export function BpePage() {
             </h2>
             <p className="text-sm" style={dim}>
               A versão mais nova de cada Nota Técnica do BP-e, com as datas previstas na própria NT.
-              O portal pode adiar por aviso: confira nas notícias abaixo.
+              O portal pode adiar por aviso: confira nas notícias abaixo. As datas dos outros
+              documentos estão na{' '}
+              <a
+                href={pageHref(AGENDA)}
+                className="font-semibold underline"
+                style={{ color: 'var(--link)' }}
+              >
+                agenda
+              </a>
+              .
             </p>
           </div>
           {obligations.length > 0 && (

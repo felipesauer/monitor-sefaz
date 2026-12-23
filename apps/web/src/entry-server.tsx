@@ -25,6 +25,8 @@ import {
   type NfseFileDTO,
   type StatusSnapshotDTO,
 } from '@monitor-sefaz/contracts';
+import { renderAgendaCalendar } from './lib/agendaCalendar.js';
+import { AGENDA_CALENDAR_PATH } from './lib/feedPaths.js';
 import { renderTopicFeeds } from './lib/topicFeeds.js';
 import { REPORTS_FEED_PATH, REPORTS_SEED_ID, renderReportsFeed } from './lib/reports.js';
 import { ALL_UFS } from '@monitor-sefaz/catalog';
@@ -183,6 +185,7 @@ export function prerender({
   const entryFiles = new Set(entryAssets(template));
   const reports = parseReports(rawReports);
   const nfse = parseNfse(rawNfse);
+  const news = parseNews(rawNews);
   const allPages = [...ALL_PAGES, ...(reports?.months ?? []).map((r) => reportPage(r.month))];
   // A página do registro existe no site, mas não no sitemap (é noindex).
   const pages = [...allPages, INCIDENT].map((page) => ({
@@ -229,7 +232,11 @@ export function prerender({
             path: feedPath(uf),
             content: renderIncidentFeed(data.history, data.status, siteUrl, uf),
           })),
-          ...renderTopicFeeds(data, parseNews(rawNews), siteUrl),
+          ...renderTopicFeeds(data, news, siteUrl),
+          {
+            path: AGENDA_CALENDAR_PATH,
+            content: renderAgendaCalendar(news, Date.parse(data.status.generatedAt), siteUrl),
+          },
           ...renderBadges(data.status),
         ]
       : []),

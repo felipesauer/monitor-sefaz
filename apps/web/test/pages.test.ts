@@ -8,6 +8,7 @@ import {
   INCIDENT,
   INCIDENTS,
   INTEGRATIONS,
+  AGENDA,
   BPE,
   NFSE,
   REPORTS,
@@ -23,8 +24,8 @@ import {
 
 describe('páginas', () => {
   it('são a home, as abas de contingência, notícias e disponibilidade e uma por UF', () => {
-    expect(ALL_PAGES).toHaveLength(39);
-    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(39);
+    expect(ALL_PAGES).toHaveLength(40);
+    expect(new Set(ALL_PAGES.map(pagePath)).size).toBe(40);
   });
 
   it('dá às abas caminhos em português', () => {
@@ -41,6 +42,8 @@ describe('páginas', () => {
     expect(pageFromPath('/integracoes/', '/')).toEqual(INTEGRATIONS);
     expect(pagePath(BPE)).toBe('bpe/');
     expect(pageFromPath('/bpe/', '/')).toEqual(BPE);
+    expect(pagePath(AGENDA)).toBe('agenda/');
+    expect(pageFromPath('/agenda/', '/')).toEqual(AGENDA);
     expect(pagePath(NFSE)).toBe('nfse-nacional/');
     expect(pageFromPath('/nfse-nacional/', '/')).toEqual(NFSE);
     expect(pageFromId('nfse-nacional')).toEqual(NFSE);

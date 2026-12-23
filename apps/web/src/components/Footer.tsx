@@ -115,6 +115,9 @@ export function Footer() {
           <a className={footerLink} href={`${base}bpe/`} style={link}>
             BP-e: status, prazos e reforma tributária
           </a>
+          <a className={footerLink} href={`${base}agenda/`} style={link}>
+            Agenda: quando cada Nota Técnica entra em produção
+          </a>
           <a className={footerLink} href={`${base}relatorios/`} style={link}>
             Relatórios mensais
           </a>

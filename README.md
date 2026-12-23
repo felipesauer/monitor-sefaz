@@ -34,6 +34,7 @@ Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felip
 | [Notícias](https://felipesauer.github.io/monitor-sefaz/noticias/)               | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e comunicados da Receita.                                  |
 | [Integrações](https://felipesauer.github.io/monitor-sefaz/integracoes/)         | Selo, quadro para iframe, RSS, CLI, servidor MCP e API, com o código pronto para copiar.                     |
 | [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/)    | Se a emissão (Sefin) e a consulta (ADN) da NFS-e respondem, e se o seu município já aderiu e já opera.       |
+| [Agenda](https://felipesauer.github.io/monitor-sefaz/agenda/)                   | As próximas datas de homologação e produção das Notas Técnicas de todos os documentos, com RSS e calendário. |
 | [BP-e](https://felipesauer.github.io/monitor-sefaz/bpe/)                        | O BP-e em cada estado, a data de produção de cada Nota Técnica, a reforma tributária e alertas por assunto.  |
 | [Relatórios mensais](https://felipesauer.github.io/monitor-sefaz/relatorios/)   | Um relatório fixo por mês: disponibilidade de cada estado e documento e as ocorrências mais longas.          |
 | [Ambiente virtual](https://felipesauer.github.io/monitor-sefaz/svrs/)           | SVRS, SVAN ou SVSP: os estados e documentos que ele autoriza, como está agora, as quedas e a contingência.   |
@@ -126,6 +127,13 @@ no portal do SVRS e compara com a leitura anterior: códigos que entraram, saír
 vigência, redução de alíquota, documentos aceitos, anexo). Cada leitura com mudança vira uma publicação só
 no feed, com aviso (`OFFICIAL_PUBLICATION`) e RSS (`noticias/cclasstrib.xml`), e aparece na aba
 Notícias. A leitura fica em `cclasstrib.json`. É automática: vale a tabela oficial.
+
+A página **Agenda** (`/agenda/`) põe em ordem de data o que vai mudar em cada documento: a
+homologação e a produção das Notas Técnicas, lidas da tabela "Histórico de atualizações" do PDF
+da versão mais nova de cada NT dos últimos dois anos. Uma NT cuja tabela não deu para ler
+aparece como "sem data lida", sem data deduzida. O portal às vezes adia uma NT por aviso, sem
+publicar o PDF de novo: quando um aviso posterior do SVRS cita a NT, ele aparece ao lado da data,
+com o link. A primeira carga leva algumas horas, de até 8 PDFs por hora.
 
 A página **BP-e** (`/bpe/`) junta o que é do Bilhete de Passagem: o status por autorizador, as
 publicações e o histórico de falhas. Além das fontes acima, o feed lê os avisos, as
@@ -455,6 +463,10 @@ Cada coleta publica, junto com o site:
 
       /feed subscribe https://felipesauer.github.io/monitor-sefaz/bpe/producao.xml
 
+- **Agenda das Notas Técnicas**: `agenda/feed.xml` avisa quando uma data de homologação ou
+  produção é marcada ou muda, e no dia em que ela chega. O calendário para assinar é
+  [felipesauer.github.io/monitor-sefaz/agenda/agenda.ics](https://felipesauer.github.io/monitor-sefaz/agenda/agenda.ics),
+  com um evento de dia inteiro por data.
 - **Selos de status** no formato _endpoint_ do [shields.io](https://shields.io/badges/endpoint-badge):
   `badges/<uf>.json` com o pior estado da UF e `badges/<documento>-<uf>.json` por serviço.
   Para pôr no README do seu projeto:
@@ -620,7 +632,7 @@ dados do monitor pelo servidor [MCP](https://modelcontextprotocol.io/)
 [`@monitor-sefaz/mcp`](packages/mcp). São sete ferramentas, todas só de leitura: o status
 de uma UF (ou o que está fora do normal no Brasil), as quedas dos últimos dias, a
 disponibilidade num mês ou nos últimos dias, as mudanças
-previstas do BP-e com o prazo, a linha do tempo de um assunto, as notícias com busca,
+previstas de cada documento com o prazo, a linha do tempo de um assunto, as notícias com busca,
 e a manutenção do SVRS. Quando a coleta atrasa, a resposta diz a idade dos dados, em vez de
 afirmar que não houve queda.
 

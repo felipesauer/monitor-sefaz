@@ -267,6 +267,18 @@ export function bpeMeta(siteUrl: string, lastmod: string): PageMeta {
   return { ...meta, feed: TOPIC_FEEDS.bpe };
 }
 
+/** Agenda: mira "cronograma nota técnica nf-e", "quando entra em produção a NT 2025.002". */
+export function agendaMeta(siteUrl: string, lastmod: string): PageMeta {
+  const meta = tabMeta({ kind: 'agenda' }, siteUrl, lastmod, {
+    title: 'Agenda das Notas Técnicas: datas de homologação e produção',
+    description:
+      'Quando cada Nota Técnica da NF-e, NFC-e, CT-e, MDF-e, BP-e, NFCom e NF3e entra em homologação e em produção, em ordem de data, com RSS e calendário.',
+    ogTitle: 'Agenda das mudanças por documento | Monitor SEFAZ',
+    crumb: 'Agenda',
+  });
+  return { ...meta, feed: TOPIC_FEEDS.agenda };
+}
+
 /** Índice dos relatórios mensais: mira "relatório disponibilidade sefaz". */
 export function reportsMeta(siteUrl: string, lastmod: string): PageMeta {
   return tabMeta({ kind: 'reports' }, siteUrl, lastmod, {
@@ -332,6 +344,8 @@ export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta
       return nfseMeta(siteUrl, lastmod);
     case 'bpe':
       return bpeMeta(siteUrl, lastmod);
+    case 'agenda':
+      return agendaMeta(siteUrl, lastmod);
     case 'reports':
       return reportsMeta(siteUrl, lastmod);
     case 'report':

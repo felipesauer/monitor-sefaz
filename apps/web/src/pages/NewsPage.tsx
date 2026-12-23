@@ -9,8 +9,8 @@ import { ClassTribCard } from '../components/ClassTribCard.js';
 import { OutageText, PortalText, UndatedNotice } from '../components/MaintenanceNotice.js';
 import { NewsList } from '../components/NewsList.js';
 import { CopyLinkButton } from '../components/CopyLinkButton.js';
-import { CalendarPlus, Rss } from 'lucide-react';
-import { HOME, pageHref } from '../lib/pages.js';
+import { CalendarClock, CalendarPlus, Rss } from 'lucide-react';
+import { AGENDA, HOME, pageHref } from '../lib/pages.js';
 import { formatNewsDate } from '../lib/news.js';
 import { feedPath } from '../lib/feed.js';
 import {
@@ -128,6 +128,32 @@ function MaintenanceList({
   );
 }
 
+/** O caminho para a agenda: as datas saem das mesmas Notas Técnicas desta lista. */
+function AgendaCard() {
+  return (
+    <section
+      aria-labelledby="agenda"
+      className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6"
+      style={card}
+    >
+      <h2 id="agenda" className="text-xl font-semibold">
+        Quando cada mudança entra
+      </h2>
+      <p className="text-sm leading-relaxed" style={dim}>
+        As próximas datas de homologação e produção das Notas Técnicas, de todos os documentos.
+      </p>
+      <a
+        href={pageHref(AGENDA)}
+        className="inline-flex min-h-8 items-center gap-1.5 self-start rounded-lg border px-3 py-1.5 text-xs font-semibold"
+        style={{ borderColor: 'var(--border)', color: 'var(--text)' }}
+      >
+        <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+        Ver a agenda
+      </a>
+    </section>
+  );
+}
+
 /**
  * "Receba as ocorrências", como no protótipo: o RSS geral das quedas e
  * instabilidades e o caminho para o RSS e os alertas de cada estado. O e-mail
@@ -227,6 +253,7 @@ export function NewsPage() {
           <PushToggle topic="NT" of="de Nota Técnica nova" when="sair uma Nota Técnica nova" />
           <FeedCard />
           <ClassTribCard />
+          <AgendaCard />
           <NextMaintenance />
           <section className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6" style={card}>
             <h2 className="text-xl font-semibold">Fontes</h2>

@@ -1,5 +1,5 @@
 import type { UF } from '@monitor-sefaz/catalog';
-import { BPE, NEWS, NFSE, pagePath } from './pages.js';
+import { AGENDA, BPE, NEWS, NFSE, pagePath } from './pages.js';
 
 /**
  * Os endereços dos RSS, sem o código que os monta: o cabeçalho de toda página os
@@ -14,6 +14,9 @@ export function feedPath(uf?: UF): string {
 /** Caminho do RSS só da NFS-e Nacional: "nfse-nacional/feed.xml". */
 export const NFSE_FEED_PATH = `${pagePath(NFSE)}feed.xml`;
 const bpe = pagePath(BPE);
+
+/** O calendário da agenda, para assinar no Google Agenda, no Outlook ou no iPhone. */
+export const AGENDA_CALENDAR_PATH = `${pagePath(AGENDA)}agenda.ics`;
 
 /**
  * Os RSS por assunto, para quem quer receber só uma parte num canal do Slack ou
@@ -30,6 +33,10 @@ export const TOPIC_FEEDS = {
   bpePublications: {
     path: `${bpe}publicacoes.xml`,
     title: 'Monitor SEFAZ: Notas Técnicas e avisos do BP-e',
+  },
+  agenda: {
+    path: `${pagePath(AGENDA)}feed.xml`,
+    title: 'Monitor SEFAZ: agenda de mudanças de todos os documentos',
   },
   technicalNotes: {
     path: `${pagePath(NEWS)}notas-tecnicas.xml`,
