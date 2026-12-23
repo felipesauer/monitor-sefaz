@@ -2,6 +2,7 @@ import { asCompactHistory } from '../lib/compactHistoryShape.js';
 import type {
   ClassTribFileDTO,
   IncidentArchiveDTO,
+  MaintenanceFileDTO,
   UptimeDailyDTO,
   DetailSnapshotDTO,
   HistoryPeriod,
@@ -20,7 +21,7 @@ import {
   emptyUptimeDaily,
   emptyIncidentArchive,
 } from '@monitor-sefaz/contracts/lite';
-import { asTechnicalNotes, readStatusSnapshot } from '../lib/homeShapes.js';
+import { asMaintenance, asTechnicalNotes, readStatusSnapshot } from '../lib/homeShapes.js';
 import { loadSchemas } from './loadSchemas.js';
 import {
   EMPTY_DETAILS,
@@ -136,6 +137,10 @@ export class StaticDataSource implements DataSource {
     return this.optional('nfse.json', null, async (raw) =>
       (await loadSchemas()).nfseFileSchema.parse(raw)
     );
+  }
+
+  public getMaintenance(): Promise<MaintenanceFileDTO | null> {
+    return this.optional('maintenance.json', null, async (raw) => asMaintenance(raw));
   }
 
   /**

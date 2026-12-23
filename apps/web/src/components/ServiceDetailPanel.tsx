@@ -358,7 +358,7 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
         )}
 
         <Section title="Se cair" icon={<LifeBuoy className="h-4 w-4" aria-hidden="true" />}>
-          {service.authorizer === 'SVRS' && <MaintenanceNotice />}
+          {service.authorizer === 'SVRS' && <MaintenanceNotice document={service.document} />}
           {svc ? (
             <div
               className="flex items-center justify-between gap-3 rounded-xl p-3"

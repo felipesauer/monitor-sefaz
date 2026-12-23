@@ -103,6 +103,7 @@ import {
   recordLatencies,
   type LatencyWindowFile,
 } from './latencyWindow.js';
+import { MAINTENANCE_STATE_FILE, calendarChanges, loadMaintenanceState } from './maintenance.js';
 import { SVRS_CALENDAR_FILE, siteUrlFromRepository, svrsMaintenanceIcs } from './svrsCalendar.js';
 
 /** Retenção do histórico estático (ms). Padrão 7 dias. */
@@ -300,11 +301,15 @@ function appendHistory(
 async function main(): Promise<void> {
   const outDir = resolve(process.argv[2] ?? 'public/data');
   mkdirSync(outDir, { recursive: true });
-  // Calendário da manutenção do SVRS, para assinar (svrsCalendar.ts). Não
-  // depende da rodada: gravado sempre, o arquivo publicado nunca some.
+  // Calendário da manutenção do SVRS, para assinar (svrsCalendar.ts). Gravado sempre,
+  // com o que a última leitura dos avisos deixou (collect-maintenance.ts), o arquivo
+  // publicado nunca some.
   writeFileSync(
     join(outDir, SVRS_CALENDAR_FILE),
-    svrsMaintenanceIcs(siteUrlFromRepository(process.env.GITHUB_REPOSITORY))
+    svrsMaintenanceIcs(
+      siteUrlFromRepository(process.env.GITHUB_REPOSITORY),
+      calendarChanges(loadMaintenanceState(join(outDir, MAINTENANCE_STATE_FILE)), Date.now())
+    )
   );
 
   const generatedAt = new Date().toISOString();

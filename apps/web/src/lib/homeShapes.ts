@@ -1,4 +1,5 @@
 import type {
+  MaintenanceFileDTO,
   ServiceStatusDTO,
   StatusSnapshotDTO,
   TechnicalNotesFileDTO,
@@ -6,8 +7,8 @@ import type {
 import { DocumentType, STATUS_SOURCES } from '@monitor-sefaz/contracts/lite';
 
 /**
- * Conferência do formato dos dados que a home lê (status, resumo e Notas
- * Técnicas), sem o Zod. A home carregava a biblioteca de validação inteira
+ * Conferência do formato dos dados que a home lê (status, resumo, Notas
+ * Técnicas e paradas anunciadas), sem o Zod. A home carregava a biblioteca de validação inteira
  * (~137 KB) só para isso, antes de poder desenhar qualquer número. As regras
  * aqui são as mesmas dos schemas de `@monitor-sefaz/contracts`, campo a campo;
  * o teste `homeShapes.test.ts` confere as duas contra os mesmos casos. As
@@ -126,4 +127,43 @@ const isTechnicalNotesFile = shape({
 export function asTechnicalNotes(raw: unknown): TechnicalNotesFileDTO {
   if (!isTechnicalNotesFile(raw)) throw new Error('Notas Técnicas em formato inesperado');
   return raw as TechnicalNotesFileDTO;
+}
+
+const isDay: Check = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+const maintenanceNotice = {
+  title: isString,
+  link: nullable(isString),
+  agency: nullable(isString),
+  documents: arrayOf(isDocument),
+  publishedAt: isDay,
+};
+
+const isMaintenanceFile = shape({
+  updatedAt: isString,
+  window: nullable(
+    shape({
+      status: oneOf(['clear', 'notice']),
+      text: isString,
+      sunday: isDay,
+      readAt: isString,
+    })
+  ),
+  outages: arrayOf(
+    shape({
+      ...maintenanceNotice,
+      id: isString,
+      text: isString,
+      date: isDay,
+      start: nullable(isString),
+      end: nullable(isString),
+    })
+  ),
+  notices: arrayOf(shape(maintenanceNotice)),
+});
+
+/** Arquivo das paradas anunciadas; formato errado lança, e a tela usa a janela de sempre. */
+export function asMaintenance(raw: unknown): MaintenanceFileDTO {
+  if (!isMaintenanceFile(raw)) throw new Error('paradas anunciadas em formato inesperado');
+  return raw as MaintenanceFileDTO;
 }

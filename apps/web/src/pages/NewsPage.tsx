@@ -1,18 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNews } from '../hooks/useStatus.js';
+import type { MaintenanceNoticeDTO } from '@monitor-sefaz/contracts';
+import { useMaintenance, useNews } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
 import { Footer } from '../components/Footer.js';
 import { ClassTribCard } from '../components/ClassTribCard.js';
+import { OutageText, PortalText, UndatedNotice } from '../components/MaintenanceNotice.js';
 import { NewsList } from '../components/NewsList.js';
 import { CopyLinkButton } from '../components/CopyLinkButton.js';
 import { CalendarPlus, Rss } from 'lucide-react';
 import { HOME, pageHref } from '../lib/pages.js';
 import { formatNewsDate } from '../lib/news.js';
 import { feedPath } from '../lib/feed.js';
-import { SVRS_MAINTENANCE, nextSvrsMaintenance } from '../lib/maintenance.js';
-import { TIME_ZONE } from '../lib/time.js';
+import {
+  WINDOW_HOURS,
+  announcedOutages,
+  sundayWindow,
+  type AnnouncedOutage,
+} from '../lib/maintenance.js';
+import { TIME_ZONE, formatTimeFrom } from '../lib/time.js';
 import { NO_DATA } from '../lib/labels.js';
 import { SkeletonLines } from '../components/Skeleton.js';
 import { missingFileText } from '../lib/selfHost.js';
@@ -30,31 +37,56 @@ const dateFmt = new Intl.DateTimeFormat('pt-BR', {
   timeZone: TIME_ZONE,
 });
 
-/** A próxima janela do SVRS. Só depois de carregar: no HTML pronto, a data envelheceria. */
+/**
+ * A janela de domingo do SVRS, com o que o portal dele diz, e as paradas anunciadas. Só
+ * depois de carregar: no HTML pronto, a data envelheceria.
+ */
 function NextMaintenance() {
+  const maintenance = useMaintenance();
   const [now, setNow] = useState<number | null>(null);
-  useEffect(() => setNow(Date.now()), []);
-  const start = now === null ? null : nextSvrsMaintenance(now);
-  const [weekday, date] = start === null ? [] : dateFmt.format(start).split(', ');
+  useEffect(() => setNow(Date.now()), [maintenance.dataUpdatedAt]);
+  const file = maintenance.data;
+  const ready = now !== null && !maintenance.isPending;
+  const window = ready ? sundayWindow(file, now) : null;
+  const [weekday, date] = window ? dateFmt.format(window.start).split(', ') : [];
+  const clear = window?.status === 'clear';
   return (
     <section className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6" style={card}>
-      <h2 className="text-xl font-semibold">Próxima manutenção do SVRS</h2>
+      <h2 className="text-xl font-semibold">Manutenção do SVRS</h2>
       <div className="flex items-center gap-3">
         <span
           className="flex w-[60px] shrink-0 flex-col items-center rounded-[10px] py-1.5 font-mono text-[13px] font-bold"
-          style={{
-            background: 'color-mix(in srgb, var(--slow) 16%, var(--surface))',
-            color: 'color-mix(in oklab, var(--slow) 50%, var(--text))',
-          }}
+          style={
+            clear
+              ? { background: 'var(--surface-2)', color: 'var(--text-dim)' }
+              : {
+                  background: 'color-mix(in srgb, var(--slow) 16%, var(--surface))',
+                  color: 'color-mix(in oklab, var(--slow) 50%, var(--text))',
+                }
+          }
         >
           <span>{date ?? NO_DATA}</span>
           <span className="text-[11px] uppercase">{weekday?.replace('.', '') ?? ''}</span>
         </span>
-        <p className="text-sm leading-snug">
-          Toda semana, aos domingos, das {SVRS_MAINTENANCE.startHour}h às {SVRS_MAINTENANCE.endHour}
-          h (Brasília). Os estados que usam o SVRS podem ficar fora do ar nesse intervalo.
+        <p className="min-w-0 text-sm leading-snug [overflow-wrap:anywhere]">
+          {clear ? (
+            <>
+              Sem manutenção prevista para {date}, segundo o portal do SVRS (lido às{' '}
+              {formatTimeFrom(window.readAt!, now!)}). A janela semanal é aos domingos,{' '}
+              {WINDOW_HOURS}.
+            </>
+          ) : (
+            <>
+              Toda semana, aos domingos, {WINDOW_HOURS} (Brasília). Os estados que usam o SVRS podem
+              ficar fora do ar nesse intervalo.{' '}
+              {window && <PortalText window={window} now={now!} />}
+            </>
+          )}
         </p>
       </div>
+      {ready && (
+        <MaintenanceList outages={announcedOutages(file, now)} notices={file?.notices ?? []} />
+      )}
       <a
         href={`${import.meta.env.BASE_URL}data/manutencao-svrs.ics`}
         className="inline-flex min-h-8 items-center gap-1.5 self-start rounded-lg border px-3 py-1.5 text-xs font-semibold"
@@ -64,6 +96,35 @@ function NextMaintenance() {
         Pôr na sua agenda (.ics)
       </a>
     </section>
+  );
+}
+
+/** As paradas com data e, depois, os avisos de que não deu para tirar a data. */
+function MaintenanceList({
+  outages,
+  notices,
+}: {
+  outages: AnnouncedOutage[];
+  notices: MaintenanceNoticeDTO[];
+}) {
+  if (outages.length + notices.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-2 text-sm leading-snug">
+      {outages.map((item) => (
+        <li key={item.outage.id} className="[overflow-wrap:anywhere]">
+          <OutageText {...item} />
+        </li>
+      ))}
+      {notices.map((notice) => (
+        <li
+          key={`${notice.publishedAt} ${notice.title}`}
+          className="[overflow-wrap:anywhere]"
+          style={dim}
+        >
+          <UndatedNotice notice={notice} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

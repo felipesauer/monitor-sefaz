@@ -8,6 +8,7 @@ import type {
   TechnicalNotesFileDTO,
   UptimeDailyDTO,
   IncidentArchiveDTO,
+  MaintenanceFileDTO,
   BrazilLatencyDTO,
   NfseFileDTO,
   MonthlyReportsFileDTO,
@@ -148,6 +149,11 @@ export class HybridDataSource implements DataSource {
   public getNfse(): Promise<NfseFileDTO | null> {
     // A NFS-e Nacional também só sai do Actions.
     return this.history.getNfse();
+  }
+
+  public getMaintenance(): Promise<MaintenanceFileDTO | null> {
+    // As paradas anunciadas também só saem do Actions.
+    return this.history.getMaintenance();
   }
 
   public getMonthlyReports(): Promise<MonthlyReportsFileDTO | null> {

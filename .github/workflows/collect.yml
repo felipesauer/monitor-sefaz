@@ -119,6 +119,15 @@ jobs:
           NOTIFY_WEBHOOK_SECRET: ${{ secrets.NOTIFY_WEBHOOK_SECRET }}
           NOTIFY_EVENTS: ${{ vars.NOTIFY_EVENTS }}
 
+      - name: Ler as paradas anunciadas pelo SVRS
+        # Os avisos e o quadro "Janela de Manutenção" do Portal DF-e do SVRS viram o
+        # maintenance.json e os eventos do manutencao-svrs.ics. Lê o portal no máximo
+        # uma vez por hora, com a mesma nova tentativa do feed de notícias. Se falhar,
+        # vale a última leitura. Fica depois da coleta para não atrasar o status.
+        continue-on-error: true
+        timeout-minutes: 2
+        run: pnpm --filter @monitor-sefaz/collector maintenance "$GITHUB_WORKSPACE/$DATA_DIR"
+
       - name: Gravar a rodada e o histórico no KV do Worker
         id: kv
         # Uma chave só (round:v2), uma escrita por coleta. O Worker a lê para
