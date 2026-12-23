@@ -110,6 +110,18 @@ const { undelivered } = await notifier.notify(events, retry);
 pendentes = undelivered ?? [];
 ```
 
+Para não perder o aviso se o processo parar no meio do envio, guarde o que vai sair antes de mandar e
+tire o que cada canal recebe. O `deliveriesFor` dá a lista, já com os filtros aplicados, e o terceiro
+argumento do `notify` é chamado a cada mensagem entregue, com os mesmos objetos de evento:
+
+```ts
+guardar([...retry, ...notifier.deliveriesFor(events)]);
+const { undelivered } = await notifier.notify(events, retry, (canal, recebidos) => {
+  tirarDosGuardados(canal, recebidos);
+});
+guardar(undelivered ?? []);
+```
+
 O canal que redireciona fica de fora: só mudar o endereço resolve. Se o canal recebeu o aviso mas a
 resposta se perdeu, ele pode chegar duas vezes.
 

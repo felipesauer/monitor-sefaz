@@ -365,7 +365,10 @@ tocar no aviso abre a página.
 Se um canal estiver fora do ar na hora, o aviso é tentado de novo nas rodadas seguintes, só nele,
 por até 1 hora. O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
 no log. No Actions, a fila passa de uma coleta para a outra no `notifier-state.json`, que é
-publicado: ela leva só o nome do canal e o evento. No self-host, fica em memória.
+publicado: ela leva só o nome do canal e o evento. No self-host, fica na memória, com uma cópia no
+Redis: o aviso que um reinício interrompeu sai na primeira rodada depois dele, só nos canais que
+faltavam. Se o contêiner parar entre o canal receber o aviso e a API anotar, ele pode chegar duas
+vezes.
 
 O aviso de Ajuste SINIEF e Informe Técnico (`OFFICIAL_PUBLICATION`) sai do passo do feed de
 notícias, que lê o Portal da NF-e no máximo uma vez por hora: cada publicação nova vira um
@@ -845,7 +848,8 @@ Os canais de aviso (`NOTIFY_*`) saem do `.env` ao lado do `docker-compose.yml`: 
 repassa ao contêiner, porque o `.env` não entra na imagem. É o caminho para receber os avisos no Teams ou no
 Google Chat sem que a URL do canal saia do seu servidor. O Redis não tem senha, então o
 compose o publica só em `127.0.0.1`. Uma queda durante um reinício também gera aviso: a
-primeira rodada compara com o último status guardado no Redis, se ele tiver até 6 horas.
+primeira rodada compara com o último status guardado no Redis, se ele tiver até 6 horas. Ao
+encerrar, a API espera por até 5 segundos a rodada que já está gravando e avisando.
 
 ## Configuração
 

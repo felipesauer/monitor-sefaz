@@ -50,6 +50,11 @@ function makeSource(sequence: ServiceStatusDTO['state'][]): StatusSource {
   };
 }
 
+/** Notificador ligado que só registra o que recebe. */
+function fakeNotifier(notify: unknown): Notifier {
+  return { enabled: true, notify, deliveriesFor: () => [] } as unknown as Notifier;
+}
+
 const logger = { info: () => {}, error: () => {} };
 const opts = { cronExpression: '* * * * *', environments: ['production'] as EnvironmentValue[] };
 
@@ -133,7 +138,7 @@ describe('Scheduler', () => {
   it('notifica os eventos de transição, mas não no baseline', async () => {
     const store = makeStore();
     const notify = vi.fn(async () => ({ sent: 1, failed: 0 }));
-    const notifier = { enabled: true, notify } as unknown as Notifier;
+    const notifier = fakeNotifier(notify);
     const scheduler = new Scheduler(
       makeSource(['OPERATIONAL', 'DOWN']),
       store,
@@ -172,9 +177,9 @@ describe('Scheduler', () => {
     );
 
     scheduler.start();
-    scheduler.stop();
     await scheduler.runOnce('production');
     await scheduler.runOnce('production');
+    await scheduler.stop();
 
     const lines = error.mock.calls.map(([line]) => String(line));
     expect(lines).toHaveLength(3);
@@ -276,7 +281,7 @@ describe('Scheduler', () => {
       store,
       opts,
       { info, error },
-      { enabled: true, notify } as unknown as Notifier
+      fakeNotifier(notify)
     );
 
     await scheduler.runOnce('production');
@@ -307,7 +312,7 @@ describe('Scheduler', () => {
   ])('na sequência %j, a falha de leitura não esconde nem inventa aviso', async (states, types) => {
     const store = makeStore();
     const notify = vi.fn(async (_events: NotificationEventDTO[]) => ({ sent: 1, failed: 0 }));
-    const notifier = { enabled: true, notify } as unknown as Notifier;
+    const notifier = fakeNotifier(notify);
     const source = makeSource(states);
     // Um segundo serviço, sempre lido: a rodada sem nenhuma leitura não é gravada.
     const withOther: StatusSource = {
@@ -424,7 +429,7 @@ describe('Scheduler', () => {
         store,
         opts,
         logger,
-        { enabled: true, notify } as unknown as Notifier,
+        fakeNotifier(notify),
         () => checkedAt + ageMs
       );
       const types = () => notify.mock.calls.flatMap(([events]) => events.map((e) => e.type));

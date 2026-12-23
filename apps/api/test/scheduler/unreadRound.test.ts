@@ -45,6 +45,7 @@ describe('rodada SOAP sem nenhuma leitura', () => {
       { info: () => {}, error: (message) => errors.push(message) },
       {
         enabled: true,
+        deliveriesFor: () => [],
         notify: async (list: NotificationEventDTO[]) => {
           events.push(...list);
           return { sent: list.length, failed: 0 };

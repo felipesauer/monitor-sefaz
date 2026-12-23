@@ -1,6 +1,10 @@
 import cron, { type ScheduledTask } from 'node-cron';
 import { DEFAULT_MIN_COVERAGE_RATIO } from '@monitor-sefaz/catalog';
-import { type EnvironmentValue, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import type {
+  EnvironmentValue,
+  NotificationEventDTO,
+  ServiceStatusDTO,
+} from '@monitor-sefaz/contracts';
 import {
   describeFailures,
   detectTransitions,
@@ -12,6 +16,8 @@ import type { StatusStore } from '../store/StatusStore.js';
 import type { StatusSource } from '../sources/StatusSource.js';
 import { CollectionWatchdog } from '../services/CollectionWatchdog.js';
 import type { DailyDigest } from '../services/DailyDigest.js';
+import { PendingNotices } from '../services/PendingNotices.js';
+import type { PendingNoticesStore } from '../store/PendingNoticesStore.js';
 
 export interface SchedulerOptions {
   readonly cronExpression: string;
@@ -64,15 +70,15 @@ export class Scheduler {
    * ERROR, OPERATIONAL, a volta é comparada com a queda, e não com a falha de leitura.
    */
   private readonly lastRead = new Map<string, string>();
-  /**
-   * Avisos que algum canal não recebeu, por ambiente, para a rodada seguinte. Fica em memória
-   * de propósito: vale por 1 h no máximo, e tem de funcionar também com o Redis fora.
-   */
-  private readonly undelivered = new Map<EnvironmentValue, readonly PendingDelivery[]>();
+  /** Avisos que algum canal ainda não recebeu, para a rodada seguinte ou depois de um reinício. */
+  private readonly notices: PendingNotices;
   /** Restauração do `lastState` por ambiente, feita uma vez e esperada por todas as rodadas. */
   private readonly restored = new Map<EnvironmentValue, Promise<void>>();
   /** Início da rodada em andamento, ou `null` quando não há nenhuma. */
   private runningSince: number | null = null;
+  /** Gravação e avisos da última rodada, o que o encerramento espera. */
+  private recording: Promise<void> | null = null;
+  private stopping = false;
   /** Vigia da coleta parada; sem notificador, não há a quem avisar. */
   private readonly watchdog?: CollectionWatchdog;
 
@@ -86,8 +92,11 @@ export class Scheduler {
     /** Função de tempo, injetável para testes. */
     private readonly now: () => number = () => Date.now(),
     /** Resumo diário opcional, conferido ao fim de cada rodada. */
-    private readonly digest?: DailyDigest
+    private readonly digest?: DailyDigest,
+    /** Cópia dos avisos pendentes, para sobreviverem a um reinício; sem ela, só na memória. */
+    pendingStore?: PendingNoticesStore
   ) {
+    this.notices = new PendingNotices((message) => logger.error(message), pendingStore);
     if (notifier) {
       this.watchdog = new CollectionWatchdog(notifier, now, (message) => logger.error(message));
     }
@@ -105,9 +114,16 @@ export class Scheduler {
     this.logger.info(`Scheduler ativo, cron "${this.options.cronExpression}"`);
   }
 
-  public stop(): void {
+  /**
+   * Para o cron e espera a rodada que já está gravando e avisando. A que ainda lê a fonte é
+   * abandonada: ela não gravou nem avisou nada, e a primeira depois do reinício a refaz.
+   */
+  public async stop(): Promise<void> {
+    this.stopping = true;
     this.task?.stop();
     this.task = null;
+    // A falha da rodada já foi para o log no `runOnce`.
+    await this.recording?.catch(() => {});
   }
 
   /**
@@ -175,15 +191,14 @@ export class Scheduler {
     }
   }
 
-  /** Tira da fila o que a rodada anterior não entregou e ainda vale; o resto vai para o log. */
-  private takeUndelivered(env: EnvironmentValue): PendingDelivery[] {
+  /** O que a rodada anterior não entregou e ainda vale; o resto é descartado, com log. */
+  private stillPending(env: EnvironmentValue): PendingDelivery[] {
     const { retry, dropped } = pendingToRetry(
-      this.undelivered.get(env) ?? [],
+      this.notices.get(env),
       (event) =>
         this.lastRead.get(`${env}:${event.serviceId}`) as ServiceStatusDTO['state'] | undefined,
       this.now()
     );
-    this.undelivered.delete(env);
     for (const line of dropped) this.logger.info(`Notificações ${env}: ${line}`);
     return retry;
   }
@@ -216,81 +231,102 @@ export class Scheduler {
         );
         return;
       }
-      await this.restoreLastState(env);
-
-      // Reconstrói o estado ANTERIOR (para o diff de eventos) e detecta os serviços
-      // que mudaram, tudo lendo o lastState antes de atualizá-lo.
-      const prev: ServiceStatusDTO[] = [];
-      const changed = services.filter((service) => {
-        const key = `${env}:${service.id}`;
-        const previous = this.lastState.get(key);
-        // Uma falha de leitura não diz nada da SEFAZ: fica fora do diff dos avisos.
-        if (previous !== undefined && service.state !== UNREAD) {
-          // Reconstrói o estado anterior carregando SÓ o `state` de fato antigo;
-          // os demais campos (cStat/source/latency) do snapshot atual são apenas
-          // preenchimento identitário (id/uf/document não mudam para o mesmo
-          // serviço). O `cStat`/`source` reais de antes não são guardados no
-          // lastState, e o diff só compara `state`, então não os inventamos:
-          // zeramos cStat/source para não passar valores enganosos.
-          prev.push({
-            ...service,
-            state: (this.lastRead.get(key) ?? previous) as ServiceStatusDTO['state'],
-            cStat: null,
-            source: undefined,
-          });
-        }
-        this.lastState.set(key, service.state);
-        if (service.state !== UNREAD) this.lastRead.set(key, service.state);
-        return previous !== undefined && previous !== service.state;
-      });
-
-      // Sem gravar, o aviso ainda sai: quem espera a queda da SEFAZ não pode depender
-      // do Redis estar de pé.
-      let saved = true;
-      try {
-        await this.store.saveSnapshot(env, services);
-        this.watchdog?.roundSaved(env);
-        await this.store.publishUpdates(env, changed);
-        const stale = await this.store.removeStale(env, this.now() - STALE_SERVICE_MS);
-        if (stale.length > 0) {
-          this.logger.error(`Sem leitura há mais de 1 h, fora do painel: ${stale.join(', ')}`);
-        }
-      } catch (err) {
-        saved = false;
-        this.logger.error(
-          `Falha ao gravar a rodada de ${env}: ${err instanceof Error ? err.message : err}`
-        );
-      }
-
-      // Notificação externa (opcional): reusa a MESMA detecção de transições do
-      // caminho do collector, mantendo uma só semântica de eventos. No-op se o
-      // Notifier não tiver canais configurados.
-      const retry = this.takeUndelivered(env);
-      if (this.notifier?.enabled && (changed.length > 0 || retry.length > 0)) {
-        const events = detectTransitions(prev, services, new Date(this.now()).toISOString());
-        const result = await this.notifier.notify(events, retry);
-        this.undelivered.set(env, result.undelivered ?? []);
-        this.logger.info(
-          `Notificações ${env}: ${events.length} eventos` +
-            (retry.length > 0 ? ` e ${retry.length} da rodada anterior` : '') +
-            `, ${result.sent} ok, ${result.failed} falha`
-        );
-        for (const failure of describeFailures(result)) {
-          this.logger.error(`Notificações ${env}: ${failure}`);
-        }
-      }
-
-      if (saved) {
-        this.logger.info(
-          `Rodada ${env} [${this.source.name}]: ${services.length} serviços, ${changed.length} mudança(s)`
-        );
-      }
-
-      if (await this.digest?.sendIfDue(env, services, new Date(this.now()))) {
-        this.logger.info(`Resumo diário de ${env} enviado`);
-      }
+      if (this.stopping) return;
+      this.recording = this.record(env, services);
+      await this.recording;
     } catch (err) {
       this.logger.error(`Falha na rodada ${env}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  /** Grava a rodada lida e avisa o que mudou. */
+  private async record(env: EnvironmentValue, services: ServiceStatusDTO[]): Promise<void> {
+    await this.restoreLastState(env);
+
+    // Reconstrói o estado ANTERIOR (para o diff de eventos) e detecta os serviços
+    // que mudaram, tudo lendo o lastState antes de atualizá-lo.
+    const prev: ServiceStatusDTO[] = [];
+    const changed = services.filter((service) => {
+      const key = `${env}:${service.id}`;
+      const previous = this.lastState.get(key);
+      // Uma falha de leitura não diz nada da SEFAZ: fica fora do diff dos avisos.
+      if (previous !== undefined && service.state !== UNREAD) {
+        // Reconstrói o estado anterior carregando SÓ o `state` de fato antigo;
+        // os demais campos (cStat/source/latency) do snapshot atual são apenas
+        // preenchimento identitário (id/uf/document não mudam para o mesmo
+        // serviço). O `cStat`/`source` reais de antes não são guardados no
+        // lastState, e o diff só compara `state`, então não os inventamos:
+        // zeramos cStat/source para não passar valores enganosos.
+        prev.push({
+          ...service,
+          state: (this.lastRead.get(key) ?? previous) as ServiceStatusDTO['state'],
+          cStat: null,
+          source: undefined,
+        });
+      }
+      this.lastState.set(key, service.state);
+      if (service.state !== UNREAD) this.lastRead.set(key, service.state);
+      return previous !== undefined && previous !== service.state;
+    });
+
+    const notifier = this.notifier?.enabled ? this.notifier : undefined;
+    let retry: PendingDelivery[] = [];
+    let events: NotificationEventDTO[] = [];
+    if (notifier) {
+      await this.notices.restore(env);
+      retry = this.stillPending(env);
+      // O mesmo aviso pode vir dos dois lados se a API parou entre guardar o pendente e gravar
+      // a rodada: fica o pendente, que sabe quais canais faltam.
+      events = detectTransitions(prev, services, new Date(this.now()).toISOString()).filter(
+        (e) => !retry.some(({ event }) => event.type === e.type && event.serviceId === e.serviceId)
+      );
+      // Antes da rodada: depois dela, o Redis já diz "fora do ar", e um reinício não veria mais
+      // a mudança.
+      await this.notices.replace(env, [...retry, ...notifier.deliveriesFor(events)]);
+    }
+
+    // Sem gravar, o aviso ainda sai: quem espera a queda da SEFAZ não pode depender
+    // do Redis estar de pé.
+    let saved = true;
+    try {
+      await this.store.saveSnapshot(env, services);
+      this.watchdog?.roundSaved(env);
+      await this.store.publishUpdates(env, changed);
+      const stale = await this.store.removeStale(env, this.now() - STALE_SERVICE_MS);
+      if (stale.length > 0) {
+        this.logger.error(`Sem leitura há mais de 1 h, fora do painel: ${stale.join(', ')}`);
+      }
+    } catch (err) {
+      saved = false;
+      this.logger.error(
+        `Falha ao gravar a rodada de ${env}: ${err instanceof Error ? err.message : err}`
+      );
+    }
+
+    if (notifier && (changed.length > 0 || retry.length > 0)) {
+      const result = await notifier.notify(events, retry, (channel, received) => {
+        void this.notices.delivered(env, channel, received);
+      });
+      await this.notices.replace(env, result.undelivered ?? []);
+      this.logger.info(
+        `Notificações ${env}: ${events.length} eventos` +
+          (retry.length > 0 ? ` e ${retry.length} da rodada anterior` : '') +
+          `, ${result.sent} ok, ${result.failed} falha`
+      );
+      for (const failure of describeFailures(result)) {
+        this.logger.error(`Notificações ${env}: ${failure}`);
+      }
+    }
+
+    if (saved) {
+      this.logger.info(
+        `Rodada ${env} [${this.source.name}]: ${services.length} serviços, ${changed.length} mudança(s)`
+      );
+    }
+
+    // Encerrando, o resumo fica para a primeira rodada depois do reinício.
+    if (!this.stopping && (await this.digest?.sendIfDue(env, services, new Date(this.now())))) {
+      this.logger.info(`Resumo diário de ${env} enviado`);
     }
   }
 }

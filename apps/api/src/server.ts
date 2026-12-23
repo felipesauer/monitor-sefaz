@@ -10,6 +10,7 @@ import { shutdown } from './shutdown.js';
 import { connectRedis, connectSubscriber } from './store/connectRedis.js';
 import { RedisStatusStore } from './store/RedisStatusStore.js';
 import { RedisDigestState } from './store/DigestState.js';
+import { RedisPendingNoticesStore } from './store/PendingNoticesStore.js';
 import { DailyDigest } from './services/DailyDigest.js';
 import { SummaryService } from './services/SummaryService.js';
 import { Scheduler } from './scheduler/Scheduler.js';
@@ -114,18 +115,16 @@ async function main(): Promise<void> {
       new RedisDigestState(redis),
       new SummaryService(),
       (failure) => app.log.error(`Resumo diário: ${failure}`)
-    )
+    ),
+    new RedisPendingNoticesStore(redis)
   );
 
   const stop = (): void => {
     app.log.info('Encerrando...');
+    // Para o cron já, e espera a rodada por último: enquanto ela termina, o resto fecha.
+    const round = scheduler.stop();
     void shutdown({
-      steps: [
-        () => scheduler.stop(),
-        () => broadcaster.stop(),
-        () => app.close(),
-        () => redis.disconnect(),
-      ],
+      steps: [() => broadcaster.stop(), () => app.close(), () => round, () => redis.disconnect()],
       exit: (code) => process.exit(code),
       logError,
     });
