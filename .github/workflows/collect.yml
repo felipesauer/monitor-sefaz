@@ -172,6 +172,15 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           KV_NAMESPACE_ID: 9707ccc4e6894e0a8a29f9bc56e4d081
 
+      - name: Atualizar a lista de municípios da NFS-e
+        # Uma vez por semana, lê no gov.br a planilha de adesão à NFS-e Nacional, que a
+        # busca da página da NFS-e usa; nas outras rodadas, só confere a data. Vem depois
+        # da gravação no KV e dos avisos para não atrasar o status. Se falhar, a última
+        # lista continua publicada, e as rodadas seguintes tentam de novo.
+        continue-on-error: true
+        timeout-minutes: 2
+        run: pnpm --filter @monitor-sefaz/collector nfse-municipalities "$GITHUB_WORKSPACE/$DATA_DIR"
+
       - name: Guardar o estado para a próxima coleta
         uses: actions/cache/save@v6
         with:
