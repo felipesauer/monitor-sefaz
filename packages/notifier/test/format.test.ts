@@ -277,6 +277,35 @@ describe('describeEvent com serviço', () => {
   });
 });
 
+describe('voltar pela contingência', () => {
+  it('não diz "voltou ao normal" em nenhum canal', () => {
+    const back: NotificationEventDTO = {
+      ...down,
+      type: 'SERVICE_RECOVERED',
+      previousState: 'DOWN',
+      currentState: 'CONTINGENCY',
+    };
+    const title = '🟠 Voltou a autorizar, pela contingência';
+    const text = 'NF-e voltou a autorizar pela contingência em SP';
+    expect(toDiscordPayload(back).embeds[0]).toMatchObject({
+      title,
+      description: text,
+      color: 0xf1_74_25,
+    });
+    expect(toSlackPayload(back).attachments[0]).toMatchObject({ title, text, color: '#f17425' });
+    expect(toTelegramPayload(back, '1').text).toBe(`<b>${title}</b>\n${text}`);
+    expect(toGoogleChatPayload(back).text).toBe(`*${title}*\n${text}`);
+    expect(toNtfyPayload(back, 't')).toMatchObject({ title, message: text });
+    expect(toTeamsPayload(back).attachments[0]!.content.body[0]).toMatchObject({
+      text: title,
+      color: 'Warning',
+    });
+    expect(describeEvent({ ...back, currentState: 'OPERATIONAL' })).toBe(
+      'NF-e voltou ao normal em SP'
+    );
+  });
+});
+
 describe('describeEvent com publicação oficial', () => {
   it('traz o tipo, os documentos e o título', () => {
     const text = describeEvent({

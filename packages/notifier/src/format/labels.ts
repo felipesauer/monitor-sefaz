@@ -37,6 +37,12 @@ const EXITED_WITH_PROBLEM: EventLabel = {
   color: 0xf1_74_25,
 };
 
+/** SERVICE_RECOVERED de quem voltou pela contingência: a via normal segue fora do ar. */
+const BACK_VIA_CONTINGENCY: EventLabel = {
+  title: '🟠 Voltou a autorizar, pela contingência',
+  color: 0xf1_74_25,
+};
+
 /** Hora de Brasília, "14:05", para os eventos da NFS-e. Vazio se a data não vale. */
 function hourInBrasilia(iso: unknown): string {
   if (typeof iso !== 'string') return '';
@@ -85,9 +91,15 @@ export function exitedWithProblem(event: NotificationEventDTO): boolean {
   );
 }
 
+/** Voltou a autorizar só pela contingência? Quem emite pela via normal ainda não consegue. */
+export function backViaContingency(event: NotificationEventDTO): boolean {
+  return event.type === 'SERVICE_RECOVERED' && event.currentState === 'CONTINGENCY';
+}
+
 /** Aparência de um evento: a do tipo, com a lentidão separada da queda. */
 export function labelForEvent(event: NotificationEventDTO): EventLabel {
   if (exitedWithProblem(event)) return EXITED_WITH_PROBLEM;
+  if (backViaContingency(event)) return BACK_VIA_CONTINGENCY;
   return isSlowdown(event) ? UNSTABLE : labelFor(event.type);
 }
 
@@ -97,7 +109,9 @@ function phrase(event: NotificationEventDTO): string | null {
     case 'SERVICE_DOWN':
       return isSlowdown(event) ? 'instável' : 'fora do ar';
     case 'SERVICE_RECOVERED':
-      return 'voltou ao normal';
+      return backViaContingency(event)
+        ? 'voltou a autorizar pela contingência'
+        : 'voltou ao normal';
     case 'CONTINGENCY_ENTERED':
       return 'em contingência';
     case 'CONTINGENCY_EXITED': {
