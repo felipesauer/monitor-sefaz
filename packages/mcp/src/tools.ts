@@ -482,15 +482,24 @@ interface IncidentGroup {
   state: State;
   start: string;
   end: string | null;
+  /** Desde quando o serviço não é lido: ninguém viu se ele voltou. */
+  lastReadAt?: string;
   ufs: string[];
 }
 
-/** Junta os trechos do mesmo autorizador e documento que caíram e voltaram juntos. */
+/** Junta os trechos do mesmo autorizador e documento que caíram e voltaram (ou sumiram) juntos. */
 export function groupIncidents(runs: readonly IncidentRun[]): IncidentGroup[] {
   const groups = new Map<string, IncidentGroup>();
   for (const run of runs) {
     const { document, uf } = splitId(run.id);
-    const key = [run.authorizer, document, run.state, run.start, run.end ?? ''].join('|');
+    const key = [
+      run.authorizer,
+      document,
+      run.state,
+      run.start,
+      run.end ?? '',
+      run.lastReadAt ?? '',
+    ].join('|');
     const group = groups.get(key);
     if (group) group.ufs.push(uf);
     else
@@ -500,12 +509,25 @@ export function groupIncidents(runs: readonly IncidentRun[]): IncidentGroup[] {
         state: run.state,
         start: run.start,
         end: run.end,
+        ...(run.lastReadAt !== undefined ? { lastReadAt: run.lastReadAt } : {}),
         ufs: [uf],
       });
   }
   return [...groups.values()]
     .map((g) => ({ ...g, ufs: [...g.ufs].sort() }))
     .sort((a, b) => b.start.localeCompare(a.start));
+}
+
+/**
+ * "sem leitura desde 09:20 (20 min até ali)": o serviço sumiu da leitura no meio da queda,
+ * então nem "em andamento" nem a hora da volta seriam verdade. O dia só vai quando não é o
+ * do começo.
+ */
+function unreadSince(start: number, lastReadAt: string): string {
+  const at = Date.parse(lastReadAt);
+  const [day, hour] = brasilia(at).split(', ');
+  const when = brasilia(start).startsWith(`${day},`) ? hour : brasilia(at);
+  return `sem leitura desde ${when}${at > start ? ` (${duration(at - start)} até ali)` : ''}`;
 }
 
 const MAX_INCIDENTS = 40;
@@ -517,7 +539,9 @@ const listIncidents: Tool = {
   description:
     'Lista as quedas e instabilidades da SEFAZ registradas pelo Monitor SEFAZ, com início, fim e ' +
     'duração, das mais recentes para as mais antigas. Filtra por UF, documento e período (até 90 ' +
-    'dias). Serve para "a SEFAZ-MT caiu hoje?" ou "quanto tempo a NF-e de SP ficou fora esta semana?".',
+    'dias). "Sem leitura desde" quer dizer que o monitor deixou de ler o serviço durante a queda e ' +
+    'não sabe se ele voltou. ' +
+    'Serve para "a SEFAZ-MT caiu hoje?" ou "quanto tempo a NF-e de SP ficou fora esta semana?".',
   inputSchema: {
     type: 'object',
     properties: {
@@ -617,7 +641,9 @@ const listIncidents: Tool = {
             ? g.authorizer
             : `${g.authorizer} (${g.ufs.join(', ')})`;
         const what = `${docLabel(g.document)} ${STATE_LABEL[g.state]} no ${where}`;
-        if (g.end === null) {
+        if (g.lastReadAt !== undefined) {
+          lines.push(`- ${what}: desde ${brasilia(start)}, ${unreadSince(start, g.lastReadAt)}`);
+        } else if (g.end === null) {
           const state =
             staleNote && !Number.isNaN(lastRead)
               ? `sem fim registrado até a última leitura (${duration(lastRead - start)})`
