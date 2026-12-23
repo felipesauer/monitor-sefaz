@@ -1,5 +1,14 @@
 # @monitor-sefaz/contracts
 
+## 0.26.0
+
+### Minor Changes
+
+- cfa7847: O `compactFromSeries` aceita `maxGapMs`: um intervalo maior que ele entre duas leituras vira "sem dados" (`ERROR`), em vez de manter o estado de antes. Sem o argumento, nada muda.
+- cfa7847: `expandCompactHistory` e `expandAllSeries` aceitam `worstState: true`: cada ponto traz também o pior estado até o ponto seguinte, para uma queda curta não sumir num gráfico de um ponto por hora. O `state`, de onde sai a disponibilidade, não muda, e sem a opção o resultado é o de antes. A entrada `lite` passa a ter `recordIncidentRound`.
+- 06f343e: A entrada `lite`, sem o Zod, passa a ter as funções das publicações: `newsYear`, `newsSortKey`, `isPortalFileLink`, `latestNotes`, `noteKey`, `noteNumber`, `noteVersion`, `NOTE_DATES_MAX_AGE_MS`, `CLASS_TRIB_PAGE_URL` e `CLASS_TRIB_NEWS_PREFIX`. A entrada principal continua com todas.
+- cfa7847: O `recordIncidentRound` encerra, na última leitura, o trecho do serviço que passou 24 horas sem ser lido. Antes ele ficava aberto para sempre, e as quedas seguintes do mesmo autorizador entravam nele. O trecho ganha o campo opcional `lastReadAt`.
+
 ## 0.25.0
 
 ### Minor Changes

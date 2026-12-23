@@ -1,5 +1,15 @@
 # @monitor-sefaz/mcp
 
+## 0.8.0
+
+### Minor Changes
+
+- 52ac644: Atrás de um proxy, a falha de conexão diz o que fazer: o Node só usa `HTTPS_PROXY` com `NODE_USE_ENV_PROXY=1`, no 22.21 ou mais novo da linha 22 e do 24 em diante. O README explica como ligar.
+
+### Patch Changes
+
+- cdb8bb2: O comando sempre termina depois do erro: no Node 22, com um proxy que derruba a conexão, o processo ficava preso. A mensagem de falha também deixa de mostrar um "(0)" quando o proxy recusa o site.
+
 ## 0.7.0
 
 ### Minor Changes
