@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-112 em vigor, 6 substituídas.
+113 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-119](adr-119.md) | Com um estado escolhido, a ocorrência tem o início, o fim e a gravidade daquele estado; os do conjunto só valem na lista de todos | 2026-12-23 |
 | [ADR-118](adr-118.md) | Quem sai da contingência já fora do ar ou lento continua recebendo o aviso de saída, com título e cor de alerta | 2026-12-23 |
 | [ADR-117](adr-117.md) | NOTIFY_UFS e NOTIFY_DOCUMENTS filtram só os avisos de um serviço; resumo diário, publicações, Notas Técnicas, coleta parada, fonte degradada e NFS-e Nacional passam sempre | 2026-12-23 |
 | [ADR-116](adr-116.md) | O canal de aviso que redireciona conta como falha e não entra na fila; o aviso que um canal não recebeu é tentado de novo na rodada seguinte, só nele, por até 1 hora | 2026-12-23 |
