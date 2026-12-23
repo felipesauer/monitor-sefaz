@@ -15,7 +15,7 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 
 | Evento                                       | Quando dispara                            |
 | -------------------------------------------- | ----------------------------------------- |
-| `SERVICE_DOWN` / `SERVICE_RECOVERED`         | Um serviço saiu / voltou ao ar            |
+| `SERVICE_DOWN` / `SERVICE_RECOVERED`         | Um serviço caiu ou ficou lento / voltou   |
 | `CONTINGENCY_ENTERED` / `CONTINGENCY_EXITED` | Entrou / saiu de contingência (SVC)       |
 | `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada               |
 | `OFFICIAL_PUBLICATION`                       | Novo Ajuste SINIEF ou Informe Técnico     |
@@ -28,13 +28,19 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 Contingência é tratada à parte de queda de propósito: em SVC o serviço continua
 emitindo, então entrar em contingência **não** é um `SERVICE_DOWN`.
 
+Um `SERVICE_DOWN` com `currentState: 'SLOWDOWN'` é lentidão, e não queda: nos canais ele sai como
+"🟡 Serviço instável". Se o serviço lento cair de vez, sai um `SERVICE_DOWN` novo, com `DOWN`.
+Falha de leitura (`ERROR`) não gera queda, volta nem saída de contingência.
+
 ## Uso
 
 ```ts
 import { detectTransitions, Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 
 // 1. O que mudou entre a coleta anterior e a atual? O instante é explícito
-//    para o evento carregar a hora da COLETA, não a do envio.
+//    para o evento carregar a hora da COLETA, não a do envio. Em `anterior`, guarde
+//    o último estado LIDO de cada serviço: com um `ERROR` ali, a volta de uma queda
+//    não é avisada, e uma queda pode ser avisada de novo.
 const events = detectTransitions(anterior, atual, new Date().toISOString());
 
 // 2. Os canais vêm do ambiente. Sem variáveis definidas, o notifier é no-op:

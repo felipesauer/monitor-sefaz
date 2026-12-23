@@ -1,9 +1,16 @@
-import { isUp, type NotificationEventDTO, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import {
+  countsAsIncident,
+  isUp,
+  type NotificationEventDTO,
+  type ServiceStatusDTO,
+} from '@monitor-sefaz/contracts';
 
 /** Um serviço com o mínimo que a detecção de transição precisa. */
 type ServiceLike = Pick<ServiceStatusDTO, 'id' | 'uf' | 'document' | 'state' | 'cStat' | 'source'>;
 
 const CONTINGENCY = 'CONTINGENCY';
+/** Falha da leitura: não diz nada sobre a SEFAZ, então não é queda nem volta. */
+const UNREAD = 'ERROR';
 
 /**
  * Detecta as transições de estado entre dois snapshots e as traduz em eventos de
@@ -14,12 +21,21 @@ const CONTINGENCY = 'CONTINGENCY';
  * Regras (espelham a semântica de mudança de estado do Scheduler):
  * - BASELINE: um serviço presente em `next` mas AUSENTE em `prev` não gera evento
  *   (não sabemos o estado anterior; a primeira coleta nunca "alarma").
- * - Disponibilidade (via `isUp`, que trata CONTINGENCY como "no ar"):
- *     up → !up  ⇒ SERVICE_DOWN
- *     !up → up  ⇒ SERVICE_RECOVERED
- * - Contingência (independente de DOWN/RECOVERED, pois isUp(CONTINGENCY)===true):
- *     ≠CONTINGENCY → CONTINGENCY  ⇒ CONTINGENCY_ENTERED
- *     CONTINGENCY → ≠CONTINGENCY  ⇒ CONTINGENCY_EXITED
+ * - Disponibilidade (a mesma regra do arquivo de ocorrências, `countsAsIncident`:
+ *   problema é DOWN ou SLOWDOWN; CONTINGENCY conta como "no ar"):
+ *     no ar ou sem leitura → DOWN ou SLOWDOWN  ⇒ SERVICE_DOWN
+ *     SLOWDOWN → DOWN                          ⇒ SERVICE_DOWN (de lento para fora do ar)
+ *     DOWN ou SLOWDOWN → no ar                 ⇒ SERVICE_RECOVERED
+ *   `currentState` diz se o SERVICE_DOWN é queda ou lentidão. DOWN → SLOWDOWN não
+ *   gera nada: o problema continua, e a volta ainda vai ser avisada.
+ * - Contingência (independente de DOWN/RECOVERED):
+ *     ≠CONTINGENCY → CONTINGENCY           ⇒ CONTINGENCY_ENTERED
+ *     CONTINGENCY → outro estado LIDO      ⇒ CONTINGENCY_EXITED
+ * - Sem leitura (ERROR) nunca vira queda, volta nem saída de contingência.
+ *
+ * Quem chama deve passar em `prev` o último estado LIDO de cada serviço. Com um
+ * ERROR em `prev`, o que havia antes dele se perdeu: um problema em `next` é
+ * avisado (melhor repetir um aviso do que perder uma queda), e uma volta não.
  *
  * Um mesmo serviço pode emitir DOIS eventos numa transição (ex.: DOWN→CONTINGENCY
  * gera SERVICE_RECOVERED **e** CONTINGENCY_ENTERED): são sinais ortogonais.
@@ -58,16 +74,18 @@ export function detectTransitions(
     };
 
     // Disponibilidade
-    if (isUp(before.state) && !isUp(cur.state)) {
+    const hadProblem = countsAsIncident(before.state);
+    const hasProblem = countsAsIncident(cur.state);
+    if (hasProblem && (!hadProblem || cur.state === 'DOWN')) {
       events.push({ ...base, type: 'SERVICE_DOWN' });
-    } else if (!isUp(before.state) && isUp(cur.state)) {
+    } else if (hadProblem && isUp(cur.state)) {
       events.push({ ...base, type: 'SERVICE_RECOVERED' });
     }
 
     // Contingência (ortogonal à disponibilidade)
     if (before.state !== CONTINGENCY && cur.state === CONTINGENCY) {
       events.push({ ...base, type: 'CONTINGENCY_ENTERED' });
-    } else if (before.state === CONTINGENCY && cur.state !== CONTINGENCY) {
+    } else if (before.state === CONTINGENCY && cur.state !== UNREAD) {
       events.push({ ...base, type: 'CONTINGENCY_EXITED' });
     }
   }

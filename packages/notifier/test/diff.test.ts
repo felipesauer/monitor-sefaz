@@ -47,8 +47,42 @@ describe('detectTransitions', () => {
     expect(types([svc('SP', 'DOWN')], [svc('SP', 'OPERATIONAL')])).toEqual(['SERVICE_RECOVERED']);
   });
 
-  it('ERROR conta como fora do ar: OPERATIONAL → ERROR gera SERVICE_DOWN', () => {
-    expect(types([svc('SP', 'OPERATIONAL')], [svc('SP', 'ERROR')])).toEqual(['SERVICE_DOWN']);
+  it('OPERATIONAL → SLOWDOWN gera SERVICE_DOWN com o estado lento no evento', () => {
+    const [ev] = detectTransitions([svc('SP', 'OPERATIONAL')], [svc('SP', 'SLOWDOWN')], AT);
+    expect(ev).toMatchObject({ type: 'SERVICE_DOWN', currentState: 'SLOWDOWN' });
+  });
+
+  it('SLOWDOWN → DOWN avisa a queda; DOWN → SLOWDOWN é o mesmo problema, sem aviso novo', () => {
+    expect(types([svc('SP', 'SLOWDOWN')], [svc('SP', 'DOWN')])).toEqual(['SERVICE_DOWN']);
+    expect(types([svc('SP', 'DOWN')], [svc('SP', 'SLOWDOWN')])).toEqual([]);
+  });
+
+  it('SLOWDOWN → OPERATIONAL gera SERVICE_RECOVERED', () => {
+    expect(types([svc('SP', 'SLOWDOWN')], [svc('SP', 'OPERATIONAL')])).toEqual([
+      'SERVICE_RECOVERED',
+    ]);
+  });
+
+  describe('sem leitura (ERROR)', () => {
+    /** Os eventos de uma sequência em que quem chama só guarda o último estado. */
+    const sequence = (...states: ServiceStateValue[]): string[] =>
+      states.slice(1).flatMap((state, i) => types([svc('SP', states[i]!)], [svc('SP', state)]));
+
+    it('não é queda nem volta', () => {
+      expect(sequence('OPERATIONAL', 'ERROR', 'OPERATIONAL')).toEqual([]);
+      expect(sequence('DOWN', 'ERROR')).toEqual([]);
+      expect(sequence('SLOWDOWN', 'ERROR')).toEqual([]);
+    });
+
+    it('não engole a queda real que vem depois', () => {
+      expect(sequence('OPERATIONAL', 'ERROR', 'DOWN')).toEqual(['SERVICE_DOWN']);
+      expect(sequence('OPERATIONAL', 'ERROR', 'SLOWDOWN')).toEqual(['SERVICE_DOWN']);
+    });
+
+    it('não é saída de contingência; a entrada vista depois dele vale', () => {
+      expect(sequence('CONTINGENCY', 'ERROR')).toEqual([]);
+      expect(sequence('OPERATIONAL', 'ERROR', 'CONTINGENCY')).toEqual(['CONTINGENCY_ENTERED']);
+    });
   });
 
   it('OPERATIONAL → CONTINGENCY: só CONTINGENCY_ENTERED (contingência é "no ar")', () => {

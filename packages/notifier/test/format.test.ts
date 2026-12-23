@@ -115,6 +115,23 @@ describe('formatters', () => {
     });
   });
 
+  it('serviço lento sai como instável, em amarelo e sem prioridade alta', () => {
+    const slow: NotificationEventDTO = { ...down, currentState: 'SLOWDOWN' };
+    const title = '🟡 Serviço instável';
+    expect(toDiscordPayload(slow).embeds[0]!.title).toBe(title);
+    expect(toDiscordPayload(slow).embeds[0]!.color).not.toBe(
+      toDiscordPayload(down).embeds[0]!.color
+    );
+    expect(toSlackPayload(slow).attachments[0]!.title).toBe(title);
+    expect(toTelegramPayload(slow, '1').text).toContain(title);
+    expect(toGoogleChatPayload(slow).text).toContain(title);
+    expect(toTeamsPayload(slow).attachments[0]!.content.body[0]).toMatchObject({
+      text: title,
+      color: 'Warning',
+    });
+    expect(toNtfyPayload(slow, 't')).toMatchObject({ title, priority: 3 });
+  });
+
   it('cores diferem por tipo de evento (DOWN vermelho ≠ RECOVERED verde)', () => {
     const recovered: NotificationEventDTO = { ...down, type: 'SERVICE_RECOVERED' };
     expect(toDiscordPayload(down).embeds[0]!.color).not.toBe(

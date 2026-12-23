@@ -1,5 +1,5 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { describeEvent, labelFor } from './labels.js';
+import { describeEvent, isSlowdown, labelForEvent } from './labels.js';
 
 /** Um bloco de texto de Adaptive Card. */
 interface TeamsTextBlock {
@@ -37,6 +37,7 @@ export interface TeamsPayload {
  * leva a mais próxima da cor que tem nos outros canais.
  */
 function teamsColor(event: NotificationEventDTO): TeamsTextBlock['color'] {
+  if (isSlowdown(event)) return 'Warning';
   switch (event.type) {
     case 'SERVICE_DOWN':
     case 'NFSE_DOWN':
@@ -70,7 +71,7 @@ function brasiliaTime(iso: string): string {
 
 /** Formata um evento como Adaptive Card para o Teams (função pura). */
 export function toTeamsPayload(event: NotificationEventDTO): TeamsPayload {
-  const label = labelFor(event.type);
+  const label = labelForEvent(event);
   const body: TeamsTextBlock[] = [
     {
       type: 'TextBlock',

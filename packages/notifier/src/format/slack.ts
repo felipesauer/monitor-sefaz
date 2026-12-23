@@ -1,5 +1,5 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { describeEvent, labelFor } from './labels.js';
+import { describeEvent, labelForEvent } from './labels.js';
 
 /** Payload de Incoming Webhook do Slack (attachment com barra colorida). */
 export interface SlackPayload {
@@ -18,7 +18,7 @@ function toHex(color: number): string {
 
 /** Formata um evento como attachment do Slack (função pura). */
 export function toSlackPayload(event: NotificationEventDTO): SlackPayload {
-  const label = labelFor(event.type);
+  const label = labelForEvent(event);
   return {
     attachments: [
       {

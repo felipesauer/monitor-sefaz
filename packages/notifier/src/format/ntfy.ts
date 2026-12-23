@@ -1,5 +1,5 @@
 import type { NotificationEventDTO, NotificationEventType } from '@monitor-sefaz/contracts';
-import { describeEvent, labelFor } from './labels.js';
+import { describeEvent, isSlowdown, labelForEvent } from './labels.js';
 
 /** Corpo da publicação em JSON do ntfy (POST na raiz do servidor). */
 export interface NtfyPayload {
@@ -12,12 +12,12 @@ export interface NtfyPayload {
 
 const HIGH_PRIORITY: ReadonlySet<NotificationEventType> = new Set(['SERVICE_DOWN', 'NFSE_DOWN']);
 
-/** Formata um evento como publicação do ntfy (função pura). Queda vai com prioridade alta. */
+/** Formata um evento como publicação do ntfy (função pura). Queda vai com prioridade alta; lentidão, não. */
 export function toNtfyPayload(event: NotificationEventDTO, topic: string): NtfyPayload {
   return {
     topic,
-    title: labelFor(event.type).title,
+    title: labelForEvent(event).title,
     message: describeEvent(event),
-    priority: HIGH_PRIORITY.has(event.type) ? 4 : 3,
+    priority: HIGH_PRIORITY.has(event.type) && !isSlowdown(event) ? 4 : 3,
   };
 }

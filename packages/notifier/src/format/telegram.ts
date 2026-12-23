@@ -1,5 +1,5 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { describeEvent, labelFor } from './labels.js';
+import { describeEvent, labelForEvent } from './labels.js';
 
 /** Payload do método sendMessage da Bot API do Telegram. */
 export interface TelegramPayload {
@@ -10,7 +10,7 @@ export interface TelegramPayload {
 
 /** Formata um evento como mensagem Markdown do Telegram (função pura). */
 export function toTelegramPayload(event: NotificationEventDTO, chatId: string): TelegramPayload {
-  const label = labelFor(event.type);
+  const label = labelForEvent(event);
   return {
     chat_id: chatId,
     text: `*${label.title}*\n${describeEvent(event)}`,

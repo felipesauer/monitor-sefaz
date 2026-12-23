@@ -1,5 +1,5 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { describeEvent, labelFor } from './labels.js';
+import { describeEvent, labelForEvent } from './labels.js';
 
 /** Payload de webhook do Discord (subset que usamos: um embed). */
 export interface DiscordPayload {
@@ -14,7 +14,7 @@ export interface DiscordPayload {
 
 /** Formata um evento como embed do Discord (função pura). */
 export function toDiscordPayload(event: NotificationEventDTO): DiscordPayload {
-  const label = labelFor(event.type);
+  const label = labelForEvent(event);
   const footer = event.source !== undefined ? { text: `fonte: ${event.source}` } : undefined;
   return {
     embeds: [

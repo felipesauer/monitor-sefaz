@@ -23,6 +23,9 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   NFSE_RECOVERED: { title: '🟢 NFS-e Nacional normalizada', color: 0x2e_ca_8b },
 };
 
+/** SERVICE_DOWN de um serviço que responde, mas lento: não é queda. */
+const UNSTABLE: EventLabel = { title: '🟡 Serviço instável', color: 0xf5_c5_18 };
+
 /** Hora de Brasília, "14:05", para os eventos da NFS-e. Vazio se a data não vale. */
 function hourInBrasilia(iso: unknown): string {
   if (typeof iso !== 'string') return '';
@@ -55,6 +58,16 @@ const PUBLICATION_LABEL: Record<string, string> = {
 
 export function labelFor(type: NotificationEventType): EventLabel {
   return LABELS[type];
+}
+
+/** O evento é lentidão, e não queda? Os dois vêm como `SERVICE_DOWN`. */
+export function isSlowdown(event: NotificationEventDTO): boolean {
+  return event.type === 'SERVICE_DOWN' && event.currentState === 'SLOWDOWN';
+}
+
+/** Aparência de um evento: a do tipo, com a lentidão separada da queda. */
+export function labelForEvent(event: NotificationEventDTO): EventLabel {
+  return isSlowdown(event) ? UNSTABLE : labelFor(event.type);
 }
 
 /**

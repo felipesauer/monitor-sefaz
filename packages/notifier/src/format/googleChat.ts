@@ -1,5 +1,5 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { describeEvent, labelFor } from './labels.js';
+import { describeEvent, labelForEvent } from './labels.js';
 
 /** Payload de webhook de espaço do Google Chat (mensagem de texto). */
 export interface GoogleChatPayload {
@@ -11,5 +11,5 @@ export interface GoogleChatPayload {
  * própria marcação: `*negrito*`, como o Telegram.
  */
 export function toGoogleChatPayload(event: NotificationEventDTO): GoogleChatPayload {
-  return { text: `*${labelFor(event.type).title}*\n${describeEvent(event)}` };
+  return { text: `*${labelForEvent(event).title}*\n${describeEvent(event)}` };
 }

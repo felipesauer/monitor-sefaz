@@ -10,7 +10,7 @@ export { toTelegramPayload, type TelegramPayload } from './format/telegram.js';
 export { toTeamsPayload, type TeamsPayload } from './format/teams.js';
 export { toGoogleChatPayload, type GoogleChatPayload } from './format/googleChat.js';
 export { toNtfyPayload, type NtfyPayload } from './format/ntfy.js';
-export { labelFor, describeEvent, type EventLabel } from './format/labels.js';
+export { labelFor, labelForEvent, describeEvent, type EventLabel } from './format/labels.js';
 
 // Canais (I/O via fetch injetável)
 export {
