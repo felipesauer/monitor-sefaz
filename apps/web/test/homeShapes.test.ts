@@ -1,16 +1,10 @@
 import {
   resilientStatusSnapshotSchema,
   statusSnapshotSchema,
-  summarySchema,
   technicalNotesFileSchema,
 } from '@monitor-sefaz/contracts';
 import { describe, expect, it } from 'vitest';
-import {
-  asStatusSnapshot,
-  asSummary,
-  asTechnicalNotes,
-  readStatusSnapshot,
-} from '../src/lib/homeShapes.js';
+import { asStatusSnapshot, asTechnicalNotes, readStatusSnapshot } from '../src/lib/homeShapes.js';
 
 const service = {
   id: 'NFe:SP',
@@ -28,28 +22,6 @@ const service = {
   error: null,
   checkedAt: '2026-12-15T22:00:00.000Z',
   sourceCheckedAt: '18:59:00',
-};
-
-const summary = {
-  environment: 'production',
-  generatedAt: '2026-12-15T22:00:00.000Z',
-  total: 10,
-  operational: 9,
-  failing: 1,
-  availability: 0.9,
-  avgLatencyMs: null,
-  byDocument: [{ key: 'NFe', total: 10, operational: 9, availability: 0.9 }],
-  byAuthorizer: [{ key: 'SP', total: 10, operational: 9, availability: 0.9 }],
-  sources: [
-    {
-      source: 'svrs',
-      official: true,
-      collected: 10,
-      expected: 10,
-      coverage: 1,
-      degraded: false,
-    },
-  ],
 };
 
 const notes = {
@@ -112,39 +84,17 @@ describe('conferência da home sem Zod', () => {
     expect(readStatusSnapshot(null)).toBeNull();
   });
 
-  it('mantém o serviço e o resumo quando a coleta traz uma fonte nova', () => {
+  it('mantém o serviço quando a coleta traz uma fonte nova', () => {
     const raw = {
       environment: 'production',
       generatedAt: 'agora',
       services: [{ ...service, source: 'fonte-nova' }],
-    };
-    const withNewSource = {
-      ...summary,
-      sources: [...summary.sources, { ...summary.sources[0]!, source: 'fonte-nova' }],
     };
 
     expect(asStatusSnapshot(raw).services).toEqual(
       resilientStatusSnapshotSchema.parse(raw).services
     );
     expect(asStatusSnapshot(raw).services[0]?.source).toBeUndefined();
-    expect(asSummary(withNewSource)).toEqual(summarySchema.parse(withNewSource));
-    expect(asSummary(withNewSource).sources?.map((s) => s.source)).toEqual(['svrs']);
-  });
-
-  it('aceita o resumo como o schema', () => {
-    const variants = [
-      summary,
-      { ...summary, sources: undefined },
-      ...mutations(summary),
-      ...mutations(summary.byDocument[0]!).map((g) => ({ ...summary, byDocument: [g] })),
-      ...mutations(summary.sources[0]!).map((s) => ({ ...summary, sources: [s] })),
-    ];
-    for (const variant of variants) {
-      expect(
-        accepts(() => asSummary(variant)),
-        JSON.stringify(variant)
-      ).toBe(summarySchema.safeParse(variant).success);
-    }
   });
 
   it('aceita as Notas Técnicas como o schema', () => {

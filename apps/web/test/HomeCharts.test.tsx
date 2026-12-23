@@ -163,6 +163,15 @@ describe('AttentionNow ("Atenção agora")', () => {
   it('diz que está tudo no ar quando nenhum estado tem problema', () => {
     render(<AttentionNow services={[svc('NFe', 'SP'), svc('NFe', 'RJ', 'ERROR')]} />);
     expect(screen.getByText('Nenhum estado com problema neste momento.')).toBeVisible();
+    expect(screen.getByText('1 estado tem documento sem leitura.')).toBeVisible();
+  });
+
+  it('sem nenhuma leitura, não diz que está tudo bem', () => {
+    const { rerender } = render(<AttentionNow services={[svc('NFe', 'RJ', 'ERROR')]} />);
+    expect(screen.getByText('Nenhum estado com leitura agora.')).toBeVisible();
+    expect(screen.queryByText(/com problema neste momento/)).toBeNull();
+    rerender(<AttentionNow services={[]} />);
+    expect(screen.queryByText(/com problema neste momento/)).toBeNull();
   });
 });
 

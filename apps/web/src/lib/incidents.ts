@@ -5,6 +5,7 @@ import type {
 } from '@monitor-sefaz/contracts';
 import { isUp, uptimeDay } from '@monitor-sefaz/contracts/lite';
 import { STATE_SEVERITY } from '../components/serviceState.js';
+import { isFailing } from './summary.js';
 
 /** Uma ocorrência: um trecho fora do ar ou instável, de um autorizador num documento. */
 export interface Incident {
@@ -17,9 +18,6 @@ export interface Incident {
   /** Primeira leitura de volta ao normal; null se ainda não voltou. */
   end: number | null;
 }
-
-/** Estados que viram ocorrência. "Sem dados" é falha da fonte, não da SEFAZ. */
-const COUNTS = (s: ServiceStateValue) => !isUp(s) && s !== 'ERROR';
 
 /** Intervalo dentro do qual dois trechos do mesmo autorizador são a mesma ocorrência. */
 const MERGE_MS = 15 * 60 * 1000;
@@ -45,7 +43,7 @@ export function deriveIncidents(
       .sort((a, b) => a.t - b.t);
     let open: Incident | null = null;
     for (const p of sorted) {
-      if (COUNTS(p.state)) {
+      if (isFailing(p.state)) {
         if (!open)
           open = { document, authorizer, ufs: [uf], state: p.state, start: p.t, end: null };
         else if (STATE_SEVERITY[p.state] > STATE_SEVERITY[open.state]) open.state = p.state;

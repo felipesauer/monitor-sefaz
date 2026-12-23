@@ -1,8 +1,9 @@
 import { memo, useMemo, useState } from 'react';
 import type { DocumentType } from '@monitor-sefaz/catalog';
-import { isUp, PERIOD_MS } from '@monitor-sefaz/contracts/lite';
+import { PERIOD_MS } from '@monitor-sefaz/contracts/lite';
 import type { HistorySeries } from '../api/DataSource.js';
 import { STATE_META } from './serviceState.js';
+import { isFailing } from '../lib/summary.js';
 import { bucketTimeline, computeUptime } from '../lib/uptime.js';
 import { DOC_LABEL, formatPercent, NO_DATA } from '../lib/labels.js';
 import { formatTime, formatWeekdayHour } from '../lib/time.js';
@@ -55,7 +56,7 @@ function DocTimelineCardImpl({
   // Um documento com problema nas 24 horas aparece sempre, mesmo fora dos quatro.
   const [expanded, setExpanded] = useState(false);
   const folded = rows.filter(
-    ({ buckets }, i) => i >= MOBILE_DOCS && !buckets.some((b) => b.state && !isUp(b.state))
+    ({ buckets }, i) => i >= MOBILE_DOCS && !buckets.some((b) => b.state && isFailing(b.state))
   ).length;
 
   return (
@@ -79,7 +80,7 @@ function DocTimelineCardImpl({
         <tbody>
           {rows.map(({ document, buckets, uptime }, i) => {
             const label = DOC_LABEL[document] ?? document;
-            const bad = buckets.filter((b) => b.state && !isUp(b.state)).length;
+            const bad = buckets.filter((b) => b.state && isFailing(b.state)).length;
             const fold = !expanded && i >= MOBILE_DOCS && bad === 0;
             return (
               <tr key={document} className={fold ? 'max-sm:hidden' : undefined}>
@@ -161,7 +162,7 @@ function ProblemsCardImpl({ series, end = Date.now(), error }: ChartProps) {
       for (const p of pts) {
         const t = Date.parse(p.timestamp);
         if (Number.isNaN(t) || t < start || t > end) continue;
-        if (isUp(p.state)) continue;
+        if (!isFailing(p.state)) continue;
         failing[Math.min(PROBLEM_BUCKETS - 1, Math.floor((t - start) / size))]!.add(id);
       }
     }

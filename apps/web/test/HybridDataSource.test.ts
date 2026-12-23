@@ -11,7 +11,6 @@ function point(iso: string, latencyMs = 1): HistoryPointDTO {
 function source(overrides: Partial<DataSource> = {}): DataSource {
   return {
     getStatus: vi.fn(),
-    getSummary: vi.fn(),
     getHistory: vi.fn(),
     getHistorySeries: vi.fn(async () => ({})),
     getTechnicalNotes: vi.fn(),

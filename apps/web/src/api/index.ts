@@ -5,7 +5,7 @@ import { HybridDataSource } from './HybridDataSource.js';
 
 /**
  * Seleciona a fonte de dados em build/runtime:
- * - Com `VITE_API_BASE_URL` → status/summary AO VIVO do Worker/API, e o
+ * - Com `VITE_API_BASE_URL` → status AO VIVO do Worker/API, e o
  *   histórico junta o KV do Worker (72h) com o JSON estático (`HybridDataSource`).
  * - Sem ela → tudo dos JSONs estáticos que a coleta publica no GitHub Pages.
  */

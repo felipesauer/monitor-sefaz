@@ -4,7 +4,6 @@ import type {
   HistoryResponseDTO,
   NewsFileDTO,
   StatusSnapshotDTO,
-  SummaryDTO,
   TechnicalNotesFileDTO,
   UptimeDailyDTO,
   IncidentArchiveDTO,
@@ -85,15 +84,6 @@ export class HybridDataSource implements DataSource {
       // disponibilidade não pode sair do ar junto com sua própria fonte.
       console.warn('Fonte ao vivo indisponível em getStatus; usando o estático.', err);
       return this.history.getStatus(filters);
-    }
-  }
-
-  public async getSummary(): Promise<SummaryDTO> {
-    try {
-      return await this.live.getSummary();
-    } catch (err) {
-      console.warn('Fonte ao vivo indisponível em getSummary; usando o estático.', err);
-      return this.history.getSummary();
     }
   }
 

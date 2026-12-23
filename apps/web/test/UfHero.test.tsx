@@ -70,6 +70,21 @@ describe('UfHero', () => {
     expect(kpi('Última queda')).toHaveTextContent('agora');
   });
 
+  it('com a fonte fora, diz que falta leitura e não que há problema na SEFAZ', () => {
+    const { rerender } = render(
+      <UfHero {...base} loading={false} services={[svc('NFe'), svc('CTe', { state: 'ERROR' })]} />
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Nenhum problema nos serviços lidos de Mato Grosso: 1 no ar e 1 sem leitura'
+    );
+    expect(document.body).not.toHaveTextContent('Com problema:');
+    expect(screen.getByText(/^Sem leitura: CT-e\./)).toBeInTheDocument();
+
+    rerender(<UfHero {...base} loading={false} services={[svc('CTe', { state: 'ERROR' })]} />);
+    expect(screen.getByRole('status')).toHaveTextContent('com leitura agora');
+    expect(kpi('Serviços no ar')).toHaveTextContent('n/d');
+  });
+
   it('conta a última queda pelo dia de Brasília', () => {
     // 00h30 em Brasília: uma queda às 15h do dia anterior é "ontem", não "hoje".
     const now = Date.parse('2026-12-16T03:30:00Z');

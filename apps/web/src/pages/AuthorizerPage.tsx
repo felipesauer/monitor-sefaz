@@ -13,7 +13,7 @@ import { UfChipLinks } from '../components/UfChipLinks.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { SkeletonLines } from '../components/Skeleton.js';
 import { LoadNotice } from '../components/LoadNotice.js';
-import { STATE_META, STATE_SEVERITY } from '../components/serviceState.js';
+import { needsAttention, STATE_META, STATE_SEVERITY } from '../components/serviceState.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import { recordedArchive } from '../lib/incidentArchive.js';
 import {
@@ -117,7 +117,8 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
 
   const loading = !status.data && !status.isError;
   const current = worst(services);
-  const troubled = services.filter((s) => s.state !== 'OPERATIONAL');
+  const troubled = services.filter((s) => needsAttention(s.state));
+  const unread = services.filter((s) => s.state === 'ERROR').length;
   const nfe = authorizerContingency(code, DocumentType.NFe);
   const cte = authorizerContingency(code, DocumentType.CTe);
   const others = VIRTUAL_AUTHORIZERS.filter((c) => c !== code);
@@ -158,9 +159,11 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
                 <span>
                   {troubled.length > 0
                     ? `${troubled.length} de ${services.length} serviços com problema`
-                    : services.length === 1
-                      ? 'O único serviço está no ar'
-                      : `Os ${services.length} serviços no ar`}
+                    : unread > 0
+                      ? `${unread} de ${services.length} serviços sem leitura`
+                      : services.length === 1
+                        ? 'O único serviço está no ar'
+                        : `Os ${services.length} serviços no ar`}
                 </span>
               ) : null
             }
@@ -220,7 +223,7 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
                   .map((uf) => byId.get(`${document}:${uf}`))
                   .filter((s): s is ServiceStatusDTO => !!s);
                 const state = worst(docServices);
-                const bad = docServices.filter((s) => s.state !== 'OPERATIONAL').map((s) => s.uf);
+                const bad = docServices.filter((s) => needsAttention(s.state)).map((s) => s.uf);
                 return (
                   <li
                     key={document}

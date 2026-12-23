@@ -9,7 +9,6 @@ import type {
   NfseFileDTO,
   MonthlyReportsFileDTO,
   StatusSnapshotDTO,
-  SummaryDTO,
   TechnicalNotesFileDTO,
   UptimeDailyDTO,
 } from '@monitor-sefaz/contracts';
@@ -31,7 +30,6 @@ export interface StatusFilters {
  */
 export interface DataSource {
   getStatus(filters?: StatusFilters): Promise<StatusSnapshotDTO>;
-  getSummary(): Promise<SummaryDTO>;
   getHistory(id: string, period: HistoryPeriod): Promise<HistoryResponseDTO>;
   /** Todas as séries de uma vez (para os sparklines dos cards). */
   getHistorySeries(): Promise<HistorySeries>;

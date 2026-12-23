@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import type { UF } from '@monitor-sefaz/catalog';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { averageLatency, isUp } from '@monitor-sefaz/contracts/lite';
+import { averageLatency } from '@monitor-sefaz/contracts/lite';
 import {
   DOC_LABEL,
   UF_NAME,
@@ -18,6 +18,7 @@ import type { HistorySeries } from '../api/DataSource.js';
 import type { Incident } from '../lib/incidents.js';
 import { brasiliaMidnight, computeTrends, problems24h } from '../lib/trends.js';
 import { formatDuration } from '../lib/time.js';
+import { isFailing } from '../lib/summary.js';
 
 interface UfHeroProps {
   uf: UF;
@@ -103,8 +104,11 @@ export function UfHero({
   );
   const week = trends?.latency7d ? formatLatency(trends.latency7d) : null;
   const name = UF_NAME[uf] ?? uf;
-  // Mesmo critério do banner da home: contingência está no ar, não é problema.
-  const failing = services.filter((s) => !isUp(s.state));
+  // Mesmo critério do topo da home: contingência está no ar, e "sem leitura" é a
+  // fonte do monitor que não respondeu. Nenhuma das duas é problema da SEFAZ.
+  const failing = services.filter((s) => isFailing(s.state));
+  const unread = services.filter((s) => s.state === 'ERROR');
+  const up = services.length - failing.length - unread.length;
   const worst = failing.reduce<ServiceStatusDTO | undefined>(
     (w, s) => (!w || STATE_SEVERITY[s.state] > STATE_SEVERITY[w.state] ? s : w),
     undefined
@@ -113,9 +117,11 @@ export function UfHero({
     ? 'var(--border)'
     : worst
       ? STATE_META[worst.state].color
-      : services.length > 0
-        ? 'var(--ok)'
-        : 'var(--border)';
+      : unread.length > 0
+        ? STATE_META.ERROR.color
+        : services.length > 0
+          ? 'var(--ok)'
+          : 'var(--border)';
   const latencyMs = averageLatency(
     services.map((s) => s.latencyMs).filter((ms): ms is number => ms != null)
   );
@@ -164,8 +170,12 @@ export function UfHero({
                     : services.length === 0
                       ? `A última leitura não trouxe serviços ${ofUf(uf)}.`
                       : worst
-                        ? `Há serviços com problema ${inUf(uf)} agora: ${services.length - failing.length} de ${services.length} no ar`
-                        : `Todos os ${services.length} serviços ${ofUf(uf)} estão no ar`}
+                        ? `Há serviços com problema ${inUf(uf)} agora: ${up} de ${services.length} no ar`
+                        : up === 0
+                          ? `Nenhum serviço ${ofUf(uf)} com leitura agora`
+                          : unread.length > 0
+                            ? `Nenhum problema nos serviços lidos ${ofUf(uf)}: ${up} no ar e ${unread.length} sem leitura`
+                            : `Todos os ${services.length} serviços ${ofUf(uf)} estão no ar`}
               </p>
             </div>
           </div>
@@ -184,6 +194,13 @@ export function UfHero({
                 .join(', ')}
             </span>
             .
+          </p>
+        )}
+
+        {unread.length > 0 && (
+          <p className="text-sm">
+            Sem leitura: {unread.map((s) => DOC_LABEL[s.document] ?? s.document).join(', ')}. A
+            falha é da fonte do monitor e não quer dizer que a SEFAZ esteja fora do ar.
           </p>
         )}
 
@@ -210,11 +227,11 @@ export function UfHero({
               )
             }
           >
-            {services.length === 0 ? (
+            {services.length === unread.length ? (
               NO_DATA
             ) : (
               <>
-                {services.length - failing.length}
+                {up}
                 <KpiUnit> / {services.length}</KpiUnit>
               </>
             )}

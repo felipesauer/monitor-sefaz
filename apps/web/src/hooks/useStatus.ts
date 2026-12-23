@@ -17,14 +17,6 @@ export function useStatusSnapshot(refreshMs: number | false = POLL_INTERVAL_MS) 
   });
 }
 
-export function useSummary(refreshMs: number | false = POLL_INTERVAL_MS) {
-  return useQuery({
-    queryKey: ['summary'],
-    queryFn: () => dataSource.getSummary(),
-    refetchInterval: refreshMs,
-  });
-}
-
 export function useServiceHistory(id: string, period: HistoryPeriod) {
   return useQuery({
     queryKey: ['history', id, period],

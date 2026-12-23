@@ -1,5 +1,5 @@
 import { asCompactHistory } from '../lib/compactHistoryShape.js';
-import { asStatusSnapshot, asSummary } from '../lib/homeShapes.js';
+import { asStatusSnapshot } from '../lib/homeShapes.js';
 import { loadSchemas } from './loadSchemas.js';
 import type {
   CompactHistoryDTO,
@@ -8,7 +8,6 @@ import type {
   HistoryResponseDTO,
   NewsFileDTO,
   StatusSnapshotDTO,
-  SummaryDTO,
   TechnicalNotesFileDTO,
   BrazilLatencyDTO,
   IncidentArchiveDTO,
@@ -77,12 +76,6 @@ export class ApiDataSource implements DataSource {
     // último recurso e não tem para onde cair.
     return asStatusSnapshot(
       await fetchJson(`${this.baseUrl}/api/v1/status?${params.toString()}`, LIVE_TIMEOUT_MS)
-    );
-  }
-
-  public async getSummary(): Promise<SummaryDTO> {
-    return asSummary(
-      await fetchJson(`${this.baseUrl}/api/v1/summary?env=production`, LIVE_TIMEOUT_MS)
     );
   }
 

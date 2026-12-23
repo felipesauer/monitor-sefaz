@@ -4,7 +4,7 @@ import { DocumentType, UF_INFO, type UF } from '@monitor-sefaz/catalog';
 import { DOC_LABEL, authorizerLabel, formatLatency, NO_DATA } from '../lib/labels.js';
 import { pageHref } from '../lib/pages.js';
 import { ufAuthorizations } from '../lib/ufFacts.js';
-import { STATE_META, STATE_SEVERITY, stateTextColor } from './serviceState.js';
+import { STATE_META, STATE_SEVERITY, needsAttention, stateTextColor } from './serviceState.js';
 import { Skeleton } from './Skeleton.js';
 
 interface UfGridProps {
@@ -15,7 +15,7 @@ interface UfGridProps {
   /** Estados que os filtros deixam ver. */
   ufs: readonly UF[];
   loading?: boolean;
-  /** Só os estados com algum serviço fora do normal. */
+  /** Só os estados com algum serviço fora do normal ("sem leitura" não conta). */
   onlyProblems?: boolean;
 }
 
@@ -25,6 +25,7 @@ interface UfCard {
   uf: UF;
   worst: ServiceStateValue | null;
   byDoc: Map<string, ServiceStateValue>;
+  attention: boolean;
   latencyMs: number | null;
 }
 
@@ -46,14 +47,13 @@ export function UfGrid({ services, documents, ufs, loading, onlyProblems }: UfGr
       uf,
       worst,
       byDoc: new Map(mine.map((s) => [s.document, s.state])),
+      attention: mine.some((s) => needsAttention(s.state)),
       latencyMs: averageLatency(
         mine.map((s) => s.latencyMs).filter((ms): ms is number => ms != null)
       ),
     };
   });
-  const shown = (
-    onlyProblems && !loading ? cards.filter((c) => c.worst && STATE_SEVERITY[c.worst] > 0) : cards
-  ).sort(
+  const shown = (onlyProblems && !loading ? cards.filter((c) => c.attention) : cards).sort(
     (a, b) =>
       (b.worst ? STATE_SEVERITY[b.worst] : 0) - (a.worst ? STATE_SEVERITY[a.worst] : 0) ||
       UF_INFO[a.uf].nome.localeCompare(UF_INFO[b.uf].nome, 'pt-BR')

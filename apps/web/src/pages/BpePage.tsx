@@ -14,6 +14,7 @@ import { SkeletonLines } from '../components/Skeleton.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { stateTextColor } from '../components/serviceState.js';
+import { isFailing } from '../lib/summary.js';
 import { bpeObligations, bpeSchedule, isBpe, type BpeNote, type RolloutPhase } from '../lib/bpe.js';
 import { filterIncidents, recordedArchive } from '../lib/incidentArchive.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
@@ -36,7 +37,10 @@ function byAuthorizer(services: readonly ServiceStatusDTO[]): [string, ServiceSt
 }
 
 function AuthorizerCard({ code, services }: { code: string; services: ServiceStatusDTO[] }) {
-  const s = services.find((x) => !isUp(x.state)) ?? services[0]!;
+  const s =
+    services.find((x) => isFailing(x.state)) ??
+    services.find((x) => !isUp(x.state)) ??
+    services[0]!;
   return (
     <li className="flex flex-col gap-3 rounded-2xl border p-5" style={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -254,7 +258,9 @@ export function BpePage() {
   const since = archived ? Date.parse(archived.since) : 0;
   const period = since > now - DAYS * DAY_MS ? `desde ${formatDate(since)}` : `em ${DAYS} dias`;
   const up = services.filter((s) => isUp(s.state)).length;
-  const down = services.filter((s) => !isUp(s.state));
+  const down = services.filter((s) => isFailing(s.state));
+  const unread = services.filter((s) => s.state === 'ERROR');
+  const allUnread = unread.length === services.length;
   const next = schedule.find((n) => n.phase === 'upcoming');
   const loadingNews = news.isLoading || today === null;
 
@@ -272,21 +278,24 @@ export function BpePage() {
           <Kpi
             label="Estados no ar"
             loading={status.isLoading}
-            tone={services.length > 0 && down.length === 0 ? 'ok' : undefined}
+            tone={up > 0 && up === services.length ? 'ok' : undefined}
             context={
               status.data && <span>lido às {formatTime(Date.parse(status.data.generatedAt))}</span>
             }
           >
-            {services.length ? `${up} de ${services.length}` : NO_DATA}
+            {allUnread ? NO_DATA : `${up} de ${services.length}`}
           </Kpi>
           <Kpi
             label="Com problema agora"
             small
             text
             loading={status.isLoading}
-            tone={services.length ? (down.length ? 'bad' : 'ok') : undefined}
+            tone={down.length ? 'bad' : up > 0 && !unread.length ? 'ok' : undefined}
+            context={
+              unread.length > 0 && <span>Sem leitura: {unread.map((s) => s.uf).join(', ')}</span>
+            }
           >
-            {services.length ? down.map((s) => s.uf).join(', ') || 'Nenhum' : NO_DATA}
+            {allUnread ? NO_DATA : down.map((s) => s.uf).join(', ') || 'Nenhum'}
           </Kpi>
           <Kpi
             label="Próxima entrada em produção"

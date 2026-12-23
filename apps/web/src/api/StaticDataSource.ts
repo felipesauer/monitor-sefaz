@@ -7,7 +7,6 @@ import type {
   HistoryResponseDTO,
   NewsFileDTO,
   StatusSnapshotDTO,
-  SummaryDTO,
   TechnicalNotesFileDTO,
   BrazilLatencyDTO,
   NfseFileDTO,
@@ -20,7 +19,7 @@ import {
   emptyUptimeDaily,
   emptyIncidentArchive,
 } from '@monitor-sefaz/contracts/lite';
-import { asSummary, asTechnicalNotes, readStatusSnapshot } from '../lib/homeShapes.js';
+import { asTechnicalNotes, readStatusSnapshot } from '../lib/homeShapes.js';
 import { loadSchemas } from './loadSchemas.js';
 import {
   EMPTY_DETAILS,
@@ -54,10 +53,6 @@ export class StaticDataSource implements DataSource {
         .filter((s) => (filters.document ? s.document === filters.document : true))
         .filter((s) => (filters.uf ? s.uf === filters.uf.toUpperCase() : true)),
     };
-  }
-
-  public async getSummary(): Promise<SummaryDTO> {
-    return asSummary(await fetchJson(`${this.base}data/summary.json`));
   }
 
   public async getHistory(id: string, period: HistoryPeriod): Promise<HistoryResponseDTO> {

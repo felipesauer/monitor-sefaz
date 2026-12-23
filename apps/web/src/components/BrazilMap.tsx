@@ -1,10 +1,9 @@
 import { type CSSProperties, memo, useLayoutEffect, useRef, useState } from 'react';
 import type { DocumentType, UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { isUp } from '@monitor-sefaz/contracts/lite';
 import { MapDetail, problemsOf } from './MapDetail.js';
 import { DocFilterGroup, type DocumentFilter } from './DocFilter.js';
-import { STATE_META, STATE_PHRASE, STATE_SEVERITY } from './serviceState.js';
+import { needsAttention, STATE_META, STATE_PHRASE, STATE_SEVERITY } from './serviceState.js';
 import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
 import { INCIDENTS, pageHref } from '../lib/pages.js';
 import { BR_PATHS, BR_VIEWBOX } from '../lib/brazilGeo.js';
@@ -157,8 +156,12 @@ function BrazilMapImpl({
   const labelOf = (uf: string): string => {
     const name = UF_NAME[uf] ?? uf;
     if (!stateByUf.get(uf)) return `${name}, sem dados`;
-    const problems = problemsOf(services.filter((s) => s.uf === uf));
-    return problems ? `${name}: ${problems}` : `${name}, tudo no ar`;
+    const own = services.filter((s) => s.uf === uf);
+    const problems = problemsOf(own);
+    if (problems) return `${name}: ${problems}`;
+    return own.some((s) => s.state === 'ERROR')
+      ? `${name}, com documento sem leitura`
+      : `${name}, tudo no ar`;
   };
   const anchor = focus ? anchorOf(focus.uf) : null;
 
@@ -403,14 +406,36 @@ export function AttentionNow({
   }
   const byUf = new Map<string, ServiceStatusDTO[]>();
   for (const s of services) {
-    if (isUp(s.state) && s.state !== 'CONTINGENCY') continue;
-    if (s.state === 'ERROR') continue;
+    if (!needsAttention(s.state)) continue;
     byUf.set(s.uf, [...(byUf.get(s.uf) ?? []), s]);
   }
   const worst = (list: ServiceStatusDTO[]) => Math.max(...list.map((s) => STATE_SEVERITY[s.state]));
   const ufs = [...byUf.entries()].sort(
     ([a, la], [b, lb]) => worst(lb) - worst(la) || a.localeCompare(b)
   );
+
+  const unread = new Set(services.filter((s) => s.state === 'ERROR').map((s) => s.uf)).size;
+  // Sem leitura (a fonte não respondeu, ou o status não carregou) não dá para dizer
+  // que está tudo bem: o cartão perde o verde.
+  const anyRead = services.some((s) => s.state !== 'ERROR');
+  if (ufs.length === 0 && (unread > 0 || !anyRead)) {
+    return (
+      <div
+        className="flex flex-col gap-1 rounded-xl border p-3.5"
+        style={{ borderColor: 'var(--border)' }}
+      >
+        <h3 className="font-semibold">Atenção agora</h3>
+        {anyRead && (
+          <p style={{ color: 'var(--text-dim)' }}>Nenhum estado com problema neste momento.</p>
+        )}
+        <p style={{ color: 'var(--text-dim)' }}>
+          {anyRead
+            ? `${unread} ${unread === 1 ? 'estado tem' : 'estados têm'} documento sem leitura.`
+            : 'Nenhum estado com leitura agora.'}
+        </p>
+      </div>
+    );
+  }
 
   if (ufs.length === 0) {
     return (

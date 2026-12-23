@@ -1,7 +1,6 @@
 import type {
   ServiceStatusDTO,
   StatusSnapshotDTO,
-  SummaryDTO,
   TechnicalNotesFileDTO,
 } from '@monitor-sefaz/contracts';
 import { DocumentType, STATUS_SOURCES } from '@monitor-sefaz/contracts/lite';
@@ -20,7 +19,6 @@ type Check = (value: unknown) => boolean;
 
 const isString: Check = (v) => typeof v === 'string';
 const isNumber: Check = (v) => typeof v === 'number' && !Number.isNaN(v);
-const isBoolean: Check = (v) => typeof v === 'boolean';
 const nullable =
   (check: Check): Check =>
   (v) =>
@@ -109,45 +107,6 @@ export function asStatusSnapshot(raw: unknown): StatusSnapshotDTO {
     throw new Error('snapshot de status em formato inesperado');
   }
   return snapshot;
-}
-
-const isGroup = shape({
-  key: isString,
-  total: isNumber,
-  operational: isNumber,
-  availability: isNumber,
-});
-
-const isSummary = shape({
-  environment: isEnvironment,
-  generatedAt: isString,
-  total: isNumber,
-  operational: isNumber,
-  failing: isNumber,
-  availability: isNumber,
-  avgLatencyMs: nullable(isNumber),
-  byDocument: arrayOf(isGroup),
-  byAuthorizer: arrayOf(isGroup),
-  sources: optional(
-    arrayOf(
-      shape({
-        source: isString,
-        official: isBoolean,
-        collected: isNumber,
-        expected: isNumber,
-        coverage: isNumber,
-        degraded: isBoolean,
-      })
-    )
-  ),
-});
-
-/** Resumo agregado; formato errado lança, como `summarySchema.parse`. */
-export function asSummary(raw: unknown): SummaryDTO {
-  if (!isSummary(raw)) throw new Error('resumo em formato inesperado');
-  const summary = raw as SummaryDTO;
-  if (!summary.sources) return summary;
-  return { ...summary, sources: summary.sources.filter((s) => isKnownSource(s.source)) };
 }
 
 const isTechnicalNotesFile = shape({

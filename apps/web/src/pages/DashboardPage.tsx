@@ -1,12 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import type { ServiceStatusDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
 import type { HistorySeries } from '../api/DataSource.js';
-import {
-  useHistorySeries,
-  useStatusSnapshot,
-  useSummary,
-  POLL_INTERVAL_MS,
-} from '../hooks/useStatus.js';
+import { useHistorySeries, useStatusSnapshot, POLL_INTERVAL_MS } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { HomeHero } from '../components/HomeHero.js';
@@ -26,7 +21,7 @@ import { LoadNotice } from '../components/LoadNotice.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { HydrateLater } from '../components/HydrateLater.js';
 import { UfGrid } from '../components/UfGrid.js';
-import { STATE_SEVERITY } from '../components/serviceState.js';
+import { needsAttention, STATE_SEVERITY } from '../components/serviceState.js';
 import { ufsWithoutStatus } from '../lib/coverage.js';
 import { DOC_LABEL } from '../lib/labels.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
@@ -70,7 +65,6 @@ export function DashboardPage() {
 
   const refresh = POLL_INTERVAL_MS;
   const status = useStatusSnapshot(refresh);
-  const summary = useSummary(refresh);
   const series = useHistorySeries();
 
   // O status e o histórico chegam juntos e redesenham ~5.000 elementos (mapa,
@@ -279,7 +273,7 @@ export function DashboardPage() {
             deferOffscreen
             compact={tv || ufView === 'compact'}
             services={
-              onlyProblems && !tv ? visible.filter((s) => STATE_SEVERITY[s.state] > 0) : visible
+              onlyProblems && !tv ? visible.filter((s) => needsAttention(s.state)) : visible
             }
             documents={shownDocuments}
             ufs={shownUfs}
@@ -308,10 +302,9 @@ export function DashboardPage() {
       <Header currentTab="home" onToggleTheme={toggle} generatedAt={status.data?.generatedAt} />
 
       <HomeHero
-        summary={summary.data}
-        services={all}
+        services={status.data?.services}
         generatedAt={status.data?.generatedAt}
-        error={!summary.data && summary.isError}
+        error={!status.data && status.isError}
         tv={tv}
         series={seriesData}
       />

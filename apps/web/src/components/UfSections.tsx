@@ -6,10 +6,11 @@ import type {
   ServiceStateValue,
   ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
-import { isUp, PERIOD_MS } from '@monitor-sefaz/contracts/lite';
+import { PERIOD_MS } from '@monitor-sefaz/contracts/lite';
 import type { HistorySeries } from '../api/DataSource.js';
 import { Sparkline } from './Sparkline.js';
 import { STATE_META, STATE_SEVERITY, stateTextColor } from './serviceState.js';
+import { isFailing } from '../lib/summary.js';
 import {
   authorizerLabel,
   DOC_LABEL,
@@ -281,6 +282,7 @@ interface UfGroup {
   missing: { document: DocumentType; authorizer: string }[];
   worst: ServiceStateValue | null;
   failing: number;
+  unread: number;
   uptime: number | null;
 }
 
@@ -337,7 +339,8 @@ function UfSectionsImpl({
       services: own,
       missing,
       worst,
-      failing: own.filter((s) => !isUp(s.state)).length,
+      failing: own.filter((s) => isFailing(s.state)).length,
+      unread: own.filter((s) => s.state === 'ERROR').length,
       uptime: recent.length ? computeUptime(recent, '24h').uptime : null,
     };
   });
@@ -372,12 +375,14 @@ function UfSectionsImpl({
           ),
         ].join(', ');
         const summaryState: ServiceStateValue =
-          g.failing > 0 ? (g.worst ?? 'ERROR') : 'OPERATIONAL';
+          g.failing > 0 && g.worst ? g.worst : g.unread > 0 ? 'ERROR' : 'OPERATIONAL';
         const summary = loading ? (
           <Skeleton className="h-3 w-16" />
         ) : g.failing > 0 ? (
           `${g.failing} com problema`
-        ) : g.services.length > 0 ? (
+        ) : g.unread > 0 && g.unread < g.services.length ? (
+          `${g.unread} sem leitura`
+        ) : g.unread === 0 && g.services.length > 0 ? (
           'Tudo no ar'
         ) : (
           'Sem leitura'
