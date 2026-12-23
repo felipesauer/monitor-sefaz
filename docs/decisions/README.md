@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-97 em vigor, 6 substituídas.
+98 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-104](adr-104.md) | O cliente dos portais tem um prazo de 5 s só para abrir a conexão TCP, à parte dos 20 s da resposta | 2026-12-23 |
 | [ADR-103](adr-103.md) | A tabela cClassTrib é lida a cada 24 h, com 3 novas tentativas seguidas e depois uma a cada 6 h; as listas de NCM e NBS dos anexos ficam só como contagem e hash | 2026-12-23 |
 | [ADR-102](adr-102.md) | Uma leitura da tabela cClassTrib com uma linha fora do formato, ou com menos de 80% das linhas da anterior, é recusada inteira, e nunca é aceita sozinha | 2026-12-23 |
 | [ADR-101](adr-101.md) | As mudanças da tabela cClassTrib entram no news.json na categoria technical-report, com id próprio, sem data de publicação e com RSS próprio (noticias/cclasstrib.xml) | 2026-12-23 |
