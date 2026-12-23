@@ -147,7 +147,13 @@ describe('ConsensusCollector', () => {
       )
         .replaceAll('#3c763d', '#198754')
         .replaceAll('WS com status normal', 'Situação A');
-    const svrs = new SvrsCollector(new SvrsProvider(async (url) => page(url)));
+    // Sem limite de idade: a página guardada é de outro dia, e o teste é do formato.
+    const svrs = new SvrsCollector(
+      new SvrsProvider(async (url) => page(url)),
+      undefined,
+      undefined,
+      Number.POSITIVE_INFINITY
+    );
     const consensus = new ConsensusCollector([
       { name: 'svrs', official: true, collector: svrs },
       {
