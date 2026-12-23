@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-63 em vigor, 5 substituídas.
+64 em vigor, 5 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-69](adr-069.md) | O agente faz sozinho o merge dos PRs, inclusive os de registro do mnema e os de contribuidores, depois de revisar e com o CI verde | 2026-12-23 |
 | [ADR-68](adr-068.md) | A imagem do self-host é publicada no GHCR a cada push na main, como latest e sha-<commit>, em amd64 e arm64 compilados cada um na sua arquitetura | 2026-12-23 |
 | [ADR-67](adr-067.md) | A fonte de notícias que falha é tentada de novo só nela, nas rodadas seguintes e no máximo três vezes, em vez de esperar a próxima hora | 2026-12-23 |
 | [ADR-66](adr-066.md) | No feed, a mesma notícia da Receita, da Fazenda e do CGIBS é juntada por semelhança do título, e fica a da fonte mais específica: CGIBS, depois Receita, depois Fazenda | 2026-12-23 |
