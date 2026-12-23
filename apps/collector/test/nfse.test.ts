@@ -1,19 +1,29 @@
+import { createServer, type AddressInfo, type Server } from 'node:net';
 import { nfseFileSchema } from '@monitor-sefaz/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { GLOBALPING_API, type GlobalpingResult } from '../src/globalping.js';
+import { emptyNfseDaily, recordNfseDaily, seedNfseDaily } from '../src/nfseDaily.js';
 import {
   checkNfse,
   classifyNfse,
+  confirmNfse,
   isCertificateAlert,
   NFSE_MTLS_DETAIL,
   describeNfse,
   NFSE_APIS,
   NFSE_SLOW_MS,
+  NFSE_UNREAD_DETAIL,
   nfseEvents,
   nfseFile,
   nfseIncidents,
+  nfseReachFromEnv,
   parseNfseWindow,
+  probeNfseUrl,
   recordNfse,
+  type NfseProbeResult,
+  type NfseReach,
   type NfseSample,
+  type NfseWindowFile,
 } from '../src/nfse.js';
 
 const ok = (id: string, ms = 300): NfseSample => ({
@@ -218,5 +228,217 @@ describe('quedas e avisos da NFS-e Nacional', () => {
     expect(file.incidents).toEqual([
       { id: 'sefin', name: 'Sefin Nacional', start: at(5), end: at(15), detail: 'ECONNREFUSED' },
     ]);
+  });
+});
+
+describe('probeNfseUrl', () => {
+  const listen = (server: Server): Promise<number> =>
+    new Promise((resolve) =>
+      server.listen(0, '127.0.0.1', () => resolve((server.address() as AddressInfo).port))
+    );
+
+  it('diz que não conectou quando a porta não responde', async () => {
+    const server = createServer();
+    const port = await listen(server);
+    await new Promise((resolve) => server.close(resolve));
+    const r = await probeNfseUrl(`https://127.0.0.1:${port}/`, 2000);
+    expect(r).toMatchObject({ httpStatus: null, connected: false });
+    expect(classifyNfse('sefin', r)).toMatchObject({ status: 'offline', noConnection: true });
+  });
+
+  it('o tempo esgotado depois de conectar não é falha de conexão', async () => {
+    const server = createServer((socket) => socket.on('error', () => {}));
+    const port = await listen(server);
+    try {
+      const r = await probeNfseUrl(`https://127.0.0.1:${port}/`, 200);
+      expect(r).toMatchObject({ httpStatus: null, connected: true });
+      expect(r.error).toContain('sem resposta');
+      expect(classifyNfse('sefin', r).noConnection).toBeUndefined();
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe('confirmação por uma sonda no Brasil', () => {
+  const t0 = Date.parse('2026-12-16T15:00:00.000Z');
+  const at = (i: number) => new Date(t0 + i * 5 * 60_000).toISOString();
+  const noRoute: NfseProbeResult = {
+    httpStatus: null,
+    handshakeMs: null,
+    responseMs: null,
+    error: 'sem resposta em 15 s',
+    connected: false,
+  };
+  const fine: NfseProbeResult = {
+    httpStatus: 200,
+    handshakeMs: 90,
+    responseMs: 250,
+    connected: true,
+  };
+  const measured =
+    (outcome: 'ok' | 'failed'): NfseReach =>
+    async (hosts) => ({
+      measures: hosts.map((host) => ({
+        host,
+        kind: 'tcp' as const,
+        connectMs: outcome === 'ok' ? 12 : null,
+        firstByteMs: null,
+        outcome,
+        detail: 'Globalping',
+      })),
+    });
+
+  /** As rodadas da coleta, como no collect.ts: mede, confere e grava. */
+  async function collect(rounds: { probe: NfseProbeResult; reach: NfseReach | null }[]) {
+    let window = parseNfseWindow(null);
+    let daily = emptyNfseDaily();
+    const events: string[] = [];
+    const files = [];
+    for (const [i, { probe, reach }] of rounds.entries()) {
+      const { samples } = await confirmNfse(await checkNfse(NFSE_APIS, async () => probe), reach);
+      const next = recordNfse(window, at(i), samples);
+      const fresh = nfseEvents(window, next, at(i));
+      daily = recordNfseDaily(seedNfseDaily(daily, window, '2026-12-16'), samples, fresh, at(i));
+      events.push(...fresh.map((e) => `${i} ${e.type} ${String(e.payload?.api)}`));
+      window = parseNfseWindow(JSON.parse(JSON.stringify(next)));
+      files.push(nfseFileSchema.parse(nfseFile(window, samples, at(i))));
+    }
+    return { window, daily: daily.days['2026-12-16'], events, files, last: files.at(-1)! };
+  }
+
+  it('sem rota e com a sonda alcançando, não há queda nem aviso, em várias rodadas', async () => {
+    const lost = { probe: noRoute, reach: measured('ok') };
+    const r = await collect([{ probe: fine, reach: null }, lost, lost, lost, lost]);
+    expect(r.events).toEqual([]);
+    expect(r.last.incidents).toEqual([]);
+    expect(r.daily).toEqual({ sefin: [1, 1, 0], adn: [1, 1, 0] });
+    expect(r.window.rounds.at(-1)?.s).toEqual({});
+    expect(r.last.services).toHaveLength(4);
+    for (const s of r.last.services) {
+      // O estado repete a última leitura, para o site antigo aberto no navegador.
+      expect(s).toMatchObject({
+        unread: true,
+        status: 'online',
+        httpStatus: null,
+        responseMs: null,
+        detail: NFSE_UNREAD_DETAIL,
+        since: at(0),
+        uptime24h: 1,
+        uptime7d: 1,
+      });
+      expect(s.strip).not.toContain('x');
+    }
+  });
+
+  it('sem nenhuma leitura antes, o arquivo publicado continua válido', async () => {
+    const r = await collect([{ probe: noRoute, reach: measured('ok') }]);
+    expect(r.last.services[0]).toMatchObject({ unread: true, since: null, uptime24h: null });
+    expect(r.daily).toBeUndefined();
+  });
+
+  it.each<[string, NfseReach | null]>([
+    ['a sonda também falha', measured('failed')],
+    ['a sonda está no limite', async () => ({ measures: [], reason: 'HTTP 429' })],
+    ['a sonda dá erro', () => Promise.reject<GlobalpingResult>(new Error('boom'))],
+    ['a sonda está desligada', null],
+  ])('sem rota e %s: vale a queda', async (_, reach) => {
+    const lost = { probe: noRoute, reach };
+    const r = await collect([{ probe: fine, reach }, lost, lost]);
+    expect(r.events).toEqual(['2 NFSE_DOWN sefin', '2 NFSE_DOWN adn']);
+    expect(r.daily).toEqual({ sefin: [1, 3, 1], adn: [1, 3, 1] });
+    expect(r.last.services[0]).toMatchObject({
+      status: 'offline',
+      detail: 'sem resposta em 15 s',
+    });
+    expect(r.last.services[0]?.unread).toBeUndefined();
+  });
+
+  it('uma rodada sem leitura no meio de uma queda não a encerra', async () => {
+    const lost = { probe: noRoute, reach: measured('failed') };
+    const unread = { probe: noRoute, reach: measured('ok') };
+    const r = await collect([lost, lost, unread, unread, lost, { probe: fine, reach: null }]);
+    expect(r.events).toEqual([
+      '1 NFSE_DOWN sefin',
+      '1 NFSE_DOWN adn',
+      '5 NFSE_RECOVERED sefin',
+      '5 NFSE_RECOVERED adn',
+    ]);
+    expect(r.files[2]?.incidents?.map((x) => [x.start, x.end])).toEqual([
+      [at(0), null],
+      [at(0), null],
+    ]);
+    expect(r.files[2]?.services[0]).toMatchObject({ unread: true, status: 'offline' });
+    expect(r.last.incidents?.map((x) => [x.id, x.start, x.end])).toEqual([
+      ['sefin', at(0), at(5)],
+      ['adn', at(0), at(5)],
+    ]);
+    expect(r.daily?.sefin).toEqual([1, 4, 1]);
+  });
+
+  it('rodadas fora separadas por uma sem leitura não fazem uma queda', async () => {
+    const lost = { probe: noRoute, reach: measured('failed') };
+    const r = await collect([lost, { probe: noRoute, reach: measured('ok') }, lost]);
+    expect(r.events).toEqual([]);
+    expect(r.last.incidents).toEqual([]);
+  });
+
+  it('só confere as APIs que falharam sem conectar', async () => {
+    const reach = vi.fn(measured('ok'));
+    const samples = await checkNfse(NFSE_APIS, async (url) =>
+      url.includes('//sefin.nfse') ? noRoute : fine
+    );
+    const r = await confirmNfse(samples, reach);
+    expect(reach.mock.calls).toEqual([[['sefin.nfse.gov.br:443']]]);
+    expect(r.samples.map((s) => s.unread ?? false)).toEqual([true, false, false, false]);
+    expect(r.note).toBe('NFS-e Nacional: sem conexão com sefin; a sonda no Brasil alcançou sefin');
+    expect(describeNfse(r.samples.slice(0, 1))).toBe('NFS-e Nacional: sefin sem leitura');
+  });
+
+  it.each<[string, NfseProbeResult]>([
+    ['5xx', { ...fine, httpStatus: 503 }],
+    ['tempo esgotado depois de conectar', { ...noRoute, connected: true }],
+    ['resposta lenta', { ...fine, responseMs: NFSE_SLOW_MS + 1 }],
+    ['alerta de certificado', { ...noRoute, connected: true, responseMs: 90, tlsAlert: true }],
+    ['no ar', fine],
+  ])('%s não chama a sonda', async (_, probe) => {
+    const reach = vi.fn(measured('ok'));
+    const samples = await checkNfse(NFSE_APIS, async () => probe);
+    expect(await confirmNfse(samples, reach)).toEqual({ samples, note: null });
+    expect(reach).not.toHaveBeenCalled();
+  });
+
+  it('gasta um ping TCP por API, e GLOBALPING=off desliga', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input) === `${GLOBALPING_API}/measurements`) {
+        bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return Response.json({ id: `id-${bodies.length}` }, { status: 202 });
+      }
+      return Response.json({
+        status: 'finished',
+        results: [{ result: { status: 'finished', timings: [{ rtt: 12 }] } }],
+      });
+    }) as typeof fetch;
+    const samples = await checkNfse(NFSE_APIS, async () => noRoute);
+    const reach = nfseReachFromEnv({}, { fetchImpl, sleep: async () => {} });
+    const r = await confirmNfse(samples, reach);
+    expect(r.samples.every((s) => s.unread)).toBe(true);
+    expect(bodies.map((b) => [b.type, b.target])).toEqual(
+      NFSE_APIS.map((a) => ['ping', new URL(a.url).hostname])
+    );
+    expect(nfseReachFromEnv({ GLOBALPING: 'off' })).toBeNull();
+  });
+
+  it('a janela de antes desta versão continua valendo', () => {
+    const old: NfseWindowFile = {
+      v: 2,
+      rounds: [
+        { at: at(0), s: { sefin: 'x', adn: 'o' }, ms: { sefin: null, adn: 300 } },
+        { at: at(1), s: { sefin: 'x', adn: 'o' }, ms: { sefin: null, adn: 300 } },
+      ],
+    };
+    expect(parseNfseWindow(old)).toEqual(old);
+    expect(nfseIncidents(old).map((x) => [x.id, x.start, x.end])).toEqual([['sefin', at(0), null]]);
   });
 });

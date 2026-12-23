@@ -80,9 +80,11 @@ import {
 } from './globalping.js';
 import {
   checkNfse,
+  confirmNfse,
   describeNfse,
   nfseEvents,
   nfseFile,
+  nfseReachFromEnv,
   parseNfseWindow,
   recordNfse,
 } from './nfse.js';
@@ -486,7 +488,10 @@ async function main(): Promise<void> {
   let nfseDaily = parseNfseDaily(readJsonOrNull(nfseDailyPath));
   try {
     const nfseWindowPath = join(outDir, 'nfse-window.json');
-    const samples = await checkNfse();
+    // Quem falhou sem nem conectar é conferido por uma sonda no Brasil: se ela
+    // alcança o servidor, a falha é da rede desta máquina, e não vira queda.
+    const { samples, note } = await confirmNfse(await checkNfse(), nfseReachFromEnv(process.env));
+    if (note) console.log(note);
     console.log(describeNfse(samples));
     const previousNfse = parseNfseWindow(readJsonOrNull(nfseWindowPath));
     const nfseWindow = recordNfse(previousNfse, generatedAt, samples);

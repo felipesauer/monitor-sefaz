@@ -14,13 +14,17 @@
  * conexão por um dia; depois a sonda tenta o HTTPS de novo.
  *
  * Sem conta, a API aceita 250 testes por hora a partir do mesmo IP; com
- * `GLOBALPING_TOKEN`, o limite sobe. Uma rodada da coleta pede no máximo
+ * `GLOBALPING_TOKEN`, o limite sobe. Cada chamada (a da latência) pede no máximo
  * `GLOBALPING_MAX_HOSTS` testes, um por servidor, e qualquer falha da API só
  * deixa esses servidores como estavam (estimados pela conexão, ou sem resposta).
  */
 
 export const GLOBALPING_API = 'https://api.globalping.io/v1';
-/** Teto de servidores por rodada: com uma coleta a cada 5 min, 12 × 12 = 144 testes/h. */
+/**
+ * Teto de testes por chamada: com uma coleta a cada 5 min, 12 × 12 = 144 testes/h.
+ * A confirmação da NFS-e (`confirmNfse`) soma no pior caso 4 por rodada, 48 por
+ * hora: 192 no total, abaixo dos 250 do limite anônimo.
+ */
 export const GLOBALPING_MAX_HOSTS = 12;
 /** Como os números de uma sonda Globalping entram no relatório do Worker. */
 export const GLOBALPING_METHOD = 'globalping-http-v1';

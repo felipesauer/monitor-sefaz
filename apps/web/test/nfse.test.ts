@@ -63,6 +63,24 @@ describe('NFS-e Nacional', () => {
     ).toBe('online');
   });
 
+  it('a frase do topo não trata a API sem leitura como fora nem como no ar', () => {
+    const unread = { unread: true, status: 'offline' as const };
+    expect(nfseHeadline(file([service('sefin', unread), service('adn', unread)]))).toEqual({
+      status: 'unread',
+      text: 'Sem leitura da NFS-e Nacional na última medição: a falha foi na rede da coleta, e uma sonda no Brasil alcançou o servidor.',
+    });
+    expect(nfseHeadline(file([service('sefin', { unread: true }), service('adn')]))).toEqual({
+      status: 'unread',
+      text: 'ADN respondeu na última medição. Sefin Nacional ficou sem leitura.',
+    });
+    expect(
+      nfseHeadline(file([service('sefin', { status: 'offline' }), service('adn', unread)]))
+    ).toEqual({
+      status: 'offline',
+      text: 'Sefin Nacional não respondeu na última medição. ADN ficou sem leitura.',
+    });
+  });
+
   it('desenha as 24 h com o início de cada faixa', () => {
     const f = file([service('sefin')]);
     const cells = nfseStrip(f, f.services[0]!);

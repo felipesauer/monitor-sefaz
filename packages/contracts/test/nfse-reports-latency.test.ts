@@ -48,6 +48,12 @@ describe('nfseFileSchema', () => {
     expect(nfseFileSchema.safeParse({ ...nfseFile, services: [offline] }).success).toBe(true);
   });
 
+  it('aceita a API sem leitura na rodada, e o arquivo sem o campo', () => {
+    const unread = { ...nfseFile, services: [{ ...nfseService, unread: true }] };
+    expect(nfseFileSchema.parse(unread)).toEqual(unread);
+    expect(nfseFileSchema.parse(nfseFile).services[0]).not.toHaveProperty('unread');
+  });
+
   it('recusa estado, ambiente, versão e frações fora do contrato', () => {
     const bad = (over: Partial<Record<keyof NfseServiceDTO, unknown>>) =>
       nfseFileSchema.safeParse({ ...nfseFile, services: [{ ...nfseService, ...over }] }).success;

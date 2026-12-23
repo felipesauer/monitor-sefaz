@@ -21,6 +21,14 @@ export const NFSE_LABEL: Record<NfseStatus, string> = {
   offline: 'Fora do ar',
 };
 
+/** O rótulo da API que ficou sem leitura na última rodada (`unread`). */
+export const NFSE_UNREAD_LABEL = 'Sem leitura';
+
+/** O que a página diz da API agora: a última leitura não vale pela rodada sem leitura. */
+export function nfseLabel(service: NfseServiceDTO): string {
+  return service.unread ? NFSE_UNREAD_LABEL : NFSE_LABEL[service.status];
+}
+
 const STRIP_STATE: Record<string, ServiceStateValue | null> = {
   o: 'OPERATIONAL',
   s: 'SLOWDOWN',
@@ -59,25 +67,41 @@ export function nfseGroups(file: NfseFileDTO): {
   };
 }
 
+const names = (services: readonly NfseServiceDTO[]) => services.map(shortName).join(' e ');
+
 /** O pior estado de produção, para a frase do topo. */
-export function nfseHeadline(file: NfseFileDTO): { status: NfseStatus; text: string } {
+export function nfseHeadline(file: NfseFileDTO): { status: NfseStatus | 'unread'; text: string } {
   const { production } = nfseGroups(file);
-  const down = production.filter((s) => s.status === 'offline');
-  const slow = production.filter((s) => s.status === 'slow');
+  const unread = production.filter((s) => s.unread);
+  const read = production.filter((s) => !s.unread);
+  const down = read.filter((s) => s.status === 'offline');
+  const slow = read.filter((s) => s.status === 'slow');
+  if (unread.length && !read.length) {
+    return {
+      status: 'unread',
+      text: 'Sem leitura da NFS-e Nacional na última medição: a falha foi na rede da coleta, e uma sonda no Brasil alcançou o servidor.',
+    };
+  }
+  const rest = unread.length
+    ? ` ${names(unread)} ${unread.length > 1 ? 'ficaram' : 'ficou'} sem leitura.`
+    : '';
   if (down.length) {
     return {
       status: 'offline',
       text:
-        down.length === production.length
+        (down.length === production.length
           ? 'A NFS-e Nacional não respondeu na última medição.'
-          : `${down.map((s) => shortName(s)).join(' e ')} não respondeu na última medição.`,
+          : `${names(down)} não respondeu na última medição.`) + rest,
     };
   }
   if (slow.length) {
     return {
       status: 'slow',
-      text: `${slow.map((s) => shortName(s)).join(' e ')} ${slow.length > 1 ? 'responderam' : 'respondeu'} devagar na última medição.`,
+      text: `${names(slow)} ${slow.length > 1 ? 'responderam' : 'respondeu'} devagar na última medição.${rest}`,
     };
+  }
+  if (unread.length) {
+    return { status: 'unread', text: `${names(read)} respondeu na última medição.${rest}` };
   }
   return { status: 'online', text: 'Emissão e consulta responderam na última medição.' };
 }
