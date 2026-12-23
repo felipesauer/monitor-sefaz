@@ -229,6 +229,32 @@ describe('formatters', () => {
     expect(toTeamsPayload(nfse).attachments[0]!.content.body[0]!.color).toBe('Good');
   });
 
+  it.each([
+    [0, '0 min'],
+    [40, '40 min'],
+    [59, '59 min'],
+    [60, '1 h'],
+    [61, '1 h 1 min'],
+    [1575, '26 h 15 min'],
+    [2879, '47 h 59 min'],
+    [2880, '2 dias'],
+    [4320, '3 dias'],
+    [4350, '3 dias e 30 min'],
+    [4515, '3 dias e 3 h 15 min'],
+  ])('%i min de parada saem como "%s" nos três avisos', (minutes, text) => {
+    const describe = (type: NotificationEventDTO['type'], payload: Record<string, unknown>) =>
+      describeEvent({ type, occurredAt: AT, payload });
+    expect(describe('COLLECTION_STALE', { minutesSince: minutes })).toBe(
+      `Nenhuma coleta nova há ${text}: o painel e a API mostram dados antigos`
+    );
+    expect(describe('BRAZIL_PROBE_STALE', { minutesSince: minutes })).toBe(
+      `O Worker de São Paulo não entrega medida de latência há ${text}`
+    );
+    expect(describe('NFSE_RECOVERED', { name: 'ADN', minutes })).toBe(
+      `ADN voltou a responder, depois de ${text} fora`
+    );
+  });
+
   it('Slack tolera occurredAt inválido (ts vira 0, não NaN)', () => {
     const bad: NotificationEventDTO = { ...down, occurredAt: 'não-é-data' };
     const p = toSlackPayload(bad);
