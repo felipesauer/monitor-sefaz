@@ -28,7 +28,10 @@ Exemplos do que perguntar:
 
 Todas só leem. Os horários das respostas estão no fuso de Brasília.
 
-**O que as respostas não afirmam.** Serviço sem leitura aparece como "sem leitura", e não como no ar.
+**O que as respostas não afirmam.** Serviço sem leitura aparece como "sem leitura" ou "sem dados", e
+não como no ar nem fora do ar (`up: null`). Quando a coleta atrasa, a resposta diz a idade dos dados e
+traz `stale: true`: depois de 20 minutos no status, nas ocorrências e na disponibilidade, e de 3 horas
+nas publicações, que são buscadas de hora em hora. Nesse caso, ela não afirma que não houve queda.
 Quando o registro de ocorrências não cobre o período pedido, a resposta diz desde quando ele vale. As
 datas são as previstas na Nota Técnica, e o portal pode adiar por aviso. "Mexe em imposto ou valor"
 classifica o texto da NT e não calcula custo. Não há fonte de manutenção programada dos
@@ -74,6 +77,9 @@ Para clientes que abrem o servidor como um processo no computador. Requer Node 2
 O servidor local lê os JSONs que o site publica (`data/status.json`, `data/incidents.json`,
 `data/news.json`) e guarda cada um por 1 minuto. Para ler de outra instância do Monitor
 SEFAZ, passe `--url <site>` ou defina `MONITOR_SEFAZ_URL`.
+
+Cada leitura tem 10 segundos para responder. Um lote JSON-RPC aceita até 20 mensagens e, por HTTP, o
+corpo vai até 64 KB.
 
 ## Uso como biblioteca
 

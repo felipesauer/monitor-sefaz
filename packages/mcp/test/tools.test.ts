@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { TOOLS, groupIncidents, parseDoc, parseUf, type Tool } from '../src/index.js';
-import { BPE_NEWS, INCIDENTS, SUNDAY_8AM, WEDNESDAY_1PM, fakeData } from './helpers.js';
+import {
+  BPE_NEWS,
+  INCIDENTS,
+  MONTHLY_REPORTS,
+  STATUS,
+  SUNDAY_8AM,
+  WEDNESDAY_1PM,
+  fakeData,
+} from './helpers.js';
 
 const BPE = { news: async () => BPE_NEWS };
 
@@ -385,5 +393,116 @@ describe('get_svrs_maintenance', () => {
   it('diz que agora é a janela no domingo de manhã', async () => {
     const r = await call('get_svrs_maintenance', {}, SUNDAY_8AM);
     expect(r.text).toContain('Agora é a janela');
+  });
+});
+
+describe('com a coleta parada', () => {
+  const LATER = WEDNESDAY_1PM + 3 * 86_400_000;
+  const stale = (r: { structuredContent?: Record<string, unknown> }) => r.structuredContent?.stale;
+
+  it('list_sefaz_incidents não diz "nenhuma queda" do que não leu', async () => {
+    const r = await call('list_sefaz_incidents', { uf: 'SP', document: 'NFe', days: 1 }, LATER);
+    expect(r.text).not.toContain('Nenhuma queda ou instabilidade registrada');
+    expect(r.text).toContain(
+      'Não dá para dizer se houve queda (NF-e na SEFAZ-SP) no último dia: o monitor não leu nada'
+    );
+    const week = await call('list_sefaz_incidents', { uf: 'SP', document: 'NFe' }, LATER);
+    expect(week.text).toContain(
+      'Nada registrado (NF-e na SEFAZ-SP) nos últimos 7 dias até a última leitura, de 16/12/2026, 12:58'
+    );
+    expect(r.text).toContain('Atenção: a última leitura é de 3 dias atrás');
+    expect(r.text).toContain('não dá para dizer o que aconteceu depois dela');
+    expect(stale(r)).toBe(true);
+  });
+
+  it('a queda em andamento só conta até a última leitura', async () => {
+    const r = await call('list_sefaz_incidents', { ongoingOnly: true }, LATER);
+    expect(r.text).toContain('sem fim registrado até a última leitura (58 min)');
+    expect(r.text).not.toContain('em andamento há');
+    const none = await call('list_sefaz_incidents', { uf: 'SP', ongoingOnly: true }, LATER);
+    expect(none.text).toContain('Nenhuma ocorrência em andamento (SEFAZ-SP) na última leitura');
+  });
+
+  it('get_sefaz_uptime avisa no período que chega até hoje, e não no mês fechado', async () => {
+    const days = await call('get_sefaz_uptime', { days: 7 }, LATER);
+    expect(days.text).toContain('Atenção: a última leitura é de 3 dias atrás');
+    expect(stale(days)).toBe(true);
+    const closed = await call('get_sefaz_uptime', { month: '2026-11' }, LATER);
+    expect(closed.structuredContent).toMatchObject({ source: 'monthly-reports', stale: false });
+    expect(closed.text).not.toContain('Atenção');
+    expect(MONTHLY_REPORTS[0]?.month).toBe('2026-11');
+  });
+
+  it('as ferramentas de publicações avisam depois de 3 horas', async () => {
+    const calls: [string, Record<string, unknown>][] = [
+      ['list_sefaz_news', {}],
+      ['list_sefaz_changes', {}],
+      ['list_sefaz_changes', { note: '2026.006' }],
+      ['get_sefaz_timeline', {}],
+      ['get_svrs_maintenance', {}],
+    ];
+    for (const [name, args] of calls) {
+      const late = await call(name, args, LATER, BPE);
+      expect(late.text, name).toContain('Atenção: as publicações foram lidas há 3 dias');
+      expect(stale(late), name).toBe(true);
+      // O feed é atualizado de hora em hora: 1 h e pouco é o normal.
+      const fresh = await call(name, args, WEDNESDAY_1PM, BPE);
+      expect(fresh.text, name).not.toContain('Atenção');
+      expect(stale(fresh), name).toBe(false);
+    }
+  });
+
+  it('data que não dá para ler também ganha aviso', async () => {
+    const r = await call('list_sefaz_incidents', { uf: 'SP' }, WEDNESDAY_1PM, {
+      incidents: async () => ({ ...INCIDENTS, updatedAt: 'x' }),
+    });
+    expect(r.text).toContain('Atenção: a última leitura veio sem data');
+    expect(r.text).not.toContain('Nenhuma queda ou instabilidade registrada');
+  });
+});
+
+describe('serviço sem dados', () => {
+  const NO_DATA = {
+    status: async () => ({
+      ...STATUS,
+      services: STATUS.services.map((s) =>
+        s.id === 'NFe:SP' ? { ...s, state: 'ERROR' as const, cStat: null } : s
+      ),
+    }),
+  };
+
+  it('não conta como fora do ar na UF', async () => {
+    const r = await call('get_sefaz_status', { uf: 'SP' }, WEDNESDAY_1PM, NO_DATA);
+    expect(r.text).toContain('- NF-e: Sem dados');
+    expect(r.text).not.toContain('0 de 1');
+    expect(r.text).toContain('Sem dados de NF-e: não dá para dizer se está no ar.');
+    expect(r.structuredContent).toMatchObject({
+      total: 0,
+      up: 0,
+      noData: 1,
+      services: [{ id: 'NFe:SP', state: 'ERROR', up: null }],
+    });
+  });
+
+  it('no Brasil, sai da conta e da lista de fora do normal', async () => {
+    const r = await call('get_sefaz_status', {}, WEDNESDAY_1PM, NO_DATA);
+    expect(r.text).toContain('3 de 4 serviços no ar.');
+    expect(r.text).toContain('Sem dados (não dá para dizer se estão no ar): NF-e em SP.');
+    expect(r.text).not.toContain('- SEFAZ-SP');
+  });
+
+  it('sem nenhum serviço lido, não diz que todos estão operacionais', async () => {
+    const r = await call('get_sefaz_status', { document: 'BPe' });
+    expect(r.text).not.toContain('Todos os serviços lidos');
+    expect(r.text).toContain('nenhum serviço com leitura nesta rodada');
+  });
+});
+
+describe('list_sefaz_news com days nulo', () => {
+  it('vale como sem o parâmetro, e não como 30 dias', async () => {
+    const all = await call('list_sefaz_news', {}, WEDNESDAY_1PM, BPE);
+    const nulls = await call('list_sefaz_news', { days: null }, WEDNESDAY_1PM, BPE);
+    expect(nulls.structuredContent).toEqual(all.structuredContent);
+    expect(nulls.structuredContent).toMatchObject({ total: 5 });
   });
 });

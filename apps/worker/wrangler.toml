@@ -47,11 +47,17 @@ id = "9707ccc4e6894e0a8a29f9bc56e4d081"
 # Avisos no navegador (Web Push): POST /push/subscribe e /push/unsubscribe
 # guardam a assinatura no mesmo KV (`push:sub:<sha-256 do endpoint>`). Cada
 # gravação gasta uma das 1.000 escritas/dia do Free, então o cadastro tem um
-# limite por IP. O namespace_id é um número qualquer, único na conta.
+# limite por IP (em IPv6, por /64). O namespace_id é um número qualquer, único na conta.
 [[ratelimits]]
 name = "PUSH_LIMITER"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
+
+# E um orçamento por dia (src/pushQuota.ts), contado num Durable Object, que tem
+# cota própria no Free e não gasta escritas do KV.
+[[durable_objects.bindings]]
+name = "PUSH_QUOTA"
+class_name = "PushQuota"
 
 # O Durable Object do primeiro teste de latência a partir do Brasil saiu: ele
 # ficou em Atlanta, não na América do Sul. A migração abaixo apaga a classe.
@@ -62,6 +68,10 @@ new_sqlite_classes = ["BrazilProbe"]
 [[migrations]]
 tag = "v2"
 deleted_classes = ["BrazilProbe"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["PushQuota"]
 
 # Experimento: um Worker à parte (monitor-sefaz-probe) mede a latência dos
 # servidores da SEFAZ com posicionamento fixo perto de São Paulo. Deploy:

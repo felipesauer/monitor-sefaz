@@ -6,6 +6,7 @@ import {
   lastCollectionAt,
   REMIND_EVERY_MS,
   shouldAlert,
+  shouldAlertUnreadable,
   STALE_AFTER_MS,
 } from '../src/watchdog.js';
 
@@ -49,6 +50,15 @@ describe('shouldAlert', () => {
   it('repete o aviso a cada 6 h enquanto seguir parada', () => {
     expect(shouldAlert(STALE_AFTER_MS + REMIND_EVERY_MS)).toBe(true);
     expect(shouldAlert(STALE_AFTER_MS + REMIND_EVERY_MS + CRON_INTERVAL_MS)).toBe(false);
+  });
+});
+
+describe('shouldAlertUnreadable', () => {
+  it('num dia inteiro de cron, avisa quatro vezes, uma a cada 6 h', () => {
+    const midnight = Date.parse('2026-12-15T00:00:00.000Z');
+    const runs = Array.from({ length: 288 }, (_, i) => midnight + i * CRON_INTERVAL_MS + 1500);
+    const hours = runs.filter(shouldAlertUnreadable).map((t) => new Date(t).getUTCHours());
+    expect(hours).toEqual([0, 6, 12, 18]);
   });
 });
 
@@ -144,9 +154,51 @@ describe('checkFreshness', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('sem KV, sem rodada ou com falha de leitura: não lança', async () => {
+  describe('sem rodada legível', () => {
+    const MARK = Date.parse('2026-12-15T12:01:00.000Z');
+    const env = {
+      ...discord,
+      GITHUB_DISPATCH_TOKEN: 'tok',
+      GITHUB_REPOSITORY: 'dono/repo',
+    };
+
+    it.each([
+      ['ausente', null],
+      ['vazia', ''],
+      ['lixo', 'lixo'],
+      ['resumo ilegível', '{cortado\n{}\n{}'],
+      ['cortada no meio', `${JSON.stringify({ generatedAt: GENERATED })}\n{}`],
+    ])('%s: avisa pelos canais e pede a issue, no marco', async (_name, text) => {
+      const fetchImpl = vi.fn(async () => ({ ok: true, status: 204, text: async () => '' }));
+      const result = await checkFreshness({ HISTORY: kvWith(text), ...env }, MARK, fetchImpl);
+
+      expect(result).toEqual({ lastCollectionAt: null, ageMs: null, stale: true, alerted: true });
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      const calls = fetchImpl.mock.calls as unknown as [string, { body: string }][];
+      expect(calls[0]![0]).toBe(discord.NOTIFY_DISCORD_WEBHOOK_URL);
+      expect(calls[0]![1].body).toContain('Coleta parada');
+      expect(calls[1]![0]).toContain('collection-stalled.yml/dispatches');
+      // Hora que não é ISO: o workflow a trata como desconhecida e abre a issue.
+      expect(JSON.parse(calls[1]![1].body).inputs).toEqual({
+        last_collection_at: 'desconhecida',
+        minutes_since: '',
+      });
+    });
+
+    it('fora do marco: só registra, sem repetir a cada 5 min', async () => {
+      const fetchImpl = vi.fn(async () => ({ ok: true, status: 204 }));
+      const result = await checkFreshness(
+        { HISTORY: kvWith(null), ...env },
+        MARK + CRON_INTERVAL_MS,
+        fetchImpl
+      );
+      expect(result).toMatchObject({ stale: true, alerted: false });
+      expect(fetchImpl).not.toHaveBeenCalled();
+    });
+  });
+
+  it('sem KV ou com falha de leitura: não lança nem dá a coleta como parada', async () => {
     expect((await checkFreshness({})).stale).toBe(false);
-    expect((await checkFreshness({ HISTORY: kvWith(null) })).stale).toBe(false);
     const broken = {
       get: vi.fn(async () => {
         throw new Error('KV fora');

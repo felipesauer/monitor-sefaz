@@ -1,21 +1,30 @@
 import {
   COMPACT_HISTORY_STEP_MS,
-  decodeKvRound,
   emptyCompactHistory,
   expandCompactHistory,
   historyPeriodSchema,
-  KV_ROUND_KEY,
   PERIOD_MS,
   type CompactHistoryDTO,
   type HistoryResponseDTO,
   type KvRoundText,
 } from '@monitor-sefaz/contracts';
-import { badgeFor, parseBadgePath, renderBadgeSvg, type BadgeRequest } from './badge.js';
+import {
+  BADGE_MAX_AGE_SECONDS,
+  badgeFor,
+  parseBadgePath,
+  renderBadgeSvg,
+  type BadgeRequest,
+} from './badge.js';
+import { safeDecode } from './decode.js';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
 import { handleMcp, type McpEnv } from './mcp.js';
 import { fetchPdf } from './pdf.js';
 import { publicKey, subscribe, unsubscribe, type PushEnv, type PushResult } from './push.js';
+import { readRound } from './round.js';
 import { checkFreshness, type WatchdogEnv } from './watchdog.js';
+
+/** O runtime procura a classe do Durable Object nas exportações do Worker. */
+export { PushQuota } from './pushQuota.js';
 
 /** Bindings declarados no wrangler.toml, mais o secret do despachante. */
 export interface Env extends DispatchEnv, WatchdogEnv, PushEnv, McpEnv {
@@ -73,39 +82,6 @@ function pushResponse(result: PushResult, cacheControl = 'no-store'): Response {
 
 function noKv(): Response {
   return error('KV indisponível: binding HISTORY não configurado', 501);
-}
-
-/**
- * Quanto tempo a rodada lida do KV vale, em segundos. A coleta grava uma
- * rodada a cada 5 minutos, e o navegador já guarda a resposta por
- * `CACHE_TTL_SECONDS`: servir algo de até 1 minuto atrás não muda o que a tela mostra.
- */
-export const ROUND_CACHE_SECONDS = 60;
-
-/** A rodada já separada, por namespace (cada teste tem o seu KV falso). */
-const roundCache = new WeakMap<KVNamespace, { readonly at: number; readonly round: KvRoundText }>();
-
-/**
- * A rodada que a coleta do Actions gravou (`KV_ROUND_KEY`), separada com
- * `indexOf`, sem parse.
- *
- * Dois caches, os dois de `ROUND_CACHE_SECONDS`: na memória do isolate, que
- * atende as requisições seguintes da mesma máquina sem ler o KV nem separar o
- * texto de novo, e o `cacheTtl` do próprio KV, que guarda o valor no datacenter e
- * poupa a ida até o armazenamento central quando o isolate é novo. Rodada
- * ausente ou ilegível não fica guardada: a primeira gravação aparece logo.
- */
-export async function readRound(
-  kv: KVNamespace,
-  now: number = Date.now()
-): Promise<KvRoundText | null> {
-  const cached = roundCache.get(kv);
-  if (cached && now - cached.at < ROUND_CACHE_SECONDS * 1000) return cached.round;
-  const raw = await kv.get(KV_ROUND_KEY, { type: 'text', cacheTtl: ROUND_CACHE_SECONDS });
-  const round = raw === null ? null : decodeKvRound(raw);
-  if (round) roundCache.set(kv, { at: now, round });
-  else roundCache.delete(kv);
-  return round;
 }
 
 /** Uma parte da rodada gravada, ou `null` enquanto a coleta não gravou nenhuma. */
@@ -171,83 +147,106 @@ async function handleServiceHistory(id: string, url: URL, env: Env): Promise<Res
 }
 
 /**
- * Quanto o selo fica guardado no navegador e nos proxies de imagem (o do
- * GitHub, por exemplo). A coleta grava uma rodada a cada 5 minutos: guardar
- * menos que isso só gastaria requisições do plano Free.
+ * `/badge/:uf.svg` e `/badge/:documento/:uf.svg`: o selo SVG da rodada atual.
+ * Quem pede é uma tag de imagem: com o KV fora do ar, o selo sai "sem dados" em
+ * vez de quebrado, e fica menos tempo guardado, para voltar logo ao normal.
  */
-export const BADGE_MAX_AGE_SECONDS = 300;
-
-/** `/badge/:uf.svg` e `/badge/:documento/:uf.svg`: o selo SVG da rodada atual. */
 async function handleBadge(request: BadgeRequest, env: Env): Promise<Response> {
   if (!env.HISTORY) return noKv();
-  const { label, state } = badgeFor(request, await readRound(env.HISTORY));
+  let round: KvRoundText | null = null;
+  let maxAge = BADGE_MAX_AGE_SECONDS;
+  try {
+    round = await readRound(env.HISTORY);
+  } catch (err) {
+    maxAge = CACHE_TTL_SECONDS;
+    console.error(`Selo sem o KV: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const { label, state } = badgeFor(request, round);
   return new Response(renderBadgeSvg(label, state), {
     headers: {
       'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': `public, max-age=${BADGE_MAX_AGE_SECONDS}`,
+      'Cache-Control': `public, max-age=${maxAge}`,
       ...CORS,
     },
   });
 }
 
+async function route(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const { pathname } = url;
+
+  if (request.method === 'OPTIONS' && !pathname.endsWith('/mcp')) {
+    return new Response(null, { headers: CORS });
+  }
+
+  if (pathname.endsWith('/health')) {
+    return jsonText(JSON.stringify({ status: 'ok' }));
+  }
+  // A gravação sob demanda saiu daqui junto com a coleta: quem grava o KV é
+  // o GitHub Actions.
+  if (pathname.endsWith('/collect')) {
+    return error('a coleta saiu do Worker: o GitHub Actions grava o histórico', 410);
+  }
+  // Avisos no navegador: só guarda a assinatura; a coleta entrega (push.ts).
+  if (pathname.endsWith('/push/key')) {
+    if (request.method !== 'GET') return error('use GET', 405);
+    return pushResponse(await publicKey(env), 'public, max-age=3600');
+  }
+  if (pathname.endsWith('/push/subscribe') || pathname.endsWith('/push/unsubscribe')) {
+    if (request.method !== 'POST') return error('use POST', 405);
+    return pushResponse(
+      pathname.endsWith('/subscribe')
+        ? await subscribe(request, env)
+        : await unsubscribe(request, env)
+    );
+  }
+
+  // PDF de Nota Técnica para abrir na página (ver pdf.ts).
+  if (pathname.endsWith('/pdf')) {
+    if (request.method !== 'GET') return error('use GET', 405);
+    const pdf = await fetchPdf(url.searchParams.get('url'), CORS);
+    return pdf instanceof Response ? pdf : error(pdf.message, pdf.status);
+  }
+
+  const badge = parseBadgePath(pathname);
+  if (typeof badge === 'string') return error(badge, 404);
+  if (badge) return handleBadge(badge, env);
+
+  // Servidor MCP remoto (ChatGPT, conectores do Claude): ver mcp.ts.
+  if (pathname.endsWith('/mcp')) {
+    const kv = env.HISTORY;
+    return handleMcp(request, env, async () => (kv ? readPart(kv, 'status') : null));
+  }
+
+  if (pathname.endsWith('/status')) return handleLatest('status', env);
+  if (pathname.endsWith('/summary')) return handleLatest('summary', env);
+
+  const single = /\/services\/([^/]+)\/history$/.exec(pathname);
+  if (single) {
+    const id = safeDecode(single[1]!);
+    if (id === null) return error('identificador de serviço inválido', 400);
+    return handleServiceHistory(id, url, env);
+  }
+  if (pathname.endsWith('/history')) return handleHistoryBlob(env);
+
+  // Antes, qualquer outro caminho (raiz, favicon, robôs) caía numa coleta
+  // completa. Agora responde 404 sem custo.
+  return error('rota não encontrada', 404);
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    const { pathname } = url;
-
-    if (request.method === 'OPTIONS' && !pathname.endsWith('/mcp')) {
-      return new Response(null, { headers: CORS });
-    }
-
-    if (pathname.endsWith('/health')) {
-      return jsonText(JSON.stringify({ status: 'ok' }));
-    }
-    // A gravação sob demanda saiu daqui junto com a coleta: quem grava o KV é
-    // o GitHub Actions.
-    if (pathname.endsWith('/collect')) {
-      return error('a coleta saiu do Worker: o GitHub Actions grava o histórico', 410);
-    }
-    // Avisos no navegador: só guarda a assinatura; a coleta entrega (push.ts).
-    if (pathname.endsWith('/push/key')) {
-      if (request.method !== 'GET') return error('use GET', 405);
-      return pushResponse(await publicKey(env), 'public, max-age=3600');
-    }
-    if (pathname.endsWith('/push/subscribe') || pathname.endsWith('/push/unsubscribe')) {
-      if (request.method !== 'POST') return error('use POST', 405);
-      return pushResponse(
-        pathname.endsWith('/subscribe')
-          ? await subscribe(request, env)
-          : await unsubscribe(request, env)
+    // Sem isto, uma falha (o KV fora do ar, por exemplo) sai como a página de
+    // erro da Cloudflare, sem CORS nem JSON, e o site não consegue lê-la.
+    try {
+      return await route(request, env);
+    } catch (err) {
+      const { pathname } = new URL(request.url);
+      console.error(
+        `Falha em ${request.method} ${pathname}: ${err instanceof Error ? err.message : String(err)}`
       );
+      return error('falha ao atender o pedido; tente de novo em instantes', 503);
     }
-
-    // PDF de Nota Técnica para abrir na página (ver pdf.ts).
-    if (pathname.endsWith('/pdf')) {
-      if (request.method !== 'GET') return error('use GET', 405);
-      const pdf = await fetchPdf(url.searchParams.get('url'), CORS);
-      return pdf instanceof Response ? pdf : error(pdf.message, pdf.status);
-    }
-
-    const badge = parseBadgePath(pathname);
-    if (typeof badge === 'string') return error(badge, 404);
-    if (badge) return handleBadge(badge, env);
-
-    // Servidor MCP remoto (ChatGPT, conectores do Claude): ver mcp.ts.
-    if (pathname.endsWith('/mcp')) {
-      const kv = env.HISTORY;
-      return handleMcp(request, env, async () => (kv ? readPart(kv, 'status') : null));
-    }
-
-    if (pathname.endsWith('/status')) return handleLatest('status', env);
-    if (pathname.endsWith('/summary')) return handleLatest('summary', env);
-
-    const single = /\/services\/([^/]+)\/history$/.exec(pathname);
-    if (single) return handleServiceHistory(decodeURIComponent(single[1]!), url, env);
-    if (pathname.endsWith('/history')) return handleHistoryBlob(env);
-
-    // Antes, qualquer outro caminho (raiz, favicon, robôs) caía numa coleta
-    // completa. Agora responde 404 sem custo.
-    return error('rota não encontrada', 404);
   },
 
   /**

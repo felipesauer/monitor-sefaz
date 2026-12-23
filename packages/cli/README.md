@@ -5,18 +5,20 @@ O status dos webservices da SEFAZ no terminal, lido do
 
     npx @monitor-sefaz/cli status MT
 
-    SEFAZ-MT · atualizado às 13:00 (Brasília)
+    SEFAZ-MT · atualizado em 15/12/2026 às 13:00 (Brasília)
       ● NF-e   Operacional
       ● NFC-e  Operacional
       ● CT-e   Indisponível  cStat 109
       ● MDF-e  Operacional
       ● DC-e   Operacional
       ● NFCom  Operacional
+      Sem leitura: BP-e, NF3e.
 
-Aparecem os documentos que o monitor lê naquela UF; o BP-e e o NF3e do MT, que não têm
-fonte pública, ficam de fora.
+O que o monitor não leu aparece em "Sem leitura": não dá para dizer se está no ar. O BP-e e a
+NF3e do MT, por exemplo, não têm fonte pública. Quando a leitura tem mais de 20 minutos, o
+quadro avisa que a coleta pode estar parada.
 
-Sem a UF, lista só os estados com algum serviço fora do normal:
+Sem a UF, lista só os estados com algum serviço fora do normal, e o que ficou sem leitura:
 
     npx @monitor-sefaz/cli status
 
@@ -29,26 +31,29 @@ com ou sem hífen):
 
 `watch` lê o status de novo a cada minuto e fica esperando. A primeira leitura mostra o
 quadro; depois, só aparece o que mudou. Ele sai com `2` assim que algum serviço vigiado sai
-do normal, e na hora, se já estiver fora:
+do normal ou fica sem leitura, e na hora, se já estiver assim:
 
     npx @monitor-sefaz/cli watch MT --doc nfe
 
-    SEFAZ-MT · atualizado às 13:00 (Brasília)
+    SEFAZ-MT · atualizado em 15/12/2026 às 13:00 (Brasília)
       ● NF-e  Operacional
-    SEFAZ-MT NF-e: Operacional → Indisponível (cStat 108) · atualizado às 13:20 (Brasília)
+    SEFAZ-MT NF-e: Operacional → Indisponível (cStat 108) · atualizado em 15/12/2026 às 13:20 (Brasília)
 
-Com `--until-ok`, faz o contrário: espera tudo voltar ao normal e sai com `0`. Serve para
-segurar um lote até a SEFAZ voltar:
+Com `--until-ok`, faz o contrário: espera tudo voltar ao normal e sai com `0`. Só vale uma
+leitura de menos de 20 minutos e com todos os serviços que ele já viu: se a NF-e cai e some da
+leitura seguinte, ele continua esperando. Serve para segurar um lote até a SEFAZ voltar:
 
     npx @monitor-sefaz/cli watch SP --until-ok --max-wait 60 && ./emitir-lote.sh
 
-| Opção do `watch`   | O que faz                                                                    |
-| ------------------ | ---------------------------------------------------------------------------- |
-| `--interval <s>`   | Segundos entre leituras. Padrão 60, mínimo 30 (o site muda a cada 5 minutos) |
-| `--until-ok`       | Espera voltar ao normal em vez de esperar cair                               |
-| `--max-wait <min>` | Desiste depois desse tempo: sai com `0` vigiando, `2` com `--until-ok`       |
+| Opção do `watch`   | O que faz                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| `--interval <s>`   | Segundos entre leituras. Padrão 60, mínimo 30 (o site muda a cada 5 minutos)               |
+| `--until-ok`       | Espera voltar ao normal em vez de esperar cair                                             |
+| `--max-wait <min>` | Espera esse tempo, lê uma última vez e desiste: sai com `0` vigiando, `2` com `--until-ok` |
 
-Uma leitura que falha vai para o stderr e o `watch` tenta de novo; depois de 3 falhas
+No fim do `--max-wait`, a vigia sai com `2` se a coleta parou no meio (a última leitura tem mais
+de 20 minutos) e com `1` se nenhuma leitura deu certo. Cada leitura tem 15 segundos para
+responder. Uma leitura que falha vai para o stderr e o `watch` tenta de novo; depois de 3 falhas
 seguidas, sai com `1`. As mensagens de andamento vão para o stderr, e o quadro e as
 mudanças, para o stdout.
 
@@ -67,11 +72,17 @@ mudanças, para o stdout.
 O código de saída diz como está a SEFAZ, então dá para usar antes de uma rotina
 de emissão:
 
-| Código | Significado                                                                    |
-| ------ | ------------------------------------------------------------------------------ |
-| `0`    | Tudo operacional                                                               |
-| `2`    | Algum serviço fora do normal (queda, contingência, instabilidade ou sem dados) |
-| `1`    | Erro de uso ou o site não respondeu                                            |
+| Código | Significado                                                                                            |
+| ------ | ------------------------------------------------------------------------------------------------------ |
+| `0`    | Tudo operacional, numa leitura de menos de 20 minutos                                                  |
+| `2`    | Algum serviço fora do normal (queda, contingência ou instabilidade), sem leitura, ou a leitura é velha |
+| `1`    | Erro de uso ou o site não respondeu                                                                    |
+
+NF-e, NFC-e, CT-e, MDF-e e DC-e têm fonte pública nas 27 UFs: se um deles falta na leitura, o
+código é `2`. BP-e, NFCom e NF3e não têm em todas: a falta deles aparece em "Sem leitura" e só
+muda o código quando nada do que você pediu foi lido (`status MT --doc bpe`).
+
+No `--json`, `unread` lista o que ficou sem leitura, e o aviso de leitura velha vai para o stderr.
 
     npx @monitor-sefaz/cli status SP || echo "SEFAZ-SP com problema, adiando o lote"
 

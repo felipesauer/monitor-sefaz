@@ -56,6 +56,9 @@ import {
 /** Leitura mais velha que isso ganha um aviso: a coleta roda a cada 5 minutos. */
 export const STALE_AFTER_MS = 20 * 60_000;
 
+/** O mesmo para as publicações, que a coleta busca de hora em hora. */
+export const NEWS_STALE_AFTER_MS = 3 * 3_600_000;
+
 /** Nome do calendário da manutenção do SVRS dentro de `data/` do site. */
 export const SVRS_CALENDAR_FILE = 'manutencao-svrs.ics';
 
@@ -262,12 +265,37 @@ function serviceLine(s: ServiceStatus): string {
   return `- ${docLabel(s.document)}: ${STATE_LABEL[s.state]} (${extra.join(', ')})`;
 }
 
+const NO_DATE_NOTE =
+  'Atenção: a última leitura veio sem data: não dá para saber se os dados são recentes.';
+
+/** O aviso de leitura velha do status, das ocorrências e da disponibilidade. */
 function freshnessNote(generatedAt: string, now: number): string | null {
   const at = Date.parse(generatedAt);
-  if (Number.isNaN(at)) return null;
+  if (Number.isNaN(at)) return NO_DATE_NOTE;
   const age = now - at;
   if (age <= STALE_AFTER_MS) return null;
-  return `Atenção: a última leitura é de ${duration(age)} atrás; a coleta pode estar atrasada.`;
+  return (
+    `Atenção: a última leitura é de ${duration(age)} atrás; a coleta pode estar atrasada, ` +
+    'e não dá para dizer o que aconteceu depois dela.'
+  );
+}
+
+/** O aviso de leitura velha das publicações. */
+function newsFreshnessNote(updatedAt: string, now: number): string | null {
+  const at = Date.parse(updatedAt);
+  if (Number.isNaN(at)) return NO_DATE_NOTE;
+  const age = now - at;
+  if (age <= NEWS_STALE_AFTER_MS) return null;
+  return (
+    `Atenção: as publicações foram lidas há ${duration(age)}; a coleta pode estar atrasada, ` +
+    'e o que saiu depois disso não está aqui.'
+  );
+}
+
+/** "16/12/2026, 13:00", ou "data desconhecida" quando não dá para ler a data. */
+function readingDate(iso: string): string {
+  const at = Date.parse(iso);
+  return Number.isNaN(at) ? 'data desconhecida' : brasilia(at);
 }
 
 function maintenanceNote(services: readonly ServiceStatus[], now: number): string | null {
@@ -288,7 +316,8 @@ function serviceData(s: ServiceStatus): Record<string, unknown> {
     authorizer: s.authorizer,
     state: s.state,
     stateLabel: STATE_LABEL[s.state],
-    up: isUp(s.state),
+    // Sem dados não é fora do ar: o monitor não conseguiu ler a fonte.
+    up: s.state === 'ERROR' ? null : isUp(s.state),
     cStat: s.cStat,
     xMotivo: s.xMotivo,
   };
@@ -319,7 +348,9 @@ const getStatus: Tool = {
       .sort((a, b) => a.uf.localeCompare(b.uf) || docRank(a.document) - docRank(b.document));
     const at = Date.parse(snapshot.generatedAt);
     const stamp = Number.isNaN(at) ? snapshot.generatedAt : `${brasilia(at)} (Brasília)`;
-    const up = services.filter((s) => isUp(s.state)).length;
+    const known = services.filter((s) => s.state !== 'ERROR');
+    const noData = services.filter((s) => s.state === 'ERROR');
+    const up = known.filter((s) => isUp(s.state)).length;
     const lines: string[] = [];
     let page = ctx.data.siteUrl;
     const gaps = unreadIn(snapshot.services, uf, doc);
@@ -336,16 +367,28 @@ const getStatus: Tool = {
         );
       } else {
         lines.push(...services.map(serviceLine));
-        lines.push(`${up} de ${services.length} no ar.`);
+        if (known.length > 0) lines.push(`${up} de ${known.length} no ar.`);
+        if (noData.length > 0) {
+          const docs = noData.map((s) => docLabel(s.document)).join(', ');
+          lines.push(
+            `Sem dados de ${docs}: não dá para dizer se ${noData.length === 1 ? 'está' : 'estão'} no ar.`
+          );
+        }
         if (gaps.length > 0) {
           lines.push(`Sem leitura agora: ${gaps.map((g) => docLabel(g.document)).join(', ')}.`);
         }
       }
     } else {
       const scope = doc ? `${docLabel(doc)} no Brasil` : 'Brasil';
-      lines.push(`${scope}, leitura de ${stamp}: ${up} de ${services.length} serviços no ar.`);
-      const problems = services.filter((s) => s.state !== 'OPERATIONAL');
-      if (problems.length === 0) {
+      const count =
+        known.length === 0
+          ? 'nenhum serviço com leitura nesta rodada'
+          : `${up} de ${known.length} serviços no ar`;
+      lines.push(`${scope}, leitura de ${stamp}: ${count}.`);
+      const problems = known.filter((s) => s.state !== 'OPERATIONAL');
+      if (known.length === 0) {
+        lines.push('Não dá para dizer se a SEFAZ está no ar.');
+      } else if (problems.length === 0) {
         lines.push('Todos os serviços lidos estão operacionais.');
       } else {
         lines.push('Fora do normal:');
@@ -356,23 +399,32 @@ const getStatus: Tool = {
           lines.push(`- SEFAZ-${code}: ${docs}`);
         }
       }
+      if (noData.length > 0) {
+        const missing = DOCS.map((d) => ({
+          document: d,
+          ufs: UFS.filter((u) => noData.some((s) => s.document === d && s.uf === u)),
+        })).filter((gap) => gap.ufs.length > 0);
+        lines.push(`Sem dados (não dá para dizer se estão no ar): ${unreadText(missing, null)}.`);
+      }
     }
 
     if (!uf && gaps.length > 0) {
       lines.push(`Sem leitura agora (não dá para dizer se estão no ar): ${unreadText(gaps, uf)}.`);
     }
 
-    const notes = [maintenanceNote(services, now), freshnessNote(snapshot.generatedAt, now)];
-    for (const note of notes) if (note) lines.push(note);
+    const late = freshnessNote(snapshot.generatedAt, now);
+    for (const note of [maintenanceNote(services, now), late]) if (note) lines.push(note);
     lines.push(`Mais detalhes: ${page}`);
 
     const listed = uf ? services : services.filter((s) => s.state !== 'OPERATIONAL');
     return text(lines.join('\n'), {
       generatedAt: snapshot.generatedAt,
+      stale: late !== null,
       uf,
       document: doc,
-      total: services.length,
+      total: known.length,
       up,
+      noData: noData.length,
       unread: gaps,
       svrsMaintenanceNow: inSvrsMaintenance(now),
       services: listed.map(serviceData),
@@ -468,11 +520,15 @@ const listIncidents: Tool = {
     const gaps = snapshot && (uf || doc) ? unreadIn(snapshot.services, uf, doc) : [];
     const since = Date.parse(archive.since);
     const covered = Number.isNaN(since) ? from : Math.max(from, since);
-    const asked = `${days} ${days === 1 ? 'dia' : 'dias'}`;
+    const recent = days === 1 ? 'no último dia' : `nos últimos ${days} dias`;
     const period =
       covered > from
-        ? `desde ${brasilia(covered)} (o registro começa aí; foram pedidos ${asked})`
-        : `nos últimos ${asked}`;
+        ? `desde ${brasilia(covered)} (o registro começa aí; ${days === 1 ? 'foi pedido 1 dia' : `foram pedidos ${days} dias`})`
+        : recent;
+    const staleNote = freshnessNote(archive.updatedAt, now);
+    const lastRead = Date.parse(archive.updatedAt);
+    // Com a coleta parada, o registro só vale até a última leitura.
+    const until = staleNote ? ` até a última leitura, de ${readingDate(archive.updatedAt)}` : '';
     const late = Object.entries(archive.readSince ?? {}).filter(([id, at]) => {
       const service = splitId(id);
       return (
@@ -489,12 +545,19 @@ const listIncidents: Tool = {
 
     if (groups.length === 0 && nothingRead) {
       lines.push(
-        `Sem leitura${where} agora: não dá para afirmar que não houve queda. Nada registrado ${period}.`
+        `Sem leitura${where} agora: não dá para afirmar que não houve queda. Nada registrado ${period}${until}.`
+      );
+    } else if (groups.length === 0 && ongoingOnly) {
+      const when = staleNote ? ` na última leitura, de ${readingDate(archive.updatedAt)}` : '';
+      lines.push(`Nenhuma ocorrência em andamento${where}${when}.`);
+    } else if (groups.length === 0 && staleNote && !(lastRead >= from)) {
+      lines.push(
+        `Não dá para dizer se houve queda${where} ${recent}: o monitor não leu nada nesse período.`
       );
     } else if (groups.length === 0) {
       lines.push(
-        ongoingOnly
-          ? `Nenhuma ocorrência em andamento${where}.`
+        staleNote
+          ? `Nada registrado${where} ${period}${until}.`
           : `Nenhuma queda ou instabilidade registrada${where} ${period}.`
       );
     } else {
@@ -512,9 +575,11 @@ const listIncidents: Tool = {
             : `${g.authorizer} (${g.ufs.join(', ')})`;
         const what = `${docLabel(g.document)} ${STATE_LABEL[g.state]} no ${where}`;
         if (g.end === null) {
-          lines.push(
-            `- ${what}: desde ${brasilia(start)}, em andamento há ${duration(now - start)}`
-          );
+          const state =
+            staleNote && !Number.isNaN(lastRead)
+              ? `sem fim registrado até a última leitura (${duration(lastRead - start)})`
+              : `em andamento há ${duration(now - start)}`;
+          lines.push(`- ${what}: desde ${brasilia(start)}, ${state}`);
         } else {
           const end = Date.parse(g.end);
           lines.push(
@@ -526,6 +591,7 @@ const listIncidents: Tool = {
         lines.push(`E mais ${groups.length - MAX_INCIDENTS}; use um filtro para ver menos.`);
       }
     }
+    if (staleNote) lines.push(staleNote);
     if (gaps.length > 0 && !nothingRead) {
       lines.push(`Sem leitura agora, então podem faltar quedas: ${unreadText(gaps, uf)}.`);
     }
@@ -544,6 +610,7 @@ const listIncidents: Tool = {
     lines.push(`Mais detalhes: ${page}`);
     return text(lines.join('\n'), {
       updatedAt: archive.updatedAt,
+      stale: staleNote !== null,
       days,
       coveredFrom: new Date(covered).toISOString(),
       unread: gaps,
@@ -633,13 +700,20 @@ const getUptime: Tool = {
       reports && 'value' in reports ? reports.value.find((r) => r.month === month) : undefined;
     let totals: UptimeTotals;
     let updatedAt: string | null = null;
+    let staleNote: string | null = null;
     if (report) {
       totals = fromReport(report, filter);
     } else {
       const daily = await ctx.data.uptimeDaily();
       const from = month ? `${month}-01` : firstOfLastDays(now, days ?? 1);
-      totals = sumDaily(daily, from, month ? `${month}-31` : today, filter);
+      const to = month ? `${month}-31` : today;
+      totals = sumDaily(daily, from, to, filter);
       updatedAt = daily.updatedAt;
+      // O período que acabou antes da última leitura está completo, por mais velha que ela seja.
+      const lastRead = Date.parse(updatedAt);
+      if (Number.isNaN(lastRead) || dayOf(lastRead) <= to) {
+        staleNote = freshnessNote(updatedAt, now);
+      }
       // Sem o relatório não dá para dizer que o mês não tem registro.
       if (totals.uptime[1] === 0 && reports && 'error' in reports) throw reports.error;
     }
@@ -717,7 +791,8 @@ const getUptime: Tool = {
     }
     lines.push(
       'No ar inclui a contingência (SVC). Leitura sem dado não entra na conta. Dias no horário de Brasília.',
-      ...(updatedAt ? [`Contagem até ${brasilia(Date.parse(updatedAt))}.`] : []),
+      ...(updatedAt ? [`Contagem até ${readingDate(updatedAt)}.`] : []),
+      ...(staleNote ? [staleNote] : []),
       `Mais detalhes: ${page}`
     );
     const counts = (map: Map<string, UptimeCount>) =>
@@ -740,6 +815,7 @@ const getUptime: Tool = {
       incidentsAllDocuments: incidents,
       source: report ? 'monthly-reports' : 'uptime-daily',
       updatedAt,
+      stale: staleNote !== null,
       page,
     });
   },
@@ -815,9 +891,12 @@ const listNews: Tool = {
     const words = fold(optionalText(args, 'query') ?? '')
       .split(/\s+/)
       .filter(Boolean);
-    const days = args.days === undefined ? null : optionalInt(args, 'days', 30, 1, 730);
-    const from = days === null ? null : dayOf(ctx.now() - days * 86_400_000);
+    const days =
+      args.days === undefined || args.days === null ? null : optionalInt(args, 'days', 1, 1, 730);
+    const now = ctx.now();
+    const from = days === null ? null : dayOf(now - days * 86_400_000);
     const file = await ctx.data.news();
+    const staleNote = newsFreshnessNote(file.updatedAt, now);
     const found = file.items.filter((n) => {
       if (doc && !n.documents.includes(doc)) return false;
       if (category && n.category !== category) return false;
@@ -851,9 +930,11 @@ const listNews: Tool = {
     if (found.length > items.length) {
       lines.push(`E mais ${found.length - items.length}; aumente "limit" ou filtre.`);
     }
+    if (staleNote) lines.push(staleNote);
     lines.push(`Mais publicações: ${page}`);
     return text(lines.join('\n'), {
       updatedAt: file.updatedAt,
+      stale: staleNote !== null,
       total: found.length,
       items: items.map((n) => ({
         title: portalText(n.title, 200),
@@ -915,6 +996,7 @@ const listChanges: Tool = {
     const recent = dayOf(now - RECENT_DAYS * 86_400_000);
     const all = latestChanges(file.items);
     const page = `${ctx.data.siteUrl}bpe/`;
+    const staleNote = newsFreshnessNote(file.updatedAt, now);
 
     if (wanted) {
       const found = all.filter((c) => c.number === wanted);
@@ -924,7 +1006,13 @@ const listChanges: Tool = {
         );
       }
       const lines = found.flatMap((c) => describeChange(c, true));
-      return text([...lines, HOW_TO_READ].join('\n'), { changes: found.map(changeData), page });
+      if (staleNote) lines.push(staleNote);
+      return text([...lines, HOW_TO_READ].join('\n'), {
+        updatedAt: file.updatedAt,
+        stale: staleNote !== null,
+        changes: found.map(changeData),
+        page,
+      });
     }
 
     const changes = all.filter((c) => !impact || c.item.note?.impact.includes(impact));
@@ -978,9 +1066,11 @@ const listChanges: Tool = {
       }
     }
     if (all.length > 0) lines.push(HOW_TO_READ);
-    lines.push(`Leitura de ${brasilia(Date.parse(file.updatedAt))}. Mais detalhes: ${page}`);
+    if (staleNote) lines.push(staleNote);
+    lines.push(`Leitura de ${readingDate(file.updatedAt)}. Mais detalhes: ${page}`);
     return text(lines.join('\n'), {
       updatedAt: file.updatedAt,
+      stale: staleNote !== null,
       until,
       inPeriod: inPeriod.map(changeData),
       later: later.map(changeData),
@@ -1031,9 +1121,12 @@ const getMaintenance: Tool = {
     ];
 
     let notices: NewsItem[] = [];
+    let staleNote: string | null = null;
     try {
       const from = dayOf(now - NOTICE_DAYS * 86_400_000);
-      notices = (await ctx.data.news()).items.filter(
+      const file = await ctx.data.news();
+      staleNote = newsFreshnessNote(file.updatedAt, now);
+      notices = file.items.filter(
         (n) =>
           n.category === 'news' &&
           (n.publishedAt ?? n.firstSeenAt) >= from &&
@@ -1050,6 +1143,7 @@ const getMaintenance: Tool = {
         );
         if (n.summary) lines.push(`  ${portalText(n.summary, 400)}`);
       }
+      if (staleNote) lines.push(staleNote);
     } catch {
       lines.push(
         'Não consegui ler os avisos agora: pode haver parada anunciada que não está aqui.'
@@ -1085,6 +1179,7 @@ const getMaintenance: Tool = {
       nextStart: new Date(start).toISOString(),
       nextEnd: new Date(end).toISOString(),
       svrs: byDoc,
+      stale: staleNote !== null,
       notices: notices.map((n) => ({
         title: portalText(n.title, 200),
         date: n.publishedAt ?? n.firstSeenAt.slice(0, 10),
@@ -1149,7 +1244,9 @@ const getTimeline: Tool = {
       .split(/\s+/)
       .filter(Boolean);
     const file = await ctx.data.news();
-    const from = dayOf(ctx.now() - days * 86_400_000);
+    const now = ctx.now();
+    const staleNote = newsFreshnessNote(file.updatedAt, now);
+    const from = dayOf(now - days * 86_400_000);
     const matching = file.items.filter(
       (n) =>
         (n.documents.includes(document) || (n.documents.length === 0 && n.taxReform === true)) &&
@@ -1190,10 +1287,12 @@ const getTimeline: Tool = {
     if (older > 0) lines.push(`E mais ${older} antes disso; aumente "days".`);
     lines.push(
       'Esta lista não diz o que está em vigor: confira nas publicações.',
-      `Leitura de ${brasilia(Date.parse(file.updatedAt))}. Mais publicações: ${page}`
+      ...(staleNote ? [staleNote] : []),
+      `Leitura de ${readingDate(file.updatedAt)}. Mais publicações: ${page}`
     );
     return text(lines.join('\n'), {
       updatedAt: file.updatedAt,
+      stale: staleNote !== null,
       document,
       note,
       from,

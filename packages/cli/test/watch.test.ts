@@ -9,17 +9,13 @@ import {
   run,
   type StatusSnapshot,
 } from '../src/index.js';
-import { SNAPSHOT, makeIO } from './helpers.js';
+import { NOW, SNAPSHOT, makeIO, withService } from './helpers.js';
 
 const at = (minutes: number) => new Date(Date.UTC(2026, 11, 15, 16, minutes)).toISOString();
 
 function snap(minutes: number, cteState: 'OPERATIONAL' | 'DOWN'): StatusSnapshot {
-  return {
-    generatedAt: at(minutes),
-    services: SNAPSHOT.services.map((s) =>
-      s.document === 'CTe' ? { ...s, state: cteState } : { ...s, state: 'OPERATIONAL' as const }
-    ),
-  };
+  const change = cteState === 'DOWN' ? { state: cteState, cStat: 108 } : {};
+  return withService('CTe:MT', change, at(minutes));
 }
 
 /** Fetch que devolve uma leitura por chamada (a última se repete); `'fail'` simula falha. */
@@ -39,7 +35,7 @@ function sequenceFetch(steps: Array<StatusSnapshot | 'fail'>) {
 /** IO com relógio falso: cada `sleep` avança o relógio, sem esperar de verdade. */
 function watchIO(fetchImpl: typeof fetch) {
   const base = makeIO(fetchImpl);
-  let clock = 0;
+  let clock = NOW;
   const slept: number[] = [];
   base.io.now = () => clock;
   base.io.sleep = async (ms) => {
@@ -63,7 +59,7 @@ describe('watch', () => {
     expect(out[0]).toMatch(/CT-e\s+Operacional/);
     expect(out[0]).not.toContain('NF-e');
     expect(out[1]).toBe(
-      'SEFAZ-MT CT-e: Operacional → Indisponível (cStat 108) · atualizado às 13:05 (Brasília)'
+      'SEFAZ-MT CT-e: Operacional → Indisponível (cStat 108) · atualizado em 15/12/2026 às 13:05 (Brasília)'
     );
     expect(out).toHaveLength(2);
   });
@@ -110,6 +106,95 @@ describe('watch', () => {
     expect(await run(['watch', 'MT', '--interval', '10'], io)).toBe(EXIT_ERROR);
     expect(err.pop()).toContain('--interval mínimo é 30 s');
     expect(await run(['watch', 'MT', '--json'], io)).toBe(EXIT_ERROR);
+  });
+});
+
+describe('watch sem leitura ou com leitura velha', () => {
+  it('--until-ok não termina quando o serviço que caiu some da leitura', async () => {
+    const { fetchImpl, calls } = sequenceFetch([
+      snap(0, 'DOWN'),
+      withService('CTe:MT', null, at(5)),
+      snap(10, 'OPERATIONAL'),
+    ]);
+    const { io, out } = watchIO(fetchImpl);
+    expect(await run(['watch', 'MT', '--until-ok'], io)).toBe(EXIT_OK);
+    expect(calls.count).toBe(3);
+    expect(out[1]).toContain('SEFAZ-MT CT-e: Indisponível → Sem dados');
+    expect(out[2]).toContain('SEFAZ-MT CT-e: Sem dados → Operacional');
+  });
+
+  it('--until-ok também espera de volta o documento que nem toda UF tem', async () => {
+    const bpe = (minutes: number, read: boolean): StatusSnapshot => {
+      const all = snap(minutes, 'OPERATIONAL');
+      const service = {
+        document: 'BPe',
+        uf: 'RJ',
+        state: 'DOWN' as const,
+        cStat: 109,
+        xMotivo: null,
+      };
+      return { ...all, services: read ? [...all.services, service] : all.services };
+    };
+    const { io } = watchIO(sequenceFetch([bpe(0, true), bpe(5, false)]).fetchImpl);
+    expect(await run(['watch', 'RJ', '--until-ok', '--max-wait', '3'], io)).toBe(EXIT_PROBLEM);
+  });
+
+  it('--until-ok não aceita leitura de mais de 20 minutos, e avisa uma vez', async () => {
+    const old = snap(-60, 'OPERATIONAL');
+    const { fetchImpl, calls } = sequenceFetch([old, old, snap(1, 'OPERATIONAL')]);
+    const { io, out } = watchIO(fetchImpl);
+    expect(await run(['watch', 'MT', '--until-ok'], io)).toBe(EXIT_OK);
+    expect(calls.count).toBe(3);
+    expect(out.join('\n').match(/Atenção/g)).toHaveLength(1);
+  });
+
+  it('avisa no stderr quando a coleta para no meio da vigia, e não afirma que nada caiu', async () => {
+    const { io, err } = watchIO(sequenceFetch([snap(0, 'OPERATIONAL')]).fetchImpl);
+    expect(await run(['watch', 'MT', '--max-wait', '30'], io)).toBe(EXIT_PROBLEM);
+    expect(err.filter((l) => l.includes('Atenção'))).toHaveLength(1);
+  });
+
+  it('vigiando, sai com 2 se o serviço some ou nunca teve leitura', async () => {
+    const gone = watchIO(
+      sequenceFetch([snap(0, 'OPERATIONAL'), withService('CTe:MT', null, at(5))]).fetchImpl
+    );
+    expect(await run(['watch', 'MT', '--doc', 'cte'], gone.io)).toBe(EXIT_PROBLEM);
+    const never = watchIO(sequenceFetch([snap(0, 'OPERATIONAL')]).fetchImpl);
+    expect(await run(['watch', 'MT', '--doc', 'bpe'], never.io)).toBe(EXIT_PROBLEM);
+    expect(never.out.join('\n')).toContain('Sem leitura de BP-e nesta UF.');
+  });
+});
+
+describe('watch --max-wait', () => {
+  it('espera até o fim e lê uma última vez, mesmo com o prazo menor que o intervalo', async () => {
+    const { fetchImpl, calls } = sequenceFetch([snap(0, 'DOWN'), snap(1, 'OPERATIONAL')]);
+    const { io, slept } = watchIO(fetchImpl);
+    const args = ['watch', 'MT', '--until-ok', '--max-wait', '0.5'];
+    expect(await run(args, io)).toBe(EXIT_OK);
+    expect(slept).toEqual([30_000]);
+    expect(calls.count).toBe(2);
+  });
+
+  it('o tempo gasto na leitura não encurta a espera', async () => {
+    const { fetchImpl } = sequenceFetch([snap(0, 'DOWN')]);
+    const base = watchIO(fetchImpl);
+    const start = NOW;
+    let clock = start;
+    base.io.now = () => clock;
+    base.io.sleep = async (ms) => {
+      clock += ms;
+    };
+    base.io.fetch = (async (...args: Parameters<typeof fetch>) => {
+      clock += 80;
+      return fetchImpl(...args);
+    }) as typeof fetch;
+    expect(await run(['watch', 'MT', '--until-ok', '--max-wait', '1'], base.io)).toBe(EXIT_PROBLEM);
+    expect(clock - start).toBeGreaterThanOrEqual(60_000);
+  });
+
+  it('sem nenhuma leitura até o prazo, sai com 1', async () => {
+    const { io } = watchIO(sequenceFetch(['fail']).fetchImpl);
+    expect(await run(['watch', 'MT', '--max-wait', '1'], io)).toBe(EXIT_ERROR);
   });
 });
 

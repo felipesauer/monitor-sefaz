@@ -387,11 +387,12 @@ pronto para copiar (veja [Feed RSS e selos](#feed-rss-e-selos)).
 
 Por dentro é Web Push. O navegador manda a assinatura ao Worker
 (`POST /push/subscribe`, com as UFs), que a guarda no KV, uma chave por
-assinatura e com limite por IP. Quem entrega é a coleta do Actions, no passo
-"Avisos no navegador", e só lê as assinaturas quando houve mudança: cifrar e
-assinar cada aviso não cabe nos 10 ms de CPU do Worker Free. Assinatura que o
-serviço de push dá como vencida é apagada. Leitura com falha (`ERROR`) não vira
-aviso.
+assinatura, com limite por IP e um limite de cadastros por dia. Quem entrega é a
+coleta do Actions, no passo "Avisos no navegador", e só lê as assinaturas quando
+houve mudança: cifrar e assinar cada aviso não cabe nos 10 ms de CPU do Worker
+Free. Assinatura que o serviço de push dá como vencida é apagada, e a que passa
+180 dias sem o navegador reenviar sai sozinha. Leitura com falha (`ERROR`) não
+vira aviso.
 
 As chaves VAPID não precisam de configuração: na primeira coleta o passo
 "Avisos no navegador" gera o par e guarda no KV (`push:vapid`), e o site busca a
@@ -453,9 +454,10 @@ Cada coleta publica, junto com o site:
   em Outras agendas, "Do URL"; no Outlook, em Adicionar calendário, "Assinar da Web"; no
   Apple Calendário, em Arquivo, "Nova Assinatura de Calendário".
 - **No terminal** ([`@monitor-sefaz/cli`](packages/cli)): o estado de uma UF, ou a lista
-  das UFs com algum serviço fora do normal. O código de saída (0 ok, 2 com problema)
-  serve para scripts e rotinas de emissão. O `watch` repete a leitura sozinho e sai com 2
-  quando o documento cai, ou, com `--until-ok`, espera ele voltar:
+  das UFs com algum serviço fora do normal. O código de saída (0 ok, 2 com problema, sem
+  leitura ou com leitura de mais de 20 minutos) serve para scripts e rotinas de emissão. O
+  `watch` repete a leitura sozinho e sai com 2 quando o documento cai, ou, com `--until-ok`,
+  espera ele voltar:
 
       npx @monitor-sefaz/cli status MT
       npx @monitor-sefaz/cli watch MT --doc nfe
@@ -585,7 +587,8 @@ dados do monitor pelo servidor [MCP](https://modelcontextprotocol.io/)
 de uma UF (ou o que está fora do normal no Brasil), as quedas dos últimos dias, a
 disponibilidade num mês ou nos últimos dias, as mudanças
 previstas do BP-e com o prazo, a linha do tempo de um assunto, as notícias com busca,
-e a manutenção do SVRS.
+e a manutenção do SVRS. Quando a coleta atrasa, a resposta diz a idade dos dados, em vez de
+afirmar que não houve queda.
 
 - **Remoto**, sem instalar nada: o Worker serve o servidor em
   `https://monitor-sefaz.felipe-sauer77.workers.dev/mcp` (HTTP, sem autenticação). É o

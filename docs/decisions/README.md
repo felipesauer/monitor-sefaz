@@ -6,12 +6,16 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-73 em vigor, 6 substituídas.
+77 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-83](adr-083.md) | O MCP avisa leitura velha em todas as ferramentas, conta serviço sem dados à parte e limita o lote a 20 mensagens | 2026-12-23 |
+| [ADR-82](adr-082.md) | No CLI, leitura velha ou incompleta não é "tudo normal": o comando sai com 2 | 2026-12-23 |
+| [ADR-81](adr-081.md) | Rodada ausente ou ilegível no KV conta como coleta parada, e o vigia avisa a cada 6 horas pelo relógio | 2026-12-23 |
+| [ADR-80](adr-080.md) | Os cadastros de aviso no navegador têm um orçamento diário de gravações, contado num Durable Object, e cada assinatura vale 180 dias | 2026-12-23 |
 | [ADR-79](adr-079.md) | O notifier diz qual canal falhou e o que está mal configurado, mas nunca repassa o erro original do fetch | 2026-12-23 |
 | [ADR-78](adr-078.md) | Os canais lidos por pessoas recebem uma mensagem por tipo de mudança, em fila, respeitando o Retry-After até 30 s por canal; o webhook genérico segue com um evento por envio | 2026-12-23 |
 | [ADR-77](adr-077.md) | Nos canais de aviso, lentidão é "serviço instável" e falha de leitura não gera queda nem volta; o tipo do evento continua SERVICE_DOWN, com currentState SLOWDOWN | 2026-12-23 |

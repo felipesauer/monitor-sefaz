@@ -1,6 +1,6 @@
-import { formatOverview, formatUf, updatedAt } from './format.js';
+import { formatOverview, formatUf, staleNote, updatedAt } from './format.js';
 import { EXIT_ERROR, EXIT_OK, EXIT_PROBLEM, hasProblem, scopeOf, type RunIO } from './run.js';
-import { STATE_LABEL, docLabel, fetchStatus } from './status.js';
+import { STATE_LABEL, docLabel, fetchStatus, isStale, lacksReading } from './status.js';
 import type { ServiceStatus, StatusSnapshot } from './status.js';
 
 /** Leituras seguidas que podem falhar antes de o `watch` desistir com código 1. */
@@ -44,19 +44,33 @@ export function describeChanges(
   return lines;
 }
 
-function board(snapshot: StatusSnapshot, scope: ServiceStatus[], opts: WatchOptions, io: RunIO) {
-  const view = { ...snapshot, services: scope };
-  const color = { color: io.color };
-  return opts.uf ? formatUf(view, opts.uf, color) : formatOverview(view, color);
+function board(snapshot: StatusSnapshot, opts: WatchOptions, io: RunIO, now: number): string {
+  const format = { color: io.color, doc: opts.doc, now };
+  return opts.uf ? formatUf(snapshot, opts.uf, format) : formatOverview(snapshot, format);
+}
+
+/** A leitura com os serviços que já apareceram e sumiram dela, que passam a "Sem dados". */
+function withVanished(
+  seen: ReadonlyMap<string, ServiceStatus>,
+  read: readonly ServiceStatus[]
+): ServiceStatus[] {
+  const present = new Set(read.map(key));
+  const vanished = [...seen.values()].filter((s) => !present.has(key(s)));
+  return [
+    ...read,
+    ...vanished.map((s): ServiceStatus => ({ ...s, state: 'ERROR', cStat: null, xMotivo: null })),
+  ];
 }
 
 /**
  * Lê o status de novo a cada `intervalS` segundos. Sem `--until-ok`, termina
- * com 2 assim que algum serviço do escopo sai do normal (ou já na primeira
- * leitura, se já estiver fora); com `--until-ok`, termina com 0 quando tudo
- * volta ao normal. A cada leitura nova, imprime só o que mudou. `--max-wait`
- * encerra a espera: 0 se nada caiu, 2 se ainda não voltou. Leituras que falham
- * vão para o stderr; depois de `WATCH_MAX_FAILURES` seguidas, sai com 1.
+ * com 2 assim que algum serviço do escopo sai do normal ou fica sem leitura (ou já
+ * na primeira, se for o caso); com `--until-ok`, termina com 0 quando tudo volta ao
+ * normal, numa leitura recente e com todos os serviços que já viu. A cada leitura
+ * nova, imprime só o que mudou. `--max-wait` encerra a espera, depois de uma última
+ * leitura no fim do prazo: 0 se nada caiu, 2 se ainda não voltou ou se a coleta
+ * parou. Leituras que falham vão para o stderr; depois de `WATCH_MAX_FAILURES`
+ * seguidas, ou se nenhuma deu certo até o prazo, sai com 1.
  */
 export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
   const sleep = io.sleep ?? defaultSleep;
@@ -70,25 +84,35 @@ export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
       : `Vigiando ${where}, lendo a cada ${opts.intervalS} s. Sai com 2 se algo sair do normal.`
   );
 
-  let last: { snapshot: StatusSnapshot; scope: ServiceStatus[] } | null = null;
+  const seen = new Map<string, ServiceStatus>();
+  let last: { generatedAt: string; scope: ServiceStatus[] } | null = null;
+  let warnedStale = false;
   let failures = 0;
   for (;;) {
     try {
       const snapshot = await fetchStatus(opts.url, io.fetch);
       failures = 0;
-      const scope = scopeOf(snapshot, opts.uf, opts.doc);
+      const { generatedAt } = snapshot;
+      const read = scopeOf(snapshot, opts.uf, opts.doc);
+      const scope = withVanished(seen, read);
+      for (const s of read) seen.set(key(s), s);
+      const note = staleNote(generatedAt, now());
       if (!last) {
-        io.stdout(board(snapshot, scope, opts, io));
-      } else if (snapshot.generatedAt !== last.snapshot.generatedAt) {
-        const stamp = updatedAt(snapshot.generatedAt);
-        for (const line of describeChanges(last.scope, scope)) {
-          io.stdout(stamp ? `${line} · ${stamp}` : line);
+        io.stdout(board(snapshot, opts, io, now()));
+      } else {
+        if (generatedAt !== last.generatedAt) {
+          const stamp = updatedAt(generatedAt);
+          for (const line of describeChanges(last.scope, scope)) {
+            io.stdout(stamp ? `${line} · ${stamp}` : line);
+          }
         }
+        if (note && !warnedStale) io.stderr(note);
       }
-      last = { snapshot, scope };
-      const problem = hasProblem(scope);
+      warnedStale = note !== null;
+      last = { generatedAt, scope };
+      const problem = hasProblem(scope) || lacksReading(scope, opts.uf, opts.doc);
       if (!opts.untilOk && problem) return EXIT_PROBLEM;
-      if (opts.untilOk && !problem) {
+      if (opts.untilOk && !problem && note === null) {
         io.stdout(`${where}: tudo normal.`);
         return EXIT_OK;
       }
@@ -99,10 +123,12 @@ export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
       );
       if (failures >= WATCH_MAX_FAILURES) return EXIT_ERROR;
     }
-    if (deadline !== null && now() + opts.intervalS * 1000 > deadline) {
+    const left = deadline === null ? Infinity : deadline - now();
+    if (left <= 0) {
       io.stderr(`Tempo de espera (${opts.maxWaitMin} min) esgotado.`);
-      return opts.untilOk ? EXIT_PROBLEM : EXIT_OK;
+      if (!last) return EXIT_ERROR;
+      return opts.untilOk || isStale(last.generatedAt, now()) ? EXIT_PROBLEM : EXIT_OK;
     }
-    await sleep(opts.intervalS * 1000);
+    await sleep(Math.min(opts.intervalS * 1000, left));
   }
 }

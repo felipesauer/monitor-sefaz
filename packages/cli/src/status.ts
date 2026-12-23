@@ -98,17 +98,102 @@ export function servicesOf(snapshot: StatusSnapshot, uf: string): ServiceStatus[
     .sort((a, b) => docRank(a.document) - docRank(b.document));
 }
 
+/** Leitura mais velha que isso não diz como a SEFAZ está agora: a coleta roda a cada 5 minutos. */
+export const STALE_AFTER_MS = 20 * 60_000;
+
+/** A leitura tem mais de `STALE_AFTER_MS`, ou veio sem uma data que se possa ler. */
+export function isStale(generatedAt: string, now: number): boolean {
+  const at = Date.parse(generatedAt);
+  return Number.isNaN(at) || now - at > STALE_AFTER_MS;
+}
+
+/**
+ * Os documentos que têm fonte pública nas 27 UFs: quando um deles não vem, foi a
+ * leitura que falhou. O BP-e, a NFCom e a NF3e não têm em todas, e a falta deles
+ * numa UF pode ser só isso.
+ */
+export const READ_IN_ALL_UFS: readonly string[] = ['NFe', 'NFCe', 'CTe', 'MDFe', 'DCe'];
+
+/** Um documento sem leitura, e em quais UFs. */
+export interface UnreadGap {
+  document: string;
+  ufs: string[];
+}
+
+/** O que falta na leitura dentro do pedido (a UF e o documento, ou todos). */
+export function unreadIn(
+  services: readonly ServiceStatus[],
+  uf?: string,
+  doc?: string
+): UnreadGap[] {
+  const read = new Set(services.map((s) => `${s.document}:${s.uf}`));
+  return (doc ? [doc] : DOC_ORDER)
+    .map((document) => ({
+      document,
+      ufs: (uf ? [uf] : UFS).filter((u) => !read.has(`${document}:${u}`)),
+    }))
+    .filter((gap) => gap.ufs.length > 0);
+}
+
+/**
+ * Falta leitura para dizer que o pedido está normal? Vale quando nada foi lido, ou
+ * quando não veio um documento que tem fonte em todas as UFs.
+ */
+export function lacksReading(
+  services: readonly ServiceStatus[],
+  uf?: string,
+  doc?: string
+): boolean {
+  const scope = services.filter((s) => (!uf || s.uf === uf) && (!doc || s.document === doc));
+  if (scope.length === 0) return true;
+  return unreadIn(scope, uf, doc).some((gap) => READ_IN_ALL_UFS.includes(gap.document));
+}
+
+/** Prazo de cada leitura do site, do pedido ao fim do corpo. */
+export const FETCH_TIMEOUT_MS = 15_000;
+
+/** O erro do `fetch` em português: ele só diz "fetch failed", e o motivo vem no `cause`. */
+function readFailure(err: unknown, url: URL, timeoutMs: number): Error {
+  if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+    return new Error(`o site não respondeu em ${(timeoutMs / 1000).toLocaleString('pt-BR')} s`);
+  }
+  const cause = err instanceof Error ? err.cause : undefined;
+  if (cause instanceof Error) {
+    const { code } = cause as NodeJS.ErrnoException;
+    return new Error(`sem conexão com ${url.host} (${code ?? cause.message})`);
+  }
+  return err instanceof Error ? err : new Error(String(err));
+}
+
 /** Lê e valida o mínimo do `status.json` publicado. */
 export async function fetchStatus(
   siteUrl: string,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs: number = FETCH_TIMEOUT_MS
 ): Promise<StatusSnapshot> {
   const base = siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`;
-  const res = await fetchImpl(new URL('data/status.json', base), {
-    headers: { accept: 'application/json' },
-  });
-  if (!res.ok) throw new Error(`o site respondeu HTTP ${res.status}`);
-  const body = (await res.json()) as Partial<StatusSnapshot> | null;
+  const url = new URL('data/status.json', base);
+  let text: string;
+  try {
+    const res = await fetchImpl(url, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) throw new Error(`o site respondeu HTTP ${res.status}`);
+    text = await res.text();
+  } catch (err) {
+    throw readFailure(err, url, timeoutMs);
+  }
+  return parseStatus(text);
+}
+
+function parseStatus(text: string): StatusSnapshot {
+  let body: Partial<StatusSnapshot> | null = null;
+  try {
+    body = JSON.parse(text) as Partial<StatusSnapshot> | null;
+  } catch {
+    // Não é JSON (uma página de login, por exemplo): cai no erro de formato.
+  }
   if (!body || typeof body.generatedAt !== 'string' || !Array.isArray(body.services)) {
     throw new Error('o status.json veio num formato inesperado');
   }

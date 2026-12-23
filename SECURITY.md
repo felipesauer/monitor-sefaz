@@ -44,8 +44,9 @@ Pontos relevantes ao avaliar a segurança deste projeto:
   A exceção são os avisos no navegador, que a pessoa liga por UF: o navegador manda
   ao Worker a assinatura de push dele (o endereço do serviço de push e as chaves da
   assinatura) e as UFs escolhidas, que ficam no Workers KV até a pessoa desligar os
-  avisos ou o serviço de push dar a assinatura como vencida. O IP só é usado no
-  limite de pedidos da Cloudflare e não é guardado.
+  avisos, o serviço de push dar a assinatura como vencida ou passarem 180 dias sem o
+  navegador reenviá-la. O IP só é usado nos limites de pedidos e não é guardado: o
+  limite por dia conta por faixa, entre 1.024, e uma faixa não leva de volta ao IP.
 
 ## Reconhecimento
 

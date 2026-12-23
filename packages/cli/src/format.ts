@@ -1,5 +1,5 @@
-import { STATE_LABEL, UFS, docLabel, servicesOf } from './status.js';
-import type { State, StatusSnapshot } from './status.js';
+import { STATE_LABEL, UFS, docLabel, isStale, servicesOf, unreadIn } from './status.js';
+import type { State, StatusSnapshot, UnreadGap } from './status.js';
 
 const COLOR: Record<State, string> = {
   OPERATIONAL: '\x1b[32m',
@@ -13,31 +13,79 @@ const RESET = '\x1b[0m';
 export interface FormatOptions {
   /** Pinta os estados com cores ANSI (só quando a saída é um terminal). */
   color: boolean;
+  /** Só este documento (`NFe`, `CTe`...). */
+  doc?: string;
+  /** Relógio: com ele, uma leitura velha sai com um aviso. */
+  now?: number;
 }
 
 function paint(text: string, state: State, opts: FormatOptions): string {
   return opts.color ? `${COLOR[state]}${text}${RESET}` : text;
 }
 
-/** "atualizado às 12:00 (Brasília)", ou vazio se a data não for válida. */
+/** "atualizado em 15/12/2026 às 12:00 (Brasília)", ou vazio se a data não for válida. */
 export function updatedAt(iso: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return '';
-  const hhmm = at.toLocaleTimeString('pt-BR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'America/Sao_Paulo',
+  const timeZone = 'America/Sao_Paulo';
+  const day = at.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone,
   });
-  return `atualizado às ${hhmm} (Brasília)`;
+  const hhmm = at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone });
+  return `atualizado em ${day} às ${hhmm} (Brasília)`;
+}
+
+/** "35 min", "2 h", "3 dias". */
+function ageText(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} h`;
+  return `${Math.floor(hours / 24)} dias`;
+}
+
+/** O aviso de leitura velha, ou `null` quando ela é recente. */
+export function staleNote(generatedAt: string, now: number): string | null {
+  if (!isStale(generatedAt, now)) return null;
+  const at = Date.parse(generatedAt);
+  return Number.isNaN(at)
+    ? 'Atenção: esta leitura veio sem data; não dá para saber se é recente.'
+    : `Atenção: esta leitura é de ${ageText(now - at)} atrás; a coleta pode estar parada.`;
+}
+
+/** "NF-e em SP; BP-e em MG, MT", com as UFs sem nenhum documento juntas numa parte só. */
+function unreadText(gaps: readonly UnreadGap[], emptyUfs: readonly string[]): string {
+  const where = (ufs: readonly string[]) =>
+    ufs.length === UFS.length ? `nas ${UFS.length} UFs` : `em ${ufs.join(', ')}`;
+  const parts = gaps.flatMap((gap) => {
+    const ufs = gap.ufs.filter((uf) => !emptyUfs.includes(uf));
+    return ufs.length ? [`${docLabel(gap.document)} ${where(ufs)}`] : [];
+  });
+  return [...(emptyUfs.length ? [`nenhum documento ${where(emptyUfs)}`] : []), ...parts].join('; ');
+}
+
+function header(title: string, snapshot: StatusSnapshot, opts: FormatOptions): string[] {
+  const stamp = updatedAt(snapshot.generatedAt);
+  const note = opts.now === undefined ? null : staleNote(snapshot.generatedAt, opts.now);
+  return [`${title}${stamp ? ` · ${stamp}` : ''}`, ...(note ? [`  ${note}`] : [])];
+}
+
+function filterDoc(snapshot: StatusSnapshot, doc?: string): StatusSnapshot {
+  if (!doc) return snapshot;
+  return { ...snapshot, services: snapshot.services.filter((s) => s.document === doc) };
 }
 
 /** Quadro de uma UF: uma linha por documento. */
 export function formatUf(snapshot: StatusSnapshot, uf: string, opts: FormatOptions): string {
-  const services = servicesOf(snapshot, uf);
-  const stamp = updatedAt(snapshot.generatedAt);
-  const lines = [`SEFAZ-${uf}${stamp ? ` · ${stamp}` : ''}`];
+  const services = servicesOf(filterDoc(snapshot, opts.doc), uf);
+  const lines = header(`SEFAZ-${uf}`, snapshot, opts);
   if (services.length === 0) {
-    lines.push('  Sem leitura para esta UF.');
+    lines.push(
+      opts.doc ? `  Sem leitura de ${docLabel(opts.doc)} nesta UF.` : '  Sem leitura para esta UF.'
+    );
     return lines.join('\n');
   }
   const width = Math.max(...services.map((s) => docLabel(s.document).length));
@@ -48,30 +96,46 @@ export function formatUf(snapshot: StatusSnapshot, uf: string, opts: FormatOptio
       `  ${paint('●', s.state, opts)} ${docLabel(s.document).padEnd(width)}  ${paint(label, s.state, opts)}${detail}`
     );
   }
+  const gaps = unreadIn(services, uf, opts.doc);
+  if (gaps.length > 0) {
+    lines.push(`  Sem leitura: ${gaps.map((g) => docLabel(g.document)).join(', ')}.`);
+  }
   return lines.join('\n');
 }
 
-/** Visão geral: só as UFs com algum serviço fora do normal. */
+/** Visão geral: só as UFs com algum serviço fora do normal, e o que não teve leitura. */
 export function formatOverview(snapshot: StatusSnapshot, opts: FormatOptions): string {
-  const stamp = updatedAt(snapshot.generatedAt);
-  const lines = [`SEFAZ, todas as UFs${stamp ? ` · ${stamp}` : ''}`];
-  const problems = UFS.flatMap((uf) => {
-    const bad = servicesOf(snapshot, uf).filter((s) => s.state !== 'OPERATIONAL');
+  const view = filterDoc(snapshot, opts.doc);
+  const lines = header('SEFAZ, todas as UFs', snapshot, opts);
+  const byUf = UFS.map((uf) => ({ uf, services: servicesOf(view, uf) }));
+  const read = byUf.filter(({ services }) => services.length > 0);
+  const problems = read.flatMap(({ uf, services }) => {
+    const bad = services.filter((s) => s.state !== 'OPERATIONAL');
     return bad.length ? [{ uf, bad }] : [];
   });
-  if (problems.length === 0) {
-    lines.push(
-      `  ${paint('●', 'OPERATIONAL', opts)} Todas as ${UFS.length} UFs operando normalmente.`
-    );
-    return lines.join('\n');
-  }
+  const gaps = unreadIn(view.services, undefined, opts.doc);
+  const ok = read.length - problems.length;
   for (const { uf, bad } of problems) {
     const parts = bad.map(
       (s) => `${docLabel(s.document)} ${paint(STATE_LABEL[s.state].toLowerCase(), s.state, opts)}`
     );
     lines.push(`  ${uf}  ${parts.join(', ')}`);
   }
-  const ok = UFS.length - problems.length;
-  lines.push(`  ${ok} ${ok === 1 ? 'outra UF opera' : 'outras UFs operam'} normalmente.`);
+  if (read.length === 0) {
+    lines.push('  Nenhum serviço lido: não dá para dizer se a SEFAZ está no ar.');
+  } else if (problems.length > 0) {
+    lines.push(`  ${ok} ${ok === 1 ? 'outra UF opera' : 'outras UFs operam'} normalmente.`);
+  } else {
+    const all =
+      gaps.length === 0
+        ? `Todas as ${UFS.length} UFs operando normalmente.`
+        : `Tudo o que foi lido opera normalmente, em ${ok} ${ok === 1 ? 'UF' : 'UFs'}.`;
+    lines.push(`  ${paint('●', 'OPERATIONAL', opts)} ${all}`);
+  }
+  if (gaps.length > 0) {
+    // Com um documento só, a UF sem ele não está "sem nenhum documento".
+    const emptyUfs = opts.doc ? [] : UFS.filter((uf) => !read.some((r) => r.uf === uf));
+    lines.push(`  Sem leitura: ${unreadText(gaps, emptyUfs)}.`);
+  }
   return lines.join('\n');
 }

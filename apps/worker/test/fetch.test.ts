@@ -11,7 +11,9 @@ import {
   statusSnapshotSchema,
   summarySchema,
 } from '@monitor-sefaz/contracts';
-import worker, { readRound, ROUND_CACHE_SECONDS, type Env } from '../src/index.js';
+import * as entry from '../src/index.js';
+import worker, { type Env } from '../src/index.js';
+import { readRound, ROUND_CACHE_SECONDS } from '../src/round.js';
 
 const summary = summarySchema.parse({
   environment: 'production',
@@ -131,6 +133,67 @@ describe('Worker fetch', () => {
     const env = envWith({});
     expect((await call('/health', env)).status).toBe(200);
     expect((await call('/api/v1/collect', env)).status).toBe(410);
+  });
+});
+
+describe('Worker fetch com algo quebrado', () => {
+  const quiet = () => vi.spyOn(console, 'error').mockImplementation(() => {});
+  const failingKv = (): Env => ({
+    HISTORY: {
+      get: vi.fn(async () => {
+        throw new Error('KV GET failed: 429 Too Many Requests');
+      }),
+    } as unknown as KVNamespace,
+  });
+
+  it('escape inválido no caminho: 400 no histórico e 404 no selo, em JSON', async () => {
+    const env = envWith({ [KV_ROUND_KEY]: encodeKvRound(summary, status, '{}') });
+    for (const [path, code] of [
+      ['/api/v1/services/%E0%A4%A/history', 400],
+      ['/api/v1/badge/%E0%A4%A.svg', 404],
+      ['/api/v1/badge/%25x%/MT.svg', 404],
+    ] as const) {
+      const res = await call(path, env);
+      expect(res.status, path).toBe(code);
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+      expect(await res.json()).toHaveProperty('error');
+    }
+  });
+
+  it('KV fora do ar: 503 em JSON com CORS, sem repetir o erro interno', async () => {
+    const log = quiet();
+    for (const path of ['/api/v1/status', '/api/v1/summary', '/api/v1/history', '/push/key']) {
+      const res = await call(path, failingKv());
+      expect(res.status, path).toBe(503);
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+      expect(await res.json()).toEqual({
+        error: 'falha ao atender o pedido; tente de novo em instantes',
+      });
+    }
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('429 Too Many Requests'));
+    log.mockRestore();
+  });
+
+  it('selo com o KV fora do ar ou com a rodada corrompida: "sem dados", sem quebrar', async () => {
+    const log = quiet();
+    const down = await call('/api/v1/badge/MT.svg', failingKv());
+    expect(down.status).toBe(200);
+    expect(await down.text()).toContain('SEFAZ-MT: sem dados');
+    expect(down.headers.get('Cache-Control')).toBe('public, max-age=60');
+
+    const corrupt = envWith({ [KV_ROUND_KEY]: '{"a":1}\n{"services":[cortado\n{}' });
+    const res = await call('/api/v1/badge/MT.svg', corrupt);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('SEFAZ-MT: sem dados');
+    log.mockRestore();
+  });
+});
+
+describe('exportações do arquivo de entrada', () => {
+  it('são só o handler e classes: o runtime recusa constante, e o `wrangler dev` não sobe', () => {
+    for (const [name, value] of Object.entries(entry)) {
+      expect(typeof value, name).toBe(name === 'default' ? 'object' : 'function');
+    }
   });
 });
 

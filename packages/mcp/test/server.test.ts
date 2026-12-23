@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  FETCH_TIMEOUT_MS,
+  MAX_BATCH,
+  MAX_BODY_BYTES,
   createMcpServer,
   handleLine,
   handleMcpHttp,
@@ -175,6 +178,117 @@ describe('argumentos e limites', () => {
       createMcpServer({ data: fakeData(), version: 't' })
     );
     expect(res.status).toBe(413);
+  });
+});
+
+describe('lote e corpo grandes demais', () => {
+  const ping = (id: number) => ({ jsonrpc: '2.0', id, method: 'ping' });
+
+  it('aceita até o teto de pedidos no lote e recusa acima, com um erro só', async () => {
+    const batch = Array.from({ length: MAX_BATCH + 1 }, (_, id) => ping(id));
+    expect(await server.handle(batch.slice(1))).toHaveLength(MAX_BATCH);
+    const r = (await server.handle(batch)) as JsonRpcResponse;
+    expect(r).toMatchObject({ id: null, error: { code: -32600 } });
+    expect(r.error?.message).toContain(`o máximo é ${MAX_BATCH}`);
+  });
+
+  it('para de ler o corpo no limite', async () => {
+    const chunk = new Uint8Array(16 * 1024).fill(32);
+    let pulled = 0;
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        if (pulled > 1000) controller.close();
+        else controller.enqueue(chunk);
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const init = { method: 'POST', body, duplex: 'half' } as RequestInit;
+    const res = await handleMcpHttp(new Request('https://worker.example/mcp', init), server);
+    expect(res.status).toBe(413);
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThan(10);
+  });
+
+  it('recusa pelo Content-Length sem ler nada', async () => {
+    const request = new Request('https://worker.example/mcp', {
+      method: 'POST',
+      headers: { 'content-length': String(MAX_BODY_BYTES + 1) },
+      body: '{}',
+    });
+    expect((await handleMcpHttp(request, server)).status).toBe(413);
+    expect(request.bodyUsed).toBe(false);
+  });
+
+  it('lê inteiro o texto com acento partido entre dois pedaços', async () => {
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({ jsonrpc: '2.0', id: 'é', method: 'ping' })
+    );
+    const cut = bytes.indexOf(0xc3) + 1;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, cut));
+        controller.enqueue(bytes.slice(cut));
+        controller.close();
+      },
+    });
+    const init = { method: 'POST', body, duplex: 'half' } as RequestInit;
+    const res = await handleMcpHttp(new Request('https://worker.example/mcp', init), server);
+    expect(await res.json()).toMatchObject({ id: 'é' });
+  });
+
+  it('POST sem corpo vira erro de parse', async () => {
+    const res = await handleMcpHttp(
+      new Request('https://worker.example/mcp', { method: 'POST' }),
+      server
+    );
+    expect(await res.json()).toMatchObject({ error: { code: -32700 } });
+  });
+});
+
+describe('siteDataSource, servidor que não responde', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('desiste no prazo, diz isso e tenta de novo na chamada seguinte', async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const hang = (() => {
+      calls += 1;
+      return new Promise<Response>(() => {});
+    }) as unknown as typeof fetch;
+    const data = siteDataSource('https://a/', { fetch: hang });
+    const first = expect(data.incidents()).rejects.toThrow(
+      'o site não respondeu em 10 s para incidents.json'
+    );
+    await vi.advanceTimersByTimeAsync(FETCH_TIMEOUT_MS);
+    await first;
+    const again = expect(data.incidents()).rejects.toThrow('não respondeu');
+    await vi.advanceTimersByTimeAsync(FETCH_TIMEOUT_MS);
+    await again;
+    expect(calls).toBe(2);
+  });
+
+  it('manda ao fetch o sinal que aborta o pedido', async () => {
+    let signal: AbortSignal | null | undefined;
+    const spy = (async (_url: URL, init?: RequestInit) => {
+      signal = init?.signal;
+      return new Response(JSON.stringify(STATUS));
+    }) as unknown as typeof fetch;
+    await siteDataSource('https://a/', { fetch: spy }).status();
+    expect(signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('com a rede fora, diz o código do erro', async () => {
+    const offline = (async () => {
+      const cause = Object.assign(new Error('getaddrinfo ENOTFOUND a'), { code: 'ENOTFOUND' });
+      throw new TypeError('fetch failed', { cause });
+    }) as unknown as typeof fetch;
+    await expect(siteDataSource('https://a/', { fetch: offline }).status()).rejects.toThrow(
+      'sem conexão com a para status.json (ENOTFOUND)'
+    );
   });
 });
 

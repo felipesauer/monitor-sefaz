@@ -70,7 +70,7 @@ async function main(): Promise<void> {
   );
   console.log(
     `Push: ${result.subscriptions} assinaturas, ${result.sent} avisos entregues, ` +
-      `${result.failed} falharam, ${result.removed} assinaturas vencidas apagadas.`
+      `${result.failed} falharam, ${result.removed} assinaturas vencidas ou inválidas apagadas.`
   );
 }
 
