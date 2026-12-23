@@ -10,6 +10,7 @@
  */
 
 import { PORTAL_FILE_HOSTS } from '@monitor-sefaz/contracts';
+import { safeDecode } from './decode.js';
 
 /** Portais de onde vêm os PDFs das Notas Técnicas. */
 export const PDF_HOSTS: ReadonlySet<string> = new Set(PORTAL_FILE_HOSTS);
@@ -41,11 +42,16 @@ function startsWithPdf(chunk: Uint8Array): boolean {
   return PDF_MAGIC.every((byte, i) => chunk[i] === byte);
 }
 
-/** Nome do arquivo para o "salvar como" do visualizador. */
+/**
+ * Nome do arquivo para o "salvar como" do visualizador. Um `%` solto no nome
+ * ("NT_100%.pdf") não é escape: o nome fica como veio.
+ */
 function fileName(url: URL, upstream: Response): string {
   const disposition = upstream.headers.get('Content-Disposition') ?? '';
   const quoted = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)?.[1];
-  const raw = quoted ? decodeURIComponent(quoted) : url.pathname.split('/').pop() || 'documento';
+  const raw = quoted
+    ? (safeDecode(quoted) ?? quoted)
+    : url.pathname.split('/').pop() || 'documento';
   const clean = raw.replace(/[^\w.\- ]+/g, '_').slice(0, 120);
   return clean.toLowerCase().endsWith('.pdf') ? clean : `${clean}.pdf`;
 }
@@ -98,7 +104,9 @@ export async function fetchPdf(
   if (length > PDF_MAX_BYTES) return { status: 413, message: 'arquivo grande demais' };
 
   const reader = upstream.body.getReader();
-  const first = await reader.read();
+  // A conexão pode cair depois do cabeçalho: vale o mesmo que não responder.
+  const first = await reader.read().catch(() => null);
+  if (!first) return { status: 502, message: 'o portal não respondeu' };
   if (first.done || !first.value || !startsWithPdf(first.value)) {
     await reader.cancel().catch(() => undefined);
     return { status: 415, message: 'o endereço não é um PDF' };

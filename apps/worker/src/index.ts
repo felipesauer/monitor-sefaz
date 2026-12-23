@@ -11,6 +11,7 @@ import {
   type KvRoundText,
 } from '@monitor-sefaz/contracts';
 import { badgeFor, parseBadgePath, renderBadgeSvg, type BadgeRequest } from './badge.js';
+import { safeDecode } from './decode.js';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
 import { handleMcp, type McpEnv } from './mcp.js';
 import { fetchPdf } from './pdf.js';
@@ -177,77 +178,107 @@ async function handleServiceHistory(id: string, url: URL, env: Env): Promise<Res
  */
 export const BADGE_MAX_AGE_SECONDS = 300;
 
-/** `/badge/:uf.svg` e `/badge/:documento/:uf.svg`: o selo SVG da rodada atual. */
+/**
+ * `/badge/:uf.svg` e `/badge/:documento/:uf.svg`: o selo SVG da rodada atual.
+ * Quem pede é uma tag de imagem: com o KV fora do ar, o selo sai "sem dados" em
+ * vez de quebrado, e fica menos tempo guardado, para voltar logo ao normal.
+ */
 async function handleBadge(request: BadgeRequest, env: Env): Promise<Response> {
   if (!env.HISTORY) return noKv();
-  const { label, state } = badgeFor(request, await readRound(env.HISTORY));
+  let round: KvRoundText | null = null;
+  let maxAge = BADGE_MAX_AGE_SECONDS;
+  try {
+    round = await readRound(env.HISTORY);
+  } catch (err) {
+    maxAge = CACHE_TTL_SECONDS;
+    console.error(`Selo sem o KV: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const { label, state } = badgeFor(request, round);
   return new Response(renderBadgeSvg(label, state), {
     headers: {
       'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': `public, max-age=${BADGE_MAX_AGE_SECONDS}`,
+      'Cache-Control': `public, max-age=${maxAge}`,
       ...CORS,
     },
   });
 }
 
+async function route(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const { pathname } = url;
+
+  if (request.method === 'OPTIONS' && !pathname.endsWith('/mcp')) {
+    return new Response(null, { headers: CORS });
+  }
+
+  if (pathname.endsWith('/health')) {
+    return jsonText(JSON.stringify({ status: 'ok' }));
+  }
+  // A gravação sob demanda saiu daqui junto com a coleta: quem grava o KV é
+  // o GitHub Actions.
+  if (pathname.endsWith('/collect')) {
+    return error('a coleta saiu do Worker: o GitHub Actions grava o histórico', 410);
+  }
+  // Avisos no navegador: só guarda a assinatura; a coleta entrega (push.ts).
+  if (pathname.endsWith('/push/key')) {
+    if (request.method !== 'GET') return error('use GET', 405);
+    return pushResponse(await publicKey(env), 'public, max-age=3600');
+  }
+  if (pathname.endsWith('/push/subscribe') || pathname.endsWith('/push/unsubscribe')) {
+    if (request.method !== 'POST') return error('use POST', 405);
+    return pushResponse(
+      pathname.endsWith('/subscribe')
+        ? await subscribe(request, env)
+        : await unsubscribe(request, env)
+    );
+  }
+
+  // PDF de Nota Técnica para abrir na página (ver pdf.ts).
+  if (pathname.endsWith('/pdf')) {
+    if (request.method !== 'GET') return error('use GET', 405);
+    const pdf = await fetchPdf(url.searchParams.get('url'), CORS);
+    return pdf instanceof Response ? pdf : error(pdf.message, pdf.status);
+  }
+
+  const badge = parseBadgePath(pathname);
+  if (typeof badge === 'string') return error(badge, 404);
+  if (badge) return handleBadge(badge, env);
+
+  // Servidor MCP remoto (ChatGPT, conectores do Claude): ver mcp.ts.
+  if (pathname.endsWith('/mcp')) {
+    const kv = env.HISTORY;
+    return handleMcp(request, env, async () => (kv ? readPart(kv, 'status') : null));
+  }
+
+  if (pathname.endsWith('/status')) return handleLatest('status', env);
+  if (pathname.endsWith('/summary')) return handleLatest('summary', env);
+
+  const single = /\/services\/([^/]+)\/history$/.exec(pathname);
+  if (single) {
+    const id = safeDecode(single[1]!);
+    if (id === null) return error('identificador de serviço inválido', 400);
+    return handleServiceHistory(id, url, env);
+  }
+  if (pathname.endsWith('/history')) return handleHistoryBlob(env);
+
+  // Antes, qualquer outro caminho (raiz, favicon, robôs) caía numa coleta
+  // completa. Agora responde 404 sem custo.
+  return error('rota não encontrada', 404);
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    const { pathname } = url;
-
-    if (request.method === 'OPTIONS' && !pathname.endsWith('/mcp')) {
-      return new Response(null, { headers: CORS });
-    }
-
-    if (pathname.endsWith('/health')) {
-      return jsonText(JSON.stringify({ status: 'ok' }));
-    }
-    // A gravação sob demanda saiu daqui junto com a coleta: quem grava o KV é
-    // o GitHub Actions.
-    if (pathname.endsWith('/collect')) {
-      return error('a coleta saiu do Worker: o GitHub Actions grava o histórico', 410);
-    }
-    // Avisos no navegador: só guarda a assinatura; a coleta entrega (push.ts).
-    if (pathname.endsWith('/push/key')) {
-      if (request.method !== 'GET') return error('use GET', 405);
-      return pushResponse(await publicKey(env), 'public, max-age=3600');
-    }
-    if (pathname.endsWith('/push/subscribe') || pathname.endsWith('/push/unsubscribe')) {
-      if (request.method !== 'POST') return error('use POST', 405);
-      return pushResponse(
-        pathname.endsWith('/subscribe')
-          ? await subscribe(request, env)
-          : await unsubscribe(request, env)
+    // Sem isto, uma falha (o KV fora do ar, por exemplo) sai como a página de
+    // erro da Cloudflare, sem CORS nem JSON, e o site não consegue lê-la.
+    try {
+      return await route(request, env);
+    } catch (err) {
+      const { pathname } = new URL(request.url);
+      console.error(
+        `Falha em ${request.method} ${pathname}: ${err instanceof Error ? err.message : String(err)}`
       );
+      return error('falha ao atender o pedido; tente de novo em instantes', 503);
     }
-
-    // PDF de Nota Técnica para abrir na página (ver pdf.ts).
-    if (pathname.endsWith('/pdf')) {
-      if (request.method !== 'GET') return error('use GET', 405);
-      const pdf = await fetchPdf(url.searchParams.get('url'), CORS);
-      return pdf instanceof Response ? pdf : error(pdf.message, pdf.status);
-    }
-
-    const badge = parseBadgePath(pathname);
-    if (typeof badge === 'string') return error(badge, 404);
-    if (badge) return handleBadge(badge, env);
-
-    // Servidor MCP remoto (ChatGPT, conectores do Claude): ver mcp.ts.
-    if (pathname.endsWith('/mcp')) {
-      const kv = env.HISTORY;
-      return handleMcp(request, env, async () => (kv ? readPart(kv, 'status') : null));
-    }
-
-    if (pathname.endsWith('/status')) return handleLatest('status', env);
-    if (pathname.endsWith('/summary')) return handleLatest('summary', env);
-
-    const single = /\/services\/([^/]+)\/history$/.exec(pathname);
-    if (single) return handleServiceHistory(decodeURIComponent(single[1]!), url, env);
-    if (pathname.endsWith('/history')) return handleHistoryBlob(env);
-
-    // Antes, qualquer outro caminho (raiz, favicon, robôs) caía numa coleta
-    // completa. Agora responde 404 sem custo.
-    return error('rota não encontrada', 404);
   },
 
   /**

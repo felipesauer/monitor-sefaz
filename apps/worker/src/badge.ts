@@ -1,5 +1,6 @@
 import { ALL_UFS, DocumentType } from '@monitor-sefaz/catalog';
 import type { KvRoundText, ServiceStateValue } from '@monitor-sefaz/contracts';
+import { safeDecode } from './decode.js';
 
 /**
  * Selo SVG do status, servido pelo próprio Worker com a rodada do KV:
@@ -69,13 +70,22 @@ export interface BadgeRequest {
 export function parseBadgePath(pathname: string): BadgeRequest | string | null {
   const match = /\/badge\/(?:([^/]+)\/)?([^/]+)\.svg$/i.exec(pathname);
   if (!match) return null;
-  const uf = decodeURIComponent(match[2]!).toUpperCase();
+  const uf = (safeDecode(match[2]!) ?? match[2]!).toUpperCase();
   if (!(ALL_UFS as readonly string[]).includes(uf)) return `UF desconhecida: ${uf}`;
   if (match[1] === undefined) return { uf };
-  const raw = decodeURIComponent(match[1]).replace(/-/g, '').toLowerCase();
+  const raw = (safeDecode(match[1]) ?? match[1]).replace(/-/g, '').toLowerCase();
   const document = Object.values(DocumentType).find((d) => d.toLowerCase() === raw);
   if (!document) return `documento desconhecido: ${match[1]}`;
   return { uf, document };
+}
+
+/** O snapshot da rodada; ilegível → `null`, e o selo sai "sem dados". */
+function parseSnapshot(text: string): { services?: unknown } | null {
+  try {
+    return JSON.parse(text) as { services?: unknown } | null;
+  } catch {
+    return null;
+  }
 }
 
 /** Serviços do snapshot, separados uma vez por rodada (o parse é o custo). */
@@ -86,8 +96,8 @@ function servicesOf(round: KvRoundText): readonly BadgeService[] {
   if (cached) return cached;
   // Sem validação Zod: o snapshot vem da nossa própria coleta. Serviço com
   // estado estranho fica de fora em vez de derrubar o selo.
-  const parsed = JSON.parse(round.status) as { services?: unknown };
-  const list = Array.isArray(parsed.services) ? parsed.services : [];
+  const parsed = parseSnapshot(round.status);
+  const list = Array.isArray(parsed?.services) ? parsed.services : [];
   const services = list.filter(
     (s): s is BadgeService =>
       !!s &&

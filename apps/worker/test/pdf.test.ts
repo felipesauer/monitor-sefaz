@@ -101,6 +101,36 @@ describe('fetchPdf', () => {
   });
 });
 
+describe('fetchPdf com resposta fora do comum', () => {
+  it('nome com % que não é escape: devolve o PDF, sem lançar', async () => {
+    const fetchImpl = vi.fn(async () =>
+      pdfResponse('%PDF-1.7', {
+        headers: { 'Content-Disposition': 'attachment; filename="NT_100%.pdf"' },
+      })
+    );
+    const res = (await fetchPdf(NT, CORS, fetchImpl as unknown as typeof fetch)) as Response;
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Disposition')).toBe('inline; filename="NT_100_.pdf"');
+  });
+
+  it('conexão que cai antes do primeiro pedaço: 502', async () => {
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream({
+            pull(controller) {
+              controller.error(new Error('conexão encerrada'));
+            },
+          })
+        )
+    );
+    expect(await fetchPdf(NT, CORS, fetchImpl as unknown as typeof fetch)).toEqual({
+      status: 502,
+      message: 'o portal não respondeu',
+    });
+  });
+});
+
 describe('rota /pdf', () => {
   it('responde erro em JSON para endereço fora dos portais', async () => {
     const res = await worker.fetch(

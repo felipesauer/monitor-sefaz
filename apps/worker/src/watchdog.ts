@@ -1,4 +1,4 @@
-import { KV_ROUND_KEY, type NotificationEventDTO } from '@monitor-sefaz/contracts';
+import { decodeKvRound, KV_ROUND_KEY, type NotificationEventDTO } from '@monitor-sefaz/contracts';
 import {
   describeFailures,
   Notifier,
@@ -68,10 +68,27 @@ export function shouldAlert(ageMs: number): boolean {
   return (ageMs - STALE_AFTER_MS) % REMIND_EVERY_MS < CRON_INTERVAL_MS;
 }
 
+/**
+ * Sem rodada legível não há idade para medir, então os marcos vêm do relógio: um
+ * a cada `REMIND_EVERY_MS` (0h, 6h, 12h e 18h UTC), também numa execução só.
+ */
+export function shouldAlertUnreadable(now: number): boolean {
+  return now % REMIND_EVERY_MS < CRON_INTERVAL_MS;
+}
+
+/**
+ * O que vai no lugar da hora quando ela não existe. O `collection-stalled.yml`
+ * trata o que não é data ISO como "desconhecida" e abre a issue; com o campo
+ * vazio ele olharia a última execução boa do `collect.yml`, que fica verde mesmo
+ * quando a gravação no KV falha, e daria a coleta como em dia.
+ */
+export const UNKNOWN_COLLECTION_AT = 'desconhecida';
+
 export interface FreshnessResult {
   /** ISO da última coleta; `null` quando não há rodada legível no KV. */
   readonly lastCollectionAt: string | null;
   readonly ageMs: number | null;
+  /** Rodada velha demais, ausente ou ilegível. */
   readonly stale: boolean;
   /** Se um aviso foi mandado nesta execução. */
   readonly alerted: boolean;
@@ -81,8 +98,10 @@ export interface FreshnessResult {
  * Lê a rodada, mede a idade e, no marco certo, manda `COLLECTION_STALE` pelos
  * canais configurados e pede ao Actions o `collection-stalled.yml`, que abre (ou
  * comenta) uma issue no repositório: assim o aviso chega por e-mail do GitHub
- * mesmo sem nenhum NOTIFY_*. Nunca lança: o vigia não pode derrubar o despacho
- * da coleta.
+ * mesmo sem nenhum NOTIFY_*. Rodada ausente ou ilegível também conta como coleta
+ * parada: é quando `/status` responde 503. Já uma falha ao ler o KV só vai para o
+ * log, porque não diz nada sobre a coleta. Nunca lança: o vigia não pode derrubar
+ * o despacho da coleta.
  */
 export async function checkFreshness(
   env: WatchdogEnv,
@@ -98,21 +117,24 @@ export async function checkFreshness(
   if (!env.HISTORY) return none;
   try {
     const text = await env.HISTORY.get(KV_ROUND_KEY, { type: 'text' });
-    const at = text === null ? null : lastCollectionAt(text);
-    if (at === null) return none;
-
-    const ageMs = now - Date.parse(at);
-    const stale = ageMs >= STALE_AFTER_MS;
+    const at = text === null || !decodeKvRound(text) ? null : lastCollectionAt(text);
+    const ageMs = at === null ? null : now - Date.parse(at);
+    const stale = ageMs === null || ageMs >= STALE_AFTER_MS;
     if (!stale) return { lastCollectionAt: at, ageMs, stale, alerted: false };
 
-    const minutesSince = Math.floor(ageMs / 60_000);
-    console.warn(`Coleta parada: a última rodada no KV é de ${at} (há ${minutesSince} min).`);
-    if (!shouldAlert(ageMs)) return { lastCollectionAt: at, ageMs, stale, alerted: false };
+    const minutesSince = ageMs === null ? null : Math.floor(ageMs / 60_000);
+    console.warn(
+      minutesSince === null
+        ? `Coleta parada: a rodada no KV está ${text === null ? 'ausente' : 'ilegível'}.`
+        : `Coleta parada: a última rodada no KV é de ${at} (há ${minutesSince} min).`
+    );
+    const due = ageMs === null ? shouldAlertUnreadable(now) : shouldAlert(ageMs);
+    if (!due) return { lastCollectionAt: at, ageMs, stale, alerted: false };
 
     const event: NotificationEventDTO = {
       type: 'COLLECTION_STALE',
       occurredAt: new Date(now).toISOString(),
-      payload: { lastCollectionAt: at, minutesSince },
+      payload: minutesSince === null ? {} : { lastCollectionAt: at, minutesSince },
     };
     const notifier = new Notifier(
       parseNotifierConfig(
@@ -138,7 +160,10 @@ export async function checkFreshness(
     const issue = await dispatchWorkflow(
       env,
       STALE_ISSUE_WORKFLOW,
-      { last_collection_at: at, minutes_since: String(minutesSince) },
+      {
+        last_collection_at: at ?? UNKNOWN_COLLECTION_AT,
+        minutes_since: minutesSince === null ? '' : String(minutesSince),
+      },
       fetchImpl as unknown as typeof fetch | undefined
     );
     if (!issue.ok) {

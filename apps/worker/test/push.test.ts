@@ -140,6 +140,13 @@ describe('Worker GET /push/key', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 
+  it('chave ilegível no KV: 500 em JSON, sem lançar', async () => {
+    const { env } = kvEnv({ [PUSH_VAPID_KEY]: '{cortado' });
+    const res = await get(env);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'chave inválida no KV' });
+  });
+
   it('só aceita GET', async () => {
     const { env } = kvEnv();
     expect((await get(env, 'POST')).status).toBe(405);
