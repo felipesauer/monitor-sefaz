@@ -152,6 +152,24 @@ describe('putRound', () => {
     expect(after.segments['NFe:SP']!.map((s) => s[1])).toEqual(['OPERATIONAL', 'DOWN']);
   });
 
+  it('diz a hora da rodada que estava gravada, sem outra leitura', async () => {
+    const kv = memoryKv();
+    const seen: string[] = [];
+    const put = (generatedAt: string) =>
+      putRound(
+        kv.store,
+        { ...summary, generatedAt },
+        snapshot(generatedAt, 'OPERATIONAL'),
+        undefined,
+        (at) => seen.push(at)
+      );
+    await put('2026-12-12T12:00:00Z');
+    expect(seen).toEqual([]);
+    await put('2026-12-12T13:00:00Z');
+    expect(seen).toEqual(['2026-12-12T12:00:00Z']);
+    expect(kv.reads).toHaveLength(2);
+  });
+
   it('não lê mais a chave antiga: sem rodada gravada, o histórico começa vazio', async () => {
     const at = Date.parse('2026-12-12T12:00:00Z');
     const legacy = memoryKv();

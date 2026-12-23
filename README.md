@@ -328,6 +328,7 @@ Eventos:
 | `SOURCE_DEGRADED` / `SOURCE_RECOVERED`       | Uma fonte oficial ficou degradada (drift) / voltou.        |
 | `DAILY_DIGEST`                               | Resumo diário de saúde (opcional, por hora configurável).  |
 | `COLLECTION_STALE`                           | A coleta parou: nenhuma rodada nova há 30 min ou mais.     |
+| `COLLECTION_RECOVERED`                       | A coleta voltou depois de parar.                           |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou há 30 min ou mais. |
 | `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN da NFS-e caiu / voltou.          |
 
@@ -351,7 +352,8 @@ A coleta do GitHub Actions, com o Worker, manda todos os eventos da tabela. O
 - `COLLECTION_STALE`, quando nenhuma rodada é gravada por 30 minutos (fonte bloqueada, portal
   que mudou, certificado recusado, Redis recusando escrita), e de novo a cada 6 horas enquanto seguir assim. Quem
   avisa é a própria API: se o contêiner ou o servidor parar, nada sai. Reiniciar a API recomeça
-  a contagem.
+  a contagem;
+- `COLLECTION_RECOVERED`, quando ela volta, se o aviso da parada chegou a algum canal.
 
 As Notas Técnicas, as outras publicações, a fonte degradada, a NFS-e Nacional e a medida de São
 Paulo só são lidas na coleta do Actions, e o self-host não avisa sobre elas.
@@ -389,7 +391,8 @@ regularidade (o cron do Actions não garante isso). Quando a última rodada no K
 passa de 30 minutos, ele manda `COLLECTION_STALE` uma vez e repete a cada 6 horas
 enquanto a coleta seguir parada. Se nenhum canal e nem a issue abaixo receberem o aviso, ele
 tenta de novo a cada 5 minutos, até entregar; o painel também passa a mostrar que os status
-podem estar desatualizados. No mesmo momento, ele pede ao Actions o
+podem estar desatualizados. Quando a coleta volta, ela mesma manda `COLLECTION_RECOVERED`, com o
+tempo que ficou parada. No momento de cada aviso de parada, o Worker pede ao Actions o
 `collection-stalled.yml`, que abre uma issue com o rótulo `coleta-parada`, atribuída
 ao dono do repositório, e comenta nela a cada novo aviso. Assim o aviso chega
 por e-mail do GitHub mesmo sem nenhum canal configurado. A issue diz onde olhar
@@ -433,7 +436,7 @@ público no Telegram alimentado pela coleta:
        pnpm --filter @monitor-sefaz/worker exec wrangler secret put NOTIFY_TELEGRAM_CHAT_ID
 
 6. Opcional: limite o que vai para o canal com a variável do repositório `NOTIFY_EVENTS` (por exemplo
-   `SERVICE_DOWN,SERVICE_RECOVERED,CONTINGENCY_ENTERED,CONTINGENCY_EXITED,COLLECTION_STALE`),
+   `SERVICE_DOWN,SERVICE_RECOVERED,CONTINGENCY_ENTERED,CONTINGENCY_EXITED,COLLECTION_STALE,COLLECTION_RECOVERED`),
    `NOTIFY_UFS` e `NOTIFY_DOCUMENTS`,
    e ligue o resumo diário com `NOTIFY_DIGEST_HOUR`.
 

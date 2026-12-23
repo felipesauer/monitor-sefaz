@@ -188,6 +188,23 @@ describe('formatters', () => {
     expect(toDiscordPayload(stale).embeds[0]!.description).toContain('há tempo demais');
   });
 
+  it('COLLECTION_RECOVERED diz quanto tempo a coleta ficou parada, em verde', () => {
+    const back: NotificationEventDTO = {
+      type: 'COLLECTION_RECOVERED',
+      occurredAt: AT,
+      payload: { minutes: 130 },
+    };
+    expect(toDiscordPayload(back).embeds[0]).toMatchObject({
+      title: '🟢 Coleta normalizada',
+      description: 'A coleta voltou, depois de 2 h 10 min parada: o painel e a API estão em dia',
+      color: 0x2e_ca_8b,
+    });
+    expect(toTeamsPayload(back).attachments[0]!.content.body[0]!.color).toBe('Good');
+    expect(describeEvent({ ...back, payload: {} })).toBe(
+      'A coleta voltou: o painel e a API estão em dia'
+    );
+  });
+
   it('BRAZIL_PROBE_STALE diz desde quando e o último erro', () => {
     const stale: NotificationEventDTO = {
       type: 'BRAZIL_PROBE_STALE',
