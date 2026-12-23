@@ -6,12 +6,19 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-97 em vigor, 6 substituídas.
+104 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-110](adr-110.md) | Os nomes dos municípios ganham acento por uma tabela oficial fixa; sem correspondência exata na mesma UF, o nome fica como a lista traz | 2026-12-23 |
+| [ADR-109](adr-109.md) | A planilha de adesão à NFS-e é lida uma vez por semana por um leitor próprio de xlsx, só com o zlib do Node, e uma lista que encolhe mais de 5% ou muda de formato é recusada | 2026-12-23 |
+| [ADR-108](adr-108.md) | Na busca de municípios da NFS-e, aderiu é estar na lista oficial, e em operação é "Conveniado Ativo" com início de vigência já passado; convênio ativo sem data conta como em operação, com a ressalva | 2026-12-23 |
+| [ADR-107](adr-107.md) | No calendário do SVRS, o domingo desmentido sai da série por EXDATE só a menos de 36 horas da janela, e o arquivo pede releitura a cada 6 horas; o UID e a regra da série não mudam | 2026-12-23 |
+| [ADR-106](adr-106.md) | A data de uma parada anunciada só vale completa e na frase que fala da parada; na dúvida, o aviso aparece por 7 dias só com título e link, fora do news.json | 2026-12-23 |
+| [ADR-105](adr-105.md) | Só a frase conhecida do quadro do SVRS, lida há menos de 3 horas, desmente a janela de domingo; qualquer outro texto aparece como veio, e um aviso com data vale mais que o quadro | 2026-12-23 |
+| [ADR-104](adr-104.md) | O cliente dos portais tem um prazo de 5 s só para abrir a conexão TCP, à parte dos 20 s da resposta | 2026-12-23 |
 | [ADR-103](adr-103.md) | A tabela cClassTrib é lida a cada 24 h, com 3 novas tentativas seguidas e depois uma a cada 6 h; as listas de NCM e NBS dos anexos ficam só como contagem e hash | 2026-12-23 |
 | [ADR-102](adr-102.md) | Uma leitura da tabela cClassTrib com uma linha fora do formato, ou com menos de 80% das linhas da anterior, é recusada inteira, e nunca é aceita sozinha | 2026-12-23 |
 | [ADR-101](adr-101.md) | As mudanças da tabela cClassTrib entram no news.json na categoria technical-report, com id próprio, sem data de publicação e com RSS próprio (noticias/cclasstrib.xml) | 2026-12-23 |
