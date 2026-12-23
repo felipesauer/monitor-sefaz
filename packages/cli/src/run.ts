@@ -2,7 +2,6 @@ import { formatOverview, formatUf, staleNote } from './format.js';
 import {
   DEFAULT_SITE_URL,
   DOC_LABELS,
-  UFS,
   docKey,
   fetchStatus,
   isSiteUrl,
@@ -12,6 +11,7 @@ import {
   unreadIn,
 } from './status.js';
 import type { ServiceStatus, StatusSnapshot } from './status.js';
+import { parseUf } from './uf.js';
 import { watch } from './watch.js';
 
 /** Saída de `0`: tudo operacional; `1`: erro de uso ou de leitura; `2`: algo fora do normal, sem leitura ou com leitura velha. */
@@ -47,6 +47,7 @@ Uso:
 
 Exemplos:
   npx @monitor-sefaz/cli status MT             estado dos documentos de MT
+  npx @monitor-sefaz/cli status "Mato Grosso"   também aceita o nome do estado
   npx @monitor-sefaz/cli status                UFs com algum serviço fora do normal
   npx @monitor-sefaz/cli watch MT --doc nfe    vigia a NF-e de MT e sai com 2 se cair
   npx @monitor-sefaz/cli watch SP --until-ok   espera a SEFAZ-SP voltar e sai com 0
@@ -166,9 +167,18 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     io.stderr(`comando desconhecido: ${args.command}\n\n${HELP}`);
     return EXIT_ERROR;
   }
-  const uf = args.uf?.toUpperCase();
-  if (uf !== undefined && !(UFS as readonly string[]).includes(uf)) {
-    io.stderr(`UF inválida: ${args.uf}. Use a sigla, por exemplo MT.`);
+  if (args.command === 'status') {
+    const watchOption = ['--interval', '--until-ok', '--max-wait'].find((option) =>
+      argv.some((arg) => arg === option || arg.startsWith(`${option}=`))
+    );
+    if (watchOption) {
+      io.stderr(`${watchOption} vale só no watch.`);
+      return EXIT_ERROR;
+    }
+  }
+  const uf = args.uf === undefined ? undefined : parseUf(args.uf);
+  if (uf === null) {
+    io.stderr(`UF inválida: ${args.uf}. Use a sigla ou o nome do estado, por exemplo MT.`);
     return EXIT_ERROR;
   }
   let doc: string | undefined;
