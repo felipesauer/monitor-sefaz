@@ -73,13 +73,13 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
 
   app.get<{ Params: { id: string } }>('/api/v1/services/:id/history', async (request) => {
     const { env, period } = historyQuerySchema.parse(request.query);
-    const points = await store.getHistory(env, decodeURIComponent(request.params.id), period);
+    const points = await store.getHistory(env, request.params.id, period);
     return { id: request.params.id, period, points };
   });
 
   app.get<{ Params: { id: string } }>('/api/v1/services/:id/uptime', async (request) => {
     const { env, period } = historyQuerySchema.parse(request.query);
-    const id = decodeURIComponent(request.params.id);
+    const { id } = request.params;
     const points = await store.getHistory(env, id, period);
     return { id, period, ...uptimeCalculator.computeUptime(points) };
   });
