@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { DocumentType, type UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { POLL_INTERVAL_MS, useIncidentArchive, useStatusSnapshot } from '../hooks/useStatus.js';
+import { useNow } from '../hooks/useNow.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
@@ -13,6 +14,8 @@ import { UfChipLinks } from '../components/UfChipLinks.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { SkeletonLines } from '../components/Skeleton.js';
 import { missingFileText } from '../lib/selfHost.js';
+import { MaintenanceBanners } from '../components/MaintenanceNotice.js';
+import { UpdateInfo } from '../components/UpdateInfo.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { needsAttention, STATE_META, STATE_SEVERITY } from '../components/serviceState.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
@@ -24,7 +27,7 @@ import {
   authorizerLabel,
   formatLatency,
 } from '../lib/labels.js';
-import { formatDay } from '../lib/time.js';
+import { formatDay, isStale } from '../lib/time.js';
 import {
   CONTINGENCY,
   HOME,
@@ -117,6 +120,8 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
   );
 
   const loading = !status.data && !status.isError;
+  const clock = useNow();
+  const stale = !!status.data && isStale(Date.parse(status.data.generatedAt), clock);
   const current = worst(services);
   const troubled = services.filter((s) => needsAttention(s.state));
   const unread = services.filter((s) => s.state === 'ERROR').length;
@@ -142,7 +147,7 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
       >
         <KpiStrip>
           <Kpi
-            label="Agora"
+            label={stale ? 'Na última leitura' : 'Agora'}
             small
             text
             loading={loading}
@@ -206,14 +211,20 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
       </PageHero>
 
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
+        {code === 'SVRS' && <MaintenanceBanners documents={coverage.map((c) => c.document)} />}
         <section
           aria-labelledby="agora-titulo"
           className="rounded-2xl border p-5 sm:p-6"
           style={card}
         >
           <h2 id="agora-titulo" className="mb-3 text-xl font-semibold">
-            Agora, por documento
+            {stale ? 'Na última leitura, por documento' : 'Agora, por documento'}
           </h2>
+          {status.data && (
+            <div className="mb-3">
+              <UpdateInfo generatedAt={status.data.generatedAt} />
+            </div>
+          )}
           <NoScriptNotice />
           {loading && <SkeletonLines lines={coverage.length} label={`Carregando o ${label}…`} />}
           <LoadNotice query={status} what="o status" />
@@ -265,7 +276,7 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
             Estados que o {label} atende
           </h2>
           <p className="mt-1 text-sm" style={dim}>
-            Cada estado leva à página dele, com a bolinha do estado agora.
+            Cada estado leva à página dele, com a bolinha da última leitura.
           </p>
           <div className="mt-4 flex flex-col gap-4">
             {coverage.map(({ document, ufs }) => (
@@ -309,6 +320,7 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
                 showService
                 recordLinks
                 now={now}
+                stale={isStale(now, clock)}
                 limit={10}
                 emptyText={`Nenhuma queda do ${label} registrada nos últimos 90 dias.`}
               />

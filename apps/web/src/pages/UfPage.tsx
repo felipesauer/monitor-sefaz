@@ -9,6 +9,7 @@ import {
   useStatusSnapshot,
   useUptimeDaily,
 } from '../hooks/useStatus.js';
+import { useNow } from '../hooks/useNow.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { UfHero } from '../components/UfHero.js';
@@ -20,6 +21,7 @@ import { LoadNotice } from '../components/LoadNotice.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { Footer } from '../components/Footer.js';
 import { MonthlyUptimeTable } from '../components/MonthlyUptimeTable.js';
+import { MaintenanceBanners } from '../components/MaintenanceNotice.js';
 import { IncidentList } from '../components/IncidentList.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import { BrazilLatencyCard } from '../components/BrazilLatencyCard.js';
@@ -55,7 +57,9 @@ import {
   svcAlwaysActive,
   ufAuthorizations,
   ufsSharingAuthorizer,
+  documentsBy,
 } from '../lib/ufFacts.js';
+import { isStale } from '../lib/time.js';
 import { ALL_DOC_NAMES, DocNames, NoHyphenBreak } from '../components/DocNames.js';
 
 /** Quem mais cai junto quando o autorizador da NF-e da UF cai. */
@@ -139,12 +143,12 @@ export function UfPage({ uf }: { uf: UF }) {
   const uptimeDaily = useUptimeDaily();
   const archive = useIncidentArchive();
   const brazilLatency = useBrazilLatency();
+  const clock = useNow();
   const archiveNow = archive.data ? Date.parse(archive.data.updatedAt) : 0;
   const ufIncidents = useMemo(
     () =>
       archive.data && archiveNow > 0
-        ? filterIncidents(incidentsFromArchive(archive.data), {
-            uf,
+        ? filterIncidents(incidentsFromArchive(archive.data, 0, uf), {
             since: archiveNow - 90 * 86_400_000,
           })
         : [],
@@ -158,6 +162,8 @@ export function UfPage({ uf }: { uf: UF }) {
         .sort((a, b) => DOCUMENTS.indexOf(a.document) - DOCUMENTS.indexOf(b.document)),
     [status.data, uf]
   );
+  // Uma parada do SVRS só interessa aqui nos documentos que ele autoriza neste estado.
+  const svrsDocuments = useMemo(() => documentsBy('SVRS', uf), [uf]);
   // O pior estado de cada UF agora, para a bolinha dos "outros estados".
   const worstByUf = useMemo(() => {
     const worst = new Map<string, ServiceStateValue>();
@@ -246,6 +252,7 @@ export function UfPage({ uf }: { uf: UF }) {
       />
 
       <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
+        <MaintenanceBanners documents={svrsDocuments} />
         <section aria-labelledby="docs-title" className="flex flex-col gap-3.5">
           <h2 id="docs-title" className="text-xl font-semibold">
             Documentos
@@ -289,6 +296,7 @@ export function UfPage({ uf }: { uf: UF }) {
                   showService
                   recordLinks
                   now={archiveNow}
+                  stale={isStale(archiveNow, clock)}
                   limit={10}
                   emptyText={`Nenhuma queda registrada ${inUf(uf)} nos últimos 90 dias.`}
                 />

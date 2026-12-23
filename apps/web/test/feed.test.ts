@@ -217,3 +217,20 @@ describe('escapeXml', () => {
     );
   });
 });
+
+describe('feed de um estado do SVRS', () => {
+  it('traz a volta do estado, mesmo com outro do SVRS ainda fora', () => {
+    const shared: HistoryFileDTO = {
+      updatedAt: NOW,
+      series: {
+        'NFe:AC': [point(5, 'OPERATIONAL'), point(4, 'SLOWDOWN'), point(3, 'OPERATIONAL')],
+        'NFe:AL': [point(5, 'OPERATIONAL'), point(4, 'DOWN')],
+      },
+    };
+    const ac = renderIncidentFeed(shared, status, SITE, 'AC');
+    expect(ac).toContain('normalizado às');
+    expect(ac).toContain('UFs afetadas: AC.');
+    expect(ac).not.toContain('ainda sem normalizar');
+    expect(renderIncidentFeed(shared, status, SITE, 'AL')).toContain('ainda sem normalizar');
+  });
+});

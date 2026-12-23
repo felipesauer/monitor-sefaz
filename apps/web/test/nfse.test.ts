@@ -93,8 +93,8 @@ describe('NFS-e Nacional', () => {
     expect(formatNfseUptime(1)).toBe('100,00%');
     expect(formatNfseUptime(null)).toBeNull();
     const f = file([]);
-    expect(isNfseStale(f, Date.parse('2026-12-16T12:00:00.000Z'))).toBe(false);
-    expect(isNfseStale(f, Date.parse('2026-12-16T13:30:00.000Z'))).toBe(true);
+    expect(isNfseStale(f, Date.parse('2026-12-16T10:20:00.000Z'))).toBe(false);
+    expect(isNfseStale(f, Date.parse('2026-12-16T10:35:00.000Z'))).toBe(true);
     expect(shortName(service('adn'))).toBe('ADN');
   });
 });

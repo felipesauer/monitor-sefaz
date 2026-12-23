@@ -181,12 +181,15 @@ export function incidentFeedItems(
   document?: string
 ): FeedItem[] {
   const authorizer = new Map(status.services.map((s) => [s.id, s.authorizer]));
+  // Só o histórico do estado: junto com os outros do SVRS, a hora da volta seria a do último.
+  const series = uf
+    ? Object.fromEntries(Object.entries(history.series).filter(([id]) => id.endsWith(`:${uf}`)))
+    : history.series;
   return deriveIncidents(
-    history.series,
+    series,
     (id) => authorizer.get(id),
     Date.parse(status.generatedAt) - FEED_WINDOW_MS
   )
-    .filter((incident) => !uf || incident.ufs.includes(uf))
     .filter((incident) => !document || incident.document === document)
     .slice(0, FEED_MAX_ITEMS)
     .map((incident) => ({

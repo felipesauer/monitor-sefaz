@@ -112,9 +112,16 @@ describe('ContingencyPage', () => {
     expect(kpi('Em contingência agora')).toHaveTextContent('Em MT');
     const card = screen.getByRole('link', { name: /Mato Grosso · NF-e e CT-e/ });
     expect(card).toHaveAttribute('href', '/sefaz-mt/');
-    expect(card).toHaveTextContent('Autorizando pela SEFAZ-MT desde');
+    expect(card).toHaveTextContent(/Autorizando pela SVC-RS desde/);
     // O mais antigo dos dois começos: a NF-e, há 1 hora.
     expect(card).toHaveTextContent(/há 1\s?h/);
+  });
+
+  it('num documento sem SVC, não diz quem está autorizando', () => {
+    renderPage({ status: now([service('MDFe', 'MT', 'CONTINGENCY')]) });
+    const card = screen.getByRole('link', { name: /Mato Grosso · MDF-e/ });
+    expect(card).toHaveTextContent('Em contingência');
+    expect(card).not.toHaveTextContent('Autorizando');
   });
 
   it('sem contingência, diz que nenhum serviço está nela e conta os últimos 7 dias', () => {

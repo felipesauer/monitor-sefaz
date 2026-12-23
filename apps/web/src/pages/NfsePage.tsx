@@ -1,6 +1,7 @@
 import { ExternalLink, Info, Rss } from 'lucide-react';
 import type { NfseFileDTO, NfseIncidentDTO, NfseServiceDTO } from '@monitor-sefaz/contracts';
 import { useMonthlyReports, useNfse } from '../hooks/useStatus.js';
+import { useNow } from '../hooks/useNow.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
@@ -18,7 +19,7 @@ import { NO_DATA } from '../lib/labels.js';
 import { HOME, pageHref, reportPage } from '../lib/pages.js';
 import { latestNfseReport, monthName } from '../lib/reports.js';
 import { NFSE_FEED_PATH } from '../lib/feed.js';
-import { formatDuration, formatTime, formatTimeFrom } from '../lib/time.js';
+import { formatAge, formatDuration, formatTime, formatTimeFrom } from '../lib/time.js';
 import {
   NFSE_LABEL,
   NFSE_STATE,
@@ -60,7 +61,7 @@ function Strip({ file, service }: { file: NfseFileDTO; service: NfseServiceDTO }
       </div>
       <div className="flex justify-between text-xs" style={dim}>
         <span>{first !== undefined ? formatTime(first) : ''}</span>
-        <span>agora</span>
+        <span>{formatTime(Date.parse(file.measuredAt))}</span>
       </div>
     </div>
   );
@@ -81,12 +82,16 @@ function ServiceCard({
   file,
   service,
   now,
+  stale,
 }: {
   file: NfseFileDTO;
   service: NfseServiceDTO;
   now: number;
+  stale: boolean;
 }) {
   const since = service.since ? Date.parse(service.since) : NaN;
+  // Depois da última medição ninguém sabe: a contagem para nela.
+  const measured = Date.parse(file.measuredAt);
   return (
     <article
       className="flex flex-col gap-4 rounded-2xl border p-5 sm:p-6"
@@ -133,7 +138,7 @@ function ServiceCard({
               ? `Última leitura: ${NFSE_LABEL[service.status].toLowerCase()} desde ${formatTimeFrom(since, now)}`
               : 'Ainda sem nenhuma leitura'
             : Number.isFinite(since)
-              ? `${service.status === 'offline' ? 'Fora' : 'No ar'} desde ${formatTimeFrom(since, now)} (há ${formatDuration(now - since)})`
+              ? `${service.status === 'offline' ? 'Fora' : 'No ar'} desde ${formatTimeFrom(since, now)} ${stale ? `até a última medição (${formatDuration(measured - since)})` : `(há ${formatDuration(measured - since)})`}`
               : 'Primeira medição'}
           {service.httpStatus !== null ? ` · HTTP ${service.httpStatus}` : ''}
         </span>
@@ -153,7 +158,16 @@ function ServiceCard({
 }
 
 /** Uma queda da Sefin ou do ADN: de quando a quando, e quanto durou. */
-function IncidentRow({ incident, now }: { incident: NfseIncidentDTO; now: number }) {
+function IncidentRow({
+  incident,
+  now,
+  measured,
+}: {
+  incident: NfseIncidentDTO;
+  now: number;
+  /** A última medição: até onde se sabe que a queda durou. */
+  measured: number;
+}) {
   const start = Date.parse(incident.start);
   const end = incident.end === null ? null : Date.parse(incident.end);
   const name = incident.name.replace(/\s*\(.*\)$/, '');
@@ -169,7 +183,7 @@ function IncidentRow({ incident, now }: { incident: NfseIncidentDTO; now: number
         className="font-mono text-xs tabular-nums"
         style={{ color: end === null ? 'var(--down)' : 'var(--text-dim)' }}
       >
-        {formatDuration((end ?? now) - start)}
+        {formatDuration((end ?? measured) - start)}
       </span>
     </li>
   );
@@ -190,7 +204,12 @@ function Incidents({ file, now }: { file: NfseFileDTO; now: number }) {
       {incidents.length ? (
         <ol className="divide-y" style={{ borderColor: 'var(--border)' }}>
           {incidents.map((x) => (
-            <IncidentRow key={`${x.id}:${x.start}`} incident={x} now={now} />
+            <IncidentRow
+              key={`${x.id}:${x.start}`}
+              incident={x}
+              now={now}
+              measured={Date.parse(file.measuredAt)}
+            />
           ))}
         </ol>
       ) : (
@@ -226,7 +245,8 @@ export function NfsePage() {
   const nfse = useNfse();
   const file = nfse.data ?? null;
   const loading = nfse.isLoading;
-  const now = file ? Math.max(Date.now(), Date.parse(file.measuredAt)) : Date.now();
+  const clock = useNow();
+  const now = file ? Math.max(clock, Date.parse(file.measuredAt)) : clock;
   const groups = file ? nfseGroups(file) : { production: [], restricted: [] };
   const headline = file ? nfseHeadline(file) : null;
   const stale = file ? isNfseStale(file, now) : false;
@@ -326,7 +346,8 @@ export function NfsePage() {
         )}
         {file && stale && (
           <p className="text-sm" style={{ color: 'var(--slow)' }}>
-            A última medição tem mais de 3 horas: a coleta pode estar atrasada.
+            Sem medição nova há {formatAge(now - Date.parse(file.measuredAt))}: a página pode estar
+            desatualizada.
           </p>
         )}
         {file && groups.production.length > 0 && (
@@ -336,7 +357,7 @@ export function NfsePage() {
             </h2>
             <div className="grid gap-4 lg:grid-cols-2">
               {groups.production.map((s) => (
-                <ServiceCard key={s.id} file={file} service={s} now={now} />
+                <ServiceCard key={s.id} file={file} service={s} now={now} stale={stale} />
               ))}
             </div>
           </section>
@@ -379,7 +400,7 @@ export function NfsePage() {
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
               {groups.restricted.map((s) => (
-                <ServiceCard key={s.id} file={file} service={s} now={now} />
+                <ServiceCard key={s.id} file={file} service={s} now={now} stale={stale} />
               ))}
             </div>
           </section>

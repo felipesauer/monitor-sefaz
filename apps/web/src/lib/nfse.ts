@@ -4,9 +4,7 @@ import type {
   NfseStatus,
   ServiceStateValue,
 } from '@monitor-sefaz/contracts';
-
-/** Passado disso sem medida nova, a página avisa que o dado é antigo. */
-export const NFSE_MAX_AGE_MS = 3 * 60 * 60_000;
+import { isStale } from './time.js';
 
 /** O estado da NFS-e nas cores e rótulos dos selos do resto do site. */
 export const NFSE_STATE: Record<NfseStatus, ServiceStateValue> = {
@@ -35,9 +33,10 @@ const STRIP_STATE: Record<string, ServiceStateValue | null> = {
   x: 'DOWN',
 };
 
+/** A medição sai na mesma coleta do resto: vale o mesmo limite de 30 minutos. */
 export function isNfseStale(file: NfseFileDTO, now: number = Date.now()): boolean {
   const at = Date.parse(file.measuredAt);
-  return !Number.isFinite(at) || now - at > NFSE_MAX_AGE_MS;
+  return !Number.isFinite(at) || isStale(at, now);
 }
 
 export interface StripCell {

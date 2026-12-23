@@ -34,11 +34,11 @@ const item = (title: string, over: Partial<NewsItemDTO>): NewsItemDTO => ({
   ...over,
 });
 
-function renderPage() {
+function renderPage(generatedAt = new Date().toISOString()) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   client.setQueryData(['status'], {
     environment: 'production',
-    generatedAt: NOW,
+    generatedAt,
     services: [
       service('SP', 'SP', 'DOWN', 'sefapr'),
       service('AC', 'SVRS', 'OPERATIONAL', 'svrs'),
@@ -84,6 +84,13 @@ describe('BpePage', () => {
       'SEFAZ-SP',
     ]);
     expect(status.getByText('Fonte: Monitor Nacional DF-e (SEFA-PR)')).toBeVisible();
+  });
+
+  it('com a coleta parada, avisa e não chama a leitura de agora', () => {
+    renderPage(new Date(Date.now() - 5 * 3_600_000).toISOString());
+    expect(screen.getByText(/Sem coleta nova há 5 h/)).toBeInTheDocument();
+    expect(screen.getByText('Com problema na última leitura')).toBeInTheDocument();
+    expect(section('Quem autoriza, e como estava na última leitura')).toBeInTheDocument();
   });
 
   it('mostra a data de produção da Nota Técnica', () => {

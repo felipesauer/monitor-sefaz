@@ -45,7 +45,8 @@ describe('AuthorizerOperations', () => {
         }}
       />
     );
-    expect(screen.getByText(/última leitura às/)).toBeInTheDocument();
+    // 20h em UTC: o horário é o de Brasília, e não o do computador de quem lê.
+    expect(screen.getByText(/última leitura às 17:00/)).toBeInTheDocument();
   });
 
   it('mostra a contingência e a homologação à parte', () => {

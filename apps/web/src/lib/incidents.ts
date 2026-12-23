@@ -17,6 +17,11 @@ export interface Incident {
   start: number;
   /** Primeira leitura de volta ao normal; null se ainda não voltou. */
   end: number | null;
+  /**
+   * Numa lista de um estado só, o início da ocorrência que o junta aos outros do mesmo
+   * autorizador, quando não é o dele: é por esse início que o registro é encontrado.
+   */
+  recordStart?: number;
 }
 
 /** Intervalo dentro do qual dois trechos do mesmo autorizador são a mesma ocorrência. */
@@ -88,8 +93,32 @@ export function mergeIncidentRuns(runs: readonly Incident[]): Incident[] {
 /**
  * Ocorrências do arquivo de 90 dias (incidents.json), juntadas por autorizador
  * como as do histórico. `since` corta as que terminaram antes dele.
+ *
+ * Com `uf`, só os trechos dela: os estados do SVRS caem e voltam em horas diferentes, e o
+ * início, o fim e a gravidade do conjunto não valem para um deles.
  */
-export function incidentsFromArchive(archive: IncidentArchiveDTO, since = 0): Incident[] {
+export function incidentsFromArchive(
+  archive: IncidentArchiveDTO,
+  since = 0,
+  uf?: string
+): Incident[] {
+  const runs = archiveRuns(archive, since);
+  const merged = mergeIncidentRuns(runs);
+  if (!uf) return merged;
+  return mergeIncidentRuns(runs.filter((r) => r.ufs[0] === uf)).map((own) => {
+    const whole = merged.find(
+      (m) =>
+        m.document === own.document &&
+        m.authorizer === own.authorizer &&
+        m.start <= own.start &&
+        own.start <= (m.end ?? Number.POSITIVE_INFINITY)
+    );
+    return whole && whole.start !== own.start ? { ...own, recordStart: whole.start } : own;
+  });
+}
+
+/** Os trechos do arquivo, um por serviço, sem os que têm data ilegível. */
+function archiveRuns(archive: IncidentArchiveDTO, since: number): Incident[] {
   const runs: Incident[] = [];
   for (const r of archive.runs) {
     const [document, uf] = r.id.split(':') as [string, string];
@@ -98,7 +127,7 @@ export function incidentsFromArchive(archive: IncidentArchiveDTO, since = 0): In
     if (Number.isNaN(start) || (end !== null && (Number.isNaN(end) || end < since))) continue;
     runs.push({ document, authorizer: r.authorizer, ufs: [uf], state: r.state, start, end });
   }
-  return mergeIncidentRuns(runs);
+  return runs;
 }
 
 /** Quedas de uma UF num mês: quantas e quanto tempo levaram, em média, para voltar. */
@@ -110,19 +139,25 @@ export interface UfIncidentStats {
 
 /**
  * Por UF, as ocorrências que começaram no mês (`AAAA-MM`, horário de
- * Brasília): uma queda do SVRS conta uma vez para cada UF que ele atende.
+ * Brasília): uma queda do SVRS conta uma vez para cada UF que ele atende, com a duração
+ * que teve nela.
  * Só entram documentos de `documents`.
  */
 export function incidentStatsByUf(
-  incidents: readonly Incident[],
+  archive: IncidentArchiveDTO,
   month: string,
   documents: readonly string[]
 ): Map<string, UfIncidentStats> {
   const acc = new Map<string, { count: number; closed: number; total: number }>();
-  for (const incident of incidents) {
-    if (!documents.includes(incident.document)) continue;
-    if (uptimeDay(incident.start).slice(0, 7) !== month) continue;
-    for (const uf of incident.ufs) {
+  const byUf = new Map<string, Incident[]>();
+  for (const run of archiveRuns(archive, 0)) {
+    const uf = run.ufs[0]!;
+    byUf.set(uf, [...(byUf.get(uf) ?? []), run]);
+  }
+  for (const [uf, runs] of byUf) {
+    for (const incident of mergeIncidentRuns(runs)) {
+      if (!documents.includes(incident.document)) continue;
+      if (uptimeDay(incident.start).slice(0, 7) !== month) continue;
       const a = acc.get(uf) ?? { count: 0, closed: 0, total: 0 };
       a.count += 1;
       if (incident.end !== null) {

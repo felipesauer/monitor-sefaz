@@ -39,12 +39,13 @@ function service(
 function renderPage(
   code: 'SVRS' | 'SVAN' | 'SVSP',
   services: ServiceStatusDTO[],
-  archive?: IncidentArchiveDTO
+  archive?: IncidentArchiveDTO,
+  generatedAt = new Date().toISOString()
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   client.setQueryData(['status'], {
     environment: 'production',
-    generatedAt: '2026-12-16T12:00:00.000Z',
+    generatedAt,
     services,
   } satisfies StatusSnapshotDTO);
   if (archive) client.setQueryData(['incident-archive'], archive);
@@ -114,6 +115,21 @@ describe('AuthorizerPage', () => {
       'title',
       'Status da SEFAZ-PE (Pernambuco): Instável'
     );
+  });
+
+  it('com a coleta parada, diz a idade da leitura e não a chama de agora', () => {
+    renderPage(
+      'SVSP',
+      [service('CTe', 'AP', 'SVSP', 'DOWN')],
+      undefined,
+      new Date(Date.now() - 5 * 3_600_000).toISOString()
+    );
+    expect(screen.getByText(/Sem coleta nova há 5 h/)).toBeInTheDocument();
+    expect(screen.getByText('Na última leitura', { selector: 'dt' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Na última leitura, por documento' })
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Agora', { selector: 'dt' })).toBeNull();
   });
 
   it('lista as quedas só deste autorizador e leva aos outros ambientes virtuais', () => {

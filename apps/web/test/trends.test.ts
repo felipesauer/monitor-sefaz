@@ -125,7 +125,7 @@ describe('ocorrências: contexto dos números', () => {
       inc(now - 5 * DAY, null),
     ];
     expect(previousPeriodCount(list, {}, now, 30, now - 90 * DAY)).toBe(2);
-    expect(previousPeriodCount(list, { uf: 'BA' }, now, 30, now - 90 * DAY)).toBe(1);
+    expect(previousPeriodCount(list, { document: 'CTe' }, now, 30, now - 90 * DAY)).toBe(0);
     expect(previousPeriodCount(list, {}, now, 30, now - 45 * DAY)).toBeNull();
   });
 });

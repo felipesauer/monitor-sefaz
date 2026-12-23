@@ -5,6 +5,8 @@ import { INCIDENT, pageHref } from './pages.js';
 /** Título da página enquanto não há uma ocorrência na tela (e o do HTML pré-renderizado). */
 export const INCIDENT_PAGE_TITLE = 'Registro de ocorrência | Monitor SEFAZ';
 
+type IncidentKey = Pick<Incident, 'document' | 'authorizer' | 'start' | 'recordStart'>;
+
 /**
  * O identificador de uma ocorrência no endereço: "CTe-SVRS-20261215T1605Z", o documento,
  * o autorizador e o início (UTC, sem depender do fuso que o navegador conhece).
@@ -14,8 +16,11 @@ export const INCIDENT_PAGE_TITLE = 'Registro de ocorrência | Monitor SEFAZ';
  * o fim e a lista de UFs ficam de fora. Duas ocorrências do mesmo autorizador e documento
  * começam com mais de 15 minutos entre elas, então o minuto basta.
  */
-export function incidentId(incident: Pick<Incident, 'document' | 'authorizer' | 'start'>): string {
-  const start = new Date(incident.start).toISOString().slice(0, 16).replace(/[-:]/g, '');
+export function incidentId(incident: IncidentKey): string {
+  const start = new Date(incident.recordStart ?? incident.start)
+    .toISOString()
+    .slice(0, 16)
+    .replace(/[-:]/g, '');
   return `${incident.document}-${incident.authorizer}-${start}Z`;
 }
 
@@ -23,9 +28,7 @@ export function incidentId(incident: Pick<Incident, 'document' | 'authorizer' | 
  * O link do registro. A ocorrência vai no `#`: o HTML é um arquivo só (as ocorrências
  * mudam a cada coleta, e o site é estático), e o roteador do site já leva o `#` junto.
  */
-export function incidentHref(
-  incident: Pick<Incident, 'document' | 'authorizer' | 'start'>
-): string {
+export function incidentHref(incident: IncidentKey): string {
   return `${pageHref(INCIDENT)}#${incidentId(incident)}`;
 }
 

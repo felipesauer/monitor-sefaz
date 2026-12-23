@@ -141,7 +141,9 @@ export function RankingPage() {
   const archiveMonth = archiveSince > 0 ? uptimeDay(archiveSince).slice(0, 7) : null;
   const covered = !!(ranking?.month && archiveMonth && ranking.month >= archiveMonth);
   const outages: Map<string, UfIncidentStats> =
-    covered && ranking?.month ? incidentStatsByUf(incidents, ranking.month, DOCUMENTS) : new Map();
+    covered && ranking?.month && archive.data
+      ? incidentStatsByUf(archive.data, ranking.month, DOCUMENTS)
+      : new Map();
 
   // Piso da cor do mapa: o pior estado do mês, arredondado como nas barras.
   const mapFloor = uptimeBarFloor(ranking ? ranking.rows.map((row) => row.overall.percent) : []);
