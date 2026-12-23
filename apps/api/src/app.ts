@@ -45,7 +45,7 @@ export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
       timeWindow: '1 minute',
       // Aplica o limite apenas às rotas de API; arquivos estáticos do dashboard
       // (fontes, scripts, bandeiras e fallback SPA) não devem consumir a cota.
-      allowList: (request) => !isApiRequest(request.url),
+      allowList: (request) => !isApiRoute(request.routeOptions.url),
     });
   }
 
