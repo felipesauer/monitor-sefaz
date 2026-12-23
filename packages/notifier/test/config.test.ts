@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
 import { parseNotifierConfig } from '../src/config.js';
 import { Notifier } from '../src/Notifier.js';
-import type { Channel } from '../src/channels/Channel.js';
+import { inspect } from 'node:util';
+import type { Channel, FetchLike } from '../src/channels/Channel.js';
+import { DeliveryError, describeFailures } from '../src/channels/DeliveryError.js';
+import { DiscordChannel } from '../src/channels/DiscordChannel.js';
 
 const AT = '2026-07-10T00:00:00.000Z';
 const ev = (type: NotificationEventDTO['type']): NotificationEventDTO => ({
@@ -54,6 +57,58 @@ describe('parseNotifierConfig', () => {
     const cfg = parseNotifierConfig({ NOTIFY_EVENTS: 'SERVICE_DOWN, CONTINGENCY_ENTERED' });
     expect([...cfg.eventFilter!]).toEqual(['SERVICE_DOWN', 'CONTINGENCY_ENTERED']);
   });
+
+  it('NOTIFY_EVENTS aceita os tipos em qualquer caixa', () => {
+    const cfg = parseNotifierConfig({ NOTIFY_EVENTS: 'service_down, Technical_Note' });
+    expect([...cfg.eventFilter!]).toEqual(['SERVICE_DOWN', 'TECHNICAL_NOTE']);
+    expect(cfg.warnings).toEqual([]);
+  });
+
+  it('avisa do tipo desconhecido e segue com os que valem', () => {
+    const cfg = parseNotifierConfig({ NOTIFY_EVENTS: 'SERVICE_DOWN,SERVICE_UP' });
+    expect([...cfg.eventFilter!]).toEqual(['SERVICE_DOWN']);
+    expect(cfg.warnings).toHaveLength(1);
+    expect(cfg.warnings![0]).toContain('SERVICE_UP');
+  });
+
+  it('avisa quando nenhum tipo do filtro vale: nada vai sair', () => {
+    const cfg = parseNotifierConfig({ NOTIFY_EVENTS: 'queda' });
+    expect([...cfg.eventFilter!]).toEqual([]);
+    expect(cfg.warnings!.join('\n')).toContain('nenhum aviso vai sair');
+  });
+
+  it('avisa das variáveis pela metade, sem mostrar o valor', () => {
+    const half: [Record<string, string>, string][] = [
+      [{ NOTIFY_TELEGRAM_BOT_TOKEN: 'segredo' }, 'NOTIFY_TELEGRAM_CHAT_ID'],
+      [{ NOTIFY_TELEGRAM_CHAT_ID: 'segredo' }, 'NOTIFY_TELEGRAM_BOT_TOKEN'],
+      [{ NOTIFY_NTFY_TOKEN: 'segredo' }, 'NOTIFY_NTFY_URL'],
+      [{ NOTIFY_WEBHOOK_SECRET: 'segredo' }, 'NOTIFY_WEBHOOK_URL'],
+    ];
+    for (const [env, missing] of half) {
+      const { warnings } = parseNotifierConfig(env);
+      expect(warnings).toHaveLength(1);
+      expect(warnings![0]).toContain(`falta ${missing}`);
+      expect(warnings![0]).not.toContain('segredo');
+    }
+  });
+
+  it('não repete no aviso uma URL posta por engano no filtro', () => {
+    const { warnings } = parseNotifierConfig({
+      NOTIFY_EVENTS: 'https://discord.com/api/webhooks/1/segredo',
+    });
+    expect(warnings!.join()).not.toContain('segredo');
+  });
+
+  it('configuração certa (ou vazia, como o Actions manda) não gera aviso', () => {
+    expect(parseNotifierConfig({}).warnings).toEqual([]);
+    const cfg = parseNotifierConfig({
+      NOTIFY_TELEGRAM_BOT_TOKEN: '',
+      NOTIFY_NTFY_TOKEN: '',
+      NOTIFY_EVENTS: '',
+    });
+    expect(cfg.warnings).toEqual([]);
+    expect(cfg.eventFilter).toBeNull();
+  });
 });
 
 /** Canal fake que registra os eventos recebidos (ou falha, se `fail`). */
@@ -87,14 +142,18 @@ describe('Notifier', () => {
     expect(b).toHaveLength(2);
   });
 
-  it('allSettled: um canal que falha não impede os demais', async () => {
+  it('um canal que falha não impede os demais', async () => {
     const ok: NotificationEventDTO[] = [];
     const n = new Notifier({
       channels: [fakeChannel('bad', [], true), fakeChannel('ok', ok)],
       eventFilter: null,
     });
     const res = await n.notify([ev('SERVICE_DOWN')]);
-    expect(res).toEqual({ sent: 1, failed: 1 });
+    expect(res).toEqual({
+      sent: 1,
+      failed: 1,
+      failures: [{ channel: 'bad', reason: 'falha no envio', events: 1 }],
+    });
     expect(ok).toHaveLength(1); // o canal bom entregou apesar do outro falhar
   });
 
@@ -106,5 +165,79 @@ describe('Notifier', () => {
     });
     await n.notify([ev('SERVICE_DOWN'), ev('SERVICE_RECOVERED'), ev('DAILY_DIGEST')]);
     expect(got.map((e) => e.type)).toEqual(['SERVICE_DOWN']);
+  });
+});
+
+describe('motivo da falha', () => {
+  const secret = 'https://discord.com/api/webhooks/123/SEGREDO';
+  const noSleep = async (): Promise<void> => {};
+  const notifyWith = (env: Record<string, string>, fetchImpl?: FetchLike) =>
+    new Notifier(parseNotifierConfig(env, { fetchImpl, sleep: noSleep })).notify([
+      ev('SERVICE_DOWN'),
+    ]);
+
+  it('diz o canal e o código HTTP', async () => {
+    const res = await notifyWith({ NOTIFY_DISCORD_WEBHOOK_URL: secret }, async () => ({
+      ok: false,
+      status: 404,
+    }));
+    expect(res.failures).toEqual([
+      { channel: 'discord', reason: 'HTTP 404', status: 404, events: 1 },
+    ]);
+    expect(describeFailures(res)).toEqual(['discord: HTTP 404 (1 aviso)']);
+  });
+
+  it('a URL e o token não aparecem, nem com o erro do fetch trazendo os dois', async () => {
+    const results = [
+      await notifyWith({ NOTIFY_DISCORD_WEBHOOK_URL: secret }, async (url) => {
+        throw Object.assign(new Error(`falhou em ${url}`), { cause: { code: 'ENOTFOUND' } });
+      }),
+      await notifyWith(
+        { NOTIFY_TELEGRAM_BOT_TOKEN: '1:SEGREDO', NOTIFY_TELEGRAM_CHAT_ID: '9' },
+        async (url) => {
+          throw new Error(url);
+        }
+      ),
+      // Sem o https://: o fetch de verdade citaria a URL inteira no erro.
+      await notifyWith({ NOTIFY_SLACK_WEBHOOK_URL: 'hooks.slack.com/services/SEGREDO' }),
+    ];
+    expect(results.flatMap(describeFailures)).toEqual([
+      'discord: erro de rede (ENOTFOUND) (1 aviso)',
+      'telegram: erro de rede (1 aviso)',
+      'slack: URL inválida (1 aviso)',
+    ]);
+    expect(JSON.stringify(results)).not.toContain('SEGREDO');
+  });
+
+  it('o erro de um canal usado direto também não traz a URL', async () => {
+    const error: Error = await new DiscordChannel('discord.com/api/webhooks/1/SEGREDO', {
+      sleep: noSleep,
+    })
+      .send(ev('SERVICE_DOWN'))
+      .then(
+        () => new Error('devia falhar'),
+        (e: Error) => e
+      );
+    expect(error).toBeInstanceOf(DeliveryError);
+    expect(inspect(error)).not.toContain('SEGREDO');
+  });
+
+  it('o canal próprio que lança um erro qualquer não vaza a mensagem dele', async () => {
+    const own: Channel = {
+      name: 'meu',
+      send: async () => {
+        throw new Error('POST https://meu/SEGREDO falhou');
+      },
+    };
+    const res = await new Notifier({ channels: [own], eventFilter: null }).notify([
+      ev('SERVICE_DOWN'),
+      ev('SERVICE_RECOVERED'),
+    ]);
+    expect(describeFailures(res)).toEqual(['meu: falha no envio (2 avisos)']);
+  });
+
+  it('o erro de configuração do ntfy chega ao log', async () => {
+    const res = await notifyWith({ NOTIFY_NTFY_URL: 'SEGREDO' });
+    expect(describeFailures(res)).toEqual(['ntfy: NOTIFY_NTFY_URL não é uma URL válida (1 aviso)']);
   });
 });

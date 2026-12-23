@@ -22,7 +22,7 @@ import { NO_RETRY, nextRetryState, parseRetryState, planNewsFetch } from './news
 import { CTE_PORTAL, NEWS_SOURCES, SVRS_PORTAL, fetchNewsSources } from './newsSources.js';
 import { syncPdfCopies } from './pdfCopies.js';
 import { addRollouts } from './rollout.js';
-import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
+import { describeFailures, Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 
 /** Minutos entre duas atualizações do feed; ajustável por env. */
 const REFRESH_MS =
@@ -150,8 +150,11 @@ async function notifyPublications(known: NewsFileDTO, file: NewsFileDTO): Promis
   const notifier = new Notifier(parseNotifierConfig(process.env));
   if (!notifier.enabled || events.length === 0) return;
   try {
-    const { sent, failed } = await notifier.notify(events);
-    console.log(`Notícias: ${events.length} avisos, ${sent} entregues, ${failed} falharam`);
+    const result = await notifier.notify(events);
+    console.log(
+      `Notícias: ${events.length} avisos, ${result.sent} entregues, ${result.failed} falharam`
+    );
+    for (const f of describeFailures(result)) console.warn(`Notícias: aviso não entregue: ${f}`);
   } catch (err) {
     console.warn(`Notícias: avisos falharam (${err instanceof Error ? err.message : String(err)})`);
   }

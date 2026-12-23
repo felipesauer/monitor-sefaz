@@ -106,13 +106,42 @@ describe('formatters', () => {
   });
 
   describe('Telegram', () => {
-    it('gera texto Markdown com chat_id', () => {
-      const p = toTelegramPayload(down, '12345');
-      expect(p.chat_id).toBe('12345');
-      expect(p.parse_mode).toBe('Markdown');
-      expect(p.text).toContain('*');
-      expect(p.text).toContain('NFe:SP: OPERATIONAL → DOWN');
+    it('gera texto HTML com chat_id e o título em negrito', () => {
+      expect(toTelegramPayload(down, '12345')).toEqual({
+        chat_id: '12345',
+        parse_mode: 'HTML',
+        text: '<b>🔴 Serviço fora do ar</b>\nNFe:SP: OPERATIONAL → DOWN',
+      });
     });
+
+    it('título com marcação chega inteiro, com &, < e > escapados', () => {
+      const title = 'NT2023.002_v1.02 *nova* [errata] `x` <b>A & B</b>';
+      const { text } = toTelegramPayload(
+        { type: 'TECHNICAL_NOTE', occurredAt: AT, payload: { title } },
+        '1'
+      );
+      expect(text).toBe(
+        '<b>📄 Nova Nota Técnica</b>\n' +
+          'NT2023.002_v1.02 *nova* [errata] `x` &lt;b&gt;A &amp; B&lt;/b&gt;'
+      );
+    });
+  });
+
+  it('serviço lento sai como instável, em amarelo e sem prioridade alta', () => {
+    const slow: NotificationEventDTO = { ...down, currentState: 'SLOWDOWN' };
+    const title = '🟡 Serviço instável';
+    expect(toDiscordPayload(slow).embeds[0]!.title).toBe(title);
+    expect(toDiscordPayload(slow).embeds[0]!.color).not.toBe(
+      toDiscordPayload(down).embeds[0]!.color
+    );
+    expect(toSlackPayload(slow).attachments[0]!.title).toBe(title);
+    expect(toTelegramPayload(slow, '1').text).toContain(title);
+    expect(toGoogleChatPayload(slow).text).toContain(title);
+    expect(toTeamsPayload(slow).attachments[0]!.content.body[0]).toMatchObject({
+      text: title,
+      color: 'Warning',
+    });
+    expect(toNtfyPayload(slow, 't')).toMatchObject({ title, priority: 3 });
   });
 
   it('cores diferem por tipo de evento (DOWN vermelho ≠ RECOVERED verde)', () => {

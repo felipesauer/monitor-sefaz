@@ -4,7 +4,7 @@ import type {
   NotificationEventDTO,
   ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
-import type { Notifier } from '@monitor-sefaz/notifier';
+import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 import { RESTORE_MAX_AGE_MS, Scheduler } from '../../src/scheduler/Scheduler.js';
 import type { DailyDigest } from '../../src/services/DailyDigest.js';
 import type { StatusStore } from '../../src/store/StatusStore.js';
@@ -102,6 +102,39 @@ describe('Scheduler', () => {
     expect(notify).toHaveBeenCalledOnce();
     const events = notify.mock.calls[0]![0] as NotificationEventDTO[];
     expect(events.map((e) => e.type)).toEqual(['SERVICE_DOWN']);
+  });
+
+  it('põe no log o erro de configuração e o canal que falhou, sem a URL nem o token', async () => {
+    const error = vi.fn();
+    const notifier = new Notifier(
+      parseNotifierConfig(
+        {
+          NOTIFY_DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/SEGREDO',
+          NOTIFY_TELEGRAM_BOT_TOKEN: 'SEGREDO',
+          NOTIFY_EVENTS: 'service_down,SERVICE_UP',
+        },
+        { fetchImpl: async () => ({ ok: false, status: 404 }), sleep: async () => {} }
+      )
+    );
+    const scheduler = new Scheduler(
+      makeSource(['OPERATIONAL', 'DOWN']),
+      makeStore(),
+      { ...opts, environments: [] },
+      { info: () => {}, error },
+      notifier
+    );
+
+    scheduler.start();
+    scheduler.stop();
+    await scheduler.runOnce('production');
+    await scheduler.runOnce('production');
+
+    const lines = error.mock.calls.map(([line]) => String(line));
+    expect(lines).toHaveLength(3);
+    expect(lines.join('\n')).toContain('falta NOTIFY_TELEGRAM_CHAT_ID');
+    expect(lines.join('\n')).toContain('"SERVICE_UP"');
+    expect(lines[2]).toBe('Notificações production: discord: HTTP 404 (1 aviso)');
+    expect(lines.join('\n')).not.toContain('SEGREDO');
   });
 
   it('não chama notify quando o Notifier está desabilitado', async () => {

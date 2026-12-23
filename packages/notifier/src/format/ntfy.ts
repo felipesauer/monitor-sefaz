@@ -1,5 +1,9 @@
 import type { NotificationEventDTO, NotificationEventType } from '@monitor-sefaz/contracts';
-import { describeEvent, labelFor } from './labels.js';
+import { describeEvent, isSlowdown, labelForEvent } from './labels.js';
+import { fitText, type TextLimit, utf8Bytes } from './text.js';
+
+/** Acima de 4096 bytes o ntfy troca a mensagem por um anexo. */
+export const NTFY_LIMIT: TextLimit = { max: 4000, size: utf8Bytes };
 
 /** Corpo da publicação em JSON do ntfy (POST na raiz do servidor). */
 export interface NtfyPayload {
@@ -12,12 +16,17 @@ export interface NtfyPayload {
 
 const HIGH_PRIORITY: ReadonlySet<NotificationEventType> = new Set(['SERVICE_DOWN', 'NFSE_DOWN']);
 
-/** Formata um evento como publicação do ntfy (função pura). Queda vai com prioridade alta. */
-export function toNtfyPayload(event: NotificationEventDTO, topic: string): NtfyPayload {
+/** A mensagem com o título de `event` e o corpo `text`, que pode juntar vários eventos. */
+export function ntfyMessage(event: NotificationEventDTO, topic: string, text: string): NtfyPayload {
   return {
     topic,
-    title: labelFor(event.type).title,
-    message: describeEvent(event),
-    priority: HIGH_PRIORITY.has(event.type) ? 4 : 3,
+    title: labelForEvent(event).title,
+    message: fitText(text, NTFY_LIMIT),
+    priority: HIGH_PRIORITY.has(event.type) && !isSlowdown(event) ? 4 : 3,
   };
+}
+
+/** Formata um evento como publicação do ntfy (função pura). Queda vai com prioridade alta; lentidão, não. */
+export function toNtfyPayload(event: NotificationEventDTO, topic: string): NtfyPayload {
+  return ntfyMessage(event, topic, describeEvent(event));
 }

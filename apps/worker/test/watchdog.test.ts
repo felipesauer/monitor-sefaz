@@ -81,6 +81,20 @@ describe('checkFreshness', () => {
     expect(init.body).toContain('há 31 min');
   });
 
+  it('canal que recusa o aviso aparece no log, sem a URL do webhook', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await checkFreshness(
+      { HISTORY: kvWith(round(GENERATED)), ...discord },
+      T0 + STALE_AFTER_MS + MIN,
+      async () => ({ ok: false, status: 404 })
+    );
+
+    const lines = error.mock.calls.map(([line]) => String(line));
+    error.mockRestore();
+    expect(lines).toContain('Aviso de coleta parada não entregue: discord: HTTP 404 (1 aviso)');
+    expect(lines.join('\n')).not.toContain(discord.NOTIFY_DISCORD_WEBHOOK_URL);
+  });
+
   it('parada há 30 min: pede ao Actions a issue de coleta parada', async () => {
     const fetchImpl = vi.fn(async () => ({ ok: true, status: 204, text: async () => '' }));
     const result = await checkFreshness(

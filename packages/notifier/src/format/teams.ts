@@ -1,5 +1,6 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { describeEvent, labelFor } from './labels.js';
+import { describeEvent, isSlowdown, labelForEvent } from './labels.js';
+import { fitText, type TextLimit, utf8Bytes } from './text.js';
 
 /** Um bloco de texto de Adaptive Card. */
 interface TeamsTextBlock {
@@ -37,6 +38,7 @@ export interface TeamsPayload {
  * leva a mais próxima da cor que tem nos outros canais.
  */
 function teamsColor(event: NotificationEventDTO): TeamsTextBlock['color'] {
+  if (isSlowdown(event)) return 'Warning';
   switch (event.type) {
     case 'SERVICE_DOWN':
     case 'NFSE_DOWN':
@@ -68,9 +70,22 @@ function brasiliaTime(iso: string): string {
   return `${text} (Brasília)`;
 }
 
-/** Formata um evento como Adaptive Card para o Teams (função pura). */
-export function toTeamsPayload(event: NotificationEventDTO): TeamsPayload {
-  const label = labelFor(event.type);
+/** Uma linha por bloco: o Teams não respeita a quebra simples dentro do texto. */
+function textBlocks(text: string): TeamsTextBlock[] {
+  return text
+    .split('\n')
+    .map((line) => ({ type: 'TextBlock', text: line, wrap: true, spacing: 'None' }));
+}
+
+/** O Teams aceita 28 KB por mensagem; a folga é do resto do card. Conta os blocos prontos. */
+export const TEAMS_LIMIT: TextLimit = {
+  max: 26_000,
+  size: (text) => utf8Bytes(JSON.stringify(textBlocks(text))),
+};
+
+/** A mensagem com o título de `event` e o corpo `text`, que pode juntar vários eventos. */
+export function teamsMessage(event: NotificationEventDTO, text: string): TeamsPayload {
+  const label = labelForEvent(event);
   const body: TeamsTextBlock[] = [
     {
       type: 'TextBlock',
@@ -80,7 +95,7 @@ export function toTeamsPayload(event: NotificationEventDTO): TeamsPayload {
       size: 'Medium',
       color: teamsColor(event),
     },
-    { type: 'TextBlock', text: describeEvent(event), wrap: true, spacing: 'None' },
+    ...textBlocks(fitText(text, TEAMS_LIMIT)),
   ];
   const when = brasiliaTime(event.occurredAt);
   if (when) body.push({ type: 'TextBlock', text: when, wrap: true, isSubtle: true });
@@ -99,4 +114,9 @@ export function toTeamsPayload(event: NotificationEventDTO): TeamsPayload {
       },
     ],
   };
+}
+
+/** Formata um evento como Adaptive Card para o Teams (função pura). */
+export function toTeamsPayload(event: NotificationEventDTO): TeamsPayload {
+  return teamsMessage(event, describeEvent(event));
 }

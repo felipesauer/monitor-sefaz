@@ -1,17 +1,25 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { toDiscordPayload } from '../format/discord.js';
-import { postJson, type Channel, type DeliveryOptions } from './Channel.js';
+import { DISCORD_LIMIT, discordMessage } from '../format/discord.js';
+import { postJson, type DeliveryOptions } from './Channel.js';
+import { TextChannel } from './TextChannel.js';
 
 /** Entrega eventos a um webhook do Discord (embed por evento). */
-export class DiscordChannel implements Channel {
+export class DiscordChannel extends TextChannel {
   public readonly name = 'discord';
+  protected readonly limit = DISCORD_LIMIT;
 
   constructor(
     private readonly webhookUrl: string,
     private readonly opts: DeliveryOptions = {}
-  ) {}
+  ) {
+    super();
+  }
 
-  public async send(event: NotificationEventDTO): Promise<void> {
-    await postJson(this.webhookUrl, toDiscordPayload(event), this.opts);
+  protected async post(
+    event: NotificationEventDTO,
+    text: string,
+    deadline?: number
+  ): Promise<void> {
+    await postJson(this.webhookUrl, discordMessage(event, text), { ...this.opts, deadline });
   }
 }

@@ -10,16 +10,19 @@ export { toTelegramPayload, type TelegramPayload } from './format/telegram.js';
 export { toTeamsPayload, type TeamsPayload } from './format/teams.js';
 export { toGoogleChatPayload, type GoogleChatPayload } from './format/googleChat.js';
 export { toNtfyPayload, type NtfyPayload } from './format/ntfy.js';
-export { labelFor, describeEvent, type EventLabel } from './format/labels.js';
+export { labelFor, labelForEvent, describeEvent, type EventLabel } from './format/labels.js';
 
 // Canais (I/O via fetch injetável)
 export {
   postJson,
   type Channel,
+  type ChannelMessage,
   type FetchLike,
+  type FetchResponse,
   type DeliveryOptions,
   type BodyHeaders,
 } from './channels/Channel.js';
+export { DeliveryError, describeFailures, type DeliveryFailure } from './channels/DeliveryError.js';
 export { DiscordChannel } from './channels/DiscordChannel.js';
 export { SlackChannel } from './channels/SlackChannel.js';
 export { TelegramChannel } from './channels/TelegramChannel.js';
