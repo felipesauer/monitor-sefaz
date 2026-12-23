@@ -316,6 +316,9 @@ aviso com o tipo, os documentos citados no título e o título. A primeira leitu
 o que já existe, e uma leitura com mais de 5 novas de uma vez (sinal de que a fonte mudou)
 não avisa nada. As Notas Técnicas seguem no aviso próprio, `TECHNICAL_NOTE`.
 
+O aviso de fonte degradada (`SOURCE_DEGRADED`) sai uma vez, quando a fonte oficial cai abaixo
+do piso de cobertura, e se repete a cada 6 horas enquanto ela seguir assim.
+
 O aviso de coleta parada sai do Worker, que roda a cada 5 minutos com
 regularidade (o cron do Actions não garante isso). Quando a última rodada no KV
 passa de 30 minutos, ele manda `COLLECTION_STALE` uma vez e repete a cada 6 horas

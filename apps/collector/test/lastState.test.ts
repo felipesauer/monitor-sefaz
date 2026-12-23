@@ -10,7 +10,7 @@ import {
 } from '@monitor-sefaz/contracts';
 import { downsampleHistory } from '../src/historyDownsample.js';
 import { loadLastState, recordLastState } from '../src/lastState.js';
-import { buildNotificationEvents } from '../src/notifyEvents.js';
+import { buildTransitionEvents } from '../src/notifyEvents.js';
 
 const START = Date.parse('2026-12-23T10:00:00Z');
 const at = (round: number) => new Date(START + round * 5 * 60_000).toISOString();
@@ -43,7 +43,7 @@ function simulate(states: (ServiceStateValue | null)[]): string[] {
   states.forEach((state, round) => {
     const services = state ? [service(state, at(round))] : [];
     const last = loadLastState(path, history, at(round));
-    for (const e of buildNotificationEvents(last, services, undefined, at(round))) {
+    for (const e of buildTransitionEvents(last, services, at(round))) {
       events.push(`${round} ${e.type}`);
     }
     writeFileSync(path, JSON.stringify(recordLastState(last, services, at(round))));

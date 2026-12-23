@@ -20,8 +20,6 @@ import {
   type HistoryPointDTO,
   type ServiceStatusDTO,
   type SourceHealthDTO,
-  notifierStateSchema,
-  type NotifierStateDTO,
   type NotificationEventDTO,
   type StatusSnapshotDTO,
   type SummaryDTO,
@@ -41,7 +39,9 @@ import {
   parseDigestHour,
   utcDate,
 } from '@monitor-sefaz/notifier';
-import { buildNotificationEvents } from './notifyEvents.js';
+import { buildTransitionEvents } from './notifyEvents.js';
+import { loadNotifierState, type CollectorNotifierState } from './notifierState.js';
+import { planSourceAlerts } from './sourceAlerts.js';
 import { loadHistory } from './historyFile.js';
 import { loadLastState, recordLastState } from './lastState.js';
 import { fileBreakerStore } from './sefaPrBreaker.js';
@@ -223,17 +223,6 @@ async function writeRoundToKvNow(snapshot: StatusSnapshotDTO, summary: SummaryDT
     console.warn(
       `KV: gravação na coleta falhou (${err instanceof Error ? err.message : String(err)}); o passo seguinte tenta de novo.`
     );
-  }
-}
-
-function loadNotifierState(path: string): NotifierStateDTO {
-  if (!existsSync(path)) {
-    return { lastDigestDate: null };
-  }
-  try {
-    return notifierStateSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-  } catch {
-    return { lastDigestDate: null };
   }
 }
 
@@ -651,6 +640,8 @@ async function main(): Promise<void> {
     console.log(`Notas Técnicas: ${freshNotes.length} nova(s)`);
   }
 
+  const transitions = buildTransitionEvents(lastState, services, generatedAt);
+
   // Avisos no navegador: as transições desta coleta (e as Notas Técnicas novas)
   // ficam num arquivo fora da
   // pasta publicada, para o passo de push do collect.yml entregar depois da
@@ -658,12 +649,6 @@ async function main(): Promise<void> {
   const pushEventsFile = process.env.PUSH_EVENTS_FILE;
   if (pushEventsFile) {
     try {
-      const transitions = buildNotificationEvents(
-        lastState,
-        services,
-        summary.sources,
-        generatedAt
-      ).filter((e) => e.serviceId);
       writeFileSync(
         pushEventsFile,
         JSON.stringify([
@@ -696,10 +681,10 @@ async function main(): Promise<void> {
     try {
       const statePath = join(outDir, 'notifier-state.json');
       const state = loadNotifierState(statePath);
-      let nextState: NotifierStateDTO = state;
+      let nextState: CollectorNotifierState = state;
       const now = new Date(generatedAt);
       const events = [
-        ...buildNotificationEvents(lastState, services, summary.sources, generatedAt),
+        ...transitions,
         ...technicalNoteEvents(freshNotes, generatedAt),
         ...nfseNotifications,
       ];
@@ -741,6 +726,22 @@ async function main(): Promise<void> {
       if (brazilStale) {
         const { sent: staleSent } = await notify([brazilStale]);
         if (staleSent > 0) nextState = { ...nextState, brazilProbeAlertedAt: generatedAt };
+      }
+
+      // Fonte oficial degradada: avisa quando ela entra e lembra a cada 6 h. Só marca
+      // como avisada a que algum canal recebeu.
+      const alertedAt: Record<string, string> = { ...state.sourceDegradedAlertedAt };
+      const plan = planSourceAlerts(summary.sources, alertedAt, generatedAt);
+      for (const event of plan.events) {
+        const { sent: degradedSent } = await notify([event]);
+        if (degradedSent > 0) alertedAt[event.source!] = generatedAt;
+      }
+      for (const source of plan.recovered) {
+        console.log(`Fonte ${source} voltou ao normal.`);
+        delete alertedAt[source];
+      }
+      if (JSON.stringify(alertedAt) !== JSON.stringify(state.sourceDegradedAlertedAt ?? {})) {
+        nextState = { ...nextState, sourceDegradedAlertedAt: alertedAt };
       }
 
       if (nextState !== state) writeFileSync(statePath, JSON.stringify(nextState, null, 2));
