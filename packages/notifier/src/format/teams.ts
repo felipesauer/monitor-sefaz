@@ -1,5 +1,5 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { describeEvent, isSlowdown, labelForEvent } from './labels.js';
+import { describeEvent, exitedWithProblem, isSlowdown, labelForEvent } from './labels.js';
 import { fitText, type TextLimit, utf8Bytes } from './text.js';
 
 /** Um bloco de texto de Adaptive Card. */
@@ -38,7 +38,7 @@ export interface TeamsPayload {
  * leva a mais próxima da cor que tem nos outros canais.
  */
 function teamsColor(event: NotificationEventDTO): TeamsTextBlock['color'] {
-  if (isSlowdown(event)) return 'Warning';
+  if (isSlowdown(event) || exitedWithProblem(event)) return 'Warning';
   switch (event.type) {
     case 'SERVICE_DOWN':
     case 'NFSE_DOWN':

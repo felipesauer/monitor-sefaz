@@ -62,7 +62,8 @@ Os tipos em `NOTIFY_EVENTS` valem em qualquer caixa.
 ## Erro de configuração e falha de entrega
 
 O que está configurado errado e deixaria os avisos calados (um tipo que não existe em
-`NOTIFY_EVENTS`, o token do Telegram sem o chat, o segredo do webhook sem a URL) vem em
+`NOTIFY_EVENTS`, o token do Telegram sem o chat, o segredo do webhook sem a URL, uma
+`NOTIFY_DIGEST_HOUR` que não é um número de 0 a 23) vem em
 `notifier.warnings`. O `notify` devolve quantos avisos saíram (`sent`) e quantos se perderam
 (`failed`) e, quando algo falhou, `failures`: o canal, o motivo e o código HTTP.
 
@@ -75,6 +76,11 @@ for (const linha of describeFailures(resultado)) console.warn(linha); // "discor
 ```
 
 Nenhuma dessas linhas traz a URL do webhook nem o token: dá para pôr no log.
+
+Um endereço que redireciona (HTTP 301, 302, 303, 307 ou 308) conta como falha e não é seguido:
+configure o endereço final, por exemplo com `https://` em vez de `http://`. Vale também para um
+receptor que processa o pedido e depois redireciona, como o Google Apps Script: ponha na frente
+dele algo que responda 200.
 
 ## Quantas mensagens saem
 

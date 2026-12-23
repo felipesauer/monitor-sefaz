@@ -117,7 +117,7 @@ describe('canais', () => {
       sleep: noSleep,
     }).send(event);
     expect(calls[0]!.url).toBe('https://chat.googleapis.com/v1/spaces/X/messages?key=k');
-    expect(JSON.parse(calls[0]!.body).text).toContain('NFe:SP: OPERATIONAL → DOWN');
+    expect(JSON.parse(calls[0]!.body).text).toContain('NF-e fora do ar em SP');
   });
 });
 

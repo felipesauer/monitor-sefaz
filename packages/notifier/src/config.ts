@@ -7,6 +7,7 @@ import { SlackChannel } from './channels/SlackChannel.js';
 import { TeamsChannel } from './channels/TeamsChannel.js';
 import { TelegramChannel } from './channels/TelegramChannel.js';
 import { WebhookChannel } from './channels/WebhookChannel.js';
+import { parseDigestHour } from './digest.js';
 
 /** Fonte de variáveis de ambiente (process.env ou um objeto nos testes). */
 export type Env = Record<string, string | undefined>;
@@ -63,6 +64,28 @@ function parseEventFilter(
   return filter;
 }
 
+/** O que está em NOTIFY_DIGEST_HOUR, mas não faz o resumo diário sair. */
+function digestWarnings(
+  raw: string | undefined,
+  eventFilter: Set<NotificationEventType> | null
+): string[] {
+  if (!raw?.trim()) return [];
+  if (parseDigestHour(raw) === null) {
+    return [
+      'NOTIFY_DIGEST_HOUR precisa ser só a hora em UTC, um número de 0 a 23 (ex.: 12): ' +
+        'o resumo diário está desligado',
+    ];
+  }
+  // O filtro sem nenhum tipo válido já tem o próprio aviso.
+  if (eventFilter && eventFilter.size > 0 && !eventFilter.has('DAILY_DIGEST')) {
+    return [
+      'NOTIFY_DIGEST_HOUR está definida, mas NOTIFY_EVENTS não tem DAILY_DIGEST: ' +
+        'o resumo diário não vai sair',
+    ];
+  }
+  return [];
+}
+
 /**
  * Monta a configuração do notifier a partir do ambiente. Cada canal só é ativado
  * quando SUAS variáveis existem: sem nenhuma var, `channels` fica vazio e o
@@ -79,6 +102,7 @@ function parseEventFilter(
  * - NOTIFY_NTFY_URL (tópico do ntfy; + NOTIFY_NTFY_TOKEN opcional, para tópico protegido)
  * - NOTIFY_WEBHOOK_URL (+ NOTIFY_WEBHOOK_SECRET opcional, para assinar com HMAC-SHA256)
  * - NOTIFY_EVENTS (ex.: "SERVICE_DOWN,SERVICE_RECOVERED")
+ * - NOTIFY_DIGEST_HOUR: quem agenda o resumo a lê com `parseDigestHour`; aqui, só os avisos
  */
 export function parseNotifierConfig(env: Env, opts: DeliveryOptions = {}): NotifierConfig {
   const channels: Channel[] = [];
@@ -111,6 +135,7 @@ export function parseNotifierConfig(env: Env, opts: DeliveryOptions = {}): Notif
     ([set, missing]) => `${set} está definida, mas falta ${missing}: ${set} foi ignorada`
   );
   const eventFilter = parseEventFilter(env.NOTIFY_EVENTS, warnings);
+  warnings.push(...digestWarnings(env.NOTIFY_DIGEST_HOUR, eventFilter));
 
   return { channels, eventFilter, warnings, maxTotalMs: opts.maxTotalMs };
 }

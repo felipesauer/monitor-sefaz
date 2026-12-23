@@ -99,12 +99,34 @@ describe('parseNotifierConfig', () => {
     expect(warnings!.join()).not.toContain('segredo');
   });
 
+  it.each(['9h', '09:00', '24', '-1', '9.5'])(
+    'avisa que NOTIFY_DIGEST_HOUR=%s desliga o resumo diário',
+    (hour) => {
+      const { warnings } = parseNotifierConfig({ NOTIFY_DIGEST_HOUR: hour });
+      expect(warnings).toHaveLength(1);
+      expect(warnings![0]).toContain('NOTIFY_DIGEST_HOUR precisa ser só a hora em UTC');
+      expect(warnings![0]).toContain('o resumo diário está desligado');
+    }
+  );
+
+  it('avisa da hora do resumo com o NOTIFY_EVENTS sem o DAILY_DIGEST', () => {
+    const withEvents = (events: string) =>
+      parseNotifierConfig({ NOTIFY_DIGEST_HOUR: '12', NOTIFY_EVENTS: events }).warnings!;
+    expect(withEvents('SERVICE_DOWN')).toEqual([
+      'NOTIFY_DIGEST_HOUR está definida, mas NOTIFY_EVENTS não tem DAILY_DIGEST: ' +
+        'o resumo diário não vai sair',
+    ]);
+    expect(withEvents('service_down,daily_digest')).toEqual([]);
+    expect(withEvents('')).toEqual([]);
+  });
+
   it('configuração certa (ou vazia, como o Actions manda) não gera aviso', () => {
     expect(parseNotifierConfig({}).warnings).toEqual([]);
     const cfg = parseNotifierConfig({
       NOTIFY_TELEGRAM_BOT_TOKEN: '',
       NOTIFY_NTFY_TOKEN: '',
       NOTIFY_EVENTS: '',
+      NOTIFY_DIGEST_HOUR: '',
     });
     expect(cfg.warnings).toEqual([]);
     expect(cfg.eventFilter).toBeNull();

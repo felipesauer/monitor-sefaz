@@ -33,7 +33,7 @@ describe('formatters', () => {
       const p = toDiscordPayload(down);
       expect(p.embeds).toHaveLength(1);
       expect(p.embeds[0]!.title).toContain('fora do ar');
-      expect(p.embeds[0]!.description).toBe('NFe:SP: OPERATIONAL → DOWN');
+      expect(p.embeds[0]!.description).toBe('NF-e fora do ar em SP');
       expect(p.embeds[0]!.color).toBe(0xe4_3f_52); // vermelho DOWN
       expect(p.embeds[0]!.timestamp).toBe(AT);
       expect(p.embeds[0]!.footer?.text).toBe('fonte: svrs');
@@ -49,7 +49,7 @@ describe('formatters', () => {
     it('gera attachment com cor hex e ts em epoch', () => {
       const p = toSlackPayload(down);
       expect(p.attachments[0]!.color).toBe('#e43f52');
-      expect(p.attachments[0]!.text).toBe('NFe:SP: OPERATIONAL → DOWN');
+      expect(p.attachments[0]!.text).toBe('NF-e fora do ar em SP');
       expect(p.attachments[0]!.ts).toBe(Math.floor(Date.parse(AT) / 1000));
     });
   });
@@ -65,7 +65,7 @@ describe('formatters', () => {
         weight: 'Bolder',
         color: 'Attention',
       });
-      expect(card.body[1]!.text).toBe('NFe:SP: OPERATIONAL → DOWN');
+      expect(card.body[1]!.text).toBe('NF-e fora do ar em SP');
       // 00:00 UTC de 10/07 são 21:00 de 09/07 em Brasília.
       expect(card.body[2]!.text).toBe('09/07, 21:00 (Brasília)');
     });
@@ -89,7 +89,7 @@ describe('formatters', () => {
       expect(toNtfyPayload(down, 'meu-topico')).toEqual({
         topic: 'meu-topico',
         title: '🔴 Serviço fora do ar',
-        message: 'NFe:SP: OPERATIONAL → DOWN',
+        message: 'NF-e fora do ar em SP',
         priority: 4,
       });
       expect(toNtfyPayload({ ...down, type: 'SERVICE_RECOVERED' }, 't').priority).toBe(3);
@@ -100,7 +100,7 @@ describe('formatters', () => {
   describe('Google Chat', () => {
     it('gera texto com o título em negrito e a descrição', () => {
       expect(toGoogleChatPayload(down)).toEqual({
-        text: '*🔴 Serviço fora do ar*\nNFe:SP: OPERATIONAL → DOWN',
+        text: '*🔴 Serviço fora do ar*\nNF-e fora do ar em SP',
       });
     });
   });
@@ -110,7 +110,7 @@ describe('formatters', () => {
       expect(toTelegramPayload(down, '12345')).toEqual({
         chat_id: '12345',
         parse_mode: 'HTML',
-        text: '<b>🔴 Serviço fora do ar</b>\nNFe:SP: OPERATIONAL → DOWN',
+        text: '<b>🔴 Serviço fora do ar</b>\nNF-e fora do ar em SP',
       });
     });
 
@@ -234,6 +234,46 @@ describe('formatters', () => {
     const p = toSlackPayload(bad);
     expect(p.attachments[0]!.ts).toBe(0);
     expect(Number.isNaN(p.attachments[0]!.ts)).toBe(false);
+  });
+});
+
+describe('describeEvent com serviço', () => {
+  it('traz o autorizador quando ele atende outra UF, como nas mensagens agrupadas', () => {
+    const at = (uf: string, authorizer: string) =>
+      describeEvent({ ...down, serviceId: `CTe:${uf}`, uf, payload: { authorizer } });
+    expect(at('AC', 'SVRS')).toBe('SVRS: CT-e fora do ar em AC');
+    expect(at('MT', 'MT')).toBe('CT-e fora do ar em MT');
+  });
+
+  it('sair da contingência fora do ar ou lento não vira notícia boa em nenhum canal', () => {
+    const exited: NotificationEventDTO = {
+      ...down,
+      type: 'CONTINGENCY_EXITED',
+      previousState: 'CONTINGENCY',
+    };
+    const title = '🟠 Saiu de contingência sem voltar ao normal';
+    const text = 'NF-e saiu da contingência e está fora do ar em SP';
+    expect(toDiscordPayload(exited).embeds[0]).toMatchObject({
+      title,
+      description: text,
+      color: 0xf1_74_25,
+    });
+    expect(toSlackPayload(exited).attachments[0]).toMatchObject({ title, text, color: '#f17425' });
+    expect(toTelegramPayload(exited, '1').text).toBe(`<b>${title}</b>\n${text}`);
+    expect(toGoogleChatPayload(exited).text).toBe(`*${title}*\n${text}`);
+    expect(toNtfyPayload(exited, 't')).toMatchObject({ title, message: text });
+    expect(toTeamsPayload(exited).attachments[0]!.content.body[0]).toMatchObject({
+      text: title,
+      color: 'Warning',
+    });
+    expect(describeEvent({ ...exited, currentState: 'SLOWDOWN' })).toBe(
+      'NF-e saiu da contingência e está instável em SP'
+    );
+    const fine = toDiscordPayload({ ...exited, currentState: 'OPERATIONAL' }).embeds[0]!;
+    expect(fine).toMatchObject({
+      title: '🟢 Saiu de contingência',
+      description: 'NF-e saiu da contingência em SP',
+    });
   });
 });
 

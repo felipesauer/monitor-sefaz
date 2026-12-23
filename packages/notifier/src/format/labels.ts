@@ -1,4 +1,8 @@
-import type { NotificationEventDTO, NotificationEventType } from '@monitor-sefaz/contracts';
+import {
+  countsAsIncident,
+  type NotificationEventDTO,
+  type NotificationEventType,
+} from '@monitor-sefaz/contracts';
 
 /** Aparência de um tipo de evento, compartilhada pelos formatters de canal. */
 export interface EventLabel {
@@ -26,6 +30,12 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
 
 /** SERVICE_DOWN de um serviço que responde, mas lento: não é queda. */
 const UNSTABLE: EventLabel = { title: '🟡 Serviço instável', color: 0xf5_c5_18 };
+
+/** CONTINGENCY_EXITED de um serviço que não voltou: saiu da contingência já com problema. */
+const EXITED_WITH_PROBLEM: EventLabel = {
+  title: '🟠 Saiu de contingência sem voltar ao normal',
+  color: 0xf1_74_25,
+};
 
 /** Hora de Brasília, "14:05", para os eventos da NFS-e. Vazio se a data não vale. */
 function hourInBrasilia(iso: unknown): string {
@@ -66,19 +76,64 @@ export function isSlowdown(event: NotificationEventDTO): boolean {
   return event.type === 'SERVICE_DOWN' && event.currentState === 'SLOWDOWN';
 }
 
+/** Saiu de contingência e está fora do ar ou lento? Não é boa notícia. */
+export function exitedWithProblem(event: NotificationEventDTO): boolean {
+  return (
+    event.type === 'CONTINGENCY_EXITED' &&
+    event.currentState !== undefined &&
+    countsAsIncident(event.currentState)
+  );
+}
+
 /** Aparência de um evento: a do tipo, com a lentidão separada da queda. */
 export function labelForEvent(event: NotificationEventDTO): EventLabel {
+  if (exitedWithProblem(event)) return EXITED_WITH_PROBLEM;
   return isSlowdown(event) ? UNSTABLE : labelFor(event.type);
+}
+
+/** O que aconteceu com o serviço, nas palavras do aviso do navegador. */
+function phrase(event: NotificationEventDTO): string | null {
+  switch (event.type) {
+    case 'SERVICE_DOWN':
+      return isSlowdown(event) ? 'instável' : 'fora do ar';
+    case 'SERVICE_RECOVERED':
+      return 'voltou ao normal';
+    case 'CONTINGENCY_ENTERED':
+      return 'em contingência';
+    case 'CONTINGENCY_EXITED': {
+      if (!exitedWithProblem(event)) return 'saiu da contingência';
+      const now = event.currentState === 'SLOWDOWN' ? 'instável' : 'fora do ar';
+      return `saiu da contingência e está ${now}`;
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * A mudança de um serviço, em português: `what` é "SVRS: NF-e fora do ar em ", a que se
+ * somam as UFs. A UF que tem autorizador próprio não repete a sigla. `null` para evento
+ * que não é de um serviço.
+ */
+export function serviceChange(event: NotificationEventDTO): { what: string; uf: string } | null {
+  const [idDocument, idUf] = event.serviceId?.split(':') ?? [];
+  const document = event.document ?? idDocument;
+  const uf = event.uf ?? idUf;
+  const change = phrase(event);
+  if (!change || !document || !uf) return null;
+  const authorizer = event.payload?.authorizer;
+  const shared = typeof authorizer === 'string' && authorizer !== uf;
+  const doc = DOC_LABEL[document] ?? document;
+  return { what: `${shared ? `${authorizer}: ` : ''}${doc} ${change} em `, uf };
 }
 
 /**
  * Linha descritiva de um evento, comum a todos os canais. Para eventos de serviço
- * traz "NFe:SP OPERATIONAL → DOWN"; para os demais, usa o título/payload.
+ * traz "NF-e fora do ar em SP"; para os demais, usa o título/payload.
  */
 export function describeEvent(event: NotificationEventDTO): string {
-  if (event.serviceId && event.previousState && event.currentState) {
-    return `${event.serviceId}: ${event.previousState} → ${event.currentState}`;
-  }
+  const change = serviceChange(event);
+  if (change) return change.what + change.uf;
   if (event.type === 'SOURCE_DEGRADED' && event.source) {
     return `Fonte ${event.source} abaixo do piso de cobertura`;
   }

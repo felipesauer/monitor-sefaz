@@ -9,6 +9,8 @@ import { retryAfterMs } from './retryAfter.js';
 export interface FetchResponse {
   readonly ok: boolean;
   readonly status: number;
+  /** `opaqueredirect` quando o runtime esconde o redirecionamento e responde status 0. */
+  readonly type?: string;
   readonly headers?: { get(name: string): string | null };
   readonly text?: () => Promise<string>;
 }
@@ -16,7 +18,13 @@ export interface FetchResponse {
 /** Transporte HTTP injetável (fetch nativo em prod; fake nos testes). */
 export type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }
+  init: {
+    method: string;
+    headers: Record<string, string>;
+    body: string;
+    signal?: AbortSignal;
+    redirect?: 'manual';
+  }
 ) => Promise<FetchResponse>;
 
 /** Uma mensagem pronta para sair, com um ou mais eventos. */
@@ -73,13 +81,39 @@ const defaultFetch: FetchLike = async (url, init) => {
   const res = await fetch(url, init);
   // Só o corpo do 429 interessa; largar os outros sem ler prenderia a conexão.
   if (res.status !== 429) await res.body?.cancel().catch(() => {});
-  return { ok: res.ok, status: res.status, headers: res.headers, text: () => res.text() };
+  return {
+    ok: res.ok,
+    status: res.status,
+    type: res.type,
+    headers: res.headers,
+    text: () => res.text(),
+  };
 };
+
+const REDIRECTS: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * O erro de um canal que redireciona, ou `null`. Com `redirect: 'manual'`, o Node e o
+ * Workers devolvem o 3xx como veio; o navegador, uma resposta opaca de status 0. O destino
+ * não vai na mensagem: ele costuma repetir o segredo da URL.
+ */
+function redirectError({ status, type }: FetchResponse): DeliveryError | null {
+  const known = REDIRECTS.has(status);
+  if (!known && type !== 'opaqueredirect') return null;
+  return new DeliveryError(
+    `o endereço redireciona${known ? ` (HTTP ${status})` : ''} e o aviso não chega: ` +
+      'configure o endereço final (com https://, por exemplo)',
+    known ? status : undefined,
+    true
+  );
+}
 
 /**
  * POST JSON com timeout e UMA retentativa: uma falha transitória de rede não perde
  * a notificação, mas também não trava nem repete sem fim. No limite de taxa (HTTP
- * 429) espera o que o canal pedir e tenta de novo. Nada passa do `deadline`: uma
+ * 429) espera o que o canal pedir e tenta de novo. Um redirecionamento falha na hora e
+ * nunca é seguido: o `fetch` trocaria o POST por um GET sem corpo, e a página do destino
+ * responderia 200 a um aviso que se perdeu. Nada passa do `deadline`: uma
  * espera que não cabe nele falha na hora. Lança `DeliveryError` (sem a URL) na falha
  * definitiva; quem orquestra (Notifier) isola cada entrega. `bodyHeaders`, se vier, é
  * chamado uma vez com o corpo serializado e seus headers vão em todas as tentativas
@@ -111,7 +145,15 @@ export async function postJson(
     try {
       const attemptMs = Math.min(timeoutMs, deadline - Date.now());
       const res = await withTimeout(async (signal) => {
-        const answer = await doFetch(url, { method: 'POST', headers, body, signal });
+        const answer = await doFetch(url, {
+          method: 'POST',
+          headers,
+          body,
+          signal,
+          redirect: 'manual',
+        });
+        const redirected = redirectError(answer);
+        if (redirected) throw redirected;
         const { ok, status } = answer;
         return { ok, status, retryAfter: status === 429 ? await retryAfterMs(answer) : null };
       }, attemptMs);
@@ -127,7 +169,7 @@ export async function postJson(
       error = toDeliveryError(err, 'erro de rede');
       failures += 1;
     }
-    if (failures > 1 || rateLimited > MAX_RATE_LIMIT_RETRIES) throw error;
+    if (error.permanent || failures > 1 || rateLimited > MAX_RATE_LIMIT_RETRIES) throw error;
     if (Date.now() + wait >= deadline) throw error;
     await sleep(wait);
   }
