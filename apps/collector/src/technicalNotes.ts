@@ -1,11 +1,32 @@
 import {
   compareTechnicalNotes,
+  technicalNoteSchema,
   type NotificationEventDTO,
   type TechnicalNoteDTO,
   type TechnicalNotesFileDTO,
 } from '@monitor-sefaz/contracts';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import type { TechnicalNote } from '@monitor-sefaz/core';
+import { stringOr, keepValid, loadStateFile, type Warn } from './stateFile.js';
+
+/**
+ * Lê o technical-notes.json da coleta anterior, sem as notas que não validam;
+ * ausente ou ilegível, começa vazio.
+ */
+export function loadTechnicalNotes(path: string, warn?: Warn): TechnicalNotesFileDTO {
+  const epoch = new Date(0).toISOString();
+  return loadStateFile(
+    path,
+    () => ({ updatedAt: epoch, notes: [] }),
+    (raw, dropped) => {
+      if (!Array.isArray(raw.notes)) return null;
+      const { valid: notes, dropped: invalid } = keepValid(technicalNoteSchema, raw.notes);
+      dropped('nota(s)', invalid);
+      return { updatedAt: stringOr(raw.updatedAt, epoch), notes };
+    },
+    warn
+  );
+}
 
 /**
  * Documento de uma NT salva. Os arquivos de antes de dez/2026 só tinham a lista

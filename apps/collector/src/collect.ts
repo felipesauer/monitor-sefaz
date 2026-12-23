@@ -16,7 +16,6 @@ import {
   fromEnvironment,
   isKnownStatusSource,
   isUp,
-  technicalNotesFileSchema,
   type HistoryFileDTO,
   type HistoryPointDTO,
   type ServiceStatusDTO,
@@ -27,7 +26,6 @@ import {
   type StatusSnapshotDTO,
   type SummaryDTO,
   type TechnicalNoteDTO,
-  type TechnicalNotesFileDTO,
   compactFromSeries,
   COMPACT_HISTORY_STEP_MS,
   PERIOD_MS,
@@ -48,7 +46,11 @@ import { loadHistory } from './historyFile.js';
 import { fileBreakerStore } from './sefaPrBreaker.js';
 import { kvConfigFromEnv, kvRestStore, putRound } from './kvHistory.js';
 import { carryDetails, parsePreviousDetails } from './detailCarry.js';
-import { reconcileTechnicalNotes, technicalNoteEvents } from './technicalNotes.js';
+import {
+  loadTechnicalNotes,
+  reconcileTechnicalNotes,
+  technicalNoteEvents,
+} from './technicalNotes.js';
 import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
 import { downsampleHistory } from './historyDownsample.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
@@ -195,17 +197,6 @@ function readJsonOrNull(path: string): unknown {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
     return null;
-  }
-}
-
-function loadTechnicalNotes(path: string): TechnicalNotesFileDTO {
-  if (!existsSync(path)) {
-    return { updatedAt: new Date(0).toISOString(), notes: [] };
-  }
-  try {
-    return technicalNotesFileSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-  } catch {
-    return { updatedAt: new Date(0).toISOString(), notes: [] };
   }
 }
 

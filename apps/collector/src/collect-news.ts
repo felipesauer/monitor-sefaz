@@ -5,13 +5,7 @@ import {
   createHttpTechnicalNotesFetcher,
   PROJECT_USER_AGENT,
 } from '@monitor-sefaz/core';
-import {
-  compareNewsItems,
-  newsFileSchema,
-  technicalNotesFileSchema,
-  type NewsFileDTO,
-  type TechnicalNotesFileDTO,
-} from '@monitor-sefaz/contracts';
+import { compareNewsItems, newsItemSchema, type NewsFileDTO } from '@monitor-sefaz/contracts';
 import {
   DEFAULT_NEWS_REFRESH_MS,
   reconcileNews,
@@ -22,6 +16,8 @@ import { NO_RETRY, nextRetryState, parseRetryState, planNewsFetch } from './news
 import { CTE_PORTAL, NEWS_SOURCES, SVRS_PORTAL, fetchNewsSources } from './newsSources.js';
 import { syncPdfCopies } from './pdfCopies.js';
 import { addRollouts } from './rollout.js';
+import { stringOr, keepValid, loadStateFile } from './stateFile.js';
+import { loadTechnicalNotes } from './technicalNotes.js';
 import { describeFailures, Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 
 /** Minutos entre duas atualizações do feed; ajustável por env. */
@@ -29,23 +25,17 @@ const REFRESH_MS =
   Number(process.env.NEWS_REFRESH_MINUTES ?? DEFAULT_NEWS_REFRESH_MS / 60_000) * 60_000;
 
 function loadNews(path: string): NewsFileDTO {
-  const empty = { updatedAt: new Date(0).toISOString(), items: [] };
-  if (!existsSync(path)) return empty;
-  try {
-    return newsFileSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-  } catch {
-    return empty;
-  }
-}
-
-function loadTechnicalNotes(path: string): TechnicalNotesFileDTO {
-  const empty = { updatedAt: new Date(0).toISOString(), notes: [] };
-  if (!existsSync(path)) return empty;
-  try {
-    return technicalNotesFileSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-  } catch {
-    return empty;
-  }
+  const epoch = new Date(0).toISOString();
+  return loadStateFile(
+    path,
+    () => ({ updatedAt: epoch, items: [] }),
+    (raw, dropped) => {
+      if (!Array.isArray(raw.items)) return null;
+      const { valid: items, dropped: invalid } = keepValid(newsItemSchema, raw.items);
+      dropped('publicação(ões)', invalid);
+      return { updatedAt: stringOr(raw.updatedAt, epoch), items };
+    }
+  );
 }
 
 /**

@@ -1,24 +1,47 @@
-import { existsSync, readFileSync } from 'node:fs';
 import {
   emptyUptimeDaily,
   pruneUptimeDaily,
   recordUptimeRound,
   seedUptimeFromHistory,
-  uptimeDailySchema,
+  uptimeCounterSchema,
   uptimeDay,
   type HistoryFileDTO,
   type ServiceStatusDTO,
+  type UptimeCounter,
   type UptimeDailyDTO,
 } from '@monitor-sefaz/contracts';
+import { stringOr, isRecord, loadStateFile, type Warn } from './stateFile.js';
 
-/** Lê o uptime-daily.json da coleta anterior; ausente ou ilegível, começa vazio. */
-export function loadUptimeDaily(path: string): UptimeDailyDTO {
-  if (!existsSync(path)) return emptyUptimeDaily();
-  try {
-    return uptimeDailySchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-  } catch {
-    return emptyUptimeDaily();
-  }
+/**
+ * Lê o uptime-daily.json da coleta anterior, sem os contadores que não validam;
+ * ausente ou ilegível, começa vazio.
+ */
+export function loadUptimeDaily(path: string, warn?: Warn): UptimeDailyDTO {
+  return loadStateFile(
+    path,
+    emptyUptimeDaily,
+    (raw, dropped) => {
+      if (raw.v !== 1 || !isRecord(raw.days)) return null;
+      const days: Record<string, Record<string, UptimeCounter>> = {};
+      let invalid = 0;
+      for (const [day, counters] of Object.entries(raw.days)) {
+        if (!isRecord(counters)) {
+          invalid += 1;
+          continue;
+        }
+        const kept: Record<string, UptimeCounter> = {};
+        for (const [id, value] of Object.entries(counters)) {
+          const parsed = uptimeCounterSchema.safeParse(value);
+          if (parsed.success) kept[id] = parsed.data;
+          else invalid += 1;
+        }
+        days[day] = kept;
+      }
+      dropped('contador(es)', invalid);
+      return { v: 1, updatedAt: stringOr(raw.updatedAt, emptyUptimeDaily().updatedAt), days };
+    },
+    warn
+  );
 }
 
 /**
