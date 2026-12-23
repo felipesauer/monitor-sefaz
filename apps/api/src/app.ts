@@ -79,8 +79,13 @@ export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
   if (deps.webDistDir && existsSync(deps.webDistDir)) {
     await app.register(fastifyStatic, { root: deps.webDistDir });
     app.setNotFoundHandler((request, reply) => {
-      // Um JSON que esta API não serve não pode virar o index.html com 200.
-      if (request.url.startsWith('/api') || request.url.startsWith('/data/')) {
+      const path = request.url.split('?', 1)[0]!;
+      // Só uma página do site cai no index.html, e nenhuma tem ponto no endereço. Um arquivo
+      // que não existe (o RSS, um JSON, um script antigo) responde 404, e não o HTML com 200.
+      const isPage =
+        (request.method === 'GET' || request.method === 'HEAD') &&
+        !/^\/(api|data)(\/|$)|\.|%2e/i.test(path);
+      if (!isPage) {
         return reply.code(404).send({ message: 'Not found' });
       }
       return reply.sendFile('index.html');

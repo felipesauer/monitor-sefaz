@@ -98,6 +98,15 @@ describe('messagesByUf', () => {
     });
     expect(messages.get('SP')?.title).toBe('SEFAZ-SP: NF-e em contingência');
   });
+
+  it('quem voltou pela contingência não vira "voltou ao normal"', () => {
+    const change = { previousState: 'DOWN', currentState: 'CONTINGENCY' } as const;
+    const messages = messagesByUf([
+      event({ ...change, type: 'SERVICE_RECOVERED' }),
+      event({ ...change, type: 'CONTINGENCY_ENTERED' }),
+    ]);
+    expect(messages.get('MT')?.title).toBe('SEFAZ-MT: NF-e em contingência');
+  });
 });
 
 describe('aviso da NFS-e Nacional', () => {

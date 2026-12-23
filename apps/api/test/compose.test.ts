@@ -11,10 +11,18 @@ describe('docker-compose.yml', () => {
 
   it('repassa ao contêiner as variáveis do .env que a API lê', () => {
     const config = read('../src/config.ts');
-    const names = [...config.matchAll(/(?:process\.env\.|intEnv\(')([A-Z_]+)/g)].map((m) => m[1]!);
+    const names = [...config.matchAll(/(?:\benv\.|\w+Env\(env, ')([A-Z_]+)/g)].map((m) => m[1]!);
     const forwarded = [...new Set(names)].filter((name) => !NOT_FORWARDED.includes(name));
 
-    expect(forwarded).toContain('STATUS_SOURCE');
+    expect(forwarded.sort()).toEqual([
+      'CRON_EXPRESSION',
+      'HISTORY_RETENTION_MS',
+      'RATE_LIMIT_MAX',
+      'SEFAZ_CONCURRENCY',
+      'SEFAZ_TIMEOUT_MS',
+      'STATUS_SOURCE',
+      'TRUST_PROXY',
+    ]);
     for (const name of forwarded) {
       expect(compose).toContain(`${name}: \${${name}:-`);
     }

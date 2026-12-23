@@ -328,6 +328,7 @@ Eventos:
 | `SOURCE_DEGRADED` / `SOURCE_RECOVERED`       | Uma fonte oficial ficou degradada (drift) / voltou.        |
 | `DAILY_DIGEST`                               | Resumo diário de saúde (opcional, por hora configurável).  |
 | `COLLECTION_STALE`                           | A coleta parou: nenhuma rodada nova há 30 min ou mais.     |
+| `COLLECTION_RECOVERED`                       | A coleta voltou depois de parar.                           |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou há 30 min ou mais. |
 | `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN da NFS-e caiu / voltou.          |
 
@@ -351,7 +352,8 @@ A coleta do GitHub Actions, com o Worker, manda todos os eventos da tabela. O
 - `COLLECTION_STALE`, quando nenhuma rodada é gravada por 30 minutos (fonte bloqueada, portal
   que mudou, certificado recusado, Redis recusando escrita), e de novo a cada 6 horas enquanto seguir assim. Quem
   avisa é a própria API: se o contêiner ou o servidor parar, nada sai. Reiniciar a API recomeça
-  a contagem.
+  a contagem;
+- `COLLECTION_RECOVERED`, quando ela volta, se o aviso da parada chegou a algum canal.
 
 As Notas Técnicas, as outras publicações, a fonte degradada, a NFS-e Nacional e a medida de São
 Paulo só são lidas na coleta do Actions, e o self-host não avisa sobre elas.
@@ -365,7 +367,7 @@ com um aviso no log. Os avisos de Nota Técnica e de publicação levam o link d
 tocar no aviso abre a página.
 
 Se um canal estiver fora do ar na hora, o aviso é tentado de novo nas rodadas seguintes, só nele,
-por até 1 hora. O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
+por até 1 hora (3 dias, para as Notas Técnicas e publicações). O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
 no log. No Actions, a fila passa de uma coleta para a outra no `notifier-state.json`, que é
 publicado: ela leva só o nome do canal e o evento. No self-host, fica na memória, com uma cópia no
 Redis: o aviso que um reinício interrompeu sai na primeira rodada depois dele, só nos canais que
@@ -389,7 +391,8 @@ regularidade (o cron do Actions não garante isso). Quando a última rodada no K
 passa de 30 minutos, ele manda `COLLECTION_STALE` uma vez e repete a cada 6 horas
 enquanto a coleta seguir parada. Se nenhum canal e nem a issue abaixo receberem o aviso, ele
 tenta de novo a cada 5 minutos, até entregar; o painel também passa a mostrar que os status
-podem estar desatualizados. No mesmo momento, ele pede ao Actions o
+podem estar desatualizados. Quando a coleta volta, ela mesma manda `COLLECTION_RECOVERED`, com o
+tempo que ficou parada. No momento de cada aviso de parada, o Worker pede ao Actions o
 `collection-stalled.yml`, que abre uma issue com o rótulo `coleta-parada`, atribuída
 ao dono do repositório, e comenta nela a cada novo aviso. Assim o aviso chega
 por e-mail do GitHub mesmo sem nenhum canal configurado. A issue diz onde olhar
@@ -433,7 +436,7 @@ público no Telegram alimentado pela coleta:
        pnpm --filter @monitor-sefaz/worker exec wrangler secret put NOTIFY_TELEGRAM_CHAT_ID
 
 6. Opcional: limite o que vai para o canal com a variável do repositório `NOTIFY_EVENTS` (por exemplo
-   `SERVICE_DOWN,SERVICE_RECOVERED,CONTINGENCY_ENTERED,CONTINGENCY_EXITED,COLLECTION_STALE`),
+   `SERVICE_DOWN,SERVICE_RECOVERED,CONTINGENCY_ENTERED,CONTINGENCY_EXITED,COLLECTION_STALE,COLLECTION_RECOVERED`),
    `NOTIFY_UFS` e `NOTIFY_DOCUMENTS`,
    e ligue o resumo diário com `NOTIFY_DIGEST_HOUR`.
 
@@ -874,13 +877,15 @@ variáveis:
   serve: o build grava o arquivo na raiz do site. No deploy oficial, vêm de um
   secret, de uma variável do repositório ou da environment `github-pages`.
 
-A API self-host lê as variáveis de um `.env` na raiz (veja [`.env.example`](.env.example)):
+A API self-host lê as variáveis de um `.env` na raiz (veja [`.env.example`](.env.example)). Com um
+valor inválido, ela não sobe, e o erro diz qual variável corrigir:
 
 - `STATUS_SOURCE`: `hybrid` (consenso multi-fonte, padrão), `availability` (só a
   página oficial) ou `soap` (consulta SOAP direta)
 - `REDIS_URL`: conexão com o Redis
 - `SEFAZ_CERT_PATH` / `SEFAZ_CERT_PASSPHRASE`: certificado A1 (.pfx) para o modo `soap`
-- `CRON_EXPRESSION`, `SEFAZ_TIMEOUT_MS`, `SEFAZ_CONCURRENCY`, `HISTORY_RETENTION_MS`, `RATE_LIMIT_MAX`
+- `CRON_EXPRESSION`, `SEFAZ_TIMEOUT_MS`, `SEFAZ_CONCURRENCY`, `HISTORY_RETENTION_MS`, `RATE_LIMIT_MAX`.
+  Os que terminam em `_MS` são em milissegundos, só o número
 - `TRUST_PROXY`: IPs ou CIDRs do proxy reverso na frente da API (`uniquelocal` para as redes
   privadas, como as do Docker), para o limite valer por visitante e não por proxy. Só ligue se
   a API não for alcançada sem passar por ele

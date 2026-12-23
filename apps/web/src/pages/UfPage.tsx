@@ -61,6 +61,7 @@ import {
 } from '../lib/ufFacts.js';
 import { isStale } from '../lib/time.js';
 import { ALL_DOC_NAMES, DocNames, NoHyphenBreak } from '../components/DocNames.js';
+import { collectedFileHref } from '../lib/selfHost.js';
 
 /** Quem mais cai junto quando o autorizador da NF-e da UF cai. */
 function NfeSharing({ uf }: { uf: UF }) {
@@ -374,7 +375,7 @@ export function UfPage({ uf }: { uf: UF }) {
               Para saber quando a {sefaz} cair ou voltar, assine o{' '}
               <a
                 className="hover:underline"
-                href={`${import.meta.env.BASE_URL}${feedPath(uf)}`}
+                href={collectedFileHref(feedPath(uf))}
                 type="application/rss+xml"
                 style={{ color: 'var(--link)' }}
               >

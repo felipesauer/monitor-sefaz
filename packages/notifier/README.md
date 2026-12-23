@@ -23,6 +23,7 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 | `SOURCE_RECOVERED`                           | A fonte degradada voltou ao normal        |
 | `DAILY_DIGEST`                               | Resumo diário de saúde                    |
 | `COLLECTION_STALE`                           | A coleta parou há tempo demais            |
+| `COLLECTION_RECOVERED`                       | A coleta voltou depois de parar           |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou   |
 | `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN caiu / voltou   |
 
@@ -63,11 +64,12 @@ outros passam sempre. O webhook genérico também segue os filtros.
 
 ## Erro de configuração e falha de entrega
 
-O que está configurado errado e deixaria os avisos calados (um tipo que não existe em
-`NOTIFY_EVENTS`, uma UF que não existe em `NOTIFY_UFS`, o token do Telegram sem o chat, o segredo do
-webhook sem a URL, uma `NOTIFY_DIGEST_HOUR` que não é um número de 0 a 23) vem em
-`notifier.warnings`. O `notify` devolve quantos avisos saíram (`sent`) e quantos se perderam
-(`failed`) e, quando algo falhou, `failures`: o canal, o motivo e o código HTTP.
+O que está configurado errado e deixaria os avisos calados (um endereço sem o `https://` ou entre
+aspas, o ntfy sem o tópico, um tipo que não existe em `NOTIFY_EVENTS`, uma UF que não existe em
+`NOTIFY_UFS`, o token do Telegram sem o chat, o segredo do webhook sem a URL, uma
+`NOTIFY_DIGEST_HOUR` que não é um número de 0 a 23) vem em `notifier.warnings`. O `notify` devolve
+quantos avisos saíram (`sent`) e quantos se perderam (`failed`) e, quando algo falhou, `failures`: o
+canal, o motivo e o código HTTP.
 
 ```ts
 import { describeFailures } from '@monitor-sefaz/notifier';
@@ -95,7 +97,8 @@ Só entra endereço `http` ou `https`.
 O que um canal não recebeu volta em `resultado.undelivered`: o evento e os nomes dos canais que
 falharam, sem URL nem token. Guarde-o até a rodada seguinte e passe-o ao `notify`, que o manda só a
 esses canais, dentro do mesmo teto de tempo. O `pendingToRetry` tira antes o que já não vale (o
-serviço mudou de estado) e o que passou de 1 hora:
+serviço mudou de estado) e o que passou de 1 hora (3 dias, para as
+Notas Técnicas e publicações):
 
 ```ts
 import { pendingToRetry } from '@monitor-sefaz/notifier';

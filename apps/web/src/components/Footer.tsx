@@ -1,3 +1,5 @@
+import { collectedFileHref } from '../lib/selfHost.js';
+
 /**
  * Marca do GitHub (octocat). Fica inline porque o lucide-react 1.x removeu os
  * ícones de marca; um SVG próprio não depende da biblioteca para isso.
@@ -182,7 +184,7 @@ export function Footer() {
             <li>
               <a
                 className={footerLink}
-                href={`${base}feed.xml`}
+                href={collectedFileHref('feed.xml')}
                 type="application/rss+xml"
                 style={link}
               >

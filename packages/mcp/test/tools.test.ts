@@ -125,6 +125,77 @@ describe('list_sefaz_incidents', () => {
     expect(r.text).not.toContain('SVRS');
   });
 
+  it('diz "sem leitura desde" quando ninguém viu a volta', async () => {
+    const run = { authorizer: 'SVRS', state: 'DOWN' as const, start: '2026-12-15T12:00:00.000Z' };
+    const lastReadAt = '2026-12-15T12:20:00.000Z';
+    const incidents = async () => ({
+      ...INCIDENTS,
+      runs: [
+        // Mais de 24 h sem leitura: o arquivo encerra o trecho na última.
+        { ...run, id: 'NFe:AC', end: lastReadAt, lastReadAt },
+        // A volta que foi vista continua igual, sem se juntar à de cima.
+        { ...run, id: 'NFe:AL', end: lastReadAt },
+        // Menos de 24 h: o trecho segue aberto, mas não dá para dizer "em andamento".
+        {
+          id: 'CTe:MT',
+          authorizer: 'MT',
+          state: 'DOWN' as const,
+          start: '2026-12-15T17:00:00.000Z',
+          end: null,
+          lastReadAt: '2026-12-15T18:10:00.000Z',
+        },
+      ],
+    });
+    const r = await call('list_sefaz_incidents', {}, WEDNESDAY_1PM, { incidents });
+    expect(r.text).toContain(
+      '- NF-e Indisponível no SVRS (AC): desde 15/12/2026, 09:00, sem leitura desde 09:20 (20 min até ali)'
+    );
+    expect(r.text).toContain(
+      '- NF-e Indisponível no SVRS (AL): de 15/12/2026, 09:00 a 15/12/2026, 09:20 (20 min)'
+    );
+    expect(r.text).toContain(
+      '- CT-e Indisponível no MT: desde 15/12/2026, 14:00, sem leitura desde 15:10 (1 h 10 min até ali)'
+    );
+    expect(r.text).not.toContain('em andamento');
+    expect(r.structuredContent?.incidents).toEqual([
+      expect.objectContaining({ ufs: ['MT'], end: null, lastReadAt: '2026-12-15T18:10:00.000Z' }),
+      expect.objectContaining({ ufs: ['AC'], end: lastReadAt, lastReadAt }),
+      expect.not.objectContaining({ lastReadAt: expect.anything() }),
+    ]);
+
+    const open = await call('list_sefaz_incidents', { ongoingOnly: true }, WEDNESDAY_1PM, {
+      incidents,
+    });
+    expect(open.text).toContain('Em andamento: 1 ocorrência(s)');
+    expect(open.text).toContain('sem leitura desde 15:10');
+  });
+
+  it('"sem leitura desde" leva o dia quando não é o da queda, e nada de "0 min"', async () => {
+    const at = (start: string, lastReadAt: string) =>
+      call('list_sefaz_incidents', {}, WEDNESDAY_1PM, {
+        incidents: async () => ({
+          ...INCIDENTS,
+          runs: [
+            {
+              id: 'CTe:MT',
+              authorizer: 'MT',
+              state: 'DOWN' as const,
+              start,
+              end: null,
+              lastReadAt,
+            },
+          ],
+        }),
+      });
+    // 23:50 de Brasília já é o dia seguinte em UTC.
+    const overnight = await at('2026-12-16T02:50:00.000Z', '2026-12-16T03:10:00.000Z');
+    expect(overnight.text).toContain(
+      'desde 15/12/2026, 23:50, sem leitura desde 16/12/2026, 00:10 (20 min até ali)'
+    );
+    const once = await at('2026-12-16T12:00:00.000Z', '2026-12-16T12:00:00.000Z');
+    expect(once.text).toMatch(/desde 16\/12\/2026, 09:00, sem leitura desde 09:00$/m);
+  });
+
   it('diz quando não há nada', async () => {
     const r = await call('list_sefaz_incidents', { uf: 'RJ' });
     expect(r.text).toContain(

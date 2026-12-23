@@ -1,5 +1,12 @@
 # @monitor-sefaz/notifier
 
+## 0.10.1
+
+### Patch Changes
+
+- 8052c4a: O aviso de um serviço que voltou só pela contingência diz isso, em laranja, em vez de "voltou ao normal". O tipo do evento continua `SERVICE_RECOVERED`.
+- 6d0409d: Aumenta o prazo de nova tentativa de avisos pendentes de `TECHNICAL_NOTE` e `OFFICIAL_PUBLICATION` para 3 dias em `pendingToRetry`, mantendo os demais eventos em 1 hora. Exporta `PENDING_PUBLICATION_MAX_AGE_MS`.
+
 ## 0.10.0
 
 ### Minor Changes

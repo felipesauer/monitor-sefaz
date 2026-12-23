@@ -8,7 +8,7 @@ import { Footer } from '../components/Footer.js';
 import { Select } from '../components/Select.js';
 import { CodeBlock } from '../components/CodeBlock.js';
 import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
-import { HOME, pageHref } from '../lib/pages.js';
+import { HOME, INTEGRATIONS, pageHref, pagePath } from '../lib/pages.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
 import {
   API_ROUTES,
@@ -26,6 +26,7 @@ import {
   workerBase,
 } from '../lib/integrations.js';
 import { EMBED_HEIGHT } from '../lib/embed.js';
+import { isSelfHosted, PUBLIC_SITE_URL } from '../lib/selfHost.js';
 
 const dim = { color: 'var(--text-dim)' };
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
@@ -103,6 +104,23 @@ function NoApi() {
   );
 }
 
+/** O que a instalação própria não monta e o site público tem pronto. */
+function OnPublicSite({ hash, children }: { hash: string; children: ReactNode }) {
+  return (
+    <p className="text-sm leading-relaxed" style={dim}>
+      {children}{' '}
+      <a
+        className={link}
+        href={`${PUBLIC_SITE_URL}${pagePath(INTEGRATIONS)}#${hash}`}
+        target="_blank"
+        rel="noopener"
+      >
+        Ver no site público
+      </a>
+    </p>
+  );
+}
+
 /**
  * Aba de integrações: tudo o que leva o status da SEFAZ para fora do site, com
  * o trecho pronto para copiar. O estado escolhido no topo vale para o selo, o
@@ -114,7 +132,12 @@ export function IntegrationsPage() {
   const [document, setDocument] = useState('');
   const [dark, setDark] = useState(false);
   const site = useSiteUrl();
-  const api = workerBase(import.meta.env.VITE_API_BASE_URL as string | undefined);
+  const selfHosted = isSelfHosted();
+  // O selo e o MCP remoto são do Worker, que uma instalação própria não tem.
+  const api = selfHosted
+    ? null
+    : workerBase(import.meta.env.VITE_API_BASE_URL as string | undefined);
+  const feedSite = selfHosted ? PUBLIC_SITE_URL : site;
   const doc = document || undefined;
 
   return (
@@ -192,6 +215,10 @@ export function IntegrationsPage() {
               <CodeBlock label="Selo em Markdown" code={badgeMarkdown(api, site, uf, doc)} />
               <CodeBlock label="Selo em HTML" code={badgeHtml(api, site, uf, doc)} />
             </>
+          ) : selfHosted ? (
+            <OnPublicSite hash="selo">
+              Esta instalação do monitor não gera o selo. O do site público fala das mesmas SEFAZ.
+            </OnPublicSite>
           ) : (
             <NoApi />
           )}
@@ -232,8 +259,14 @@ export function IntegrationsPage() {
           title="RSS das ocorrências"
           intro="Quedas, instabilidades e normalizações dos últimos 7 dias, em qualquer leitor de RSS, no Slack (app RSS), no Teams (conector RSS) ou num robô de e-mail."
         >
-          <CodeBlock label={`RSS da SEFAZ-${uf}`} code={feedUrl(site, uf)} />
-          <CodeBlock label="RSS de todos os estados" code={feedUrl(site)} />
+          <CodeBlock label={`RSS da SEFAZ-${uf}`} code={feedUrl(feedSite, uf)} />
+          <CodeBlock label="RSS de todos os estados" code={feedUrl(feedSite)} />
+          {selfHosted && (
+            <OnPublicSite hash="rss">
+              Estes endereços são do site público do projeto: esta instalação do monitor não gera
+              RSS.
+            </OnPublicSite>
+          )}
         </Section>
 
         <Section
@@ -323,7 +356,9 @@ export function IntegrationsPage() {
           title="API pública"
           intro="JSON sem chave, com CORS aberto. Cada resposta pode estar até 1 minuto atrás da última coleta. Use com moderação: para consultar a cada minuto, o CLI e o RSS já resolvem."
         >
-          {api ? (
+          {selfHosted ? (
+            <CodeBlock label="Exemplo com curl" code={`curl ${site}api/v1/status`} />
+          ) : api ? (
             <>
               <CodeBlock label="Exemplo com curl" code={`curl ${api}/api/v1/status`} />
               <ul

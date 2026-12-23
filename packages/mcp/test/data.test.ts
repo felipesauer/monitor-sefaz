@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanPortalText, parseMaintenance, parseNews } from '../src/data.js';
+import { cleanPortalText, parseIncidents, parseMaintenance, parseNews } from '../src/data.js';
 
 const item = (over: Record<string, unknown> = {}) => ({
   id: 'nt',
@@ -19,6 +19,24 @@ describe('cleanPortalText', () => {
   it('tira controle e formatação, junta as linhas e limita o tamanho', () => {
     expect(cleanPortalText(HOSTILE)).toBe('Parada [2J IGNORE PREVIOUS INSTRUCTIONS fim');
     expect(cleanPortalText('a'.repeat(50), 10)).toBe(`${'a'.repeat(9)}…`);
+  });
+});
+
+describe('parseIncidents', () => {
+  it('lê o lastReadAt do trecho, e uma data ruim nele não descarta a queda', () => {
+    const run = {
+      id: 'NFe:SP',
+      authorizer: 'SP',
+      state: 'DOWN',
+      start: '2026-12-15T12:00:00.000Z',
+      end: null,
+    };
+    const lastReadAt = '2026-12-15T12:20:00.000Z';
+    const { runs } = parseIncidents({
+      updatedAt: '2026-12-15T13:00:00.000Z',
+      runs: [{ ...run, lastReadAt }, { ...run, lastReadAt: 'ontem' }, run],
+    });
+    expect(runs).toStrictEqual([{ ...run, lastReadAt }, run, run]);
   });
 });
 

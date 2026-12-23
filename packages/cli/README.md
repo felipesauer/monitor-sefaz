@@ -38,7 +38,8 @@ com ou sem hífen):
 
 `watch` lê o status de novo a cada minuto e fica esperando. A primeira leitura mostra o
 quadro; depois, só aparece o que mudou. Ele sai com `2` assim que algum serviço vigiado sai
-do normal ou fica sem leitura, e na hora, se já estiver assim:
+do normal, fica sem leitura ou a coleta para (leitura com mais de 20 minutos, avisando que foi
+a coleta e não a SEFAZ), e na hora, se já estiver assim:
 
     npx @monitor-sefaz/cli watch MT --doc nfe
 

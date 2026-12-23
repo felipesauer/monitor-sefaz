@@ -209,6 +209,9 @@ export type SummaryDTO = z.infer<typeof summarySchema>;
  *   nova há tempo demais. `payload.minutesSince` e, quando se sabe,
  *   `payload.lastCollectionAt` dizem desde quando; o self-host manda também
  *   `payload.environment`.
+ * - COLLECTION_RECOVERED: a coleta voltou depois de parar. `payload.lastCollectionAt` é a
+ *   última rodada antes da parada, quando houve uma, e `payload.minutes`, quanto tempo ela
+ *   durou; o self-host manda também `payload.environment`.
  * - BRAZIL_PROBE_STALE: a medida de latência feita de São Paulo parou de chegar.
  *   `payload.lastMeasuredAt`, `payload.minutesSince` e `payload.reason` dizem
  *   desde quando e o último erro.
@@ -229,6 +232,7 @@ export const notificationEventTypeSchema = z.enum([
   'SOURCE_RECOVERED',
   'DAILY_DIGEST',
   'COLLECTION_STALE',
+  'COLLECTION_RECOVERED',
   'BRAZIL_PROBE_STALE',
   'NFSE_DOWN',
   'NFSE_RECOVERED',

@@ -23,6 +23,7 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   SOURCE_RECOVERED: { title: '🟢 Fonte oficial normalizada', color: 0x2e_ca_8b },
   DAILY_DIGEST: { title: '📊 Resumo diário', color: 0x00_99_ff },
   COLLECTION_STALE: { title: '⏸️ Coleta parada', color: 0xf1_74_25 },
+  COLLECTION_RECOVERED: { title: '🟢 Coleta normalizada', color: 0x2e_ca_8b },
   BRAZIL_PROBE_STALE: { title: '📡 Medida de São Paulo parada', color: 0xf1_74_25 },
   NFSE_DOWN: { title: '🔴 NFS-e Nacional fora do ar', color: 0xe4_3f_52 },
   NFSE_RECOVERED: { title: '🟢 NFS-e Nacional normalizada', color: 0x2e_ca_8b },
@@ -37,6 +38,12 @@ const EXITED_WITH_PROBLEM: EventLabel = {
   color: 0xf1_74_25,
 };
 
+/** SERVICE_RECOVERED de quem voltou pela contingência: a via normal segue fora do ar. */
+const BACK_VIA_CONTINGENCY: EventLabel = {
+  title: '🟠 Voltou a autorizar, pela contingência',
+  color: 0xf1_74_25,
+};
+
 /** Hora de Brasília, "14:05", para os eventos da NFS-e. Vazio se a data não vale. */
 function hourInBrasilia(iso: unknown): string {
   if (typeof iso !== 'string') return '';
@@ -47,6 +54,20 @@ function hourInBrasilia(iso: unknown): string {
     minute: '2-digit',
     timeZone: 'America/Sao_Paulo',
   }).format(at);
+}
+
+/**
+ * "40 min", "26 h 15 min", "3 dias", "3 dias e 30 min". Até 2 dias, em horas: "26 h" situa
+ * melhor que "1 dia e 2 h".
+ */
+function durationText(total: number): string {
+  const minutes = Math.max(0, Math.round(total));
+  const days = minutes < 48 * 60 ? 0 : Math.floor(minutes / (24 * 60));
+  const hours = Math.floor((minutes - days * 24 * 60) / 60);
+  const rest = minutes % 60;
+  const time = [hours ? `${hours} h` : '', rest ? `${rest} min` : ''].filter(Boolean).join(' ');
+  if (!days) return time || '0 min';
+  return `${days} dias${time ? ` e ${time}` : ''}`;
 }
 
 /** Sigla de exibição de cada documento, com hífen como o público espera. */
@@ -85,9 +106,15 @@ export function exitedWithProblem(event: NotificationEventDTO): boolean {
   );
 }
 
+/** Voltou a autorizar só pela contingência? Quem emite pela via normal ainda não consegue. */
+export function backViaContingency(event: NotificationEventDTO): boolean {
+  return event.type === 'SERVICE_RECOVERED' && event.currentState === 'CONTINGENCY';
+}
+
 /** Aparência de um evento: a do tipo, com a lentidão separada da queda. */
 export function labelForEvent(event: NotificationEventDTO): EventLabel {
   if (exitedWithProblem(event)) return EXITED_WITH_PROBLEM;
+  if (backViaContingency(event)) return BACK_VIA_CONTINGENCY;
   return isSlowdown(event) ? UNSTABLE : labelFor(event.type);
 }
 
@@ -97,7 +124,9 @@ function phrase(event: NotificationEventDTO): string | null {
     case 'SERVICE_DOWN':
       return isSlowdown(event) ? 'instável' : 'fora do ar';
     case 'SERVICE_RECOVERED':
-      return 'voltou ao normal';
+      return backViaContingency(event)
+        ? 'voltou a autorizar pela contingência'
+        : 'voltou ao normal';
     case 'CONTINGENCY_ENTERED':
       return 'em contingência';
     case 'CONTINGENCY_EXITED': {
@@ -172,13 +201,18 @@ export function describeEvent(event: NotificationEventDTO): string {
   if (event.type === 'COLLECTION_STALE') {
     const p = event.payload ?? {};
     const minutes = typeof p.minutesSince === 'number' ? p.minutesSince : null;
-    const since = minutes === null ? 'há tempo demais' : `há ${minutes} min`;
+    const since = minutes === null ? 'há tempo demais' : `há ${durationText(minutes)}`;
     return `Nenhuma coleta nova ${since}: o painel e a API mostram dados antigos`;
+  }
+  if (event.type === 'COLLECTION_RECOVERED') {
+    const { minutes } = event.payload ?? {};
+    const span = typeof minutes === 'number' ? `, depois de ${durationText(minutes)} parada` : '';
+    return `A coleta voltou${span}: o painel e a API estão em dia`;
   }
   if (event.type === 'BRAZIL_PROBE_STALE') {
     const p = event.payload ?? {};
     const minutes = typeof p.minutesSince === 'number' ? p.minutesSince : null;
-    const since = minutes === null ? 'há tempo demais' : `há ${minutes} min`;
+    const since = minutes === null ? 'há tempo demais' : `há ${durationText(minutes)}`;
     const reason = typeof p.reason === 'string' && p.reason ? ` (último erro: ${p.reason})` : '';
     return `O Worker de São Paulo não entrega medida de latência ${since}${reason}`;
   }
@@ -192,7 +226,7 @@ export function describeEvent(event: NotificationEventDTO): string {
       return `${name} fora do ar${from}${why}`;
     }
     const minutes = typeof p.minutes === 'number' ? p.minutes : null;
-    const span = minutes === null ? '' : `, depois de ${minutes} min fora`;
+    const span = minutes === null ? '' : `, depois de ${durationText(minutes)} fora`;
     return `${name} voltou a responder${span}`;
   }
   return labelFor(event.type).title;
