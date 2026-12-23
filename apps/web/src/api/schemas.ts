@@ -6,6 +6,7 @@
  */
 export {
   brazilLatencySchema,
+  classTribFileSchema,
   detailSnapshotSchema,
   historyFileSchema,
   historyResponseSchema,

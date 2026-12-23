@@ -1,4 +1,5 @@
 import type {
+  ClassTribFileDTO,
   DetailSnapshotDTO,
   HistoryPeriod,
   HistoryPointDTO,
@@ -39,6 +40,8 @@ export interface DataSource {
   getDetails(): Promise<DetailSnapshotDTO>;
   /** Feed da aba de notícias (o news.json que o Actions gera). */
   getNews(): Promise<NewsFileDTO>;
+  /** A tabela de cClassTrib e as mudanças dela (o cclasstrib.json); null sem leitura. */
+  getClassTrib(): Promise<ClassTribFileDTO | null>;
   /** Disponibilidade por dia (o uptime-daily.json da coleta), para o relatório mensal. */
   getUptimeDaily(): Promise<UptimeDailyDTO>;
   /** Arquivo de ocorrências de 90 dias (o incidents.json da coleta). */

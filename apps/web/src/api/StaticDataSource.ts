@@ -1,5 +1,6 @@
 import { asCompactHistory } from '../lib/compactHistoryShape.js';
 import type {
+  ClassTribFileDTO,
   IncidentArchiveDTO,
   UptimeDailyDTO,
   DetailSnapshotDTO,
@@ -98,6 +99,12 @@ export class StaticDataSource implements DataSource {
   public getNews(): Promise<NewsFileDTO> {
     return this.optional('news.json', EMPTY_NEWS, async (raw) =>
       (await loadSchemas()).newsFileSchema.parse(raw)
+    );
+  }
+
+  public getClassTrib(): Promise<ClassTribFileDTO | null> {
+    return this.optional('cclasstrib.json', null, async (raw) =>
+      (await loadSchemas()).classTribFileSchema.parse(raw)
     );
   }
 

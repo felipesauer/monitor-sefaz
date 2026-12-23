@@ -4,6 +4,7 @@ import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { PageHero } from '../components/PageHero.js';
 import { Footer } from '../components/Footer.js';
+import { ClassTribCard } from '../components/ClassTribCard.js';
 import { NewsList } from '../components/NewsList.js';
 import { CopyLinkButton } from '../components/CopyLinkButton.js';
 import { CalendarPlus, Rss } from 'lucide-react';
@@ -164,6 +165,7 @@ export function NewsPage() {
         <aside className="flex flex-col gap-6">
           <PushToggle topic="NT" of="de Nota Técnica nova" when="sair uma Nota Técnica nova" />
           <FeedCard />
+          <ClassTribCard />
           <NextMaintenance />
           <section className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6" style={card}>
             <h2 className="text-xl font-semibold">Fontes</h2>

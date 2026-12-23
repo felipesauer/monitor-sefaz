@@ -1,4 +1,9 @@
-import type { HistoryFileDTO, NewsItemDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import {
+  CLASS_TRIB_NEWS_PREFIX,
+  type HistoryFileDTO,
+  type NewsItemDTO,
+  type StatusSnapshotDTO,
+} from '@monitor-sefaz/contracts';
 import { bpeSchedule, isBpe, rolloutDate, type BpeNote } from './bpe.js';
 import {
   escapeXml,
@@ -138,6 +143,11 @@ export function renderTopicFeeds(
     siteUrl,
     pagePath(NEWS)
   );
+  const classTrib = newsItems(
+    news.filter((i) => i.id.startsWith(CLASS_TRIB_NEWS_PREFIX)),
+    siteUrl,
+    pagePath(NEWS)
+  );
   const channel = (feed: { path: string; title: string }, items: FeedItem[], page = bpe) =>
     renderChannel(feed, page, items, siteUrl, now);
   return [
@@ -147,5 +157,6 @@ export function renderTopicFeeds(
     channel(TOPIC_FEEDS.bpeTaxReform, taxReform),
     channel(TOPIC_FEEDS.bpePublications, publications),
     channel(TOPIC_FEEDS.technicalNotes, notes, pagePath(NEWS)),
+    channel(TOPIC_FEEDS.classTrib, classTrib, pagePath(NEWS)),
   ];
 }

@@ -106,6 +106,17 @@ describe('renderTopicFeeds', () => {
     cStat: null,
     latencyMs: 0,
   });
+  const table: NewsItemDTO = {
+    id: 'cclasstrib|2026-12-18T11:00:00.000Z',
+    title: 'Tabela cClassTrib do IBS/CBS em 18/12/2026: entrou 200099',
+    link: 'https://dfe-portal.svrs.rs.gov.br/DFE/TabelaClassificacaoTributaria',
+    source: 'Portal DF-e do SVRS',
+    category: 'technical-report',
+    documents: [DocumentType.NFe],
+    publishedAt: null,
+    firstSeenAt: '2026-12-18T11:00:00.000Z',
+    summary: 'Entrou 200099: código novo.',
+  };
   const series = [down('09', 'OPERATIONAL'), down('10', 'DOWN')];
   const files = new Map(
     renderTopicFeeds(
@@ -117,7 +128,7 @@ describe('renderTopicFeeds', () => {
         },
         history: { updatedAt: NOW, series: { 'BPe:SP': series, 'NFe:SP': series } },
       },
-      ITEMS,
+      [...ITEMS, table],
       'https://exemplo.com.br/'
     ).map((f) => [f.path, f.content])
   );
@@ -141,5 +152,10 @@ describe('renderTopicFeeds', () => {
     expect(titles(TOPIC_FEEDS.bpeTaxReform.path)).toHaveLength(1);
     expect(titles(TOPIC_FEEDS.bpe.path)).toHaveLength(1 + 4 + 4);
     expect(titles(TOPIC_FEEDS.technicalNotes.path)).toHaveLength(ITEMS.length);
+  });
+
+  it('no da tabela de cClassTrib, só as mudanças dela, com o resumo', () => {
+    expect(titles(TOPIC_FEEDS.classTrib.path)).toEqual([table.title]);
+    expect(files.get(TOPIC_FEEDS.classTrib.path)).toContain('Entrou 200099: código novo.');
   });
 });

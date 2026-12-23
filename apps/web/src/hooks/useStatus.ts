@@ -44,6 +44,15 @@ export function useNews() {
   });
 }
 
+/** A tabela de cClassTrib. Muda no máximo uma vez por dia: sem polling. */
+export function useClassTrib() {
+  return useQuery({
+    queryKey: ['class-trib'],
+    queryFn: () => dataSource.getClassTrib(),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
 /** Estado por operação de cada autorizador. Muda a cada coleta (5 min). */
 export function useDetails() {
   return useQuery({
