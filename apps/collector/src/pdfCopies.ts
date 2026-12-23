@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { wantsPdfCopy, type NewsFileDTO, type NewsItemDTO } from '@monitor-sefaz/contracts';
 import { isNetworkError } from './rollout.js';
@@ -70,6 +70,17 @@ export function loadPdfFailures(path: string): PdfFailures {
 /** Nome da cópia: só do link, para a mesma publicação dar sempre o mesmo arquivo. */
 export function pdfCopyFileName(link: string): string {
   return `${createHash('sha256').update(link).digest('hex').slice(0, 16)}.pdf`;
+}
+
+/**
+ * O mesmo `download`, mas lendo a cópia guardada em `dir` quando há uma: o PDF da NF-e já
+ * foi baixado pela rodada das cópias, e o portal dela some do runner do Actions.
+ */
+export function preferPdfCopy(dir: string, download: PdfDownload): PdfDownload {
+  return (url) => {
+    const path = join(dir, pdfCopyFileName(url));
+    return existsSync(path) ? Promise.resolve(new Uint8Array(readFileSync(path))) : download(url);
+  };
 }
 
 /** As publicações que devem ter cópia, na ordem do feed: nome → link. */

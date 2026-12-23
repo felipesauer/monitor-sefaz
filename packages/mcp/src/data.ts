@@ -66,6 +66,12 @@ export interface NoteContent {
   rules: { cStat: string; message: string }[];
 }
 
+/** Uma NT citada num aviso: o número se repete entre os documentos. */
+export interface CitedNote {
+  document: string;
+  number: string;
+}
+
 export interface NewsItem {
   title: string;
   link: string | null;
@@ -79,6 +85,8 @@ export interface NewsItem {
   note?: NoteContent;
   /** Datas de obrigatoriedade fixadas por um ato (`AAAA-MM-DD`). */
   deadlines?: { what: string; date: string }[];
+  /** As NTs cujas datas este aviso do portal muda. */
+  dateNotice?: CitedNote[];
   summary?: string;
   taxReform?: boolean;
 }
@@ -327,11 +335,18 @@ function readDeadline(value: unknown): { what: string; date: string } | null {
  * Limpa o texto de portal de uma publicação e tira o cronograma, o conteúdo da NT
  * ou as datas que vierem fora do formato, mantendo a publicação.
  */
+function readCitedNote(value: unknown): CitedNote | null {
+  if (!isRecord(value)) return null;
+  const [document, number] = [text(value.document), text(value.number)];
+  return document && number ? { document, number } : null;
+}
+
 function checkNote(item: NewsItem): NewsItem {
-  const { note, rollout, deadlines, summary, ...rest } = item;
+  const { note, rollout, deadlines, dateNotice, summary, ...rest } = item;
   const readNoteOk = readNote(note);
   const rows = listOf(rollout, readRolloutRow);
   const dates = listOf(deadlines, readDeadline);
+  const cited = listOf(dateNotice, readCitedNote);
   const cleanSummary = text(summary);
   return {
     ...rest,
@@ -341,6 +356,7 @@ function checkNote(item: NewsItem): NewsItem {
     ...(rows ? { rollout: rows } : {}),
     ...(readNoteOk ? { note: readNoteOk } : {}),
     ...(dates ? { deadlines: dates } : {}),
+    ...(cited ? { dateNotice: cited } : {}),
   };
 }
 

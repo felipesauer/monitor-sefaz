@@ -15,7 +15,12 @@ import {
 } from './news.js';
 import { NO_RETRY, nextRetryState, parseRetryState, planNewsFetch } from './newsRetry.js';
 import { CTE_PORTAL, NEWS_SOURCES, SVRS_PORTAL, fetchNewsSources } from './newsSources.js';
-import { DEFAULT_PDF_COPY_LIMITS, loadPdfFailures, syncPdfCopies } from './pdfCopies.js';
+import {
+  DEFAULT_PDF_COPY_LIMITS,
+  loadPdfFailures,
+  preferPdfCopy,
+  syncPdfCopies,
+} from './pdfCopies.js';
 import { addRollouts } from './rollout.js';
 import { stringOr, keepValid, loadStateFile } from './stateFile.js';
 import { loadTechnicalNotes } from './technicalNotes.js';
@@ -108,7 +113,10 @@ async function main(): Promise<void> {
       // minutos não fica insistindo nos mesmos PDFs.
       const rollouts = await addRollouts(
         file,
-        createHttpPdfFetcher(undefined, undefined, PROJECT_USER_AGENT)
+        preferPdfCopy(
+          join(dataDir, 'pdf'),
+          createHttpPdfFetcher(undefined, undefined, PROJECT_USER_AGENT)
+        )
       );
       file = rollouts.feed;
       if (rollouts.added)

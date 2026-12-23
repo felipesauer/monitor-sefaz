@@ -6,9 +6,12 @@ import {
   isNetworkError,
   MAX_NOTE_ATTEMPTS,
   parseRolloutTable,
+  ROLLOUT_BUDGET_MS,
 } from '../src/rollout.js';
 import { ACTS_LABEL } from '../src/newsSources.js';
 import { IMAGE_ONLY } from '../src/actContent.js';
+
+import { CTE_TABLE, JOINT_TABLE, NFCOM_TABLE, NFE_TABLE } from './fixtures/noteTables.js';
 
 const cell = (x: number, y: number, width: number, str: string) => ({ x, y, width, str });
 
@@ -88,6 +91,50 @@ describe('parseRolloutTable', () => {
   it('sem a tabela, devolve lista vazia', () => {
     expect(parseRolloutTable([[cell(71, 700, 90, 'Introdução')]])).toEqual([]);
   });
+
+  const dates = ({ pages, rules }: typeof NFE_TABLE) =>
+    parseRolloutTable(pages, rules).map((r) => [r.version, r.homologation, r.production]);
+
+  it('na NF-e, deixa de fora a data riscada e separa as linhas de uma mesma versão', () => {
+    const rows = parseRolloutTable(NFE_TABLE.pages, NFE_TABLE.rules);
+    expect(dates(NFE_TABLE)).toEqual([
+      ['1.00', 'Até 26/10/2026', null],
+      ['1.00', '01/02/2027', '01/03/2027'],
+      ['1.01', 'Até 26/10/2026', null],
+      ['1.01', 'Implementação Futura', 'Implementação Futura'],
+      ['1.02', null, '14/12/2026'],
+    ]);
+    expect(rows[1]!.scope).toBe('Regra de validação incluída: NB01-30.');
+    expect(rows[0]!.scope!.length).toBeLessThanOrEqual(160);
+    expect(rows[4]!.scope).toBeNull();
+  });
+
+  it('entende a coluna de homologação chamada de "Teste", como nas NTs mais antigas', () => {
+    const pages = NFE_TABLE.pages.map((page) =>
+      page.map((c) => (c.str === 'Homologação' ? { ...c, str: 'Teste' } : c))
+    );
+    expect(parseRolloutTable(pages, NFE_TABLE.rules)).toHaveLength(5);
+  });
+
+  it('na NT conjunta do MDF-e e da DC-e, junta o cabeçalho quebrado no hífen', () => {
+    expect(dates(JOINT_TABLE)).toEqual([['1.00', '06/04/2026', '06/07/2026']]);
+  });
+
+  it('na NFCom, lê a versão sem data marcada e a já implantada', () => {
+    expect(dates(NFCOM_TABLE)).toEqual([
+      ['1.00', 'Implementação Futura', 'Implementação Futura'],
+      ['1.01', 'Implantada', '14/12/2026'],
+    ]);
+  });
+
+  it('no CT-e, segue a tabela que continua na outra página', () => {
+    expect(dates(CTE_TABLE)).toEqual([
+      ['1.12 a', 'Já implantado', 'Já implantado'],
+      ['1.13', '03/02/2026', '02/03/2026'],
+      ['1.14 a', '06/04/2026', '04/05/2026'],
+      ['1.14b', '04/05/2026', 'Até 15/05/2026'],
+    ]);
+  });
 });
 
 const note = (id: string, over: Partial<NewsItemDTO> = {}): NewsItemDTO => ({
@@ -113,13 +160,13 @@ describe('addRollouts', () => {
     items,
   });
 
-  it('lê só as NTs do BP-e que ainda não foram lidas', async () => {
+  it('lê só as NTs que ainda não foram lidas', async () => {
     const download = vi.fn(() => Promise.resolve(new Uint8Array([1])));
     const result = await addRollouts(
       feed([
         note('nova'),
         note('lida', { note: { impact: [], changes: [], events: [], rules: [] } }),
-        note('nfe', { documents: [DocumentType.NFe] }),
+        note('nfe', { documents: [DocumentType.NFe], rollout: [] }),
         note('aviso', { category: 'news' }),
       ]),
       download,
@@ -130,6 +177,97 @@ describe('addRollouts', () => {
     ]);
     expect(result.added).toBe(1);
     expect(result.feed.items[0]).toMatchObject(details);
+  });
+
+  const now = Date.parse('2026-12-18T12:00:00.000Z');
+  const nfe = (id: string, over: Partial<NewsItemDTO> = {}) =>
+    note(id, { documents: [DocumentType.NFe], ...over });
+  const ids = (download: ReturnType<typeof vi.fn>) =>
+    download.mock.calls.map(([url]) => String(url).split('=')[1]);
+  const pdf = () => Promise.resolve(new Uint8Array([1]));
+
+  it('dos outros documentos guarda só as datas e quando foram lidas', async () => {
+    const result = await addRollouts(
+      feed([nfe('a')]),
+      pdf,
+      () => Promise.resolve(details),
+      8,
+      () => now
+    );
+    expect(result.feed.items[0]).toEqual({
+      ...nfe('a'),
+      rollout: details.rollout,
+      rolloutReadAt: '2026-12-18T12:00:00.000Z',
+    });
+  });
+
+  it('lê a versão mais nova de cada NT dos outros documentos, e não as antigas', async () => {
+    const download = vi.fn(pdf);
+    await addRollouts(
+      feed([
+        nfe('nova', { title: 'Nota Técnica 2026.008 v1.02' }),
+        nfe('trocada', { title: 'Nota Técnica 2026.008 v1.01' }),
+        nfe('velha', { title: 'Nota Técnica 2021.002 v1.12', publishedAt: '2024-01-24' }),
+      ]),
+      download,
+      () => Promise.resolve(details),
+      8,
+      () => now
+    );
+    expect(ids(download)).toEqual(['nova']);
+  });
+
+  it('a carga dos outros documentos não passa na frente do BP-e e se espalha por rodadas', async () => {
+    let current = feed([...['n1', 'n2', 'n3'].map((id) => nfe(id)), note('bpe')]);
+    const rounds: string[][] = [];
+    for (let round = 0; round < 3; round += 1) {
+      const download = vi.fn(pdf);
+      current = (await addRollouts(current, download, () => Promise.resolve(details), 2)).feed;
+      rounds.push(ids(download));
+    }
+    expect(rounds).toEqual([['bpe', 'n1'], ['n2', 'n3'], []]);
+  });
+
+  it('um portal fora do ar não impede a leitura dos outros', async () => {
+    const svrs =
+      'https://dfe-portal.svrs.rs.gov.br/Mdfe/DownloadArquivoEstatico/?nomeArquivo=x.pdf';
+    const download = vi.fn((url: string) =>
+      url === svrs ? pdf() : Promise.reject(new Error('timeout'))
+    );
+    const result = await addRollouts(
+      feed([
+        ...['a', 'b', 'c', 'd'].map((id) => nfe(id)),
+        note('mdfe', { documents: [DocumentType.MDFe], link: svrs }),
+      ]),
+      download,
+      () => Promise.resolve(details)
+    );
+    expect(download).toHaveBeenCalledTimes(4);
+    expect(result.feed.items[4]!.rollout).toEqual(details.rollout);
+  });
+
+  it('para quando o tempo da rodada acaba', async () => {
+    let time = now;
+    const download = vi.fn(() => {
+      time += ROLLOUT_BUDGET_MS / 2;
+      return pdf();
+    });
+    await addRollouts(
+      feed(['a', 'b', 'c', 'd'].map((id) => nfe(id))),
+      download,
+      () => Promise.resolve(details),
+      8,
+      () => time
+    );
+    expect(download).toHaveBeenCalledTimes(2);
+  });
+
+  it('uma tabela grande demais para ser o histórico fica sem data', async () => {
+    const rows = Array.from({ length: 200 }, () => details.rollout[0]!);
+    const result = await addRollouts(feed([nfe('a')]), pdf, () =>
+      Promise.resolve({ ...details, rollout: rows })
+    );
+    expect(result.feed.items[0]!.rollout).toEqual([]);
   });
 
   it('a NT que falha fica sem cronograma, para a próxima rodada, e não derruba as outras', async () => {

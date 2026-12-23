@@ -1,5 +1,5 @@
 import type { NewsItem } from './data.js';
-import { noteVersion, rowDates } from './changes.js';
+import { laterNotice, noteFor, noteVersion, noticeLine, rowDates } from './changes.js';
 import { fold } from './labels.js';
 
 /**
@@ -13,6 +13,17 @@ export function notesIn(text: string): string[] {
   return [
     ...new Set([...text.matchAll(/(20\d{2})[._](\d{3})(?!\d)/g)].map((m) => `${m[1]}.${m[2]}`)),
   ];
+}
+
+/**
+ * As NTs que a publicação cita para um documento: no título, no resumo ou na lista do
+ * aviso de datas, que vem do texto inteiro (o resumo é cortado).
+ */
+export function citedIn(item: NewsItem, document: string): string[] {
+  const listed = (item.dateNotice ?? [])
+    .filter((c) => noteFor({ ...item, documents: [c.document] }, document))
+    .map((c) => c.number);
+  return [...notesIn(`${item.title} ${item.summary ?? ''}`), ...listed];
 }
 
 /** Todas as palavras aparecem na publicação, sem diferenciar acento. */
@@ -31,18 +42,27 @@ export function kindOf(item: Pick<NewsItem, 'category' | 'source'>): string {
   return item.source.startsWith('Portal') ? 'aviso do portal' : 'notícia';
 }
 
+/** Quantas linhas da tabela de uma NT entram na resposta (a da NT 2025.002 da NF-e tem 27). */
+const MAX_ROWS = 8;
+
 /**
  * As datas que a própria publicação traz, cada uma com a origem: a tabela da NT
- * ou o ato que fixa a emissão obrigatória.
+ * ou o ato que fixa a emissão obrigatória. O aviso posterior que mexe nas datas da NT vem
+ * junto, para a data da tabela não passar por certa.
  */
-export function statedDates(item: NewsItem): string[] {
+export function statedDates(item: NewsItem, items: readonly NewsItem[]): string[] {
   const rows = item.rollout ?? [];
+  const notice = rows.length > 0 ? laterNotice(item, items) : null;
   const table = `pela tabela da NT ${notesIn(item.title)[0] ?? ''} v${noteVersion(item.title)}`;
+  // A última linha é a da versão atual; as outras só contam quando são uma parte com data própria.
+  const dated = rows.filter((row, i) => row.scope || i === rows.length - 1);
+  const more = dated.length - MAX_ROWS;
   return [
-    // A última linha é a da versão atual; as outras só contam quando são uma parte com data própria.
-    ...rows
-      .filter((row, i) => row.scope || i === rows.length - 1)
+    ...(more > 0 ? [`a tabela da NT tem mais ${more} linhas, de versões anteriores`] : []),
+    ...dated
+      .slice(-MAX_ROWS)
       .map((row) => `${row.scope ? `${row.scope}: ` : ''}${rowDates(row)}, ${table}`),
+    ...(notice ? [noticeLine(notice)] : []),
     ...(item.deadlines ?? []).map(
       (d) =>
         `emissão obrigatória, ${d.what}: ${d.date.split('-').reverse().join('/')}, por este ato`
@@ -52,17 +72,32 @@ export function statedDates(item: NewsItem): string[] {
 
 /**
  * As Notas Técnicas sem a tabela de datas lida: "NT 2026.004 v1.02", ou o título quando
- * ele não traz o número.
+ * ele não traz o número. Fora do BP-e só a versão mais nova é lida: a versão trocada não
+ * conta como falta.
  */
-export function notesWithoutDates(items: readonly NewsItem[]): string[] {
+export function notesWithoutDates(items: readonly NewsItem[], all: readonly NewsItem[]): string[] {
   const names = items
-    .filter((n) => n.category === 'technical-note' && !n.rollout?.length)
+    .filter((n) => n.category === 'technical-note' && !n.rollout?.length && !isReplaced(n, all))
     .map((n) => {
       const number = notesIn(n.title)[0];
       const version = noteVersion(n.title);
       return number ? `NT ${number}${version ? ` v${version}` : ''}` : `"${n.title.slice(0, 80)}"`;
     });
   return [...new Set(names)];
+}
+
+/** Há no feed uma versão mais nova da mesma NT, e o documento não é o BP-e. */
+function isReplaced(item: NewsItem, all: readonly NewsItem[]): boolean {
+  const number = notesIn(item.title)[0];
+  const version = noteVersion(item.title);
+  if (!number || !version || item.documents.includes('BPe')) return false;
+  return all.some(
+    (n) =>
+      n.category === 'technical-note' &&
+      n.documents[0] === item.documents[0] &&
+      notesIn(n.title)[0] === number &&
+      noteVersion(n.title).localeCompare(version, 'en', { numeric: true }) > 0
+  );
 }
 
 export interface Topic {

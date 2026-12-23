@@ -118,3 +118,9 @@ export function duration(ms: number): string {
   const dayText = days === 1 ? '1 dia' : `${days} dias`;
   return h ? `${dayText} e ${h} h` : dayText;
 }
+
+/** Texto de portal numa linha só, sem caracteres de controle e com tamanho limitado. */
+export function portalText(value: string, max: number): string {
+  const clean = value.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+}

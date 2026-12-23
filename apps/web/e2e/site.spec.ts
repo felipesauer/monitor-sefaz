@@ -190,6 +190,28 @@ test.describe('BP-e', () => {
   });
 });
 
+test.describe('Agenda', () => {
+  test('abre pela aba, com o calendário e o RSS, sem rolagem lateral', async ({ page }) => {
+    await page.goto('noticias/');
+    await page
+      .getByRole('navigation', { name: 'Seções do site' })
+      .getByRole('link', { name: 'Agenda' })
+      .click();
+    await expect(page).toHaveURL(/\/agenda\/$/);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'O que muda nos documentos fiscais, e quando' })
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Calendário (.ics)' })).toBeVisible();
+    for (const width of [360, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect(overflow, `rolagem lateral em ${width}px`).toBe(0);
+    }
+  });
+});
+
 test.describe('NFS-e Nacional', () => {
   test('mostra a Sefin fora do ar e o ADN no ar, sem rolagem lateral', async ({ page }) => {
     await page.goto('nfse-nacional/');

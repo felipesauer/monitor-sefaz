@@ -57,6 +57,10 @@ export async function loadPageView(page: Page): Promise<PageView> {
       const { BpePage } = await import('./pages/BpePage.js');
       return () => <BpePage />;
     }
+    case 'agenda': {
+      const { AgendaPage } = await import('./pages/AgendaPage.js');
+      return () => <AgendaPage />;
+    }
     default: {
       const { DashboardPage } = await import('./pages/DashboardPage.js');
       return () => <DashboardPage />;

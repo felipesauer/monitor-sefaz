@@ -4,6 +4,13 @@ import {
   type NewsItemDTO,
   type StatusSnapshotDTO,
 } from '@monitor-sefaz/contracts';
+import {
+  AGENDA_KIND_LABEL,
+  agendaDateLabel,
+  agendaNotes,
+  noteEntries,
+  partsText,
+} from './agenda.js';
 import { bpeSchedule, isBpe, rolloutDate, type BpeNote } from './bpe.js';
 import {
   escapeXml,
@@ -15,7 +22,7 @@ import {
 } from './feed.js';
 import { TOPIC_FEEDS } from './feedPaths.js';
 import { formatNewsDate, NEWS_CATEGORY_LABEL, safeNewsLink } from './news.js';
-import { BPE, NEWS, pagePath } from './pages.js';
+import { AGENDA, BPE, NEWS, pagePath } from './pages.js';
 import { dayKey } from './time.js';
 
 const bpe = pagePath(BPE);
@@ -92,6 +99,71 @@ function productionItems(notes: readonly BpeNote[], siteUrl: string, now: number
   });
 }
 
+const DAY_MS = 86_400_000;
+
+/**
+ * A NT lida logo depois de publicada entra com a hora da leitura, que é quando a data
+ * apareceu; a lida na carga inicial, com a de quando foi vista, para o leitor de RSS não
+ * receber de uma vez o que é antigo.
+ */
+const FRESH_MS = 7 * DAY_MS;
+
+function agendaItems(news: readonly NewsItemDTO[], siteUrl: string, now: number): FeedItem[] {
+  const page = `${siteUrl}${pagePath(AGENDA)}`;
+  const today = dayKey(now);
+  const dates = agendaNotes(news).flatMap((note) => {
+    const firstSeen = Date.parse(note.item.firstSeenAt);
+    const read = Date.parse(note.item.rolloutReadAt ?? '');
+    const seen = read - firstSeen <= FRESH_MS ? Math.max(read, firstSeen) : firstSeen;
+    const link = safeNewsLink(note.item.link) ?? page;
+    return noteEntries(note).flatMap((entry) => {
+      const { kind, date, parts } = entry;
+      const day = date.length === 10 ? Date.parse(`${date}T08:00:00-03:00`) : NaN;
+      const title = `${note.name}, ${AGENDA_KIND_LABEL[kind].toLowerCase()}`;
+      // Sem a versão: a NT republicada com a mesma data não é uma mudança de data.
+      const guid = `agenda:${note.key}:${kind}:${date}`;
+      const description = [
+        `${partsText(parts)}.`,
+        'Data prevista na própria Nota Técnica.',
+        note.notice
+          ? `Há um aviso posterior do portal sobre as datas desta NT: ${note.notice.title} (${note.notice.link ?? page}).`
+          : 'O portal pode adiar por aviso.',
+      ].join(' ');
+      const item = (at: number, text: string, id: string): FeedItem => ({
+        at,
+        xml: renderItem({ title: text, link, guid: id, at, description }),
+      });
+      return [
+        // A data que já tinha passado quando a NT foi vista não é novidade.
+        ...(date >= dayKey(firstSeen).slice(0, date.length)
+          ? [item(seen, `${title}: ${agendaDateLabel(entry)}`, guid)]
+          : []),
+        ...(date <= today && day <= now && day > seen
+          ? [item(day, `${title}: data prevista para hoje`, `${guid}:dia`)]
+          : []),
+      ];
+    });
+  });
+  const notices = news
+    .filter((i) => i.dateNotice?.length)
+    .map((i) => {
+      const firstSeen = Date.parse(i.firstSeenAt);
+      const published = Date.parse(`${i.publishedAt ?? ''}T12:00:00-03:00`);
+      const at = firstSeen - published > FRESH_MS ? published : firstSeen;
+      return {
+        at,
+        xml: renderItem({
+          title: `Aviso do portal sobre datas: ${i.title}`,
+          link: safeNewsLink(i.link) ?? page,
+          guid: `agenda:aviso:${i.id}`,
+          at,
+          description: i.summary ?? i.title,
+        }),
+      };
+    });
+  return [...dates, ...notices];
+}
+
 function renderChannel(
   feed: { path: string; title: string },
   page: string,
@@ -158,5 +230,6 @@ export function renderTopicFeeds(
     channel(TOPIC_FEEDS.bpePublications, publications),
     channel(TOPIC_FEEDS.technicalNotes, notes, pagePath(NEWS)),
     channel(TOPIC_FEEDS.classTrib, classTrib, pagePath(NEWS)),
+    channel(TOPIC_FEEDS.agenda, agendaItems(news, siteUrl, now), pagePath(AGENDA)),
   ];
 }
