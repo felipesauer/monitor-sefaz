@@ -4,14 +4,7 @@ import { describe, expect, it } from 'vitest';
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 /** Fixas no compose, montadas à mão (certificado) ou sem uso na API. */
-const NOT_FORWARDED = [
-  'PORT',
-  'HOST',
-  'REDIS_URL',
-  'ADMIN_TOKEN',
-  'SEFAZ_CERT_PATH',
-  'SEFAZ_CERT_PASSPHRASE',
-];
+const NOT_FORWARDED = ['PORT', 'HOST', 'REDIS_URL', 'SEFAZ_CERT_PATH', 'SEFAZ_CERT_PASSPHRASE'];
 
 describe('docker-compose.yml', () => {
   const compose = read('../../../docker-compose.yml');

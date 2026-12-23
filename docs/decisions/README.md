@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-64 em vigor, 6 substituídas.
+65 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-71](adr-071.md) | TRUST_PROXY aceita só endereços de proxy (IP, CIDR ou nome de faixa como uniquelocal), desligado por padrão; true e a quantidade de proxies são recusados | 2026-12-23 |
 | [ADR-70](adr-070.md) | O agente faz sozinho o merge dos PRs e a publicação no npm: PRs do mnema, de contribuidores e o de versão dos pacotes, depois de revisar e com os testes verdes | 2026-12-23 |
 | [ADR-68](adr-068.md) | A imagem do self-host é publicada no GHCR a cada push na main, como latest e sha-<commit>, em amd64 e arm64 compilados cada um na sua arquitetura | 2026-12-23 |
 | [ADR-67](adr-067.md) | A fonte de notícias que falha é tentada de novo só nela, nas rodadas seguintes e no máximo três vezes, em vez de esperar a próxima hora | 2026-12-23 |

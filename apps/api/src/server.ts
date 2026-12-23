@@ -83,6 +83,7 @@ async function main(): Promise<void> {
     store,
     broadcaster,
     rateLimitMax: config.rateLimitMax,
+    trustProxy: config.trustProxy,
     webDistDir,
     logger: true,
   });

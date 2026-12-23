@@ -17,6 +17,8 @@ export interface BuildAppDeps {
   readonly broadcaster?: StatusBroadcaster;
   /** Máximo de requisições por minuto por IP. 0 desativa o rate limit. */
   readonly rateLimitMax?: number;
+  /** Proxies reversos confiáveis (`parseTrustProxy`); sem isso, vale o IP da conexão. */
+  readonly trustProxy?: string | false;
   /** Diretório do front buildado a servir como estático (produção). */
   readonly webDistDir?: string;
   /** Função de tempo, injetável para testes determinísticos. */
@@ -37,7 +39,7 @@ function isApiRoute(routeUrl: string | undefined): boolean {
  * Mantido separado do `server.ts` para permitir testes com `app.inject()`.
  */
 export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: deps.logger ?? false });
+  const app = Fastify({ logger: deps.logger ?? false, trustProxy: deps.trustProxy ?? false });
   await app.register(cors, { origin: true });
 
   // Parâmetro recusado pelos schemas é erro de quem pediu (400), não da API. Os

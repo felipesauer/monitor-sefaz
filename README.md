@@ -764,6 +764,9 @@ A API self-host lê as variáveis de um `.env` na raiz (veja [`.env.example`](.e
 - `REDIS_URL`: conexão com o Redis
 - `SEFAZ_CERT_PATH` / `SEFAZ_CERT_PASSPHRASE`: certificado A1 (.pfx) para o modo `soap`
 - `CRON_EXPRESSION`, `SEFAZ_TIMEOUT_MS`, `SEFAZ_CONCURRENCY`, `HISTORY_RETENTION_MS`, `RATE_LIMIT_MAX`
+- `TRUST_PROXY`: IPs ou CIDRs do proxy reverso na frente da API (`uniquelocal` para as redes
+  privadas, como as do Docker), para o limite valer por visitante e não por proxy. Só ligue se
+  a API não for alcançada sem passar por ele
 - `NOTIFY_*`: canais de notificação (ver seção acima)
 
 O status de cada serviço é sempre o de produção. A homologação aparece só no detalhe
