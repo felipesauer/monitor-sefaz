@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { IncidentArchiveDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import { loadSchemas } from '../src/api/loadSchemas.js';
 import { ApiDataSource, LIVE_TIMEOUT_MS } from '../src/api/ApiDataSource.js';
 import { HybridDataSource } from '../src/api/HybridDataSource.js';
 import { StaticDataSource } from '../src/api/StaticDataSource.js';
@@ -75,6 +76,10 @@ async function open(page: ReactNode): Promise<QueryClient> {
   });
   return client;
 }
+
+// Os schemas (com o Zod) só são importados quando uma tela precisa deles. Aqui o Vite os
+// compila na hora, e com a suíte inteira rodando isso passava do prazo do primeiro teste.
+beforeAll(() => loadSchemas());
 
 const kpi = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement!;
 

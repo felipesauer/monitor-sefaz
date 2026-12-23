@@ -88,7 +88,7 @@ function NextMaintenance() {
         <MaintenanceList outages={announcedOutages(file, now)} notices={file?.notices ?? []} />
       )}
       <a
-        href={`${import.meta.env.BASE_URL}data/manutencao-svrs.ics`}
+        href={collectedFileHref('data/manutencao-svrs.ics')}
         className="inline-flex min-h-8 items-center gap-1.5 self-start rounded-lg border px-3 py-1.5 text-xs font-semibold"
         style={{ borderColor: 'var(--border)', color: 'var(--text)' }}
       >

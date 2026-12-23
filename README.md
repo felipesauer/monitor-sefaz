@@ -365,7 +365,7 @@ com um aviso no log. Os avisos de Nota Técnica e de publicação levam o link d
 tocar no aviso abre a página.
 
 Se um canal estiver fora do ar na hora, o aviso é tentado de novo nas rodadas seguintes, só nele,
-por até 1 hora. O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
+por até 1 hora (3 dias, para as Notas Técnicas e publicações). O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
 no log. No Actions, a fila passa de uma coleta para a outra no `notifier-state.json`, que é
 publicado: ela leva só o nome do canal e o evento. No self-host, fica na memória, com uma cópia no
 Redis: o aviso que um reinício interrompeu sai na primeira rodada depois dele, só nos canais que
