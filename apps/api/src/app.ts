@@ -25,6 +25,14 @@ export interface BuildAppDeps {
 }
 
 /**
+ * Recebe a rota que o Fastify casou, e não a URL crua: `/%61pi/v1/status` também
+ * chega em `/api/v1/status`, e pela URL crua passaria sem limite.
+ */
+function isApiRoute(routeUrl: string | undefined): boolean {
+  return routeUrl?.startsWith('/api/') ?? false;
+}
+
+/**
  * Monta a instância Fastify com as rotas, sem efeitos colaterais de rede.
  * Mantido separado do `server.ts` para permitir testes com `app.inject()`.
  */
@@ -45,7 +53,13 @@ export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
   });
 
   if (deps.rateLimitMax && deps.rateLimitMax > 0) {
-    await app.register(rateLimit, { max: deps.rateLimitMax, timeWindow: '1 minute' });
+    await app.register(rateLimit, {
+      max: deps.rateLimitMax,
+      timeWindow: '1 minute',
+      // Aplica o limite apenas às rotas de API; arquivos estáticos do dashboard
+      // (fontes, scripts, bandeiras e fallback SPA) não devem consumir a cota.
+      allowList: (request) => !isApiRoute(request.routeOptions.url),
+    });
   }
 
   registerStatusRoutes(app, {
