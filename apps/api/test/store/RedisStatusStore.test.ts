@@ -92,6 +92,18 @@ describe('RedisStatusStore', () => {
     expect(await store.removeStale('production', limit)).toEqual([]);
   });
 
+  it('lê a série guardada de todo serviço do ambiente, também a de quem saiu do snapshot', async () => {
+    await redis.flushall();
+    const store = new RedisStatusStore(redis, () => 1_000_000);
+    await store.saveSnapshot('production', [makeService(), makeService({ id: 'NFe:MG' })]);
+    await store.saveSnapshot('homologation', [makeService({ id: 'NFe:RS' })]);
+    await store.removeStale('production', Infinity);
+    expect(await store.getSnapshot('production')).toEqual([]);
+    const history = await store.getStoredHistory('production');
+    expect(Object.keys(history).sort()).toEqual(['NFe:MG', 'NFe:SP']);
+    expect(history['NFe:SP']).toEqual(await store.getHistory('production', 'NFe:SP', '72h'));
+  });
+
   it('acusa o erro que o Redis devolve dentro da transação', async () => {
     const store = new RedisStatusStore(redis);
     const transaction = redis.multi();

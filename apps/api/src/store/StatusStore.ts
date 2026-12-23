@@ -32,6 +32,11 @@ export interface StatusStore {
   getService(env: EnvironmentValue, id: string): Promise<ServiceStatusDTO | null>;
   /** Lê a série temporal curta de um serviço dentro de um período. */
   getHistory(env: EnvironmentValue, id: string, period: HistoryPeriod): Promise<HistoryPointDTO[]>;
+  /**
+   * Lê toda a série guardada de cada serviço do ambiente, por id, inclusive dos que já
+   * saíram do snapshot. Vai até onde a retenção alcança, e não só até um período.
+   */
+  getStoredHistory(env: EnvironmentValue): Promise<Record<string, HistoryPointDTO[]>>;
   /** Publica os serviços que mudaram de estado (para fan-out em tempo real). */
   publishUpdates(env: EnvironmentValue, changed: ServiceStatusDTO[]): Promise<void>;
 }

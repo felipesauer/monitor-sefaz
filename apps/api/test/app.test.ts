@@ -15,6 +15,7 @@ function createEmptyStore(): StatusStore {
     removeStale: async () => [],
     getService: async () => null,
     getHistory: async () => [],
+    getStoredHistory: async () => ({}),
     publishUpdates: async () => {},
   };
 }

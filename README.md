@@ -694,7 +694,7 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/history`              | As 72 h de todos os serviços, no formato compacto do Worker                                     |
 | GET    | `/services/:id/history` | Série histórica (`?period=6h\|24h\|72h`)                                                        |
 | GET    | `/services/:id/uptime`  | Uptime %, total de checagens com leitura, latência média                                        |
-| GET    | `/incidents`            | Quedas e instabilidades derivadas da série                                                      |
+| GET    | `/incidents`            | Quedas e instabilidades que tocam o período (`?period=6h\|24h\|72h`)                            |
 | GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
 
 O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada, também depois
@@ -704,7 +704,10 @@ recusado, no modo `soap`) não é gravada e sai no log como erro, e um serviço 
 de 1 hora sai do snapshot. As rotas de dados respondem 503 com o Redis fora, e as do conjunto
 (`/status`, `/summary`, `/history` e `/incidents`) também enquanto não houver a primeira
 rodada. "Sem leitura" (`ERROR`) fica fora do uptime e dos incidentes: é falha da fonte, e não da
-SEFAZ. Um serviço que não existe responde 404, e o `:id` (`NFe:SP`) aceita maiúsculas ou
+SEFAZ. O `startedAt` do `/incidents` é o início da queda, mesmo quando ela começou antes do período
+pedido, até onde vai a `HISTORY_RETENTION_MS`. Um serviço que saiu do snapshot continua no
+`/history`, que termina "sem dados" depois da última leitura dele, e no `/incidents`, nos períodos
+que a alcançam. Um serviço que não existe responde 404, e o `:id` (`NFe:SP`) aceita maiúsculas ou
 minúsculas. O `/stream` aceita outra origem, como as outras rotas, e até 20 conexões abertas por IP
 (`TRUST_PROXY` vale aqui também).
 
