@@ -1,0 +1,135 @@
+/**
+ * Parte pura do `endpoint-check`: classifica cada resposta e decide o que fazer
+ * com a issue de endpoint suspeito. Sem rede e sem GitHub, para dar para testar.
+ */
+
+export type Verdict = 'ok' | 'suspect' | 'inconclusive';
+
+export interface Probe {
+  readonly url: string;
+  readonly verdict: Verdict;
+  readonly detail: string;
+  /** Quem usa o endereço (`NFe/SP, NFCe/SP`), para apontar o que corrigir. */
+  readonly users: string;
+}
+
+/** Resposta do host, seja qual for o status, prova que o endereço existe. */
+export function verdictForStatus(status: number): Verdict {
+  return status === 404 || status === 410 ? 'suspect' : 'ok';
+}
+
+/** Um host que não resolve mais em DNS sumiu; o resto é instabilidade. */
+export function verdictForErrorCode(code: string | undefined): Verdict {
+  return code === 'ENOTFOUND' ? 'suspect' : 'inconclusive';
+}
+
+/**
+ * O que fazer com a issue:
+ *
+ * - `open`: há suspeito e nenhuma issue aberta.
+ * - `comment`: há suspeito e a issue já existe; atualiza a lista e comenta.
+ * - `update`: nenhum suspeito agora, mas algum endpoint da lista ficou sem
+ *   conclusão. Atualiza a lista, sem comentar e sem fechar.
+ * - `close`: nenhum endpoint da lista segue suspeito ou sem conclusão.
+ * - `none`: nada a fazer.
+ */
+export type IssueAction = 'open' | 'comment' | 'update' | 'close' | 'none';
+
+export interface IssuePlan {
+  readonly action: IssueAction;
+  readonly title: string;
+  readonly body: string;
+  readonly comment: string;
+}
+
+/** Texto vindo da rede vira código em uma linha só: sem quebra e sem crase. */
+function inlineCode(text: string): string {
+  return `\`${text.replace(/[\s`]+/g, ' ').trim()}\``;
+}
+
+function listItem(probe: Probe): string {
+  return `- **${probe.users}**: ${inlineCode(probe.url)}\n  Resposta: ${inlineCode(probe.detail)}`;
+}
+
+function count(n: number): string {
+  return n === 1 ? '1 endpoint' : `${n} endpoints`;
+}
+
+function issueTitle(n: number): string {
+  return `${count(n)} ${n === 1 ? 'suspeito' : 'suspeitos'} no catálogo`;
+}
+
+function issueBody(suspect: readonly Probe[], pending: readonly Probe[], runUrl: string): string {
+  const lines = [
+    'O check semanal dos endpoints do catálogo achou endereço que parece ter mudado.',
+    '',
+  ];
+  if (suspect.length > 0) {
+    lines.push('## Suspeitos', '');
+    lines.push('Responderam 404 ou 410, ou o host não existe mais no DNS.', '');
+    lines.push(...suspect.map(listItem), '');
+  }
+  if (pending.length > 0) {
+    lines.push('## Suspeitos antes, sem conclusão agora', '');
+    lines.push(
+      'Não responderam na última rodada, por rede ou TLS. Seguem na lista até responder.',
+      ''
+    );
+    lines.push(...pending.map(listItem), '');
+  }
+  lines.push(
+    '## O que fazer',
+    '',
+    '1. Confirme o endereço no portal do autorizador.',
+    '2. Corrija em `packages/catalog/src/endpoints.ts` e atualize `packages/catalog/test/`.',
+    '3. Rode o workflow de novo, ou espere a próxima segunda-feira.',
+    '',
+    `Última rodada: ${runUrl}`,
+    '',
+    'O workflow reescreve o título e este texto a cada rodada e fecha a issue sozinho quando' +
+      ' nenhum endpoint da lista seguir suspeito ou sem conclusão. Para anotar algo, use um' +
+      ' comentário.'
+  );
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Decide a ação e monta os textos.
+ *
+ * A própria issue guarda o estado: um endpoint era suspeito se a URL dele está
+ * no corpo. Por isso o corpo só lista suspeitos, nunca os inconclusivos comuns,
+ * e um suspeito que agora deu timeout não faz a issue fechar.
+ *
+ * @param openIssueBody corpo da issue aberta; `null` quando não há nenhuma.
+ */
+export function planIssue(
+  probes: readonly Probe[],
+  openIssueBody: string | null,
+  runUrl: string
+): IssuePlan {
+  const suspect = probes.filter((p) => p.verdict === 'suspect');
+  const pending = probes.filter(
+    (p) => p.verdict === 'inconclusive' && openIssueBody?.includes(inlineCode(p.url))
+  );
+
+  const plan = (action: IssueAction, comment = ''): IssuePlan => ({
+    action,
+    title: issueTitle(suspect.length + pending.length),
+    body: issueBody(suspect, pending, runUrl),
+    comment,
+  });
+
+  if (openIssueBody === null) return plan(suspect.length > 0 ? 'open' : 'none');
+  if (suspect.length > 0) {
+    return plan(
+      'comment',
+      `Ainda há ${count(suspect.length)} com caminho ou host inválido ([rodada](${runUrl})):\n\n` +
+        `${suspect.map(listItem).join('\n')}\n`
+    );
+  }
+  if (pending.length > 0) return plan('update');
+  return plan(
+    'close',
+    `Os endpoints desta lista voltaram a responder ou saíram do catálogo ([rodada](${runUrl})).\n`
+  );
+}

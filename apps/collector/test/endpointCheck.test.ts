@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import {
+  planIssue,
+  verdictForErrorCode,
+  verdictForStatus,
+  type Probe,
+  type Verdict,
+} from '../src/endpointCheck.js';
+
+const RUN_URL = 'https://github.com/o/r/actions/runs/1';
+const DETAIL: Record<Verdict, string> = {
+  ok: 'HTTP 200',
+  suspect: 'HTTP 404',
+  inconclusive: 'ETIMEDOUT: timeout',
+};
+const probe = (name: string, verdict: Verdict, detail = DETAIL[verdict]): Probe => ({
+  url: `https://${name}.example/ws/Status4`,
+  verdict,
+  detail,
+  users: `NFe/${name.toUpperCase()}`,
+});
+/** Corpo da issue que uma rodada anterior deixou aberta. */
+const bodyFor = (...names: string[]): string =>
+  planIssue(
+    names.map((n) => probe(n, 'suspect')),
+    null,
+    RUN_URL
+  ).body;
+
+describe('verdictForStatus', () => {
+  it('só 404 e 410 são suspeitos', () => {
+    expect([404, 410].map(verdictForStatus)).toEqual(['suspect', 'suspect']);
+    expect([200, 401, 403, 405, 500, 503].every((s) => verdictForStatus(s) === 'ok')).toBe(true);
+  });
+});
+
+describe('verdictForErrorCode', () => {
+  it('host fora do DNS é suspeito', () => {
+    expect(verdictForErrorCode('ENOTFOUND')).toBe('suspect');
+  });
+
+  it('rede, TLS e DNS temporariamente fora são inconclusivos', () => {
+    for (const code of ['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'EAI_AGAIN', 'EPROTO']) {
+      expect(verdictForErrorCode(code)).toBe('inconclusive');
+    }
+    expect(verdictForErrorCode(undefined)).toBe('inconclusive');
+  });
+});
+
+describe('planIssue', () => {
+  it('abre a issue com a lista dos suspeitos', () => {
+    const plan = planIssue([probe('sp', 'suspect'), probe('mt', 'ok')], null, RUN_URL);
+    expect(plan.action).toBe('open');
+    expect(plan.title).toBe('1 endpoint suspeito no catálogo');
+    expect(plan.body).toContain('**NFe/SP**: `https://sp.example/ws/Status4`');
+    expect(plan.body).toContain('`HTTP 404`');
+    expect(plan.body).toContain(RUN_URL);
+    expect(plan.body).not.toContain('mt.example');
+  });
+
+  it('não abre issue por falha de rede ou TLS', () => {
+    expect(planIssue([probe('sp', 'inconclusive')], null, RUN_URL).action).toBe('none');
+  });
+
+  it('comenta na issue aberta e atualiza a lista', () => {
+    const plan = planIssue(
+      [probe('sp', 'suspect'), probe('mt', 'suspect')],
+      bodyFor('sp'),
+      RUN_URL
+    );
+    expect(plan.action).toBe('comment');
+    expect(plan.title).toBe('2 endpoints suspeitos no catálogo');
+    expect(plan.body).toContain('mt.example');
+    expect(plan.comment).toContain('Ainda há 2 endpoints com caminho ou host inválido');
+    expect(plan.comment).toContain('mt.example');
+  });
+
+  it('fecha quando todos os da lista voltam a responder', () => {
+    const plan = planIssue([probe('sp', 'ok'), probe('mt', 'ok')], bodyFor('sp', 'mt'), RUN_URL);
+    expect(plan.action).toBe('close');
+    expect(plan.comment).toContain('voltaram a responder');
+  });
+
+  it('fecha quando a URL corrigida saiu do catálogo', () => {
+    expect(planIssue([probe('sp-novo', 'ok')], bodyFor('sp'), RUN_URL).action).toBe('close');
+  });
+
+  it('não fecha quando um suspeito agora ficou sem conclusão', () => {
+    const plan = planIssue(
+      [probe('sp', 'inconclusive'), probe('mt', 'ok')],
+      bodyFor('sp', 'mt'),
+      RUN_URL
+    );
+    expect(plan.action).toBe('update');
+    expect(plan.title).toBe('1 endpoint suspeito no catálogo');
+    expect(plan.body).toContain('sp.example');
+    expect(plan.body).not.toContain('mt.example');
+  });
+
+  it('segue lembrando do suspeito depois de várias rodadas sem conclusão', () => {
+    const probes = [probe('sp', 'inconclusive')];
+    const first = planIssue(probes, bodyFor('sp'), RUN_URL);
+    expect(planIssue(probes, first.body, RUN_URL).action).toBe('update');
+    expect(planIssue([probe('sp', 'ok')], first.body, RUN_URL).action).toBe('close');
+  });
+
+  it('inconclusivo que nunca foi suspeito não entra na lista nem segura a issue', () => {
+    const plan = planIssue(
+      [probe('sp', 'suspect'), probe('ba', 'inconclusive')],
+      bodyFor('sp'),
+      RUN_URL
+    );
+    expect(plan.body).not.toContain('ba.example');
+    const next = planIssue([probe('sp', 'ok'), probe('ba', 'inconclusive')], plan.body, RUN_URL);
+    expect(next.action).toBe('close');
+  });
+
+  it('não confunde uma URL com outra que começa igual', () => {
+    const base = probe('sp', 'inconclusive');
+    const longer = { ...probe('sp', 'suspect'), url: `${base.url}?wsdl` };
+    const { body } = planIssue([longer], null, RUN_URL);
+    expect(planIssue([base, { ...longer, verdict: 'ok' }], body, RUN_URL).action).toBe('close');
+  });
+
+  it('texto vindo da rede não quebra a formatação', () => {
+    const plan = planIssue([probe('sp', 'suspect', 'erro `x`\n\n# oi @alguem')], null, RUN_URL);
+    expect(plan.body).toContain('Resposta: `erro x # oi @alguem`');
+  });
+});

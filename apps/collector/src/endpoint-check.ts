@@ -1,6 +1,8 @@
+import { writeFileSync } from 'node:fs';
 import https from 'node:https';
 import { URL } from 'node:url';
 import { Catalog, DocumentType, Environment, type CatalogEntry } from '@monitor-sefaz/catalog';
+import { verdictForErrorCode, verdictForStatus, type Probe } from './endpointCheck.js';
 
 /**
  * Sanidade dos endpoints SOAP do catálogo.
@@ -25,6 +27,9 @@ import { Catalog, DocumentType, Environment, type CatalogEntry } from '@monitor-
  *
  * Só os SUSPEITOS falham o processo.
  *
+ * Com `ENDPOINT_CHECK_REPORT`, grava o resultado de cada endpoint em JSON nesse
+ * arquivo; o `endpoint-issue.ts` lê esse relatório para cuidar da issue.
+ *
  * Usamos `node:https` com `rejectUnauthorized: false`, e não o `fetch` nativo,
  * pela mesma razão que o `AxiosSoapClient`: vários autorizadores servem cadeias
  * ICP-Brasil incompletas, e o trust store padrão as rejeita antes de qualquer
@@ -47,20 +52,6 @@ function uniqueEndpoints(catalog: Catalog): Map<string, CatalogEntry[]> {
     }
   }
   return byUrl;
-}
-
-type Verdict = 'ok' | 'suspect' | 'inconclusive';
-
-interface Probe {
-  readonly url: string;
-  readonly verdict: Verdict;
-  readonly detail: string;
-  readonly users: string;
-}
-
-/** Resposta do host, seja qual for o status, prova que o endereço existe. */
-function verdictForStatus(status: number): Verdict {
-  return status === 404 || status === 410 ? 'suspect' : 'ok';
 }
 
 /** Faz um GET cru e devolve só o status, ignorando a validação de cadeia. */
@@ -102,9 +93,12 @@ async function probe(url: string, entries: CatalogEntry[]): Promise<Probe> {
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     const detail = err instanceof Error ? err.message : String(err);
-    // Um host que não resolve mais em DNS não é instabilidade: sumiu.
-    const verdict: Verdict = code === 'ENOTFOUND' ? 'suspect' : 'inconclusive';
-    return { url, verdict, detail: code ? `${code}: ${detail}` : detail, users };
+    return {
+      url,
+      verdict: verdictForErrorCode(code),
+      detail: code ? `${code}: ${detail}` : detail,
+      users,
+    };
   }
 }
 
@@ -124,6 +118,9 @@ async function main(): Promise<void> {
   console.log(`Verificando ${byUrl.size} endpoints únicos do catálogo…\n`);
 
   const results = await probeAll(byUrl);
+  const reportFile = process.env.ENDPOINT_CHECK_REPORT;
+  if (reportFile) writeFileSync(reportFile, JSON.stringify(results, null, 2));
+
   const suspect = results.filter((r) => r.verdict === 'suspect');
   const inconclusive = results.filter((r) => r.verdict === 'inconclusive');
   const ok = results.length - suspect.length - inconclusive.length;
