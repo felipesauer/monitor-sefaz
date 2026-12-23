@@ -1,9 +1,11 @@
 import type {
   DataSource,
   IncidentArchive,
+  Maintenance,
   MonthlyReport,
   NewsFile,
   NewsItem,
+  PlannedOutage,
   StatusSnapshot,
   UptimeDaily,
 } from '../src/index.js';
@@ -208,6 +210,28 @@ export const MONTHLY_REPORTS: MonthlyReport[] = [
   },
 ];
 
+/** O portal lido há pouco, sem nada marcado para o domingo. */
+export const MAINTENANCE: Maintenance = {
+  updatedAt: '2026-12-16T15:30:00.000Z',
+  window: {
+    status: 'clear',
+    text: 'Não há manutenção prevista para o próximo Domingo',
+    sunday: '2026-12-20',
+    readAt: '2026-12-16T15:30:00.000Z',
+  },
+  outages: [],
+};
+
+/** Uma parada anunciada dentro da janela de domingo. */
+export const OUTAGE: PlannedOutage = {
+  title: 'Parada programada',
+  link: 'https://dfe-portal.svrs.rs.gov.br/Nfe/Avisos',
+  documents: ['NFe', 'CTe'],
+  date: '2026-12-20',
+  start: '2026-12-20T10:30:00.000Z',
+  end: '2026-12-20T12:00:00.000Z',
+};
+
 export function fakeData(overrides: Partial<DataSource> = {}): DataSource {
   return {
     siteUrl: 'https://monitor.example/',
@@ -216,6 +240,7 @@ export function fakeData(overrides: Partial<DataSource> = {}): DataSource {
     news: async () => NEWS,
     uptimeDaily: async () => UPTIME_DAILY,
     monthlyReports: async () => MONTHLY_REPORTS,
+    maintenance: async () => MAINTENANCE,
     ...overrides,
   };
 }

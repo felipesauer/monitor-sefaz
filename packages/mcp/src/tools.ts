@@ -1,7 +1,9 @@
 import type {
   DataSource,
   IncidentRun,
+  Maintenance,
   NewsItem,
+  PlannedOutage,
   ServiceStatus,
   State,
   UptimeCount,
@@ -34,7 +36,14 @@ import {
   type Change,
   type Impact,
 } from './changes.js';
-import { SVRS_MAINTENANCE, inSvrsMaintenance, nextSvrsMaintenance } from './maintenance.js';
+import {
+  SVRS_MAINTENANCE,
+  inSvrsMaintenance,
+  nextSvrsMaintenance,
+  outageSpan,
+  upcomingOutages,
+  windowStatus,
+} from './maintenance.js';
 import {
   dateOf,
   hasWords,
@@ -298,10 +307,43 @@ function readingDate(iso: string): string {
   return Number.isNaN(at) ? 'data desconhecida' : brasilia(at);
 }
 
-function maintenanceNote(services: readonly ServiceStatus[], now: number): string | null {
-  if (!inSvrsMaintenance(now)) return null;
-  const hit = services.some((s) => s.authorizer === 'SVRS' && s.state !== 'OPERATIONAL');
-  if (!hit) return null;
+/** "domingo, 27/12/2026, das 07:00 às 09:00": quando é a parada, com o que o aviso diz. */
+function outageWhen(outage: PlannedOutage): string {
+  const { start, end } = outageSpan(outage);
+  const day = weekdayFmt.format(start);
+  if (outage.start === null) return `${day}, sem horário claro no aviso`;
+  const from = brasilia(start).slice(-5);
+  if (outage.end === null) return `${day}, a partir das ${from}`;
+  const sameDay = weekdayFmt.format(end) === day;
+  return `${day}, das ${from} às ${sameDay ? brasilia(end).slice(-5) : brasilia(end)}`;
+}
+
+/** As paradas anunciadas; `null` se não deu para ler, e aí vale a janela de sempre. */
+async function readMaintenance(data: DataSource): Promise<Maintenance | null> {
+  try {
+    return await data.maintenance();
+  } catch {
+    return null;
+  }
+}
+
+function maintenanceNote(
+  services: readonly ServiceStatus[],
+  file: Maintenance | null,
+  now: number
+): string | null {
+  const failing = services.filter((s) => s.authorizer === 'SVRS' && s.state !== 'OPERATIONAL');
+  if (failing.length === 0) return null;
+  const announced = upcomingOutages(file, now).find(
+    (o) =>
+      o.start !== null &&
+      outageSpan(o).start <= now &&
+      failing.some((s) => o.documents.includes(s.document))
+  );
+  if (announced) {
+    return `O portal do SVRS anunciou uma parada para agora (${outageWhen(announced)}): ${announced.title}.`;
+  }
+  if (!inSvrsMaintenance(now) || windowStatus(file, now).status === 'clear') return null;
   return (
     'Agora é a janela de manutenção programada do SVRS (domingo, das 7h às 9h em Brasília): ' +
     'queda dos serviços atendidos pelo SVRS nesse horário é esperada.'
@@ -413,7 +455,11 @@ const getStatus: Tool = {
     }
 
     const late = freshnessNote(snapshot.generatedAt, now);
-    for (const note of [maintenanceNote(services, now), late]) if (note) lines.push(note);
+    const inWindow = inSvrsMaintenance(now);
+    const svrsFailing = services.some((s) => s.authorizer === 'SVRS' && s.state !== 'OPERATIONAL');
+    const maintenance = inWindow || svrsFailing ? await readMaintenance(ctx.data) : null;
+    for (const note of [maintenanceNote(services, maintenance, now), late])
+      if (note) lines.push(note);
     lines.push(`Mais detalhes: ${page}`);
 
     const listed = uf ? services : services.filter((s) => s.state !== 'OPERATIONAL');
@@ -426,7 +472,7 @@ const getStatus: Tool = {
       up,
       noData: noData.length,
       unread: gaps,
-      svrsMaintenanceNow: inSvrsMaintenance(now),
+      svrsMaintenanceNow: inWindow && windowStatus(maintenance, now).status !== 'clear',
       services: listed.map(serviceData),
       page,
     });
@@ -1101,7 +1147,7 @@ const getMaintenance: Tool = {
   description:
     'A janela de manutenção programada do SVRS (Sefaz Virtual do RS, que autoriza documentos de ' +
     'boa parte das UFs): domingos, das 7h às 9h no horário de Brasília. Diz se agora é a janela, ' +
-    'quando é a próxima, quais UFs e documentos passam pelo SVRS e o link do calendário para assinar. ' +
+    'quando é a próxima, o que o portal do SVRS diz dela, as paradas anunciadas com data, quais UFs e documentos passam pelo SVRS e o link do calendário para assinar. ' +
     'Traz também os avisos de manutenção ou parada publicados nos últimos 60 dias.',
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   annotations: { title: 'Manutenção do SVRS', ...READ_ONLY },
@@ -1120,13 +1166,35 @@ const getMaintenance: Tool = {
         : `Próxima janela: ${weekdayFmt.format(start)}, ${hours}.`,
     ];
 
+    const file = await readMaintenance(ctx.data);
+    const window = windowStatus(file, now);
+    if (window.status === 'clear') {
+      lines.push(
+        `O portal do SVRS diz que não há manutenção prevista para esse domingo (lido em ${readingDate(window.readAt ?? '')}).`
+      );
+    } else if (window.status === 'notice') {
+      lines.push(
+        `O portal do SVRS diz sobre esse domingo: "${window.text}" (lido em ${readingDate(window.readAt ?? '')}).`
+      );
+    } else {
+      lines.push('Sem confirmação do portal do SVRS para esse domingo: vale a janela de sempre.');
+    }
+    const outages = upcomingOutages(file, now);
+    if (outages.length > 0) lines.push('Paradas anunciadas:');
+    for (const o of outages) {
+      const docs = o.documents.map((d) => docLabel(d)).join(', ');
+      lines.push(
+        `- ${outageWhen(o)}${docs ? ` · ${docs}` : ''}: ${portalText(o.title, 200)}${o.link ? ` (${o.link})` : ''}`
+      );
+    }
+
     let notices: NewsItem[] = [];
     let staleNote: string | null = null;
     try {
       const from = dayOf(now - NOTICE_DAYS * 86_400_000);
-      const file = await ctx.data.news();
-      staleNote = newsFreshnessNote(file.updatedAt, now);
-      notices = file.items.filter(
+      const news = await ctx.data.news();
+      staleNote = newsFreshnessNote(news.updatedAt, now);
+      notices = news.items.filter(
         (n) =>
           n.category === 'news' &&
           (n.publishedAt ?? n.firstSeenAt) >= from &&
@@ -1178,6 +1246,15 @@ const getMaintenance: Tool = {
       inWindow,
       nextStart: new Date(start).toISOString(),
       nextEnd: new Date(end).toISOString(),
+      portal: { status: window.status, text: window.text, readAt: window.readAt },
+      outages: outages.map((o) => ({
+        title: portalText(o.title, 200),
+        documents: o.documents,
+        date: o.date,
+        start: o.start,
+        end: o.end,
+        link: o.link,
+      })),
       svrs: byDoc,
       stale: staleNote !== null,
       notices: notices.map((n) => ({

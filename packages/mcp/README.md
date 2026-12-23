@@ -14,7 +14,7 @@ ar?" com os dados do monitor, atualizados a cada 5 minutos. Sem chave e sem cada
 | `list_sefaz_changes`   | O que vai mudar e quando: prazo de homologação e produção, eventos, rejeições e em que a Nota Técnica mexe (só BP-e)                                     |
 | `get_sefaz_timeline`   | O que saiu sobre um documento, uma Nota Técnica ou um termo, e quando: as publicações agrupadas pela NT citada, em ordem de data, com fonte, tipo e link |
 | `list_sefaz_news`      | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias, com busca por palavra, período e reforma tributária                                        |
-| `get_svrs_maintenance` | A janela de manutenção do SVRS (domingos, 7h às 9h), a próxima data, os avisos de parada e o link do calendário                                          |
+| `get_svrs_maintenance` | A janela de manutenção do SVRS (domingos, 7h às 9h), o que o portal diz da próxima, as paradas anunciadas e o link do calendário                         |
 
 Exemplos do que perguntar:
 
