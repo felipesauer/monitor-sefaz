@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
 import type { ServiceStatusDTO, SummaryDTO } from '@monitor-sefaz/contracts';
 import { HomeHero, heroText } from '../src/components/HomeHero.js';
 
@@ -28,8 +28,41 @@ const down: ServiceStatusDTO = {
 };
 
 describe('HomeHero', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('com a leitura de mais de 30 minutos, não diz que está tudo no ar nem "Ao vivo"', () => {
+    const at = Date.parse('2026-11-10T17:56:00Z');
+    vi.useFakeTimers({ now: at + 42 * 86_400_000 });
+    render(<HomeHero summary={summary({})} generatedAt={new Date(at).toISOString()} />);
+    expect(screen.getByText('Dados desatualizados')).toBeInTheDocument();
+    expect(screen.queryByText('Ao vivo')).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'Sem leitura nova da SEFAZ há 42 dias' })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/O que aparece abaixo é de 10\/11 às 14:56/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('Todos os serviços da SEFAZ estão operando');
+    expect(document.body).not.toHaveTextContent('Todos os estados operando');
+  });
+
+  it('até 29 minutos, segue ao vivo', () => {
+    const at = Date.parse('2026-12-15T15:00:00Z');
+    vi.useFakeTimers({ now: at + 29 * 60_000 });
+    render(<HomeHero summary={summary({})} generatedAt={new Date(at).toISOString()} />);
+    expect(screen.getByText('Ao vivo')).toBeInTheDocument();
+  });
+
+  it('passa para desatualizado sozinho, com a página aberta', () => {
+    const at = Date.parse('2026-12-15T15:00:00Z');
+    vi.useFakeTimers({ now: at + 29 * 60_000 });
+    render(<HomeHero summary={summary({})} generatedAt={new Date(at).toISOString()} />);
+    act(() => vi.advanceTimersByTime(75_000));
+    expect(screen.getByText('Dados desatualizados')).toBeInTheDocument();
+  });
+
   it('diz que está tudo no ar e mostra os quatro números', () => {
-    render(<HomeHero summary={summary({})} refreshIntervalMs={300_000} />);
+    render(<HomeHero summary={summary({})} />);
     expect(
       screen.getByRole('heading', { level: 2, name: 'Todos os serviços da SEFAZ estão operando' })
     ).toBeInTheDocument();
@@ -42,6 +75,7 @@ describe('HomeHero', () => {
 
   it('dá a cada número o seu contexto a partir do histórico', () => {
     const end = Date.parse('2026-12-15T15:00:00Z');
+    vi.useFakeTimers({ now: end });
     const at = (h: number) => new Date(end - h * 3_600_000).toISOString();
     const point = (h: number, state: string, latencyMs: number) => ({
       timestamp: at(h),
@@ -59,12 +93,7 @@ describe('HomeHero', () => {
       'CTe:MT': [point(20, 'OPERATIONAL', 300), point(1, 'OPERATIONAL', 200)],
     } as never;
     render(
-      <HomeHero
-        summary={summary({})}
-        series={series}
-        generatedAt={new Date(end).toISOString()}
-        refreshIntervalMs={300_000}
-      />
+      <HomeHero summary={summary({})} series={series} generatedAt={new Date(end).toISOString()} />
     );
     const up = screen.getByText('Serviços no ar').parentElement!;
     // A queda de 20 h atrás entra na conta das 24 h, como na barra de horas.
@@ -83,7 +112,6 @@ describe('HomeHero', () => {
       <HomeHero
         summary={summary({ operational: 215, failing: 1, availability: 99.5 })}
         services={[down]}
-        refreshIntervalMs={300_000}
       />
     );
     const problem = screen.getByText('Com problema agora').parentElement!;
@@ -98,7 +126,6 @@ describe('HomeHero', () => {
       <HomeHero
         summary={summary({ operational: 215, failing: 1, availability: 99.5 })}
         services={[down]}
-        refreshIntervalMs={300_000}
       />
     );
     expect(
@@ -108,7 +135,7 @@ describe('HomeHero', () => {
   });
 
   it('enquanto carrega, guarda o lugar com o mesmo desenho', () => {
-    render(<HomeHero refreshIntervalMs={300_000} />);
+    render(<HomeHero />);
     expect(
       screen.getByRole('heading', { name: 'Lendo o status ao vivo da SEFAZ' })
     ).toBeInTheDocument();
@@ -118,12 +145,12 @@ describe('HomeHero', () => {
   });
 
   it('no modo TV deixa de fora o texto de apresentação', () => {
-    render(<HomeHero summary={summary({})} refreshIntervalMs={300_000} tv />);
+    render(<HomeHero summary={summary({})} tv />);
     expect(screen.queryByText(/Autorização de NF-e/)).toBeNull();
   });
 
   it('diz sob o título o que o status quer dizer, como no protótipo', () => {
-    render(<HomeHero summary={summary({})} refreshIntervalMs={300_000} />);
+    render(<HomeHero summary={summary({})} />);
     expect(
       screen.getByText(
         'Autorização de NF-e, NFC-e, CT-e, MDF-e e demais documentos funcionando em todas as UFs.'

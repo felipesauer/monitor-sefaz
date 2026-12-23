@@ -27,7 +27,6 @@ const base = {
   uf: 'MT' as const,
   breadcrumb: <nav aria-label="Trilha de navegação">Monitor SEFAZ / SEFAZ-MT</nav>,
   intro: 'Texto de apresentação',
-  refreshIntervalMs: 60_000,
   now: NOW,
   nfeContingency: 'SVCAN',
 };

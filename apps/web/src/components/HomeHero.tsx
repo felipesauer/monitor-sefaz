@@ -6,6 +6,8 @@ import { DOC_LABEL, formatLatency, formatPercent, NO_DATA } from '../lib/labels.
 import { compareWithYesterday, computeTrends, problems24h } from '../lib/trends.js';
 import { HourStrip, Kpi, KpiStrip, KpiUnit, MiniLine, toneColor } from './Kpi.js';
 import { UpdateInfo } from './UpdateInfo.js';
+import { useNow } from '../hooks/useNow.js';
+import { formatAge, formatDate, formatTime, isStale } from '../lib/time.js';
 import { pageHref, RANKING } from '../lib/pages.js';
 
 interface HomeHeroProps {
@@ -16,14 +18,13 @@ interface HomeHeroProps {
   /** O status não carregou e não há nada para mostrar: para de dizer "Carregando". */
   error?: boolean;
   generatedAt?: string;
-  refreshIntervalMs: number;
   /** No modo TV o texto de apresentação sai: a tela é de quem já conhece o painel. */
   tv?: boolean;
   /** Histórico de 7 dias, para o contexto dos números; ausente enquanto carrega. */
   series?: HistorySeries;
 }
 
-export type Tone = 'ok' | 'warn' | 'bad' | 'loading' | 'unknown';
+export type Tone = 'ok' | 'warn' | 'bad' | 'loading' | 'unknown' | 'stale';
 
 const TONE_COLOR: Record<Tone, string> = {
   ok: 'var(--brand-pulse)',
@@ -31,6 +32,7 @@ const TONE_COLOR: Record<Tone, string> = {
   bad: 'var(--hero-bad)',
   loading: 'var(--hero-dim)',
   unknown: 'var(--hero-warn)',
+  stale: 'var(--hero-warn)',
 };
 
 /**
@@ -51,7 +53,9 @@ const round1 = (n: number): number => Math.round(n * 10) / 10;
 
 function headline(
   summary: SummaryDTO | undefined,
-  error: boolean
+  error: boolean,
+  /** Idade da leitura, quando ela passou do limite ("42 dias"). */
+  staleFor: string | null
 ): { tone: Tone; chip: string; title: string } {
   if (!summary && error) {
     return {
@@ -62,6 +66,14 @@ function headline(
   }
   if (!summary) {
     return { tone: 'loading', chip: 'Carregando', title: 'Lendo o status ao vivo da SEFAZ' };
+  }
+  // Leitura velha não diz como a SEFAZ está agora: nem "ao vivo", nem "tudo no ar".
+  if (staleFor) {
+    return {
+      tone: 'stale',
+      chip: 'Dados desatualizados',
+      title: `Sem leitura nova da SEFAZ há ${staleFor}`,
+    };
   }
   const n = summary.failing;
   if (n === 0) {
@@ -82,7 +94,7 @@ function headline(
  * quem emite. As quatro têm tamanho parecido, para a faixa não pular quando o
  * status chega.
  */
-export function heroText(tone: Tone, failingUfs: number): string {
+export function heroText(tone: Exclude<Tone, 'stale'>, failingUfs: number): string {
   if (tone === 'loading') {
     return 'Acompanhe em tempo real a autorização de NF-e, NFC-e, CT-e, MDF-e e demais documentos fiscais em todas as UFs.';
   }
@@ -108,12 +120,17 @@ export function HomeHero({
   services = [],
   error = false,
   generatedAt,
-  refreshIntervalMs,
   tv,
   series,
 }: HomeHeroProps) {
-  const { tone, chip, title } = headline(summary, error);
+  // A hora da leitura: fecha a janela dos números e diz se eles já envelheceram.
+  const end = generatedAt ? Date.parse(generatedAt) : NaN;
+  const now = useNow();
+  const stale = Number.isFinite(end) && isStale(end, now);
+  const { tone, chip, title } = headline(summary, error, stale ? formatAge(now - end) : null);
   const loading = !summary && !error;
+  // Numa leitura velha, "hoje" e "em 24 h" seriam de outro dia: os números só dizem de quando são.
+  const lastReading = tone === 'stale' ? <span>Na última leitura</span> : null;
   const color = TONE_COLOR[tone];
 
   // O mesmo isUp do summary.failing: contingência está "no ar" e não entra aqui.
@@ -125,8 +142,6 @@ export function HomeHero({
       ? affected.slice(0, 8).join(', ') + (affected.length > 8 ? ` +${affected.length - 8}` : '')
       : null;
 
-  // O contexto dos números: a janela fecha na última coleta.
-  const end = generatedAt ? Date.parse(generatedAt) : NaN;
   const trends = useMemo(
     () => (series && Number.isFinite(end) ? computeTrends(series, end) : null),
     [series, end]
@@ -177,20 +192,21 @@ export function HomeHero({
                 className="max-w-2xl text-[15px] leading-relaxed"
                 style={{ color: 'var(--hero-dim)' }}
               >
-                {heroText(tone, failingUfs.length)}
+                {tone === 'stale'
+                  ? `O que aparece abaixo é de ${formatDate(end)} às ${formatTime(end)} e pode não valer mais. É o monitor que está sem atualizar: não quer dizer que a SEFAZ esteja fora do ar.`
+                  : heroText(tone, failingUfs.length)}
               </p>
             )}
             {affectedLabel && (
               <p className="text-sm" style={{ color: 'var(--hero-dim)' }}>
-                Com problema agora: <span style={{ color }}>{affectedLabel}</span>
+                {stale ? 'Com problema na última leitura' : 'Com problema agora'}:{' '}
+                <span style={{ color }}>{affectedLabel}</span>
               </p>
             )}
           </div>
           {/* A hora da leitura e, logo abaixo, de onde vêm os números (protótipo). */}
           <div className="flex flex-col gap-1.5 sm:items-end">
-            {!(error && !summary) && (
-              <UpdateInfo generatedAt={generatedAt} refreshIntervalMs={refreshIntervalMs} />
-            )}
+            {!(error && !summary) && <UpdateInfo generatedAt={generatedAt} />}
             <a
               href={`${pageHref(RANKING)}#como-medimos`}
               className="text-xs underline-offset-2 hover:underline"
@@ -206,7 +222,8 @@ export function HomeHero({
             label="Serviços no ar"
             loading={loading}
             context={
-              trends ? (
+              lastReading ??
+              (trends ? (
                 <>
                   <HourStrip
                     states={trends.hourly}
@@ -216,7 +233,7 @@ export function HomeHero({
                 </>
               ) : (
                 <span>Últimas 24 horas</span>
-              )
+              ))
             }
           >
             {summary ? (
@@ -232,7 +249,8 @@ export function HomeHero({
             label="Disponibilidade agora"
             loading={loading}
             context={
-              trends?.availabilityToday != null ? (
+              lastReading ??
+              (trends?.availabilityToday != null ? (
                 <span>
                   Hoje {formatPercent(round1(trends.availabilityToday))}
                   {comparison && (
@@ -252,7 +270,7 @@ export function HomeHero({
                 </span>
               ) : (
                 <span>Leitura mais recente</span>
-              )
+              ))
             }
           >
             {summary ? formatPercent(summary.availability) : NO_DATA}
@@ -261,7 +279,8 @@ export function HomeHero({
             label="Tempo médio de acesso"
             loading={loading}
             context={
-              trends ? (
+              lastReading ??
+              (trends ? (
                 <>
                   <MiniLine
                     values={trends.latencyHourly}
@@ -275,7 +294,7 @@ export function HomeHero({
                 </>
               ) : (
                 <span>Média dos serviços</span>
-              )
+              ))
             }
           >
             {latency ? (
@@ -292,7 +311,8 @@ export function HomeHero({
             loading={loading}
             tone={summary ? (summary.failing === 0 ? 'ok' : 'bad') : undefined}
             context={
-              failingUfs.length === 0 ? (
+              lastReading ??
+              (failingUfs.length === 0 ? (
                 summary && <span>Todos os estados operando</span>
               ) : (
                 <span className="min-w-0">
@@ -310,7 +330,7 @@ export function HomeHero({
                   ))}
                   {failingUfs.length > 5 && ` e mais ${failingUfs.length - 5}`}
                 </span>
-              )
+              ))
             }
           >
             {!summary ? NO_DATA : summary.failing === 0 ? 'Nenhum' : summary.failing}

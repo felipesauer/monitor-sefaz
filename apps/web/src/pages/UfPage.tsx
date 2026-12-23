@@ -230,7 +230,6 @@ export function UfPage({ uf }: { uf: UF }) {
         loading={!status.data && !status.isError}
         error={!status.data && status.isError}
         generatedAt={status.data?.generatedAt}
-        refreshIntervalMs={POLL_INTERVAL_MS}
         lastIncidentAt={lastIncidentAt}
         lastIncident={lastIncident}
         lastIncidentUnknown={!archive.isPending && archiveNow <= 0}

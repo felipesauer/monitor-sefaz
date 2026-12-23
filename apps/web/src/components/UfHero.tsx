@@ -31,7 +31,6 @@ interface UfHeroProps {
   /** A leitura falhou (a página mostra o aviso de erro mais abaixo). */
   error?: boolean;
   generatedAt?: string;
-  refreshIntervalMs: number;
   /**
    * Início da ocorrência mais recente da UF nos últimos 90 dias: `null` quando
    * não houve nenhuma, `undefined` enquanto o arquivo de ocorrências carrega.
@@ -85,7 +84,6 @@ export function UfHero({
   loading,
   error,
   generatedAt,
-  refreshIntervalMs,
   lastIncidentAt,
   lastIncident,
   lastIncidentUnknown = false,
@@ -173,9 +171,7 @@ export function UfHero({
           </div>
           <div className="flex flex-col items-start gap-2 sm:items-end">
             {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-            {!error && (
-              <UpdateInfo generatedAt={generatedAt} refreshIntervalMs={refreshIntervalMs} />
-            )}
+            {!error && <UpdateInfo generatedAt={generatedAt} />}
           </div>
         </div>
 

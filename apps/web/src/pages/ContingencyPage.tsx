@@ -350,10 +350,7 @@ export function ContingencyPage() {
           />
           {status.data && (
             <div className="sm:ml-auto">
-              <UpdateInfo
-                generatedAt={status.data.generatedAt}
-                refreshIntervalMs={POLL_INTERVAL_MS}
-              />
+              <UpdateInfo generatedAt={status.data.generatedAt} />
             </div>
           )}
         </section>

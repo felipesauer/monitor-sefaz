@@ -311,7 +311,6 @@ export function DashboardPage() {
         summary={summary.data}
         services={all}
         generatedAt={status.data?.generatedAt}
-        refreshIntervalMs={POLL_INTERVAL_MS}
         error={!summary.data && summary.isError}
         tv={tv}
         series={seriesData}
