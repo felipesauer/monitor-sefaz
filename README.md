@@ -347,7 +347,7 @@ A coleta do GitHub Actions, com o Worker, manda todos os eventos da tabela. O
 - `SERVICE_DOWN`, `SERVICE_RECOVERED`, `CONTINGENCY_ENTERED` e `CONTINGENCY_EXITED`;
 - `DAILY_DIGEST`, com a `NOTIFY_DIGEST_HOUR` definida;
 - `COLLECTION_STALE`, quando nenhuma rodada é gravada por 30 minutos (fonte bloqueada, portal
-  que mudou, Redis recusando escrita), e de novo a cada 6 horas enquanto seguir assim. Quem
+  que mudou, certificado recusado, Redis recusando escrita), e de novo a cada 6 horas enquanto seguir assim. Quem
   avisa é a própria API: se o contêiner ou o servidor parar, nada sai. Reiniciar a API recomeça
   a contagem.
 
@@ -698,9 +698,10 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
 
 O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada, também depois
-de reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia ou abaixo do
-piso de cobertura não é gravada e sai no log como erro, e um serviço sem leitura há mais de 1
-hora sai do snapshot. As rotas de dados respondem 503 com o Redis fora, e as do conjunto
+de reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia, abaixo do
+piso de cobertura ou em que nenhum serviço foi lido (o servidor sem internet ou o certificado
+recusado, no modo `soap`) não é gravada e sai no log como erro, e um serviço sem leitura há mais
+de 1 hora sai do snapshot. As rotas de dados respondem 503 com o Redis fora, e as do conjunto
 (`/status`, `/summary`, `/history` e `/incidents`) também enquanto não houver a primeira
 rodada. "Sem leitura" (`ERROR`) fica fora do uptime e dos incidentes: é falha da fonte, e não da
 SEFAZ. Um serviço que não existe responde 404, e o `:id` (`NFe:SP`) aceita maiúsculas ou

@@ -40,6 +40,16 @@ const UNREAD = 'ERROR';
  */
 export const STALE_SERVICE_MS = 60 * 60_000;
 
+/** O motivo que mais se repete entre as falhas, para o log apontar a causa. */
+function mostCommonError(services: readonly ServiceStatusDTO[]): string {
+  const counts = new Map<string, number>();
+  for (const { error } of services) {
+    const reason = error ?? 'motivo desconhecido';
+    counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'motivo desconhecido';
+}
+
 /**
  * Agenda e executa as rodadas de checagem. Coleta o status via uma `StatusSource`
  * (SOAP ou scraping da página oficial), persiste no store e publica os serviços
@@ -194,6 +204,15 @@ export class Scheduler {
         this.logger.error(
           `Rodada de ${env} [${this.source.name}] abaixo do piso: ${services.length} de ` +
             `${expected} serviços (mínimo ${minimum}). Nada foi gravado.`
+        );
+        return;
+      }
+      // O modo SOAP devolve todos os serviços mesmo sem ler nenhum (sem internet, certificado
+      // recusado), e o piso não o barra. Basta uma leitura: alguns autorizadores falharem é normal.
+      if (services.every((service) => service.state === UNREAD)) {
+        this.logger.error(
+          `Rodada de ${env} [${this.source.name}] sem nenhuma leitura: ${services.length} ` +
+            `serviços falharam (${mostCommonError(services)}). Nada foi gravado.`
         );
         return;
       }

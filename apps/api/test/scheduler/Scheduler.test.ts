@@ -308,7 +308,16 @@ describe('Scheduler', () => {
     const store = makeStore();
     const notify = vi.fn(async (_events: NotificationEventDTO[]) => ({ sent: 1, failed: 0 }));
     const notifier = { enabled: true, notify } as unknown as Notifier;
-    const scheduler = new Scheduler(makeSource(states), store, opts, logger, notifier);
+    const source = makeSource(states);
+    // Um segundo serviço, sempre lido: a rodada sem nenhuma leitura não é gravada.
+    const withOther: StatusSource = {
+      ...source,
+      collect: async (env) => [
+        ...(await source.collect(env)),
+        { ...service('OPERATIONAL'), id: 'NFe:MG', uf: 'MG' },
+      ],
+    };
+    const scheduler = new Scheduler(withOther, store, opts, logger, notifier);
     for (const _ of states) await scheduler.runOnce('production');
 
     expect(notify.mock.calls.flatMap(([events]) => events.map((e) => e.type))).toEqual(types);
