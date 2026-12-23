@@ -1,23 +1,34 @@
 import { ALL_UFS, DocumentType, UF_AUTHORIZERS } from '@monitor-sefaz/catalog';
+import { brasiliaDay, type PlannedOutageDTO } from '@monitor-sefaz/contracts';
 
 /**
- * Calendário (iCalendar, RFC 5545) da janela de manutenção programada do SVRS,
- * para assinar no Google Agenda, no Outlook ou no Apple Calendário: um evento
- * semanal, domingo das 7h às 9h no horário de Brasília. É a janela em que o
- * SVRS faz as paradas que anuncia (o site avisa a mesma em
- * `apps/web/src/lib/maintenance.ts`); nem todo domingo tem parada.
+ * Calendário (iCalendar, RFC 5545) da manutenção programada do SVRS, para assinar no
+ * Google Agenda, no Outlook ou no Apple Calendário: um evento semanal, domingo das 7h
+ * às 9h no horário de Brasília, e um evento próprio para cada parada anunciada com
+ * data. O domingo que o portal do SVRS desmente sai da série por EXDATE; a série e o
+ * UID dela não mudam, porque há quem a assine.
  *
- * A coleta grava o arquivo em `data/` a cada rodada. O conteúdo não depende da
- * hora (o DTSTAMP é fixo), então o arquivo publicado só muda quando o catálogo muda.
+ * A coleta grava o arquivo em `data/` a cada rodada. O conteúdo não depende da hora: o
+ * DTSTAMP da parada é o dia do aviso, e o da série, a última vez em que um domingo saiu
+ * ou voltou. O arquivo publicado só muda quando o catálogo, os avisos ou o quadro mudam.
  */
+
+/** O que muda no calendário além da série semanal. */
+export interface CalendarChanges {
+  readonly outages: readonly PlannedOutageDTO[];
+  /** Os domingos (`AAAA-MM-DD`) fora da série e quando a lista mudou pela última vez. */
+  readonly cleared: { readonly sundays: readonly string[]; readonly changedAt: string | null };
+}
+
+const NO_CHANGES: CalendarChanges = { outages: [], cleared: { sundays: [], changedAt: null } };
 
 /** Nome do arquivo dentro de `data/` do site. */
 export const SVRS_CALENDAR_FILE = 'manutencao-svrs.ics';
 
 /** Primeiro domingo de 2026: a série começa aqui e se repete toda semana. */
 const FIRST_SUNDAY = '20260104';
-/** Data fixa de publicação do evento; mudar o conteúdo pede um valor novo. */
-const DTSTAMP = '20261216T000000Z';
+/** Data de publicação da série; mudar o texto dela pede um valor novo. */
+const DTSTAMP = '20261223T000000Z';
 
 const DOC_LABEL: Record<DocumentType, string> = {
   [DocumentType.NFe]: 'NF-e',
@@ -75,11 +86,60 @@ export function foldLine(line: string): string {
   return parts.join('\r\n ');
 }
 
-export function svrsMaintenanceIcs(siteUrl: string): string {
+/** `2026-12-27` → `20261227`. */
+const compactDay = (day: string): string => day.replace(/-/g, '');
+
+/** Um instante na hora de Brasília, como o iCalendar o escreve (`20261227T070000`). */
+const localTime = (iso: string): string =>
+  new Date(Date.parse(iso) - 3 * 3_600_000).toISOString().slice(0, 19).replace(/[-:]/g, '');
+
+/** O evento de uma parada anunciada. Sem hora no aviso, vale o dia inteiro. */
+function outageEvent(outage: PlannedOutageDTO, siteUrl: string): string[] {
+  const docs = outage.documents.map((doc) => DOC_LABEL[doc]).join(', ');
+  const nextDay = brasiliaDay(Date.parse(`${outage.date}T12:00:00Z`) + 86_400_000);
+  const when = outage.start
+    ? [
+        `DTSTART;TZID=America/Sao_Paulo:${localTime(outage.start)}`,
+        ...(outage.end ? [`DTEND;TZID=America/Sao_Paulo:${localTime(outage.end)}`] : []),
+      ]
+    : [`DTSTART;VALUE=DATE:${compactDay(outage.date)}`, `DTEND;VALUE=DATE:${compactDay(nextDay)}`];
+  const missing = outage.start
+    ? outage.end
+      ? []
+      : ['O monitor não achou no aviso a hora do fim.', '']
+    : ['O monitor não achou um horário claro no aviso. Confira no portal.', ''];
+  const description = [
+    `Aviso no portal do SVRS: ${outage.title}`,
+    '',
+    outage.text,
+    '',
+    ...missing,
+    `Status ao vivo: ${siteUrl}`,
+  ].join('\n');
+  return [
+    'BEGIN:VEVENT',
+    `UID:parada-svrs-${outage.id}@monitor-sefaz`,
+    `DTSTAMP:${compactDay(outage.publishedAt)}T000000Z`,
+    ...when,
+    `SUMMARY:${escapeText(`Parada anunciada pelo SVRS: ${docs}`)}`,
+    `DESCRIPTION:${escapeText(description)}`,
+    `URL:${/^https:\/\/\S+$/.test(outage.link ?? '') ? outage.link : siteUrl}`,
+    'TRANSP:TRANSPARENT',
+    'CATEGORIES:SEFAZ',
+    'END:VEVENT',
+  ];
+}
+
+export function svrsMaintenanceIcs(
+  siteUrl: string,
+  { outages, cleared }: CalendarChanges = NO_CHANGES
+): string {
+  const changedAt = cleared.changedAt?.slice(0, 19).replace(/[-:]/g, '').concat('Z') ?? DTSTAMP;
   const description = [
     'O SVRS (Sefaz Virtual do RS) faz as paradas programadas aos domingos, das 7h às 9h ' +
-      '(horário de Brasília). Nem todo domingo tem parada; quando há, ela fica nesse ' +
-      'intervalo e é anunciada no portal do SVRS.',
+      '(horário de Brasília). Nem todo domingo tem parada, e às vezes o SVRS anuncia uma em ' +
+      'outro dia ou horário. A parada anunciada com data ganha um evento próprio. O domingo em ' +
+      'que o portal do SVRS diz que não há manutenção sai deste calendário a partir da sexta à noite.',
     '',
     'Passam pelo SVRS:',
     ...svrsCoverage(),
@@ -95,8 +155,9 @@ export function svrsMaintenanceIcs(siteUrl: string): string {
     `X-WR-CALNAME:${escapeText('Manutenção do SVRS')}`,
     `X-WR-CALDESC:${escapeText('Janela de manutenção programada do SVRS, publicada pelo Monitor SEFAZ.')}`,
     'X-WR-TIMEZONE:America/Sao_Paulo',
-    'REFRESH-INTERVAL;VALUE=DURATION:P1D',
-    'X-PUBLISHED-TTL:P1D',
+    // O SVRS avisa com até 36 horas de antecedência: uma vez por dia seria tarde.
+    'REFRESH-INTERVAL;VALUE=DURATION:PT6H',
+    'X-PUBLISHED-TTL:PT6H',
     // Brasília sem horário de verão desde 2019: UTC-3 o ano todo.
     'BEGIN:VTIMEZONE',
     'TZID:America/Sao_Paulo',
@@ -109,16 +170,18 @@ export function svrsMaintenanceIcs(siteUrl: string): string {
     'END:VTIMEZONE',
     'BEGIN:VEVENT',
     'UID:manutencao-svrs-domingo@monitor-sefaz',
-    `DTSTAMP:${DTSTAMP}`,
+    `DTSTAMP:${changedAt > DTSTAMP ? changedAt : DTSTAMP}`,
     `DTSTART;TZID=America/Sao_Paulo:${FIRST_SUNDAY}T070000`,
     `DTEND;TZID=America/Sao_Paulo:${FIRST_SUNDAY}T090000`,
     'RRULE:FREQ=WEEKLY;BYDAY=SU',
+    ...cleared.sundays.map((day) => `EXDATE;TZID=America/Sao_Paulo:${compactDay(day)}T070000`),
     `SUMMARY:${escapeText('Janela de manutenção do SVRS')}`,
     `DESCRIPTION:${escapeText(description)}`,
     `URL:${siteUrl}`,
     'TRANSP:TRANSPARENT',
     'CATEGORIES:SEFAZ',
     'END:VEVENT',
+    ...outages.flatMap((outage) => outageEvent(outage, siteUrl)),
     'END:VCALENDAR',
   ];
   return `${lines.map(foldLine).join('\r\n')}\r\n`;

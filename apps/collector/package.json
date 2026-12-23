@@ -13,6 +13,7 @@
     "endpoint-issue": "tsx src/endpoint-issue.ts",
     "sample-availability": "tsx src/sample-availability.ts",
     "kv-history": "tsx src/kv-history.ts",
+    "maintenance": "tsx src/collect-maintenance.ts",
     "news": "tsx src/collect-news.ts",
     "push": "tsx src/push.ts"
   },
