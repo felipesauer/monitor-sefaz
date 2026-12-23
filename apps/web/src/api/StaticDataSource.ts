@@ -22,7 +22,12 @@ import {
   emptyUptimeDaily,
   emptyIncidentArchive,
 } from '@monitor-sefaz/contracts/lite';
-import { asMaintenance, asTechnicalNotes, readStatusSnapshot } from '../lib/homeShapes.js';
+import {
+  asIncidentArchive,
+  asMaintenance,
+  asTechnicalNotes,
+  readStatusSnapshot,
+} from '../lib/homeShapes.js';
 import { loadSchemas } from './loadSchemas.js';
 import {
   EMPTY_DETAILS,
@@ -75,7 +80,7 @@ export class StaticDataSource implements DataSource {
     // cai no arquivo completo.
     try {
       const compact = asCompactHistory(await fetchJson(`${this.base}data/history-compact.json`));
-      return expandAllSeries(compact, { stepMs: LATENCY_BUCKET_MS });
+      return expandAllSeries(compact, { stepMs: LATENCY_BUCKET_MS, worstState: true });
     } catch {
       const file = (await loadSchemas()).historyFileSchema.parse(
         await fetchJson(`${this.base}data/history.json`)
@@ -118,7 +123,7 @@ export class StaticDataSource implements DataSource {
 
   public getIncidentArchive(): Promise<IncidentArchiveDTO> {
     return this.optional('incidents.json', emptyIncidentArchive(), async (raw) =>
-      (await loadSchemas()).incidentArchiveSchema.parse(raw)
+      asIncidentArchive(raw)
     );
   }
 

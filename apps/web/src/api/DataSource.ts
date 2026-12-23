@@ -1,8 +1,8 @@
+import type { ExpandedHistoryPoint } from '@monitor-sefaz/contracts/lite';
 import type {
   ClassTribFileDTO,
   DetailSnapshotDTO,
   HistoryPeriod,
-  HistoryPointDTO,
   HistoryResponseDTO,
   BrazilLatencyDTO,
   IncidentArchiveDTO,
@@ -16,8 +16,11 @@ import type {
   UptimeDailyDTO,
 } from '@monitor-sefaz/contracts';
 
-/** Mapa `id do serviço` → série de pontos, usado para os sparklines dos cards. */
-export type HistorySeries = Record<string, HistoryPointDTO[]>;
+/**
+ * Mapa `id do serviço` → série de um ponto por hora. O `state` do ponto é a leitura do
+ * instante, e dele sai a disponibilidade; o `worstState`, o pior da hora, é o dos gráficos.
+ */
+export type HistorySeries = Record<string, ExpandedHistoryPoint[]>;
 
 /** Filtros opcionais aplicados à consulta de status. */
 export interface StatusFilters {

@@ -63,11 +63,12 @@ export function useDetails() {
   });
 }
 
-/** Disponibilidade por dia, para o relatório mensal. Muda a cada coleta, mas devagar. */
-export function useIncidentArchive() {
+/** O arquivo de ocorrências de 90 dias. Com `enabled` falso, ainda não baixa. */
+export function useIncidentArchive(enabled = true) {
   return useQuery({
     queryKey: ['incident-archive'],
     queryFn: () => dataSource.getIncidentArchive(),
+    enabled,
     refetchInterval: POLL_INTERVAL_MS * 3,
     staleTime: POLL_INTERVAL_MS,
   });
@@ -121,6 +122,7 @@ export function useNfseMunicipalities(enabled: boolean) {
   });
 }
 
+/** Disponibilidade por dia, para o relatório mensal. Muda a cada coleta, mas devagar. */
 export function useUptimeDaily() {
   return useQuery({
     queryKey: ['uptime-daily'],

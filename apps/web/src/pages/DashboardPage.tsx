@@ -1,7 +1,12 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import type { ServiceStatusDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
 import type { HistorySeries } from '../api/DataSource.js';
-import { useHistorySeries, useStatusSnapshot, POLL_INTERVAL_MS } from '../hooks/useStatus.js';
+import {
+  useHistorySeries,
+  useIncidentArchive,
+  useStatusSnapshot,
+  POLL_INTERVAL_MS,
+} from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { HomeHero } from '../components/HomeHero.js';
@@ -13,7 +18,8 @@ import { UfSections } from '../components/UfSections.js';
 import { DocTimelineCard, ProblemsCard } from '../components/HomeCharts.js';
 import { RecentIncidents } from '../components/RecentIncidents.js';
 import { MaintenanceNotice } from '../components/MaintenanceNotice.js';
-import { deriveIncidents } from '../lib/incidents.js';
+import type { Incident } from '../lib/incidents.js';
+import { recentIncidents } from '../lib/recentIncidents.js';
 import { ServiceDetailPanel } from '../components/ServiceDetailPanel.js';
 import { Footer } from '../components/Footer.js';
 import { BrazilMap } from '../components/BrazilMap.js';
@@ -29,6 +35,7 @@ import { ALL_UFS, type DocumentType } from '@monitor-sefaz/catalog';
 
 const NO_SERVICES: ServiceStatusDTO[] = [];
 const NO_SERIES: HistorySeries = {};
+const NO_INCIDENTS: readonly Incident[] = [];
 const noop = (): void => {};
 /** O rodapé não depende de nada da página: o mesmo elemento sempre. */
 const LATER_FOOTER = (
@@ -79,6 +86,8 @@ export function DashboardPage() {
   // No modo TV a tela inteira é a vitrine, então monta tudo de uma vez.
   const [docsRef, docsNear] = useNearViewport<HTMLDivElement>(!tv);
   const [lowerRef, lowerNear] = useNearViewport<HTMLDivElement>(!tv);
+  const archive = useIncidentArchive(lowerNear);
+  const archiveData = archive.data;
 
   const all = useMemo(() => statusData?.services ?? [], [statusData]);
 
@@ -110,14 +119,12 @@ export function DashboardPage() {
 
   // Ocorrências das últimas 72h, nos documentos que o filtro deixa ver.
   const incidents = useMemo(() => {
-    if (!seriesData || !statusData || !lowerNear) return [];
-    const end = Date.parse(statusData.generatedAt);
-    const authorizer = new Map(all.map((s) => [s.id, s.authorizer]));
+    if (!archiveData || !statusData) return undefined;
     const docs = new Set<string>(docFilter === 'ALL' ? DOCUMENTS : [docFilter]);
-    return deriveIncidents(seriesData, (id) => authorizer.get(id), end - 72 * 3_600_000).filter(
-      (i) => docs.has(i.document)
+    return recentIncidents(archiveData, statusData, seriesData)?.filter((i) =>
+      docs.has(i.document)
     );
-  }, [seriesData, statusData, lowerNear, all, docFilter]);
+  }, [archiveData, seriesData, statusData, docFilter]);
 
   // Agrupamento por estado (ADR-18): os documentos e os estados que os filtros deixam ver.
   const shownDocuments = useMemo<readonly DocumentType[]>(
@@ -128,6 +135,9 @@ export function DashboardPage() {
 
   // O histórico, ou o status que dá a hora dele, não carregou: nada a esperar.
   const seriesError = (!seriesData && series.isError) || (!statusData && status.isError);
+  // A série só faz falta às ocorrências quando o arquivo delas não existe ou parou.
+  const incidentsError =
+    !incidents && (archiveData ? seriesError : archive.isError || (!statusData && status.isError));
 
   // Cada pedaço abaixo do topo hidrata depois, em fatias (HydrateLater). O
   // elemento é memorizado com os valores adiados: quando o status chega, o
@@ -178,10 +188,13 @@ export function DashboardPage() {
           className="overview-deferred grid grid-cols-1 gap-6 [content-visibility:auto] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
         >
           <RecentIncidents
-            incidents={incidents}
-            now={statusData ? Date.parse(statusData.generatedAt) : Date.now()}
-            loading={!(seriesData && statusData && lowerNear) && !seriesError}
-            error={seriesError}
+            incidents={incidents ?? NO_INCIDENTS}
+            now={Math.max(
+              statusData ? Date.parse(statusData.generatedAt) : 0,
+              archiveData ? Date.parse(archiveData.updatedAt) : 0
+            )}
+            loading={!incidents && !incidentsError}
+            error={incidentsError}
           />
           <ProblemsCard
             series={lowerNear ? seriesData : undefined}
@@ -191,7 +204,16 @@ export function DashboardPage() {
         </div>
       </HydrateLater>
     ),
-    [lowerRef, incidents, statusData, seriesData, seriesError, lowerNear]
+    [
+      lowerRef,
+      incidents,
+      incidentsError,
+      archiveData,
+      statusData,
+      seriesData,
+      seriesError,
+      lowerNear,
+    ]
   );
   // Uma atualização que falhou não apaga os estados que já estavam na tela.
   const statusError = status.isError && !statusData;

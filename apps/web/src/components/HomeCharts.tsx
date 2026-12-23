@@ -162,7 +162,7 @@ function ProblemsCardImpl({ series, end = Date.now(), error }: ChartProps) {
       for (const p of pts) {
         const t = Date.parse(p.timestamp);
         if (Number.isNaN(t) || t < start || t > end) continue;
-        if (!isFailing(p.state)) continue;
+        if (!isFailing(p.worstState ?? p.state)) continue;
         failing[Math.min(PROBLEM_BUCKETS - 1, Math.floor((t - start) / size))]!.add(id);
       }
     }

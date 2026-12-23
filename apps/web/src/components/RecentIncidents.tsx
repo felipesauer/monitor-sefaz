@@ -21,7 +21,7 @@ export function RecentIncidents({
   /** Fim da janela (ms): a duração das ocorrências em andamento. */
   now: number;
   loading?: boolean;
-  /** O histórico não carregou: não dá para dizer que não houve queda. */
+  /** As ocorrências não carregaram: não dá para dizer que não houve queda. */
   error?: boolean;
   limit?: number;
 }) {
@@ -45,10 +45,10 @@ export function RecentIncidents({
         </a>
       </div>
       {loading ? (
-        <SkeletonLines lines={3} label="Carregando o histórico…" />
+        <SkeletonLines lines={3} label="Carregando as ocorrências…" />
       ) : error ? (
         <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
-          Não foi possível carregar o histórico das últimas 72 horas.
+          Não foi possível carregar as ocorrências das últimas 72 horas.
         </p>
       ) : shown.length === 0 ? (
         <p className="text-sm" style={{ color: 'var(--text-dim)' }}>

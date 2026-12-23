@@ -82,21 +82,19 @@ export function computeTrends(
         lat3Sum += p.latencyMs;
         lat3Count += 1;
       }
-      if (p.state === 'ERROR') continue;
-      const up = isUp(p.state);
-      if (t >= today) {
-        todayAcc.total += 1;
-        if (up) todayAcc.up += 1;
-      } else if (t >= yesterday) {
-        yesterdayAcc.total += 1;
-        if (up) yesterdayAcc.up += 1;
+      const read = p.state !== 'ERROR';
+      const day = t >= today ? todayAcc : t >= yesterday ? yesterdayAcc : null;
+      if (read && day) {
+        day.total += 1;
+        if (isUp(p.state)) day.up += 1;
       }
-      if (t >= start24) {
-        if (!up) failed = true;
+      const worst = p.worstState ?? p.state;
+      if (t >= start24 && worst !== 'ERROR') {
+        if (!isUp(worst)) failed = true;
         const i = Math.min(hours - 1, Math.floor((t - start24) / HOUR_MS));
         const cur = hourly[i];
-        if (!cur || STATE_SEVERITY[p.state] > STATE_SEVERITY[cur]) hourly[i] = p.state;
-        if (p.latencyMs != null && p.latencyMs > 0) {
+        if (!cur || STATE_SEVERITY[worst] > STATE_SEVERITY[cur]) hourly[i] = worst;
+        if (read && p.latencyMs != null && p.latencyMs > 0) {
           latSum[i] = latSum[i]! + p.latencyMs;
           latCount[i] = latCount[i]! + 1;
         }

@@ -30,10 +30,10 @@ import type { DataSource, HistorySeries, StatusFilters } from './DataSource.js';
  * Então o estático vale até onde a janela ao vivo começa, e dali em diante
  * vale a ao vivo, que é mais densa. Onde as duas se sobrepõem, a ao vivo ganha.
  */
-function mergePoints(
-  staticPoints: readonly HistoryPointDTO[],
-  livePoints: readonly HistoryPointDTO[]
-): HistoryPointDTO[] {
+function mergePoints<P extends HistoryPointDTO>(
+  staticPoints: readonly P[],
+  livePoints: readonly P[]
+): P[] {
   if (livePoints.length === 0) return [...staticPoints];
   const liveStart = Date.parse(livePoints[0]!.timestamp);
   const older = staticPoints.filter((p) => Date.parse(p.timestamp) < liveStart);

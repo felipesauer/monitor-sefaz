@@ -13,6 +13,7 @@ export {
   PERIOD_MS,
   expandAllSeries,
   expandCompactHistory,
+  type ExpandedHistoryPoint,
 } from './compact-history-expand.js';
 export {
   UPTIME_DAILY_TIME_ZONE,
@@ -22,6 +23,7 @@ export {
   type MonthlyUptime,
 } from './uptime-day.js';
 export { emptyIncidentArchive } from './incident-archive-empty.js';
+export { recordIncidentRound } from './incident-round.js';
 export { STATUS_SOURCES, isKnownStatusSource } from './status-source.js';
 export {
   SVRS_WINDOW,

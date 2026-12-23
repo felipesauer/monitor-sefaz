@@ -10,7 +10,6 @@ export {
   detailSnapshotSchema,
   historyFileSchema,
   historyResponseSchema,
-  incidentArchiveSchema,
   newsFileSchema,
   nfseFileSchema,
   nfseMunicipalitiesFileSchema,

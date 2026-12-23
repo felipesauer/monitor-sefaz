@@ -29,6 +29,7 @@ export {
   PERIOD_MS,
   expandAllSeries,
   expandCompactHistory,
+  type ExpandedHistoryPoint,
 } from './compact-history-expand.js';
 import { LATENCY_BUCKET_MS } from './compact-history-expand.js';
 

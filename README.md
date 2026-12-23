@@ -303,7 +303,9 @@ opcional e desativada por padrão.
 - **Histórico.** O histórico de 72h vem do KV do Worker, com cada mudança de estado e a
   latência agregada por hora. Se o Worker cair, o painel usa o `history.json` estático: 7 dias, com um ponto por hora
   (o pior estado da hora) nas horas que já passaram inteiras da última hora. Os minigráficos leem a versão
-  compacta dele, `history-compact.json`, com as mesmas 72h e o mesmo formato do Worker.
+  compacta dele, `history-compact.json`, com as mesmas 72h e o mesmo formato do Worker. Nos
+  gráficos de um ponto por hora, cada ponto leva o pior estado da hora; a disponibilidade sai
+  da leitura de cada instante.
 - **Homologação só da Receita.** O detalhe de homologação existe para NF-e e CT-e, lido
   das páginas `hom.*` da Receita; o monitor não lê homologação no SVRS.
 - **NFS-e sem status oficial.** O padrão nacional da NFS-e não tem consulta de status nem
@@ -639,9 +641,9 @@ código.
   (ou, com um estado sob o mouse, cada documento dele).
 - **Por documento**, ao lado do mapa: as últimas 24 horas de cada documento em blocos de 1 hora,
   na cor do pior estado entre as UFs, e a disponibilidade do dia.
-- **Ocorrências recentes**: as três mais recentes das últimas 72 horas, tiradas do histórico
-  (serviços do mesmo autorizador que caíram juntos viram uma ocorrência só), com o link para a
-  aba Ocorrências. Ao lado, **Serviços com problema**: quantos ao mesmo tempo nas 72 horas.
+- **Ocorrências recentes**: as três mais recentes das últimas 72 horas, tiradas do
+  `incidents.json`, o mesmo arquivo da aba Ocorrências (no self-host, que não o tem, do
+  histórico, com a precisão de uma hora), com o link para a aba. Ao lado, **Serviços com problema**: quantos ao mesmo tempo nas 72 horas.
 - **Todos os estados** em uma grade de cartões, um por UF, com a bandeira, o pior estado, um chip
   por documento, o autorizador da NF-e e o tempo médio de acesso; cada cartão abre a página do
   estado, e "Só com problema" deixa só os que precisam de atenção. Dá para trocar para os

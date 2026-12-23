@@ -1,9 +1,5 @@
-import type {
-  HistoryPointDTO,
-  IncidentArchiveDTO,
-  ServiceStateValue,
-} from '@monitor-sefaz/contracts';
-import { isUp, uptimeDay } from '@monitor-sefaz/contracts/lite';
+import type { IncidentArchiveDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
+import { isUp, uptimeDay, type ExpandedHistoryPoint } from '@monitor-sefaz/contracts/lite';
 import { STATE_SEVERITY } from '../components/serviceState.js';
 import { isFailing } from './summary.js';
 
@@ -32,9 +28,12 @@ export const MERGE_MS = 15 * 60 * 1000;
  * ar ou instáveis, de cada serviço, e depois junta os serviços do mesmo
  * autorizador e documento que caíram juntos (um SVRS fora vira uma ocorrência
  * com 16 UFs, não 16). Mais recentes primeiro.
+ *
+ * Numa série de um ponto por hora, a queda que coube entre dois pontos só aparece no
+ * `worstState`: ela sai com a hora inteira, que é a precisão que a série tem.
  */
 export function deriveIncidents(
-  series: Record<string, readonly HistoryPointDTO[]>,
+  series: Record<string, readonly ExpandedHistoryPoint[]>,
   authorizerOf: (id: string) => string | undefined,
   since: number
 ): Incident[] {
@@ -43,19 +42,29 @@ export function deriveIncidents(
     const [document, uf] = id.split(':') as [string, string];
     const authorizer = authorizerOf(id) ?? uf;
     const sorted = [...points]
-      .map((p) => ({ t: Date.parse(p.timestamp), state: p.state }))
+      .map((p) => ({
+        t: Date.parse(p.timestamp),
+        state: p.state,
+        worst: p.worstState ?? p.state,
+      }))
       .filter((p) => !Number.isNaN(p.t) && p.t >= since)
       .sort((a, b) => a.t - b.t);
     let open: Incident | null = null;
-    for (const p of sorted) {
+    for (const [i, p] of sorted.entries()) {
       if (isFailing(p.state)) {
         if (!open)
-          open = { document, authorizer, ufs: [uf], state: p.state, start: p.t, end: null };
-        else if (STATE_SEVERITY[p.state] > STATE_SEVERITY[open.state]) open.state = p.state;
-      } else if (open && isUp(p.state)) {
+          open = { document, authorizer, ufs: [uf], state: p.worst, start: p.t, end: null };
+        else if (STATE_SEVERITY[p.worst] > STATE_SEVERITY[open.state]) open.state = p.worst;
+        continue;
+      }
+      if (open && isUp(p.state)) {
         open.end = p.t;
         runs.push(open);
         open = null;
+      }
+      const next = sorted[i + 1];
+      if (!open && isFailing(p.worst) && next && !isFailing(next.state)) {
+        runs.push({ document, authorizer, ufs: [uf], state: p.worst, start: p.t, end: next.t });
       }
     }
     if (open) runs.push(open);

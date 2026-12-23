@@ -1,4 +1,4 @@
-import type { HistoryPeriod, HistoryPointDTO } from './schemas.js';
+import type { HistoryPeriod, HistoryPointDTO, ServiceStateValue } from './schemas.js';
 import type { CompactHistoryDTO, HistorySegment, LatencyBucket } from './compact-history.js';
 
 /**
@@ -22,6 +22,51 @@ function stateAt(segments: readonly HistorySegment[], ms: number): HistorySegmen
   return found;
 }
 
+/** Um ponto da série expandida. */
+export interface ExpandedHistoryPoint extends HistoryPointDTO {
+  /**
+   * Com `worstState`: o pior estado entre este ponto e o seguinte. É o que um gráfico
+   * mostra. A disponibilidade sai do `state`, que é a leitura do instante: com o pior
+   * estado, uma queda de 10 minutos contaria como uma hora inteira fora.
+   */
+  readonly worstState?: ServiceStateValue;
+}
+
+export interface ExpandOptions {
+  fromMs?: number;
+  toMs?: number;
+  stepMs?: number;
+  /** Põe em cada ponto o `worstState` do intervalo. */
+  worstState?: boolean;
+}
+
+/**
+ * "Sem dados" abaixo de todos: é falha da fonte, e uma leitura que falhou não apaga a
+ * hora que foi lida. Só aparece no intervalo sem nenhuma leitura boa.
+ */
+const WORST_RANK: Record<ServiceStateValue, number> = {
+  DOWN: 4,
+  SLOWDOWN: 3,
+  CONTINGENCY: 2,
+  OPERATIONAL: 1,
+  ERROR: 0,
+};
+
+/** O pior estado que valeu em algum momento de `[from, to)`. */
+function worstBetween(
+  segments: readonly HistorySegment[],
+  from: number,
+  to: number,
+  initial: ServiceStateValue
+): ServiceStateValue {
+  let worst = initial;
+  for (const [start, state] of segments) {
+    if (start >= to) break;
+    if (start > from && WORST_RANK[state] > WORST_RANK[worst]) worst = state;
+  }
+  return worst;
+}
+
 /** Latência do bucket que contém `ms` (0 quando não há amostra na hora). */
 function latencyAt(buckets: readonly LatencyBucket[], ms: number): number {
   const start = Math.floor(ms / LATENCY_BUCKET_MS) * LATENCY_BUCKET_MS;
@@ -38,12 +83,15 @@ function latencyAt(buckets: readonly LatencyBucket[], ms: number): number {
  *
  * A grade regular também deixa `computeUptime` correto por construção: com
  * pontos equiespaçados, "operacionais / total" vira a fração de TEMPO no ar.
+ *
+ * Numa grade grossa, o que durou menos que o passo pode cair entre dois pontos e sumir.
+ * Com `worstState`, cada ponto diz também o pior estado do intervalo que ele abre.
  */
 export function expandCompactHistory(
   history: CompactHistoryDTO,
   id: string,
-  options: { fromMs?: number; toMs?: number; stepMs?: number } = {}
-): HistoryPointDTO[] {
+  options: ExpandOptions = {}
+): ExpandedHistoryPoint[] {
   const segments = history.segments[id];
   if (!segments || segments.length === 0) return [];
 
@@ -53,7 +101,7 @@ export function expandCompactHistory(
   if (!Number.isFinite(step) || step <= 0 || to < from) return [];
 
   const buckets = history.latency[id] ?? [];
-  const points: HistoryPointDTO[] = [];
+  const points: ExpandedHistoryPoint[] = [];
   for (let ms = from; ms <= to; ms += step) {
     const seg = stateAt(segments, ms);
     if (!seg) continue;
@@ -62,6 +110,10 @@ export function expandCompactHistory(
       state: seg[1],
       cStat: seg[2],
       latencyMs: latencyAt(buckets, ms),
+      ...(options.worstState
+        ? // O último ponto vai até o fim da janela, com a leitura de lá.
+          { worstState: worstBetween(segments, ms, Math.min(ms + step, to + 1), seg[1]) }
+        : {}),
     });
   }
   return points;
@@ -70,9 +122,9 @@ export function expandCompactHistory(
 /** Expande TODAS as séries de uma vez (sparklines), na resolução pedida. */
 export function expandAllSeries(
   history: CompactHistoryDTO,
-  options: { fromMs?: number; toMs?: number; stepMs?: number } = {}
-): Record<string, HistoryPointDTO[]> {
-  const out: Record<string, HistoryPointDTO[]> = {};
+  options: ExpandOptions = {}
+): Record<string, ExpandedHistoryPoint[]> {
+  const out: Record<string, ExpandedHistoryPoint[]> = {};
   for (const id of Object.keys(history.segments)) {
     out[id] = expandCompactHistory(history, id, options);
   }

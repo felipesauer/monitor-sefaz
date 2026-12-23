@@ -50,6 +50,30 @@ describe('StaticDataSource.getHistorySeries', () => {
     expect(calls.some((u) => u.includes('data/history.json'))).toBe(false);
   });
 
+  it('leva a queda que coube entre dois pontos, sem mudar a leitura do instante', async () => {
+    const minute = 60_000;
+    serve({
+      'history-compact.json': {
+        ...COMPACT,
+        segments: {
+          'NFe:SP': [
+            [UPDATED_MS - 3 * HOUR, 'OPERATIONAL', 107],
+            [UPDATED_MS - 100 * minute, 'DOWN', 108],
+            [UPDATED_MS - 90 * minute, 'OPERATIONAL', 107],
+          ],
+        },
+      },
+    });
+    const points = (await new StaticDataSource(BASE).getHistorySeries())['NFe:SP']!;
+    expect(points.map((p) => p.state)).toEqual(Array(4).fill('OPERATIONAL'));
+    expect(points.map((p) => p.worstState)).toEqual([
+      'OPERATIONAL',
+      'DOWN',
+      'OPERATIONAL',
+      'OPERATIONAL',
+    ]);
+  });
+
   it('cai no history.json quando o compacto ainda não existe', async () => {
     serve({ 'history.json': FULL });
     const series = await new StaticDataSource(BASE).getHistorySeries();
