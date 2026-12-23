@@ -17,7 +17,8 @@ import { HourStrip, Kpi, KpiStrip, KpiUnit, MiniLine } from './Kpi.js';
 import type { HistorySeries } from '../api/DataSource.js';
 import type { Incident } from '../lib/incidents.js';
 import { brasiliaMidnight, computeTrends, problems24h } from '../lib/trends.js';
-import { formatDuration } from '../lib/time.js';
+import { formatDate, formatDuration, formatTime, isStale } from '../lib/time.js';
+import { useNow } from '../hooks/useNow.js';
 import { isFailing } from '../lib/summary.js';
 
 interface UfHeroProps {
@@ -95,6 +96,9 @@ export function UfHero({
   actions,
 }: UfHeroProps) {
   const end = generatedAt ? Date.parse(generatedAt) : NaN;
+  // Leitura velha: a frase diz de quando ela é, e o ponto perde o verde.
+  const clock = useNow();
+  const stale = Number.isFinite(end) && isStale(end, clock);
   const trends = useMemo(
     () =>
       series && Number.isFinite(end)
@@ -113,15 +117,16 @@ export function UfHero({
     (w, s) => (!w || STATE_SEVERITY[s.state] > STATE_SEVERITY[w.state] ? s : w),
     undefined
   );
-  const dot = loading
-    ? 'var(--border)'
-    : worst
-      ? STATE_META[worst.state].color
-      : unread.length > 0
-        ? STATE_META.ERROR.color
-        : services.length > 0
-          ? 'var(--ok)'
-          : 'var(--border)';
+  const dot =
+    loading || stale
+      ? 'var(--border)'
+      : worst
+        ? STATE_META[worst.state].color
+        : unread.length > 0
+          ? STATE_META.ERROR.color
+          : services.length > 0
+            ? 'var(--ok)'
+            : 'var(--border)';
   const latencyMs = averageLatency(
     services.map((s) => s.latencyMs).filter((ms): ms is number => ms != null)
   );
@@ -169,13 +174,15 @@ export function UfHero({
                     ? 'Não foi possível ler o status agora.'
                     : services.length === 0
                       ? `A última leitura não trouxe serviços ${ofUf(uf)}.`
-                      : worst
-                        ? `Há serviços com problema ${inUf(uf)} agora: ${up} de ${services.length} no ar`
-                        : up === 0
-                          ? `Nenhum serviço ${ofUf(uf)} com leitura agora`
-                          : unread.length > 0
-                            ? `Nenhum problema nos serviços lidos ${ofUf(uf)}: ${up} no ar e ${unread.length} sem leitura`
-                            : `Todos os ${services.length} serviços ${ofUf(uf)} estão no ar`}
+                      : stale
+                        ? `Na leitura de ${formatDate(end)} às ${formatTime(end)}, ${up} de ${services.length} serviços estavam no ar`
+                        : worst
+                          ? `Há serviços com problema ${inUf(uf)} agora: ${up} de ${services.length} no ar`
+                          : up === 0
+                            ? `Nenhum serviço ${ofUf(uf)} com leitura agora`
+                            : unread.length > 0
+                              ? `Nenhum problema nos serviços lidos ${ofUf(uf)}: ${up} no ar e ${unread.length} sem leitura`
+                              : `Todos os ${services.length} serviços ${ofUf(uf)} estão no ar`}
               </p>
             </div>
           </div>

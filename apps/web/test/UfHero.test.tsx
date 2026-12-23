@@ -85,6 +85,20 @@ describe('UfHero', () => {
     expect(kpi('Serviços no ar')).toHaveTextContent('n/d');
   });
 
+  it('com a leitura velha, diz de quando ela é em vez de "estão no ar"', () => {
+    render(
+      <UfHero
+        {...base}
+        loading={false}
+        services={[svc('NFe'), svc('CTe')]}
+        generatedAt="2026-11-10T17:56:00.000Z"
+      />
+    );
+    expect(
+      screen.getByText('Na leitura de 10/11 às 14:56, 2 de 2 serviços estavam no ar')
+    ).toBeInTheDocument();
+  });
+
   it('conta a última queda pelo dia de Brasília', () => {
     // 00h30 em Brasília: uma queda às 15h do dia anterior é "ontem", não "hoje".
     const now = Date.parse('2026-12-16T03:30:00Z');
