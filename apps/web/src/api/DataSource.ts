@@ -9,6 +9,7 @@ import type {
   MaintenanceFileDTO,
   NewsFileDTO,
   NfseFileDTO,
+  NfseMunicipalitiesFileDTO,
   MonthlyReportsFileDTO,
   StatusSnapshotDTO,
   TechnicalNotesFileDTO,
@@ -51,6 +52,8 @@ export interface DataSource {
   getBrazilLatency(): Promise<BrazilLatencyDTO | null>;
   /** As APIs da NFS-e Nacional (o nfse.json da coleta); null sem medida. */
   getNfse(): Promise<NfseFileDTO | null>;
+  /** A adesão dos municípios à NFS-e (nfse-municipalities.json); null sem arquivo. */
+  getNfseMunicipalities(): Promise<NfseMunicipalitiesFileDTO | null>;
   /** Os relatórios fixos dos meses fechados (monthly-reports.json); null sem arquivo. */
   getMonthlyReports(): Promise<MonthlyReportsFileDTO | null>;
   /** As paradas que o SVRS anuncia (o maintenance.json da coleta); null sem leitura. */

@@ -12,6 +12,7 @@ import type {
   TechnicalNotesFileDTO,
   BrazilLatencyDTO,
   NfseFileDTO,
+  NfseMunicipalitiesFileDTO,
   MonthlyReportsFileDTO,
 } from '@monitor-sefaz/contracts';
 import {
@@ -141,6 +142,12 @@ export class StaticDataSource implements DataSource {
 
   public getMaintenance(): Promise<MaintenanceFileDTO | null> {
     return this.optional('maintenance.json', null, async (raw) => asMaintenance(raw));
+  }
+
+  public getNfseMunicipalities(): Promise<NfseMunicipalitiesFileDTO | null> {
+    return this.optional('nfse-municipalities.json', null, async (raw) =>
+      (await loadSchemas()).nfseMunicipalitiesFileSchema.parse(raw)
+    );
   }
 
   /**

@@ -83,6 +83,22 @@ export function nfseFixture(now = new Date()) {
   };
 }
 
+/** A lista de municípios da NFS-e: dois homônimos e um que só aderiu. */
+export function municipalitiesFixture() {
+  return {
+    v: 1,
+    listDate: '2026-11-24',
+    checkedAt: new Date().toISOString(),
+    sourceUrl: 'https://www.gov.br/nfse/lista.xlsx',
+    ufs: {
+      AM: [['Fonte Boa', 'inactive', '2026-11-02']],
+      PI: [['Bom Jesus', 'issuer', '2026-01-01']],
+      RN: [['Bom Jesus', 'active', '2025-12-19']],
+      SP: [['São Paulo', 'active', '2026-01-01']],
+    },
+  };
+}
+
 /** Dois relatórios mensais fechados, com dois estados e uma ocorrência longa. */
 export function monthlyReportsFixture() {
   const report = (month: string, ufs: [string, number][]) => ({
@@ -141,6 +157,9 @@ export const test = base.extend<{ pageErrors: Error[] }>({
         route.fulfill({ json: incidentsFixture() })
       );
       await page.route('**/data/nfse.json', (route) => route.fulfill({ json: nfseFixture() }));
+      await page.route('**/data/nfse-municipalities.json', (route) =>
+        route.fulfill({ json: municipalitiesFixture() })
+      );
       await page.route('**/data/monthly-reports.json', (route) =>
         route.fulfill({ json: monthlyReportsFixture() })
       );

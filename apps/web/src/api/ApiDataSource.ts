@@ -15,6 +15,7 @@ import type {
   MaintenanceFileDTO,
   UptimeDailyDTO,
   NfseFileDTO,
+  NfseMunicipalitiesFileDTO,
   MonthlyReportsFileDTO,
 } from '@monitor-sefaz/contracts';
 import {
@@ -197,6 +198,11 @@ export class ApiDataSource implements DataSource {
 
   /** As paradas anunciadas idem (maintenance.json no Pages). */
   public async getMaintenance(): Promise<MaintenanceFileDTO | null> {
+    return null;
+  }
+
+  /** A lista de municípios da NFS-e idem (nfse-municipalities.json no Pages). */
+  public async getNfseMunicipalities(): Promise<NfseMunicipalitiesFileDTO | null> {
     return null;
   }
 

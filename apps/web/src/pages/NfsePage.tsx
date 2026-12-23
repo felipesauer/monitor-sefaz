@@ -12,6 +12,7 @@ import { SkeletonLines } from '../components/Skeleton.js';
 import { missingFileText } from '../lib/selfHost.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { NfseMonth } from '../components/NfseMonth.js';
+import { NfseMunicipalitySearch } from '../components/NfseMunicipalitySearch.js';
 import { STATE_META } from '../components/serviceState.js';
 import { NO_DATA } from '../lib/labels.js';
 import { HOME, pageHref, reportPage } from '../lib/pages.js';
@@ -245,7 +246,15 @@ export function NfsePage() {
           <>
             Se a emissão (Sefin Nacional) e a consulta (ADN) do Sistema Nacional da NFS-e estão
             respondendo, com o tempo de resposta e as últimas 24 horas. A NFS-e não passa pela SEFAZ
-            dos estados, por isso fica numa página própria.
+            dos estados, por isso fica numa página própria. Veja também se{' '}
+            <a
+              className="underline decoration-1 underline-offset-2"
+              href="#municipios"
+              style={{ color: 'var(--hero-text)' }}
+            >
+              o seu município já aderiu e já opera
+            </a>
+            .
           </>
         }
       >
@@ -332,6 +341,7 @@ export function NfsePage() {
             </div>
           </section>
         )}
+        <NfseMunicipalitySearch />
         {file && (
           <div id="avisos" className="scroll-mt-20">
             <PushToggle
@@ -396,8 +406,8 @@ export function NfsePage() {
               digital, então uma falha só na emissão com certificado não aparece aqui.
             </p>
             <p style={dim}>
-              Os emissores dos municípios que não aderiram ao padrão nacional não estão nesta
-              página.
+              Os sistemas próprios das prefeituras não são medidos aqui, mesmo os que enviam as
+              notas ao ambiente nacional.
             </p>
             <a
               href={DOCS_URL}

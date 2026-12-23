@@ -33,7 +33,7 @@ Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felip
 | [Disponibilidade](https://felipesauer.github.io/monitor-sefaz/disponibilidade/) | Ranking mensal das 27 UFs, no geral e por documento.                                                         |
 | [Notícias](https://felipesauer.github.io/monitor-sefaz/noticias/)               | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e comunicados da Receita.                                  |
 | [Integrações](https://felipesauer.github.io/monitor-sefaz/integracoes/)         | Selo, quadro para iframe, RSS, CLI, servidor MCP e API, com o código pronto para copiar.                     |
-| [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/)    | Se a emissão (Sefin Nacional) e a consulta (ADN) da NFS-e Nacional respondem, com as últimas 24 horas.       |
+| [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/)    | Se a emissão (Sefin) e a consulta (ADN) da NFS-e respondem, e se o seu município já aderiu e já opera.       |
 | [BP-e](https://felipesauer.github.io/monitor-sefaz/bpe/)                        | O BP-e em cada estado, a data de produção de cada Nota Técnica, a reforma tributária e alertas por assunto.  |
 | [Relatórios mensais](https://felipesauer.github.io/monitor-sefaz/relatorios/)   | Um relatório fixo por mês: disponibilidade de cada estado e documento e as ocorrências mais longas.          |
 | [Ambiente virtual](https://felipesauer.github.io/monitor-sefaz/svrs/)           | SVRS, SVAN ou SVSP: os estados e documentos que ele autoriza, como está agora, as quedas e a contingência.   |
@@ -100,6 +100,14 @@ minutos e o uptime de 24 horas e 7 dias, e aparece na página
 [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/). Por dia, a
 coleta guarda também as medições e as quedas da Sefin e do ADN de produção em
 `nfse-daily.json` (200 dias), para o relatório mensal.
+
+A mesma página tem uma busca por município: se ele aderiu à NFS-e Nacional, se já opera por ela e
+desde quando, e se habilitou o emissor nacional. Os dados saem da
+[lista oficial de municípios conveniados](https://www.gov.br/nfse/pt-br/municipios/monitoramento-adesoes),
+lida uma vez por semana (`pnpm --filter @monitor-sefaz/collector nfse-municipalities`) para o
+`nfse-municipalities.json`, com a data da lista. "Em operação" é o convênio que a lista traz como
+ativo e cujo início de vigência já passou. Se a leitura falha, ou a planilha encolhe ou muda de
+colunas, vale a última lista.
 
 Também acompanha as **Notas Técnicas** de cada documento, exibidas no dashboard com filtro por
 documento: as da NF-e/NFC-e, do NF3e e da NFCom saem do portal da NF-e; as do CT-e e do BP-e, do
@@ -562,7 +570,8 @@ código.
   ambiente de testes (produção restrita) vem embaixo. Abaixo da produção ficam o botão de
   aviso no navegador, que avisa quando a Sefin ou o ADN cair ou voltar, e as quedas dos
   últimos 7 dias, com o RSS delas. Depois vem o último mês fechado da Sefin e do ADN, com o
-  link para o relatório do mês. O link fica no rodapé de todas as páginas.
+  link para o relatório do mês. A busca de municípios fica logo depois da produção e só baixa a
+  lista quando é usada. O link fica no rodapé de todas as páginas.
 - **Uma página por estado** (`/sefaz-sp/`, `/sefaz-mg/`…) com o status ao vivo da UF,
   quem autoriza cada documento, a contingência da NF-e e do CT-e e os estados que dividem o
   autorizador. No topo, o caminho "Painel / Estados / São Paulo", a bandeira do estado com um
