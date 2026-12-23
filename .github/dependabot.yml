@@ -3,7 +3,7 @@ version: 2
 # Sem isto, nada avisa quando uma dependência ganha correção de segurança: a
 # auditoria acusava 1 crítica e 35 altas acumuladas silenciosamente.
 #
-# As atualizações vêm AGRUPADAS de propósito. Num monorepo com 9 workspaces,
+# As atualizações vêm AGRUPADAS de propósito. Num monorepo com vários workspaces,
 # um PR por pacote geraria dezenas de PRs por semana e o ruído faria o
 # mantenedor ignorar todos, inclusive os de segurança. Agrupamos por natureza
 # do risco: patch/minor entram juntas (baixo risco, merge quase automático) e
@@ -59,6 +59,8 @@ updates:
           - minor
           - patch
 
+  # As actions de terceiros são fixadas por SHA, com a versão no comentário ao lado;
+  # o Dependabot atualiza os dois juntos.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -71,3 +73,18 @@ updates:
       actions:
         patterns:
           - '*'
+
+  # A imagem base do Dockerfile. Avisa de versão nova do Node; as correções dentro da
+  # mesma tag chegam pela reconstrução semanal (docker-rebuild.yml).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: America/Sao_Paulo
+    commit-message:
+      prefix: chore
+      include: scope
+    labels:
+      - dependencies

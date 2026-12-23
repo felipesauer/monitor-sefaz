@@ -33,6 +33,9 @@ jobs:
   # HTML (as tags de verificação, por exemplo).
   deploy:
     runs-on: ubuntu-latest
+    # Os últimos deploys levaram até 2 min. O deploy-pages desiste sozinho em 10, e o
+    # limite fica acima disso para ele cancelar o próprio deploy antes.
+    timeout-minutes: 15
     # Na fila, sem cancelar: um deploy de código não pode derrubar o de uma coleta.
     concurrency:
       # -v2: o grupo antigo ficou preso por execuções fantasmas (ver collect.yml).
@@ -53,7 +56,7 @@ jobs:
           # catalog (scripts/prerender.js). Num clone raso, esse commit não
           # existe e o lastmod viraria a data de cada coleta.
           fetch-depth: 0
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
           node-version: 22

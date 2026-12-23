@@ -24,7 +24,7 @@ const ssrDir = join(webDir, 'dist-ssr');
  * Data do último commit que mudou o conteúdo das páginas: o código do site e
  * os dados do catalog. É o lastmod do sitemap.
  *
- * A data do build não serve: o deploy roda a cada coleta (~4h), mas esses
+ * A data do build não serve: o deploy roda a cada coleta (5 min), mas esses
  * commits só trocam os JSONs de public/data, que o HTML não embute. Um lastmod
  * que muda sem o conteúdo mudar ensina o buscador a ignorá-lo. No CI, isto
  * depende do checkout com histórico (fetch-depth: 0 no deploy-pages.yml).

@@ -14,13 +14,9 @@ name: Coletar status SEFAZ
 on:
   workflow_dispatch: {}
 
+# Cada job soma só o que usa: quem lê páginas de fora não publica no Pages.
 permissions:
   contents: read
-  pages: write
-  id-token: write
-  # Só para fechar a issue de coleta parada (collection-stalled.yml) quando a
-  # coleta volta.
-  issues: write
 
 # Uma coleta por vez, inclusive o deploy: a seguinte parte do estado que esta
 # deixou no cache.
@@ -36,10 +32,18 @@ env:
 jobs:
   collect:
     runs-on: ubuntu-latest
+    # Uma rodada leva uns 2 min, e as mais lentas, 5. Sem o limite, um passo travado
+    # seguraria a fila das coletas por até 6 h.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Só para fechar a issue de coleta parada (collection-stalled.yml) quando a
+      # coleta volta.
+      issues: write
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -174,6 +178,11 @@ jobs:
 
   deploy:
     needs: collect
+    # O limite de tempo deste job fica no deploy-pages.yml: aqui ele não é aceito.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     uses: ./.github/workflows/deploy-pages.yml
     with:
       data-artifact: dados

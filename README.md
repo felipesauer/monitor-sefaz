@@ -44,11 +44,11 @@ Mais detalhes de cada página em [O site](#o-site).
 
 - **216 serviços monitorados**: os 8 documentos × 27 UFs, resolvendo sozinho qual
   autorizador atende cada estado (próprio, SVRS, SVAN, Ambiente Nacional…).
-- **Consenso multi-fonte**: cruza quatro fontes com precedência para as oficiais, em
-  vez de depender de uma só; se uma cai, as outras sustentam.
-- **Notificações multicanal**: Discord, Slack, Telegram ou webhook quando um serviço
-  cai/volta, entra em contingência, ou sai uma Nota Técnica; e avisos no próprio
-  navegador, por UF.
+- **Consenso multi-fonte**: cruza [várias fontes](#como-obtém-os-dados) com precedência para
+  as oficiais, em vez de depender de uma só; se uma cai, as outras sustentam.
+- **Notificações multicanal**: Discord, Slack, Telegram, Teams, Google Chat, ntfy ou webhook
+  quando um serviço cai/volta, entra em contingência, ou sai uma Nota Técnica; e avisos no
+  próprio navegador, por UF.
 - **Detecção de drift**: sinaliza quando uma fonte oficial fica inconsistente (o
   portal mudou o HTML), em vez de mascarar silenciosamente.
 - **Zero-infra por padrão**: roda como site 100% estático no GitHub Pages; sem
@@ -106,7 +106,7 @@ Técnicos e os Ajustes SINIEF do portal da NF-e e as notícias da Receita Federa
 da Fazenda e do Comitê Gestor do IBS que falam de documentos fiscais (filtradas por termos como
 NF-e, CT-e, SPED, CBS/IBS). O feed é gerado no
 GitHub Actions pelo `collect.yml` (`pnpm --filter @monitor-sefaz/collector news`), sem repetir
-publicação que aparece em mais de uma fonte, e guarda as 150 mais recentes em `news.json`.
+publicação que aparece em mais de uma fonte, e guarda as mais recentes em `news.json`.
 
 A página **BP-e** (`/bpe/`) junta o que é do Bilhete de Passagem: o status por autorizador, as
 publicações e o histórico de falhas. Além das fontes acima, o feed lê os avisos, as
@@ -692,9 +692,9 @@ Para rodar localmente é necessário Node 22.12+ e pnpm.
 O mesmo motor de coleta alimenta três formas de rodar:
 
 **SPA estática (GitHub Pages).** Um GitHub Actions coleta e publica os JSONs no Pages, sem commit; a SPA
-apenas os lê. Não requer infraestrutura. O build pré-renderiza a home, as quatro abas
-(Contingência, Ocorrências, Disponibilidade e Notícias) e as 27 páginas por UF: o conteúdo
-chega no HTML, pronto para buscadores, e o status ao vivo vem depois, por fetch.
+apenas os lê. Não requer infraestrutura. O build pré-renderiza a home, as abas
+e as páginas por UF, por ambiente virtual e por relatório mensal: o conteúdo chega no HTML, pronto
+para buscadores, e o status ao vivo vem depois, por fetch.
 
 **Cloudflare Worker.** O Worker serve com CORS a última rodada e o histórico que
 a coleta grava no Workers KV, e seu Cron Trigger dispara a coleta do Actions a
@@ -709,7 +709,7 @@ A coleta grava o KV pela API REST do Cloudflare com o secret de repositório
 `CLOUDFLARE_ACCOUNT_ID`.
 
     # Deploy (requer wrangler login)
-    pnpm --filter @monitor-sefaz/worker deploy
+    pnpm --filter @monitor-sefaz/worker run deploy
 
 O id do namespace de KV em [`apps/worker/wrangler.toml`](apps/worker/wrangler.toml)
 aponta para a conta do deploy oficial. Num fork, crie o seu e substitua:
@@ -720,7 +720,7 @@ Sem o binding `HISTORY` o Worker não tem o que servir: `/status`, `/summary` e
 `/history` respondem 501 e a SPA cai no JSON estático.
 
 **Self-host.** API Fastify com Redis, scheduler e SSE, servindo o dashboard. É o
-único modo com histórico persistido, tempo real e suporte ao modo SOAP+A1.
+único modo com tempo real (SSE) e suporte à consulta SOAP com certificado A1.
 
 Com a imagem pronta (amd64 e arm64), basta o `docker-compose.yml`, sem clonar nem compilar:
 
@@ -728,8 +728,11 @@ Com a imagem pronta (amd64 e arm64), basta o `docker-compose.yml`, sem clonar ne
     docker compose up -d        # http://localhost:3333
 
 Para atualizar, `docker compose pull && docker compose up -d`. A tag `latest` segue a `main`;
-para fixar uma versão, defina `MONITOR_TAG=sha-<commit>`. Para compilar do código, por exemplo
-com uma mudança sua, clone o repositório e rode:
+para fixar uma versão, defina `MONITOR_TAG=sha-<commit>`. Toda semana a imagem é refeita, mesmo
+sem mudança no código, para trazer as correções de segurança da base (Node e Alpine).
+
+Os contêineres voltam sozinhos depois de reiniciar o servidor, desde que o Docker suba com ele.
+Para compilar do código, por exemplo com uma mudança sua, clone o repositório e rode:
 
     docker compose up --build
 
@@ -774,7 +777,8 @@ A API self-host lê as variáveis de um `.env` na raiz (veja [`.env.example`](.e
 
 O status de cada serviço é sempre o de produção. A homologação aparece só no detalhe
 de operações da NF-e e do CT-e, lido das páginas `hom.*` da Receita (veja
-[Documentos × fontes](#documentos--fontes)); como status de serviço, só no modo `soap`.
+[Documentos × fontes](#documentos--fontes)). A API self-host também só coleta produção, em
+qualquer `STATUS_SOURCE`.
 
 ## Arquitetura
 
@@ -829,8 +833,8 @@ computador e num de celular; o CI os roda no workflow `e2e.yml`:
     pnpm --filter @monitor-sefaz/web exec playwright install chromium
     pnpm --filter @monitor-sefaz/web e2e
 
-São quase **800 testes** (Vitest), com as respostas da SEFAZ mockadas por fixtures em
-`packages/core/test`, os testes nunca dependem da rede. O CI (`ci.yml`) roda formatação,
+Os testes (Vitest) nunca dependem da rede: as respostas da SEFAZ vêm de fixtures em
+`packages/core/test`. O CI (`ci.yml`) roda formatação,
 lint, typecheck e testes em cada pull request. Os PRs que mexem no site passam também pelos
 testes no navegador (`e2e.yml`) e pelo Lighthouse (`lighthouse.yml`), que falha se a nota de
 acessibilidade, boas práticas ou SEO cair abaixo do mínimo. Um workflow separado e

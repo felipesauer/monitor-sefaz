@@ -6,12 +6,14 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-68 em vigor, 6 substituídas.
+70 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-76](adr-076.md) | Actions de terceiros são fixadas por SHA, com a versão no comentário; as actions/* oficiais seguem por tag | 2026-12-23 |
+| [ADR-75](adr-075.md) | A imagem do self-host é refeita toda semana, e a tag latest só muda depois que cada arquitetura passa no docker-smoke.yml | 2026-12-23 |
 | [ADR-74](adr-074.md) | O guia de painéis Docker traz um compose próprio, sem publicar porta, e orienta a não colar o docker-compose.yml do repositório | 2026-12-23 |
 | [ADR-73](adr-073.md) | O endpoint-check semanal abre, atualiza e fecha uma issue endpoint-suspeito, e o corpo dela guarda quais endpoints eram suspeitos | 2026-12-23 |
 | [ADR-72](adr-072.md) | Notícia de fonte generalista entra no feed por termo de documento fiscal, ou por termo do entorno no título (dois diferentes no resumo); o que já entrou só sai pelo título | 2026-12-23 |

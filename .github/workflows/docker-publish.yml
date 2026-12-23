@@ -5,6 +5,10 @@ name: Publicar a imagem do self-host
 # changesets), então cada push na `main` vira `latest` mais `sha-<commit>`, que serve
 # para fixar ou voltar uma versão.
 #
+# O docker-rebuild.yml dispara este workflow toda semana, mesmo sem mudança no código,
+# para a imagem pegar as correções de segurança da base (node:22-alpine). Aí o
+# `sha-<commit>` da `main` também é refeito: ele fixa o código, não a base.
+#
 # Não roda em PR: quem confere a imagem lá é o docker-smoke.yml, só com leitura.
 on:
   push:
@@ -50,13 +54,13 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
@@ -70,16 +74,31 @@ jobs:
           cache-from: type=gha,scope=publish-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=publish-${{ matrix.arch }}
 
-  # O `latest` só muda quando as duas arquiteturas estão prontas.
-  tag:
+  # Sobe cada arquitetura antes de alguém recebê-la pelo `latest`.
+  smoke:
     needs: build
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    uses: ./.github/workflows/docker-smoke.yml
+    with:
+      tag: sha-${{ github.sha }}-${{ matrix.arch }}
+      runner: ${{ matrix.runner }}
+
+  # O `latest` só muda quando as duas arquiteturas estão prontas e sobem.
+  tag:
+    needs: smoke
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       packages: write
     steps:
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

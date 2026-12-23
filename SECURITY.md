@@ -32,9 +32,9 @@ publicação dos detalhes.
 
 Pontos relevantes ao avaliar a segurança deste projeto:
 
-- Dados públicos: o modo padrão apenas lê fontes públicas de disponibilidade
-  (SVRS, página da Receita e IntegraNotas). Não há autenticação nem dados de
-  contribuintes.
+- Dados públicos: o modo padrão apenas lê fontes públicas (a lista está em
+  [Como obtém os dados](README.md#como-obtém-os-dados)). Não há autenticação nem
+  dados de contribuintes.
 - Certificado A1: usado somente no modo `soap` opcional, lido de um arquivo
   local (`SEFAZ_CERT_PATH`) e nunca versionado nem transmitido a terceiros.
   Nunca faça commit de arquivos `.pfx` ou `.p12`, nem de senhas.
