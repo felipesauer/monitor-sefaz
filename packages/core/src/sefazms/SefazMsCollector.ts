@@ -18,7 +18,7 @@ export const SEFAZMS_MAX_AGE_MS = 15 * 60_000;
  * o webservice de status de cada documento de MS a cada minuto. Só responde pelos
  * serviços em que o autorizador de MS no catálogo é a própria SEFAZ-MS: um
  * documento de MS autorizado pelo SVRS (o MDF-e, o DC-e) fica com a fonte dele.
- * Uma requisição por rodada, sem novas tentativas; leitura velha fica de fora.
+ * Uma página por rodada; leitura velha fica de fora.
  */
 export class SefazMsCollector {
   public readonly name = 'sefazms';

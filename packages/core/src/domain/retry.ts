@@ -20,3 +20,19 @@ export const defaultSleeper: Sleeper = (ms) => new Promise((resolve) => setTimeo
 export function backoffMs(attempt: number, random: () => number = Math.random): number {
   return Math.round(500 * attempt * (0.8 + random() * 0.4));
 }
+
+/** Repete `run` até dar certo ou acabarem as tentativas; aí lança o último erro. */
+export async function withAttempts<T>(
+  run: () => Promise<T>,
+  attempts: number,
+  sleep: Sleeper = defaultSleeper
+): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await run();
+    } catch (err) {
+      if (attempt >= attempts) throw err;
+      await sleep(backoffMs(attempt));
+    }
+  }
+}

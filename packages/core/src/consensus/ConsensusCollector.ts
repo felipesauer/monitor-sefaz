@@ -45,6 +45,8 @@ export interface SourceHealth {
   readonly expected: number;
   readonly coverage: number;
   readonly degraded: boolean;
+  /** O motivo, quando a fonte inteira falhou na rodada. */
+  readonly error?: string;
 }
 
 /** Resultado do consenso com o diagnóstico por fonte anexado. */
@@ -158,9 +160,15 @@ export class ConsensusCollector implements StatusCollectorLike {
     const results = settled.map((r, i) => ({
       source: this.sources[i]!,
       statuses: r.status === 'fulfilled' ? r.value : [],
+      error:
+        r.status === 'fulfilled'
+          ? undefined
+          : r.reason instanceof Error
+            ? r.reason.message
+            : String(r.reason),
     }));
 
-    const sourceHealth: SourceHealth[] = results.map(({ source, statuses }) => {
+    const sourceHealth: SourceHealth[] = results.map(({ source, statuses, error }) => {
       const expected = this.expectedFor(source.collector);
       const collected = statuses.filter((s) => s.state !== ServiceState.Error).length;
       return {
@@ -174,6 +182,7 @@ export class ConsensusCollector implements StatusCollectorLike {
         degraded:
           expected > 0 &&
           (collected === 0 || collected < Math.floor(expected * this.minCoverageRatio)),
+        ...(error === undefined ? {} : { error }),
       };
     });
 
