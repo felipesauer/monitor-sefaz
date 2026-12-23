@@ -46,6 +46,16 @@ const DEPENDS_ON: readonly (readonly [set: string, missing: string])[] = [
   ['NOTIFY_WEBHOOK_SECRET', 'NOTIFY_WEBHOOK_URL'],
 ];
 
+/** Variáveis com o endereço de um canal. */
+const ADDRESSES = [
+  'NOTIFY_DISCORD_WEBHOOK_URL',
+  'NOTIFY_SLACK_WEBHOOK_URL',
+  'NOTIFY_TEAMS_WEBHOOK_URL',
+  'NOTIFY_GOOGLE_CHAT_WEBHOOK_URL',
+  'NOTIFY_NTFY_URL',
+  'NOTIFY_WEBHOOK_URL',
+] as const;
+
 /** O que um filtro em lista aceita e como o log fala dele. */
 interface ListFilter<T extends string> {
   /** O valor canônico do que a pessoa escreveu, ou `undefined` se não existe. */
@@ -109,6 +119,36 @@ function parseFilter<T extends string>(
   }
   if (filter.size === 0) warnings.push(`${name} não tem ${empty}`);
   return filter;
+}
+
+/** O erro de um endereço que faria todo envio falhar, ou `null` se ele serve. Não cita o valor. */
+function addressProblem(name: (typeof ADDRESSES)[number], raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return 'só tem espaços';
+  if (/^["'].*["']$/.test(value)) return 'está entre aspas: deixe só o endereço';
+  const url = URL.canParse(value) ? new URL(value) : null;
+  if (url?.protocol !== 'https:' && url?.protocol !== 'http:') {
+    return 'não é um endereço completo, que começa com https://';
+  }
+  if (name === 'NOTIFY_NTFY_URL' && !/[^/]/.test(url.pathname)) {
+    return 'não tem o tópico no fim, como em https://ntfy.sh/topico';
+  }
+  return null;
+}
+
+/** Os canais que têm endereço, mas não entregariam nenhum aviso. */
+function addressWarnings(env: Env): string[] {
+  const warnings: string[] = [];
+  for (const name of ADDRESSES) {
+    const raw = env[name];
+    const problem = raw ? addressProblem(name, raw) : null;
+    if (problem) warnings.push(`${name} ${problem}. Nenhum aviso vai sair por esse canal`);
+  }
+  const chatId = env.NOTIFY_TELEGRAM_CHAT_ID;
+  if (chatId && !chatId.trim()) {
+    warnings.push('NOTIFY_TELEGRAM_CHAT_ID só tem espaços. Nenhum aviso vai sair por esse canal');
+  }
+  return warnings;
 }
 
 /** O que está em NOTIFY_DIGEST_HOUR, mas não faz o resumo diário sair. */
@@ -182,6 +222,7 @@ export function parseNotifierConfig(env: Env, opts: DeliveryOptions = {}): Notif
   const warnings = DEPENDS_ON.filter(([set, missing]) => env[set]?.trim() && !env[missing]).map(
     ([set, missing]) => `${set} está definida, mas falta ${missing}: ${set} foi ignorada`
   );
+  warnings.push(...addressWarnings(env));
   const eventFilter = parseFilter('NOTIFY_EVENTS', env.NOTIFY_EVENTS, EVENTS, warnings);
   const ufFilter = parseFilter('NOTIFY_UFS', env.NOTIFY_UFS, UFS, warnings);
   const documentFilter = parseFilter('NOTIFY_DOCUMENTS', env.NOTIFY_DOCUMENTS, DOCUMENTS, warnings);
