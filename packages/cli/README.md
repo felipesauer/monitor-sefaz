@@ -104,6 +104,14 @@ Num pipeline, o `watch` com `--max-wait` vira um portão com prazo:
 Para uma instância com senha, use `--url https://usuario:senha@endereco`: ela vai só no cabeçalho da
 requisição.
 
+Atrás de um proxy de empresa, ligue `NODE_USE_ENV_PROXY=1`: sem ela o Node ignora o `HTTPS_PROXY`,
+mesmo que o `npx` consiga instalar. Funciona no Node 22.21 ou mais novo da linha 22, e do 24 em
+diante.
+
+    NODE_USE_ENV_PROXY=1 npx @monitor-sefaz/cli status MT
+
+No PowerShell, rode antes `$env:NODE_USE_ENV_PROXY = '1'`.
+
 Os dados são os mesmos do site, atualizados a cada 5 minutos. Requer Node 20 ou mais novo.
 
 ## Uso como biblioteca

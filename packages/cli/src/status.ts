@@ -1,3 +1,5 @@
+import { proxyHint } from './proxy.js';
+
 /** Endereço público do Monitor SEFAZ; o CLI lê o `data/status.json` dele. */
 export const DEFAULT_SITE_URL = 'https://felipesauer.github.io/monitor-sefaz/';
 
@@ -178,12 +180,14 @@ export const FETCH_TIMEOUT_MS = 15_000;
 /** O erro do `fetch` em português: ele só diz "fetch failed", e o motivo vem no `cause`. */
 function readFailure(err: unknown, url: URL, timeoutMs: number): Error {
   if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
-    return new Error(`o site não respondeu em ${(timeoutMs / 1000).toLocaleString('pt-BR')} s`);
+    return new Error(
+      `o site não respondeu em ${(timeoutMs / 1000).toLocaleString('pt-BR')} s${proxyHint(url)}`
+    );
   }
   const cause = err instanceof Error ? err.cause : undefined;
   if (cause instanceof Error) {
     const { code } = cause as NodeJS.ErrnoException;
-    return new Error(`sem conexão com ${url.host} (${code ?? cause.message})`);
+    return new Error(`sem conexão com ${url.host} (${code ?? cause.message})${proxyHint(url)}`);
   }
   return err instanceof Error ? err : new Error(String(err));
 }

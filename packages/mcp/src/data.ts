@@ -6,6 +6,7 @@
  * `@monitor-sefaz/contracts`, que este pacote não importa para não ter dependências.
  */
 
+import { proxyHint } from './proxy.js';
 import { isUptimeCount } from './uptime.js';
 
 /** Endereço público do Monitor SEFAZ. */
@@ -436,17 +437,19 @@ export function splitCredentials(siteUrl: string): { url: string; authorization?
 /** Prazo de cada leitura do site, do pedido ao fim do corpo. */
 export const FETCH_TIMEOUT_MS = 10_000;
 
-function timeoutError(file: string): Error {
-  return new Error(`o site não respondeu em ${FETCH_TIMEOUT_MS / 1000} s para ${file}`);
+function timeoutError(file: string, hint = ''): Error {
+  return new Error(`o site não respondeu em ${FETCH_TIMEOUT_MS / 1000} s para ${file}${hint}`);
 }
 
 /** O erro do `fetch` em português: ele só diz "fetch failed", e o motivo vem no `cause`. */
 function readFailure(err: unknown, url: URL, file: string): unknown {
   if (!(err instanceof Error)) return err;
-  if (err.name === 'TimeoutError' || err.name === 'AbortError') return timeoutError(file);
+  if (err.name === 'TimeoutError' || err.name === 'AbortError') {
+    return timeoutError(file, proxyHint(url));
+  }
   if (!(err.cause instanceof Error)) return err;
   const code = 'code' in err.cause ? String(err.cause.code) : err.cause.message;
-  return new Error(`sem conexão com ${url.host} para ${file} (${code})`);
+  return new Error(`sem conexão com ${url.host} para ${file} (${code})${proxyHint(url)}`);
 }
 
 /** Uma página HTML no lugar do JSON (um login, por exemplo) vira um erro que diz isso. */
@@ -483,9 +486,12 @@ export async function fetchSiteJson(
  * quem espera: no Worker, a busca guardada pode ser de outra requisição, que acabou
  * antes, e aí ela nunca termina.
  */
-function withDeadline<T>(value: Promise<T>, file: string): Promise<T> {
+function withDeadline<T>(value: Promise<T>, file: string, siteUrl: string): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(timeoutError(file)), FETCH_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      const hint = URL.canParse(siteUrl) ? proxyHint(new URL(siteUrl)) : '';
+      reject(timeoutError(file, hint));
+    }, FETCH_TIMEOUT_MS);
     value.then(resolve, reject).finally(() => clearTimeout(timer));
   });
 }
@@ -514,7 +520,7 @@ export function siteDataSource(
       cache.set(file, entry);
     }
     const used = entry;
-    const value = withDeadline(used.value as Promise<T>, file);
+    const value = withDeadline(used.value as Promise<T>, file, siteUrl);
     // Falha não fica guardada; só sai do cache a busca que falhou, e não a que veio depois.
     value.catch(() => {
       if (cache.get(file) === used) cache.delete(file);
