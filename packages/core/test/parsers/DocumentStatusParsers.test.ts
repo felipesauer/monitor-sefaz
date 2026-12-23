@@ -11,8 +11,14 @@ import {
 import { loadFixture } from '../helpers/fixtures.js';
 
 describe('DocumentStatusParsers', () => {
-  it('CTeStatusParser extrai cStat do nó retConsStatServCte', () => {
+  it('CTeStatusParser extrai cStat do nó retConsStatServCTe', () => {
     const result = new CTeStatusParser().parse(loadFixture('cte-107.xml'));
+    expect(result.cStat).toBe(107);
+    expect(result.xMotivo).toBe('Servico em Operacao');
+  });
+
+  it('DCeStatusParser extrai cStat do nó retConsStatServDCe', () => {
+    const result = new DCeStatusParser().parse(loadFixture('dce-107.xml'));
     expect(result.cStat).toBe(107);
     expect(result.xMotivo).toBe('Servico em Operacao');
   });

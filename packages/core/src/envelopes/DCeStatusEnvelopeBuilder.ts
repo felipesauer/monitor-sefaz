@@ -4,7 +4,7 @@ import type { EnvelopeBuilder, EnvelopeParams } from './EnvelopeBuilder.js';
 /**
  * Envelope SOAP 1.2 para a consulta de status da DC-e (Declaração de Conteúdo
  * eletrônica). Namespace: http://www.portalfiscal.inf.br/dce. Retorno:
- * retConsStatServ (segue o padrão da NF-e). DC-e é centralizada no SVRS.
+ * retConsStatServDCe. DC-e é centralizada no SVRS.
  */
 export class DCeStatusEnvelopeBuilder implements EnvelopeBuilder {
   public readonly document: DocumentType = DocumentType.DCe;
@@ -20,11 +20,11 @@ export class DCeStatusEnvelopeBuilder implements EnvelopeBuilder {
   </soap12:Header>
   <soap12:Body>
     <dceDadosMsg xmlns="http://www.portalfiscal.inf.br/dce/wsdl/DCeStatusServico">
-      <consStatServ versao="1.00" xmlns="http://www.portalfiscal.inf.br/dce">
+      <consStatServDCe versao="1.00" xmlns="http://www.portalfiscal.inf.br/dce">
         <tpAmb>${environment}</tpAmb>
         <cUF>${cUF}</cUF>
         <xServ>STATUS</xServ>
-      </consStatServ>
+      </consStatServDCe>
     </dceDadosMsg>
   </soap12:Body>
 </soap12:Envelope>`;
