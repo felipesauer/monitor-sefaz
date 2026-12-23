@@ -6,7 +6,7 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-63 em vigor, 5 substituídas.
+63 em vigor, 5 substituídas, 1 aguardando aceite.
 
 ## Em vigor
 
@@ -75,6 +75,12 @@ Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar
 | [ADR-2](adr-002-01a1c6af.md) | Medições do estudo rodam em workflow disparado à mão no Actions, nunca como processo na máquina do mantenedor | 2026-11-10 |
 | [ADR-1](adr-001-01a17a19.md) | Fase 1 de cobertura: NF3e e NFCom, mais os pré-requisitos P1 e P2 | 2026-10-26 |
 | [ADR-1](adr-001-01a1c6af.md) | Adotar react 19 e lucide-react 1.x em PRs próprias que substituem as do dependabot | 2026-11-10 |
+
+## Aguardando aceite
+
+| Decisão | Assunto | Data |
+| --- | --- | --- |
+| [ADR-69](adr-069.md) | O agente faz sozinho o merge dos PRs, inclusive os de registro do mnema e os de contribuidores, depois de revisar e com o CI verde | 2026-12-23 |
 
 ## Substituídas
 
