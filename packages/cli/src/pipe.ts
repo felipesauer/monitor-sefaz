@@ -26,3 +26,25 @@ export function exitOnBrokenPipe(
     });
   }
 }
+
+/** O pedaço de uma saída que diz quando o texto já foi todo embora. */
+interface FlushableStream {
+  write(text: string, done: () => void): unknown;
+}
+
+/** Quanto o processo espera para terminar sozinho, depois de escrever tudo. */
+export const EXIT_GRACE_MS = 1_000;
+
+/**
+ * Garante que o comando termina. No Node 22, uma conexão que o proxy derruba é refeita
+ * sem parar por baixo do `fetch`, mesmo depois do erro, e o processo ficava vivo para
+ * sempre. O timer é `unref`: sem nada pendente, o Node sai na hora, por conta própria.
+ */
+export async function exitWhenWritten(
+  streams: readonly FlushableStream[],
+  proc: ExitingProcess = process,
+  graceMs: number = EXIT_GRACE_MS
+): Promise<void> {
+  await Promise.all(streams.map((s) => new Promise<void>((done) => s.write('', () => done()))));
+  setTimeout(() => proc.exit(proc.exitCode ?? 0), graceMs).unref();
+}

@@ -1,4 +1,4 @@
-import { proxyHint } from './proxy.js';
+import { failureReason, proxyHint } from './proxy.js';
 
 /** Endereço público do Monitor SEFAZ; o CLI lê o `data/status.json` dele. */
 export const DEFAULT_SITE_URL = 'https://felipesauer.github.io/monitor-sefaz/';
@@ -186,8 +186,7 @@ function readFailure(err: unknown, url: URL, timeoutMs: number): Error {
   }
   const cause = err instanceof Error ? err.cause : undefined;
   if (cause instanceof Error) {
-    const { code } = cause as NodeJS.ErrnoException;
-    return new Error(`sem conexão com ${url.host} (${code ?? cause.message})${proxyHint(url)}`);
+    return new Error(`sem conexão com ${url.host} (${failureReason(cause)})${proxyHint(url)}`);
   }
   return err instanceof Error ? err : new Error(String(err));
 }

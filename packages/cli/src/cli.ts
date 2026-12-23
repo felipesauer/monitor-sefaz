@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
-import { exitOnBrokenPipe } from './pipe.js';
+import { exitOnBrokenPipe, exitWhenWritten } from './pipe.js';
 import { run } from './run.js';
 
 const { version } = createRequire(import.meta.url)('../package.json') as { version: string };
@@ -14,3 +14,5 @@ process.exitCode = await run(process.argv.slice(2), {
   color: process.stdout.isTTY === true && !process.env.NO_COLOR,
   version,
 });
+
+await exitWhenWritten([process.stdout, process.stderr]);

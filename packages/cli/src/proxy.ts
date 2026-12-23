@@ -32,3 +32,13 @@ export function proxyHint(
   }
   return `. A leitura passa pelo proxy de ${name}: confira o endereço dele e se ele libera o site`;
 }
+
+/**
+ * O motivo da falha de conexão, em poucas palavras. O proxy que recusa o site dá um
+ * DOMException de `code` 0, e o que ele respondeu vem um nível abaixo.
+ */
+export function failureReason(cause: Error): string {
+  const { code } = cause as { code?: unknown };
+  if (typeof code === 'string') return code;
+  return cause.cause instanceof Error ? cause.cause.message : cause.message;
+}

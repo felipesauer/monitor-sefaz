@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { exitOnBrokenPipe } from '../src/pipe.js';
+import { exitOnBrokenPipe, exitWhenWritten } from '../src/pipe.js';
 
 const epipe = () => Object.assign(new Error('write EPIPE'), { code: 'EPIPE' });
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -35,5 +35,32 @@ describe('exitOnBrokenPipe', () => {
   it('não esconde outros erros de escrita', () => {
     const { stream } = fakeProcess();
     expect(() => stream.emit('error', new Error('ENOSPC'))).toThrow('ENOSPC');
+  });
+});
+
+describe('exitWhenWritten', () => {
+  it('encerra com o código do comando o processo que algo ainda segura', async () => {
+    const { proc, exits } = fakeProcess();
+    proc.exitCode = 1;
+    // O teste espera mais que o prazo: é ele que segura o processo.
+    await exitWhenWritten([{ write: (_text, done) => done() }], proc, 5);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(exits).toEqual([1]);
+  });
+
+  it('espera a saída ser toda escrita antes de contar o prazo', async () => {
+    const { proc, exits } = fakeProcess();
+    let flush = () => {};
+    const written = exitWhenWritten(
+      [{ write: (_text, done) => void (flush = done) }, { write: (_text, done) => done() }],
+      proc,
+      1
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(exits).toEqual([]);
+    flush();
+    await written;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(exits).toEqual([0]);
   });
 });
