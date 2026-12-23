@@ -1,5 +1,11 @@
 # @monitor-sefaz/cli
 
+## 0.5.0
+
+### Minor Changes
+
+- 7aac0eb: `require()` do pacote funciona nos Nodes que carregam ESM com ele (20.19, 22.12 ou mais novo); antes falhava com `ERR_PACKAGE_PATH_NOT_EXPORTED`. O `import` não muda.
+
 ## 0.4.0
 
 ### Minor Changes
