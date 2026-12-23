@@ -6,12 +6,16 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-104 em vigor, 6 substituídas.
+108 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-114](adr-114.md) | No MCP, list_sefaz_changes sem filtro responde por todos os documentos, com o parâmetro document opcional | 2026-12-23 |
+| [ADR-113](adr-113.md) | A Agenda tem aba própria no menu, junta a NFC-e com a NF-e, mostra as linhas antigas da tabela que ainda têm data adiante e não entra no seletor Receber alertas | 2026-12-23 |
+| [ADR-112](adr-112.md) | Fora do BP-e, a coleta lê só a tabela de datas da versão mais nova de cada NT dos últimos dois anos, com até 8 PDFs e 120 s por rodada e o freio de três falhas por portal | 2026-12-23 |
+| [ADR-111](adr-111.md) | A agenda só mostra data que a própria Nota Técnica escreve; o aviso que adia uma NT é ligado a ela com o link, sem ler nem calcular a data nova | 2026-12-23 |
 | [ADR-110](adr-110.md) | Os nomes dos municípios ganham acento por uma tabela oficial fixa; sem correspondência exata na mesma UF, o nome fica como a lista traz | 2026-12-23 |
 | [ADR-109](adr-109.md) | A planilha de adesão à NFS-e é lida uma vez por semana por um leitor próprio de xlsx, só com o zlib do Node, e uma lista que encolhe mais de 5% ou muda de formato é recusada | 2026-12-23 |
 | [ADR-108](adr-108.md) | Na busca de municípios da NFS-e, aderiu é estar na lista oficial, e em operação é "Conveniado Ativo" com início de vigência já passado; convênio ativo sem data conta como em operação, com a ressalva | 2026-12-23 |
