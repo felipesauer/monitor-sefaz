@@ -12,10 +12,11 @@ O status dos webservices da SEFAZ no terminal, lido do
       ● MDF-e  Operacional
       ● DC-e   Operacional
       ● NFCom  Operacional
-      Sem leitura: BP-e, NF3e.
+      ● BP-e   Operacional
+      Sem leitura: NF3e.
 
-O que o monitor não leu aparece em "Sem leitura": não dá para dizer se está no ar. O BP-e e a
-NF3e do MT, por exemplo, não têm fonte pública. Quando a leitura tem mais de 20 minutos, o
+O que o monitor não leu aparece em "Sem leitura": não dá para dizer se está no ar. A NF3e
+do MT, por exemplo, não tem fonte pública. Quando a leitura tem mais de 20 minutos, o
 quadro avisa que a coleta pode estar parada.
 
 Sem a UF, lista só os estados com algum serviço fora do normal, e o que ficou sem leitura:
@@ -47,7 +48,7 @@ leitura seguinte, ele continua esperando. Serve para segurar um lote até a SEFA
 
 | Opção do `watch`   | O que faz                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------------ |
-| `--interval <s>`   | Segundos entre leituras. Padrão 60, mínimo 30 (o site muda a cada 5 minutos)               |
+| `--interval <s>`   | Segundos entre leituras. Padrão 60, de 30 a 86400 (o site muda a cada 5 minutos)           |
 | `--until-ok`       | Espera voltar ao normal em vez de esperar cair                                             |
 | `--max-wait <min>` | Espera esse tempo, lê uma última vez e desiste: sai com `0` vigiando, `2` com `--until-ok` |
 
@@ -78,9 +79,9 @@ de emissão:
 | `2`    | Algum serviço fora do normal (queda, contingência ou instabilidade), sem leitura, ou a leitura é velha |
 | `1`    | Erro de uso ou o site não respondeu                                                                    |
 
-NF-e, NFC-e, CT-e, MDF-e e DC-e têm fonte pública nas 27 UFs: se um deles falta na leitura, o
-código é `2`. BP-e, NFCom e NF3e não têm em todas: a falta deles aparece em "Sem leitura" e só
-muda o código quando nada do que você pediu foi lido (`status MT --doc bpe`).
+Se falta na leitura um serviço que tem fonte pública, o código é `2`. Só a NF3e do MT não tem: a
+falta dela aparece em "Sem leitura" e não muda o código, a não ser que você peça só ela
+(`status MT --doc nf3e`).
 
 No `--json`, `unread` lista o que ficou sem leitura, e o aviso de leitura velha vai para o stderr.
 
@@ -90,6 +91,9 @@ Num pipeline, o `watch` com `--max-wait` vira um portão com prazo:
 
     # Falha o job se a NF-e de SP cair durante os 30 minutos da janela de emissão
     npx @monitor-sefaz/cli watch SP --doc nfe --max-wait 30
+
+Para uma instância com senha, use `--url https://usuario:senha@endereco`: ela vai só no cabeçalho da
+requisição.
 
 Os dados são os mesmos do site, atualizados a cada 5 minutos. Requer Node 20 ou mais novo.
 

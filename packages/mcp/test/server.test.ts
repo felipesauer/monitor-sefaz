@@ -318,6 +318,30 @@ describe('siteDataSource', () => {
     expect(read).not.toHaveProperty('rollout');
   });
 
+  it('manda a senha do endereço no cabeçalho, sem mostrá-la na resposta', async () => {
+    let asked = '';
+    let sent: HeadersInit | undefined;
+    const spy = (async (url: URL, init?: RequestInit) => {
+      asked = String(url);
+      sent = init?.headers;
+      return new Response(JSON.stringify(STATUS));
+    }) as unknown as typeof fetch;
+    const data = siteDataSource('https://ana:s%C3%A9nha@monitor.example/m', { fetch: spy });
+    await data.status();
+    expect(asked).toBe('https://monitor.example/m/data/status.json');
+    expect(sent).toMatchObject({
+      authorization: `Basic ${Buffer.from('ana:sénha').toString('base64')}`,
+    });
+    expect(data.siteUrl).toBe('https://monitor.example/m/');
+  });
+
+  it('uma página HTML no lugar do JSON vira um erro que diz isso', async () => {
+    const html = (async () => new Response('<!doctype html>')) as unknown as typeof fetch;
+    await expect(siteDataSource('https://a/', { fetch: html }).status()).rejects.toThrow(
+      'o site não respondeu com um JSON em status.json'
+    );
+  });
+
   it('lê data/status.json do site e guarda por um minuto', async () => {
     const urls: string[] = [];
     let now = 0;

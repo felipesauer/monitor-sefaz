@@ -417,6 +417,22 @@ export function normalizeSiteUrl(siteUrl: string): string {
   return siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`;
 }
 
+/**
+ * O endereço sem o usuário e a senha, e o cabeçalho que os leva: o `fetch` recusa um
+ * endereço com senha e a repete no erro. O endereço também aparece nas respostas, então
+ * a senha não pode ficar nele.
+ */
+export function splitCredentials(siteUrl: string): { url: string; authorization?: string } {
+  if (!URL.canParse(siteUrl)) return { url: siteUrl };
+  const url = new URL(siteUrl);
+  if (!url.username && !url.password) return { url: siteUrl };
+  const pair = `${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`;
+  url.username = '';
+  url.password = '';
+  const bytes = String.fromCharCode(...new TextEncoder().encode(pair));
+  return { url: url.href, authorization: `Basic ${btoa(bytes)}` };
+}
+
 /** Prazo de cada leitura do site, do pedido ao fim do corpo. */
 export const FETCH_TIMEOUT_MS = 10_000;
 
@@ -433,20 +449,30 @@ function readFailure(err: unknown, url: URL, file: string): unknown {
   return new Error(`sem conexão com ${url.host} para ${file} (${code})`);
 }
 
+/** Uma página HTML no lugar do JSON (um login, por exemplo) vira um erro que diz isso. */
+function parseJson(text: string, file: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`o site não respondeu com um JSON em ${file}: confira o endereço`);
+  }
+}
+
 /** Baixa um JSON de `data/` do site. */
 export async function fetchSiteJson(
   siteUrl: string,
   file: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<unknown> {
-  const url = new URL(`data/${file}`, normalizeSiteUrl(siteUrl));
+  const { url: site, authorization } = splitCredentials(siteUrl);
+  const url = new URL(`data/${file}`, normalizeSiteUrl(site));
   try {
     const res = await fetchImpl(url, {
-      headers: { accept: 'application/json' },
+      headers: { accept: 'application/json', ...(authorization ? { authorization } : {}) },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`o site respondeu HTTP ${res.status} para ${file}`);
-    return await res.json();
+    return parseJson(await res.text(), file);
   } catch (err) {
     throw readFailure(err, url, file);
   }
@@ -476,14 +502,15 @@ export function siteDataSource(
   const fetchImpl = options.fetch ?? fetch;
   const cacheMs = options.cacheMs ?? 60_000;
   const now = options.now ?? Date.now;
-  const base = normalizeSiteUrl(siteUrl);
+  const source = normalizeSiteUrl(siteUrl);
+  const base = normalizeSiteUrl(splitCredentials(siteUrl).url);
   const cache = new Map<string, { at: number; value: Promise<unknown> }>();
 
   function load<T>(file: string, parse: (body: unknown) => T): Promise<T> {
     let entry = cache.get(file);
     if (!entry || now() - entry.at >= cacheMs) {
       // Guarda a busca em andamento: chamadas juntas (um lote) usam o mesmo download.
-      entry = { at: now(), value: fetchSiteJson(base, file, fetchImpl).then(parse) };
+      entry = { at: now(), value: fetchSiteJson(source, file, fetchImpl).then(parse) };
       cache.set(file, entry);
     }
     const used = entry;

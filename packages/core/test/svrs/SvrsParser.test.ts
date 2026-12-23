@@ -97,6 +97,22 @@ describe('SvrsParser', () => {
     expect(parsed[0]!.cStat).toBe(239);
   });
 
+  it('um serviço caído conta mesmo com outro nome na linha', () => {
+    const rows = fixture('nfe-disponibilidade.html').split('<tr>');
+    const i = rows.findIndex((row) => row.includes('<b>WS '));
+    rows[i] = rows[i]!.replace('<b>WS ', '<b>Serviço ').replace('#3c763d', '#a94442');
+
+    const [first] = new SvrsParser().parse(rows.join('<tr>'));
+    expect(first!.webServices.some((w) => w.operation.startsWith('Serviço '))).toBe(true);
+    expect(first!.state).toBe(ServiceState.Down);
+  });
+
+  it('ícone verde com cStat de serviço paralisado não vale como leitura', () => {
+    const html = fixture('nfe-disponibilidade.html').replace(/CStat:\s*\d+/i, 'CStat: 109');
+    const [first] = new SvrsParser().parse(html);
+    expect(first!.state).toBe(ServiceState.Error);
+  });
+
   it('com a cor do ícone desconhecida, lê o texto ao lado dele', () => {
     const html = fixture('nfe-disponibilidade.html').replaceAll('#3c763d', '#198754');
 

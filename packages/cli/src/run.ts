@@ -22,6 +22,8 @@ export const EXIT_PROBLEM = 2;
 /** Intervalo padrão e mínimo do `watch`, em segundos. O site muda a cada 5 minutos. */
 export const WATCH_DEFAULT_INTERVAL_S = 60;
 export const WATCH_MIN_INTERVAL_S = 30;
+/** Um dia. Acima de uns 24 dias, o `setTimeout` estoura e passa a não esperar nada. */
+export const WATCH_MAX_INTERVAL_S = 86_400;
 
 export interface RunIO {
   fetch: typeof fetch;
@@ -57,7 +59,7 @@ Opções:
   -v, --version      versão do CLI
 
 Opções do watch:
-  --interval <s>     segundos entre leituras (padrão ${WATCH_DEFAULT_INTERVAL_S}, mínimo ${WATCH_MIN_INTERVAL_S})
+  --interval <s>     segundos entre leituras (padrão ${WATCH_DEFAULT_INTERVAL_S}, de ${WATCH_MIN_INTERVAL_S} a ${WATCH_MAX_INTERVAL_S})
   --until-ok         em vez de esperar cair, espera tudo voltar ao normal
   --max-wait <min>   desiste depois desse tempo (0 vigiando, 2 com --until-ok)
 
@@ -192,6 +194,10 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     }
     if (args.intervalS < WATCH_MIN_INTERVAL_S) {
       io.stderr(`--interval mínimo é ${WATCH_MIN_INTERVAL_S} s: o site só muda a cada 5 minutos.`);
+      return EXIT_ERROR;
+    }
+    if (args.intervalS > WATCH_MAX_INTERVAL_S) {
+      io.stderr(`--interval máximo é ${WATCH_MAX_INTERVAL_S} s (um dia).`);
       return EXIT_ERROR;
     }
     return watch(

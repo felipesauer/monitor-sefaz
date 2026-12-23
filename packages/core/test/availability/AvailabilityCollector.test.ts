@@ -2,7 +2,15 @@ import { describe, it, expect } from 'vitest';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { AvailabilityCollector } from '../../src/availability/AvailabilityCollector.js';
 import { ServiceState } from '../../src/domain/types.js';
-import type { AvailabilityRow } from '../../src/availability/AvailabilityParser.js';
+import {
+  AVAILABILITY_MAX_AGE_MS,
+  AvailabilityParser,
+  readCheckedAt,
+  type AvailabilityRow,
+} from '../../src/availability/AvailabilityParser.js';
+import { loadFixture } from '../helpers/fixtures.js';
+
+const loadAvailability = (name: string): string => loadFixture(`availability/${name}`);
 
 /** Provider fake: NF-e com SP operacional, SVRS down, SVAN operacional. */
 const fakeProvider = {
@@ -130,5 +138,47 @@ describe('AvailabilityCollector', () => {
     expect(collected.find((s) => s.document === DocumentType.NFe && s.uf === 'SP')?.latencyMs).toBe(
       90
     );
+  });
+});
+
+describe('página da Receita parada', () => {
+  const html = loadAvailability('nfe-disponibilidade.html');
+  const checkedAt = Date.parse('2026-06-02T15:39:32-03:00');
+  const collectAt = (page: string, now: number) =>
+    new AvailabilityCollector(
+      {
+        supportedDocuments: () => [DocumentType.NFe],
+        fetch: async () => new AvailabilityParser(DocumentType.NFe).parse(page),
+      },
+      undefined,
+      () => now
+    ).collect();
+
+  it('lê o dia e a hora da última verificação, também em latin-1', () => {
+    const iso = new Date(checkedAt).toISOString();
+    expect(readCheckedAt(html)).toBe(iso);
+    expect(readCheckedAt(Buffer.from(html, 'utf8').toString('latin1'))).toBe(iso);
+    expect(readCheckedAt(loadAvailability('cte-disponibilidade.html'))).toBe(
+      '2026-06-02T18:39:56.000Z'
+    );
+    expect(readCheckedAt('<p>Última Verificação: 99/99/2026 15:39:32</p>')).toBeNull();
+    expect(readCheckedAt('<p>sem data</p>')).toBeNull();
+  });
+
+  it('fica de fora depois do limite, nos documentos derivados também', async () => {
+    const fresh = await collectAt(html, checkedAt + AVAILABILITY_MAX_AGE_MS);
+    expect(fresh.some((s) => s.document === DocumentType.MDFe)).toBe(true);
+    expect(fresh.every((s) => s.sourceCheckedAt === '15:39:32')).toBe(true);
+
+    expect(await collectAt(html, checkedAt + AVAILABILITY_MAX_AGE_MS + 1_000)).toEqual([]);
+    // Mesma hora, outro dia: a página traz o dia, então não engana.
+    expect(await collectAt(html, checkedAt + 24 * 3_600_000)).toEqual([]);
+  });
+
+  it('sem data na página, a leitura segue valendo', async () => {
+    const page = html.replace(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}/, '');
+    const out = await collectAt(page, checkedAt + 24 * 3_600_000);
+    expect(out.length).toBeGreaterThan(0);
+    expect(out[0]).not.toHaveProperty('sourceCheckedAt');
   });
 });

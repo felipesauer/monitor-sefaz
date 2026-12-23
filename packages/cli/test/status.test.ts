@@ -27,6 +27,22 @@ describe('fetchStatus', () => {
     expect(asked).toBe('https://exemplo.com/monitor/data/status.json');
   });
 
+  it('manda a senha do endereço no cabeçalho, e não na URL nem no erro', async () => {
+    let asked = '';
+    let sent: HeadersInit | undefined;
+    const fetchImpl = (async (url: URL, init?: RequestInit) => {
+      asked = String(url);
+      sent = init?.headers;
+      return new Response('', { status: 401 });
+    }) as unknown as typeof fetch;
+    const failed = fetchStatus('https://ana:s%40nha@exemplo.com/m', fetchImpl);
+    await expect(failed).rejects.toThrow(/^o site respondeu HTTP 401$/);
+    expect(asked).toBe('https://exemplo.com/m/data/status.json');
+    expect(sent).toMatchObject({
+      authorization: `Basic ${Buffer.from('ana:s@nha').toString('base64')}`,
+    });
+  });
+
   it('descarta serviços com estado desconhecido', async () => {
     const body = {
       ...SNAPSHOT,

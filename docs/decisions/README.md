@@ -6,12 +6,14 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-118 em vigor, 6 substituídas.
+120 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-126](adr-126.md) | No CLI, a falta de qualquer serviço que tem fonte pública na leitura sai com código 2; só a NF3e do MT, que não tem fonte, não muda o código | 2026-12-23 |
+| [ADR-125](adr-125.md) | A página de disponibilidade da Receita com mais de 30 minutos, pela "Última Verificação" dela, fica de fora do consenso e do detalhe de produção; sem a data na página, a leitura vale | 2026-12-23 |
 | [ADR-124](adr-124.md) | Os filtros de ocorrências, contingência e da busca de município ficam no endereço, sem entrada no histórico, e o município vai pelo nome, não pelo código do IBGE | 2026-12-23 |
 | [ADR-123](adr-123.md) | O Web Push lê as inscrições em lotes de 100 pelo bulk get do KV, com até 3 tentativas, e conta no log as que não conseguiu ler | 2026-12-23 |
 | [ADR-122](adr-122.md) | O selo diz "desatualizado" com leitura velha: 20 minutos no SVG do Worker, 30 nos JSON do site; e o histórico da API responde 400, 404 ou 503 em vez de uma lista vazia | 2026-12-23 |

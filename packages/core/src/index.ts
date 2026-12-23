@@ -57,7 +57,9 @@ export { StatusReport, type StatusSummary } from './report/StatusReport.js';
 // Disponibilidade (scraping da página oficial, sem certificado A1)
 export {
   AvailabilityParser,
+  AVAILABILITY_MAX_AGE_MS,
   DOCUMENT_COLUMNS,
+  readCheckedAt,
   type AvailabilityRow,
   type AvailabilityParseResult,
   type AvailabilityOperationsRow,

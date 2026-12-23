@@ -8,6 +8,7 @@ import {
 import type { CollectedStatus } from '../availability/AvailabilityCollector.js';
 import { SefaPrProvider, type SefaPrFetcher } from './SefaPrProvider.js';
 import type { SefaPrAuthorizerStatus } from './SefaPrParser.js';
+import { brasiliaTime } from '../domain/brasiliaTime.js';
 
 /** Leitura da SEFA-PR mais velha que isto fica de fora: três rodadas de 5 minutos. */
 export const SEFAPR_MAX_AGE_MS = 15 * 60_000;
@@ -22,14 +23,6 @@ const SHARED_AUTHORIZER: AuthorizerCode = 'SVRS';
 const KNOWN_DIVERGENCES: Partial<Record<DocumentType, readonly AuthorizerCode[]>> = {
   [DocumentType.NF3e]: ['MS', 'MT'],
 };
-
-const brasiliaTime = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: 'America/Sao_Paulo',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
 
 /**
  * Fonte de status do Monitor Nacional DF-e (SEFA-PR) para os autorizadores

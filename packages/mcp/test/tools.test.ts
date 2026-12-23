@@ -154,6 +154,12 @@ describe('list_sefaz_news', () => {
     expect(r.text).not.toContain('2026.002');
   });
 
+  it('na NFC-e, traz também as Notas Técnicas da NF-e, que valem para as duas', async () => {
+    const r = await call('list_sefaz_news', { document: 'NFCe' });
+    expect(r.text).toContain('Nota Técnica 2026.002');
+    expect(r.text).not.toContain('Informe sobre o CT-e');
+  });
+
   it('busca por palavra sem acento, no título e no que a NT muda', async () => {
     const r = await call('list_sefaz_news', { query: 'CONFIRMACAO embarque' }, WEDNESDAY_1PM, BPE);
     expect(r.text).toContain('1 publicações');
@@ -213,6 +219,7 @@ describe('list_sefaz_changes', () => {
   it('mostra uma NT inteira, com as rejeições mais novas primeiro', async () => {
     const r = await changes({ note: '2026_006' });
     expect(r.text).toContain('Rejeições citadas: 1088 Já existe confirmação; 249 UF diverge');
+    expect((await changes({ note: 'NT 2026.006' })).text).toContain('Rejeições citadas');
     await expect(changes({ note: '2020.001' })).rejects.toThrow('As que têm: 2026.006');
   });
 
@@ -401,6 +408,34 @@ describe('get_sefaz_timeline', () => {
     expect(r.structuredContent).toMatchObject({ notesWithoutDates: ['NT 2026.004 v1.02'] });
   });
 
+  it('por NT e sem o documento, procura em todos e diz de qual é cada uma', async () => {
+    const cte = { title: 'Nota Técnica 2026.004 v1.00', documents: ['CTe'] };
+    const nfe = { title: 'Nota Técnica 2025.002-RTC v1.30', documents: ['NFe', 'NFCe'] };
+    const extra = [cte, nfe].map((n) => ({ ...n, publishedAt: '2026-12-10' }));
+    const both = await timeline({ note: '2026.004' }, extra);
+    expect(both.text).toContain('Todos os documentos, NT 2026.004: 3 publicações');
+    expect(both.text).toContain('· CT-e · ');
+    expect(both.text).toContain('· BP-e · ');
+    const rtc = await timeline({ note: 'NT 2025.002-RTC' }, extra);
+    expect(topicsOf(rtc)).toEqual([['2025.002', [nfe.title]]]);
+    // Com o documento, segue só nele.
+    expect((await timeline({ note: '2026.004', document: 'CTe' }, extra)).text).toContain(
+      'CT-e, NT 2026.004: 1 publicação'
+    );
+  });
+
+  it('traz no máximo as 60 mais recentes e diz que há mais', async () => {
+    const extra = Array.from({ length: 80 }, (_, i) => ({
+      title: `Aviso ${i}`,
+      publishedAt: i < 40 ? '2026-12-01' : '2026-12-12',
+    }));
+    const r = await timeline({ query: 'aviso' }, extra);
+    expect(r.structuredContent).toMatchObject({ shown: 60 });
+    expect(r.text).toContain('Só as 60 mais recentes estão aqui.');
+    expect(r.text).toContain('Aviso 79');
+    expect(r.text).not.toContain('Aviso 39 ');
+  });
+
   it('sem nada, diz que é nas fontes lidas', async () => {
     const r = await timeline({ document: 'NFCom' });
     expect(r.text).toContain('nenhuma publicação nos últimos 90 dias, nas fontes que o monitor lê');
@@ -493,6 +528,7 @@ describe('get_svrs_maintenance', () => {
     });
     expect(r.text).toContain('Não consegui ler os avisos agora');
     expect(r.text).not.toContain('Nenhum aviso');
+    expect(r.structuredContent).toMatchObject({ stale: null, notices: null });
   });
 
   it('diz quando o portal do SVRS desmente a manutenção do domingo', async () => {

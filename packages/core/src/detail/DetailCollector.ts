@@ -7,7 +7,11 @@ import {
   type UF,
 } from '@monitor-sefaz/catalog';
 import type { ServiceState } from '../domain/types.js';
-import { AvailabilityParser } from '../availability/AvailabilityParser.js';
+import {
+  AvailabilityParser,
+  isOldCheck,
+  readCheckedAt,
+} from '../availability/AvailabilityParser.js';
 import {
   AVAILABILITY_URLS,
   HOMOLOGATION_AVAILABILITY_URLS,
@@ -85,7 +89,10 @@ export class DetailCollector {
   private readonly svrsParser = new SvrsParser();
   private readonly availabilityParser = new AvailabilityParser();
 
-  constructor(private readonly catalog = new Catalog()) {}
+  constructor(
+    private readonly catalog = new Catalog(),
+    private readonly now: () => number = () => Date.now()
+  ) {}
 
   /** UFs atendidas por um autorizador num documento (inclui a contingência SVC). */
   public ufsOf(document: DocumentType, authorizer: AuthorizerCode, environment: Environment): UF[] {
@@ -122,7 +129,9 @@ export class DetailCollector {
     }
     for (const [document, url] of nativePages(AVAILABILITY_URLS)) {
       const html = pages.get(url);
-      if (html) out.push(...this.fromReceita(document, html, Environment.Production));
+      // Página parada fica de fora, como no consenso.
+      if (!html || isOldCheck(readCheckedAt(html), this.now())) continue;
+      out.push(...this.fromReceita(document, html, Environment.Production));
     }
     return out;
   }
