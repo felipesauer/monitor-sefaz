@@ -2,6 +2,8 @@ name: CI
 
 # Valida o monorepo em cada PR e em pushes para main: lint, typecheck e testes.
 # O turbo cuida da ordem (build das libs antes dos testes que delas dependem).
+# O `verify` usa o Node da imagem do self-host; o `test-minimum-node`, o mínimo do
+# `engines` da raiz.
 on:
   pull_request:
     branches: [main]
@@ -26,7 +28,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
@@ -41,3 +43,19 @@ jobs:
 
       - name: Testes
         run: pnpm test
+
+  test-minimum-node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.12'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Sem a web: ela roda no navegador, e o jsdom dos testes dela pede Node 22.22.2.
+      - name: Testes
+        run: pnpm exec turbo run test --filter='!@monitor-sefaz/web'

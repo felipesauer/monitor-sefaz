@@ -8,7 +8,7 @@ onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além
 
 - Instalar: `pnpm install --frozen-lockfile` (o CI usa exatamente isso).
 - Antes de commitar, nesta ordem: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`. O CI (`.github/workflows/ci.yml`,
-  job `verify`) roda esses quatro, em Node 22, em todo PR e push para `main`.
+  job `verify`) roda esses quatro, em Node 26, em todo PR e push para `main`; o job `test-minimum-node` repete os testes no Node 22.12, menos os da web.
 - Aplicar a formatação: `pnpm format` (Prettier, `.prettierrc.json`: aspas simples, `;`, 100 colunas, 2 espaços, `trailingComma: es5`).
 - Um pacote só: `pnpm --filter @monitor-sefaz/<nome> test` (ou `typecheck`, `lint`). Vale durante o trabalho; o portão final é o da raiz.
 - Testes no navegador (Playwright, `apps/web/e2e/`), sobre o site buildado: `pnpm --filter @monitor-sefaz/web build`, depois
