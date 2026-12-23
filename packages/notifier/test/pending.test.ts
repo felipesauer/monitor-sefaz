@@ -3,7 +3,12 @@ import { DocumentType, type NotificationEventDTO } from '@monitor-sefaz/contract
 import { parseNotifierConfig } from '../src/config.js';
 import type { Channel, FetchLike } from '../src/channels/Channel.js';
 import { Notifier } from '../src/Notifier.js';
-import { pendingToRetry, PENDING_MAX_AGE_MS, type StateOf } from '../src/pending.js';
+import {
+  pendingToRetry,
+  PENDING_MAX_AGE_MS,
+  PENDING_PUBLICATION_MAX_AGE_MS,
+  type StateOf,
+} from '../src/pending.js';
 
 const AT = '2026-12-23T12:00:00.000Z';
 const NOW = Date.parse(AT) + 5 * 60_000;
@@ -223,5 +228,47 @@ describe('pendingToRetry', () => {
     expect(
       pendingToRetry([{ event: down, channels }], at('OPERATIONAL'), NOW).dropped[0]
     ).toContain('o serviço já mudou de estado');
+  });
+
+  it('mantém publicações por até 3 dias enquanto descarta quedas após 1 h', () => {
+    const channels = ['slack'];
+    const fiveHoursLater = Date.parse(AT) + 5 * 60 * 60_000;
+    const publicationLimit = Date.parse(AT) + PENDING_PUBLICATION_MAX_AGE_MS;
+    const note: NotificationEventDTO = { type: 'TECHNICAL_NOTE', occurredAt: AT };
+    const official: NotificationEventDTO = { type: 'OFFICIAL_PUBLICATION', occurredAt: AT };
+
+    const afterFiveHours = pendingToRetry(
+      [
+        { event: note, channels },
+        { event: official, channels },
+        { event: down, channels },
+      ],
+      at('DOWN'),
+      fiveHoursLater
+    );
+    expect(afterFiveHours.retry.map((entry) => entry.event.type)).toEqual([
+      'TECHNICAL_NOTE',
+      'OFFICIAL_PUBLICATION',
+    ]);
+    expect(afterFiveHours.dropped).toEqual([
+      'slack: aviso não entregue descartado, tem mais de 1 h (1)',
+    ]);
+
+    expect(
+      pendingToRetry([{ event: note, channels }], at(undefined), publicationLimit).retry
+    ).toHaveLength(1);
+    expect(
+      pendingToRetry(
+        [
+          { event: note, channels },
+          { event: official, channels },
+        ],
+        at(undefined),
+        publicationLimit + 1
+      )
+    ).toEqual({
+      retry: [],
+      dropped: ['slack: aviso não entregue descartado, tem mais de 3 dias (2)'],
+    });
   });
 });
