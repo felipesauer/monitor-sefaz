@@ -94,6 +94,22 @@ const defaultFetch: FetchLike = async (url, init) => {
 const REDIRECTS: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 
 /**
+ * O Google Apps Script processa o POST e só depois redireciona, para a página em que a
+ * resposta dele fica: esse 302 é uma entrega. Um script sem acesso público redireciona para
+ * o login do Google, que é outro endereço e conta como falha.
+ */
+function isAppsScriptReply({ status, headers }: FetchResponse): boolean {
+  const location = headers?.get('location');
+  if (status !== 302 || !location) return false;
+  try {
+    const { protocol, hostname } = new URL(location);
+    return protocol === 'https:' && hostname === 'script.googleusercontent.com';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * O erro de um canal que redireciona, ou `null`. Com `redirect: 'manual'`, o Node e o
  * Workers devolvem o 3xx como veio; o navegador, uma resposta opaca de status 0. O destino
  * não vai na mensagem: ele costuma repetir o segredo da URL.
@@ -114,7 +130,7 @@ function redirectError({ status, type }: FetchResponse): DeliveryError | null {
  * a notificação, mas também não trava nem repete sem fim. No limite de taxa (HTTP
  * 429) espera o que o canal pedir e tenta de novo. Um redirecionamento falha na hora e
  * nunca é seguido: o `fetch` trocaria o POST por um GET sem corpo, e a página do destino
- * responderia 200 a um aviso que se perdeu. Nada passa do `deadline`: uma
+ * responderia 200 a um aviso que se perdeu. A exceção é o Google Apps Script. Nada passa do `deadline`: uma
  * espera que não cabe nele falha na hora. Lança `DeliveryError` (sem a URL) na falha
  * definitiva; quem orquestra (Notifier) isola cada entrega. `bodyHeaders`, se vier, é
  * chamado uma vez com o corpo serializado e seus headers vão em todas as tentativas
@@ -153,6 +169,7 @@ export async function postJson(
           signal,
           redirect: 'manual',
         });
+        if (isAppsScriptReply(answer)) return { ok: true, status: 200, retryAfter: null };
         const redirected = redirectError(answer);
         if (redirected) throw redirected;
         const { ok, status } = answer;

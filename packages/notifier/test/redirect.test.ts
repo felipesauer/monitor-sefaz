@@ -55,6 +55,29 @@ describe('canal que redireciona', () => {
     }
   );
 
+  it('o redirecionamento do Google Apps Script é uma entrega; o do login do Google, não', async () => {
+    const reply = (status: number, location: string) =>
+      postJson(
+        'https://script.google.com/macros/s/x/exec',
+        {},
+        {
+          fetchImpl: async () => ({ ok: false, status, headers: new Headers({ location }) }),
+        }
+      );
+    await expect(
+      reply(302, 'https://script.googleusercontent.com/macros/echo?user_content_key=x')
+    ).resolves.toBeUndefined();
+    for (const location of [
+      'https://accounts.google.com/ServiceLogin?continue=https://script.googleusercontent.com/',
+      'https://script.googleusercontent.com.example.com/',
+      'http://script.googleusercontent.com/',
+      '/macros/echo',
+    ]) {
+      await expect(reply(302, location)).rejects.toThrow('o endereço redireciona (HTTP 302)');
+    }
+    await expect(reply(301, 'https://script.googleusercontent.com/')).rejects.toThrow('HTTP 301');
+  });
+
   it('a resposta opaca do navegador (status 0) também conta', async () => {
     let calls = 0;
     const pending = postJson(
