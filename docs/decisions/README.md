@@ -6,12 +6,15 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-94 em vigor, 6 substituídas.
+97 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-103](adr-103.md) | A tabela cClassTrib é lida a cada 24 h, com 3 novas tentativas seguidas e depois uma a cada 6 h; as listas de NCM e NBS dos anexos ficam só como contagem e hash | 2026-12-23 |
+| [ADR-102](adr-102.md) | Uma leitura da tabela cClassTrib com uma linha fora do formato, ou com menos de 80% das linhas da anterior, é recusada inteira, e nunca é aceita sozinha | 2026-12-23 |
+| [ADR-101](adr-101.md) | As mudanças da tabela cClassTrib entram no news.json na categoria technical-report, com id próprio, sem data de publicação e com RSS próprio (noticias/cclasstrib.xml) | 2026-12-23 |
 | [ADR-100](adr-100.md) | O registro de cada ocorrência é uma página só, /ocorrencia/, com a ocorrência no # do endereço (documento, autorizador e início em UTC), noindex e com a ressalva de que não é documento oficial | 2026-12-23 |
 | [ADR-99](adr-099.md) | A API da NFS-e que falha sem abrir a conexão TCP é conferida por um ping TCP da Globalping no Brasil; se a sonda alcança o servidor, a API fica sem leitura na rodada, e não fora do ar | 2026-12-23 |
 | [ADR-98](adr-098.md) | O CI testa o mínimo declarado (Node 22.12) num job separado, test-minimum-node, sem os testes da web | 2026-12-23 |
