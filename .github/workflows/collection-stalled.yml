@@ -61,10 +61,16 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ] && [ -n "$LAST_INPUT" ]; then
             last="$LAST_INPUT"
           else
-            last=$(curl -fsS --max-time 20 "$WORKER_URL/summary" | jq -r '.generatedAt // empty' || true)
+            summary=$(mktemp)
+            code=$(curl -sS --max-time 20 -o "$summary" -w '%{http_code}' "$WORKER_URL/summary" || true)
+            last=""
+            if [ "$code" = 200 ]; then
+              last=$(jq -r '.generatedAt // empty' "$summary" || true)
+            fi
             # O runner às vezes não alcança o workers.dev. Antes de dar a coleta
-            # como parada, usa a última execução boa do collect.yml.
-            if [ -z "$last" ]; then
+            # como parada, usa a última execução boa do collect.yml. Com 503 não: o
+            # Worker respondeu que não há rodada no KV, e um Actions verde não muda isso.
+            if [ -z "$last" ] && [ "$code" != 503 ]; then
               last=$(gh run list --workflow collect.yml --status success --limit 1 --json updatedAt --jq '.[0].updatedAt // empty' || true)
             fi
           fi
