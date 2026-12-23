@@ -382,7 +382,8 @@ ela volta, sai um `SOURCE_RECOVERED`.
 O aviso de coleta parada sai do Worker, que roda a cada 5 minutos com
 regularidade (o cron do Actions não garante isso). Quando a última rodada no KV
 passa de 30 minutos, ele manda `COLLECTION_STALE` uma vez e repete a cada 6 horas
-enquanto a coleta seguir parada; o painel também passa a mostrar que os status
+enquanto a coleta seguir parada. Se nenhum canal e nem a issue abaixo receberem o aviso, ele
+tenta de novo a cada 5 minutos, até entregar; o painel também passa a mostrar que os status
 podem estar desatualizados. No mesmo momento, ele pede ao Actions o
 `collection-stalled.yml`, que abre uma issue com o rótulo `coleta-parada`, atribuída
 ao dono do repositório, e comenta nela a cada novo aviso. Assim o aviso chega
@@ -501,10 +502,13 @@ Cada coleta publica, junto com o site:
       ![SEFAZ-SP](https://img.shields.io/endpoint?url=https://felipesauer.github.io/monitor-sefaz/badges/sp.json)
       ![NF-e SP](https://img.shields.io/endpoint?url=https://felipesauer.github.io/monitor-sefaz/badges/nfe-sp.json)
 
+  São arquivos que cada coleta regrava: se a coleta parar, eles seguem com o último estado.
+
   O Worker também desenha o selo por conta própria, em SVG, sem passar pelo shields.io:
   `/api/v1/badge/<UF>.svg` com o pior estado da UF e `/api/v1/badge/<documento>/<UF>.svg`
   por documento (`NFe`, `NFCe`, `CTe`, `MDFe`…, maiúsculas ou minúsculas). Ele lê a
-  última rodada do KV e fica em cache por 5 minutos. Com a URL do Worker em `$API`:
+  última rodada do KV e fica em cache por 5 minutos. Com a coleta parada há mais de 20
+  minutos, o selo fica cinza e diz "desatualizado". Com a URL do Worker em `$API`:
 
       ![SEFAZ-MT]($API/api/v1/badge/MT.svg)
       ![NF-e MT]($API/api/v1/badge/NFe/MT.svg)
@@ -716,7 +720,9 @@ navegador (`GET /push/key`, `POST /push/subscribe` e `POST /push/unsubscribe`, v
 [Assistentes de IA](#assistentes-de-ia-mcp)). Ele não coleta:
 serve a última rodada e o histórico que a coleta do Actions grava no Workers KV,
 guardando a rodada lida por 60 s (na memória e no cache do KV), então uma resposta
-pode estar até 1 minuto atrás da última coleta. Outros caminhos respondem 404, e a
+pode estar até 1 minuto atrás da última coleta. Sem rodada gravada, essas rotas respondem 503;
+na série de um serviço, um `:id` desconhecido responde 404 e um `period` fora de `6h`, `24h` e
+`72h` responde 400. Outros caminhos respondem 404, e a
 antiga rota `/collect` responde 410.
 
 A API do Worker é pública: sem chave, com CORS aberto, pronta para um ERP, um

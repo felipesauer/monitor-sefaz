@@ -97,7 +97,8 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
               name: 'id',
               in: 'path',
               required: true,
-              description: 'Documento e UF, como `NFe:SP` ou `CTe:MG`.',
+              description:
+                'Documento e UF, como `NFe:SP` ou `CTe:MG`, em maiúsculas ou minúsculas.',
               schema: { type: 'string', examples: ['NFe:SP'] },
             },
             {
@@ -109,7 +110,10 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
           ],
           responses: {
             '200': json('Pontos do serviço no período.', 'HistoryResponse'),
+            '400': failure('Período fora da lista, ou identificador que não dá para ler.'),
             '404': failure('Serviço sem histórico.'),
+            '502': failure('O histórico gravado está ilegível.'),
+            '503': failure('Ainda não há coleta gravada.'),
           },
         },
       },
@@ -137,7 +141,9 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
           summary: 'Selo SVG do estado',
           description:
             'Selo para README ou página interna: "SEFAZ-MT | no ar", com a cor do pior estado ' +
-            'entre os documentos da UF na última leitura. Fica em cache por 5 minutos.',
+            'entre os documentos da UF na última leitura. Com a leitura de mais de 20 minutos ' +
+            'atrás, ou seja, com a coleta parada, sai cinza e diz "desatualizado"; sem leitura, ' +
+            '"sem dados". Fica em cache por 5 minutos.',
           parameters: [badgeUf],
           responses: { '200': svg, '404': failure('UF desconhecida.') },
         },

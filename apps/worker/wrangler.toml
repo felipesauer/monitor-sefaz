@@ -14,8 +14,9 @@ compatibility_flags = ["nodejs_compat"]
 # cada ~5 h). A coleta em si não cabe aqui: no plano Free cada execução
 # agendada tem 10 ms de CPU, e uma rodada gasta ~160 ms.
 # Na mesma passada, o cron confere a idade da última rodada no KV e avisa
-# (`COLLECTION_STALE`) quando a coleta para por 30 min. Os canais são os mesmos
-# do notifier, gravados como secrets; sem nenhum, o aviso fica só no log:
+# (`COLLECTION_STALE`) quando a coleta para por 30 min. Só grava no KV quando nenhum aviso
+# foi entregue (`watchdog:pending`), para tentar de novo na execução seguinte. Os canais
+# são os mesmos do notifier, gravados como secrets; sem nenhum, o aviso fica só no log:
 #   pnpm --filter @monitor-sefaz/worker exec wrangler secret put NOTIFY_DISCORD_WEBHOOK_URL
 #   (ou NOTIFY_SLACK_WEBHOOK_URL, NOTIFY_TELEGRAM_BOT_TOKEN + NOTIFY_TELEGRAM_CHAT_ID,
 #    NOTIFY_TEAMS_WEBHOOK_URL, NOTIFY_GOOGLE_CHAT_WEBHOOK_URL, NOTIFY_NTFY_URL + NOTIFY_NTFY_TOKEN,
