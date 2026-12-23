@@ -17,7 +17,7 @@ export function Skeleton({
   label?: string;
 }) {
   return (
-    <span className="inline-flex align-middle">
+    <span className="inline-flex max-w-full align-middle">
       <span aria-hidden className={`skeleton block rounded-md ${className}`} style={style} />
       {label && <span className="sr-only">{label}</span>}
     </span>

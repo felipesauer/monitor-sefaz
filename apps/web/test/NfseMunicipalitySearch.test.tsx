@@ -40,9 +40,22 @@ const status = () => screen.getByRole('status');
 
 // O Zod entra sob demanda, e a primeira carga pode passar do prazo das esperas abaixo.
 beforeAll(async () => void (await loadSchemas()));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  // A busca fica no endereço: sem isto, um teste começaria com a do anterior.
+  window.history.replaceState(null, '', '/');
+});
 
 describe('NfseMunicipalitySearch', () => {
+  it('abre pelo link com o município e o estado já procurados', async () => {
+    window.history.replaceState(null, '', '/nfse-nacional/?municipio=bom+jesus&uf=pi');
+    stub(async () => Response.json(file()));
+    expect(input()).toHaveValue('bom jesus');
+    expect(await screen.findByRole('heading', { name: /Bom Jesus/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+    expect(window.location.search).toBe('?municipio=bom+jesus&uf=pi');
+  });
+
   it('só baixa a lista quando a pessoa entra na busca', async () => {
     const fetcher = stub(async () => Response.json(file()));
     expect(fetcher).not.toHaveBeenCalled();

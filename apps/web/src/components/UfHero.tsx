@@ -280,7 +280,7 @@ export function UfHero({
             tone={lastIncidentAt === null ? 'ok' : undefined}
             context={
               lastIncident ? (
-                <span className="truncate">
+                <span>
                   {DOC_LABEL[lastIncident.document] ?? lastIncident.document},{' '}
                   {lastIncident.end === null
                     ? 'ainda em andamento'

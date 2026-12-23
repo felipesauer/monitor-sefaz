@@ -294,3 +294,60 @@ test.describe('Relatórios mensais', () => {
     expect(overflow).toBe(0);
   });
 });
+
+test.describe('Celular', () => {
+  // A letra grande é a do navegador (Configurações > Tamanho da fonte), e não o zoom.
+  for (const fontSize of [16, 32]) {
+    test(`em 360 px, com a letra em ${fontSize} px, nada rola de lado`, async ({
+      playwright,
+      baseURL,
+      launchOptions,
+    }) => {
+      const browser = await playwright.chromium.launch({
+        ...launchOptions,
+        args: [`--blink-settings=defaultFontSize=${fontSize}`],
+      });
+      const page = await browser.newPage({ baseURL, viewport: { width: 360, height: 800 } });
+      const now = new Date();
+      const start = new Date(now.getTime() - 600 * 60_000).toISOString();
+      const ufs = ['AC', 'AL', 'CE', 'DF', 'ES', 'MA', 'PA', 'PB', 'PI', 'RJ', 'RN', 'RO', 'SC'];
+      await page.route('**/data/incidents.json', (route) =>
+        route.fulfill({
+          json: {
+            ...incidentsFixture(now),
+            runs: ufs.map((uf) => ({
+              id: `NFe:${uf}`,
+              authorizer: 'SVRS',
+              state: 'DOWN',
+              start,
+              end: null,
+            })),
+          },
+        })
+      );
+      const record = `ocorrencia/#NFe-SVRS-${start.slice(0, 16).replace(/[-:]/g, '')}Z`;
+      const paths = ['./', 'sefaz-ac/', 'svrs/', 'ocorrencias/', record, 'contingencia/'];
+      for (const path of [...paths, 'disponibilidade/', 'nfse-nacional/', 'integracoes/']) {
+        await page.goto(path);
+        await page.waitForLoadState('networkidle');
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+        );
+        expect(overflow, `rolagem lateral em ${path}`).toBe(0);
+      }
+      await browser.close();
+    });
+  }
+});
+
+test('o filtro das ocorrências fica no endereço e abre igual pelo link', async ({ page }) => {
+  await page.goto('ocorrencias/?uf=mt');
+  const state = page.getByRole('combobox', { name: 'Estado' });
+  await expect(state).toHaveText('Mato Grosso (MT)');
+  await page.getByRole('combobox', { name: 'Documento' }).click();
+  await page.getByRole('option', { name: 'CT-e' }).click();
+  await expect(page).toHaveURL(/\?uf=mt&documento=CTe$/);
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Documento' })).toHaveText('CT-e');
+  await expect(state).toHaveText('Mato Grosso (MT)');
+});

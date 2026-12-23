@@ -116,7 +116,7 @@ describe('ServiceDetailPanel de autorizador compartilhado', () => {
         />
       </QueryClientProvider>
     );
-    expect(screen.getByText(/O SVRS autoriza o NF-e de mais \d+ estados/)).toBeInTheDocument();
+    expect(screen.getByText(/O SVRS autoriza NF-e de mais \d+ estados/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'AL' })).toHaveAttribute('href', '/sefaz-al/');
   });
 });

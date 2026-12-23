@@ -25,6 +25,7 @@ import {
   mcpUrl,
   workerBase,
 } from '../lib/integrations.js';
+import { EMBED_HEIGHT } from '../lib/embed.js';
 
 const dim = { color: 'var(--text-dim)' };
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
@@ -133,7 +134,11 @@ export function IntegrationsPage() {
         }
       />
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6"
+      >
         <div className="flex flex-col gap-4 rounded-2xl border p-5 sm:p-6" style={card}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <Select
@@ -197,11 +202,11 @@ export function IntegrationsPage() {
           title="Quadro para o seu sistema"
           intro="O estado de cada documento do estado num quadro pequeno, para pôr num iframe no ERP, no sistema de notas ou na intranet. Ele se atualiza sozinho a cada 5 minutos."
         >
-          <div className="grid gap-4 md:grid-cols-[320px_minmax(0,1fr)] md:items-start">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-[320px_minmax(0,1fr)] md:items-start">
             <iframe
               src={embedUrl(import.meta.env.BASE_URL, uf, dark)}
               width={320}
-              height={260}
+              height={EMBED_HEIGHT}
               loading="lazy"
               title={`Prévia do quadro da SEFAZ-${uf}`}
               className="max-w-full rounded-xl border"
@@ -350,7 +355,7 @@ export function IntegrationsPage() {
               openapi.json
             </a>
             . Os mesmos dados também ficam em arquivos estáticos no site, como{' '}
-            <code className="font-mono text-[13px]">{site}data/status.json</code>.
+            <code className="font-mono text-[13px] break-all">{site}data/status.json</code>.
           </p>
         </Section>
 
@@ -359,7 +364,7 @@ export function IntegrationsPage() {
           title="Pacotes no npm"
           intro="O código do monitor em pacotes, todos com licença MIT."
         >
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {NPM_PACKAGES.map((p) => (
               <li
                 key={p.name}

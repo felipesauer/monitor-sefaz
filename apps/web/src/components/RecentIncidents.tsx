@@ -32,7 +32,7 @@ export function RecentIncidents({
       style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
       aria-labelledby="ocorrencias-title"
     >
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id="ocorrencias-title" className="font-display text-xl font-semibold">
           Ocorrências recentes
         </h2>

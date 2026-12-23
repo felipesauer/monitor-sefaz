@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
-import { DOCUMENTS } from '../src/lib/ufFacts.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ServiceStatusDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
 import { UfPage } from '../src/pages/UfPage.js';

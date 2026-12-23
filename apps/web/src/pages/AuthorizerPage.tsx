@@ -210,7 +210,11 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
         </KpiStrip>
       </PageHero>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6"
+      >
         {code === 'SVRS' && <MaintenanceBanners documents={coverage.map((c) => c.document)} />}
         <section
           aria-labelledby="agora-titulo"
@@ -299,7 +303,7 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
           </div>
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
           <section className="rounded-2xl border p-5 sm:p-6" style={card}>
             <h2 className="mb-3 text-xl font-semibold">Últimas quedas do {label}</h2>
             {!archive.data && !archive.isError && (
@@ -396,7 +400,7 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
               <li key={other}>
                 <a
                   href={pageHref(authorizerPage(other))}
-                  className="inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-semibold hover:underline"
+                  className="inline-flex min-h-9 flex-wrap items-center gap-x-2 rounded-lg border px-3 text-sm font-semibold hover:underline"
                   style={{ borderColor: 'var(--border)', ...link }}
                 >
                   {authorizerLabel(other)}

@@ -103,6 +103,16 @@ describe('internalLink', () => {
     expect(click(link('https://example.com/sefaz-mt/'))).toBeNull();
     expect(click(link(`${window.location.pathname}#mapa`))).toBeNull();
   });
+
+  it('com um filtro no endereço, os links seguem trocando por dentro', () => {
+    window.history.replaceState(null, '', '/ocorrencias/?uf=MT');
+    expect(click(link('/sefaz-mt/'))?.url.search).toBe('');
+    expect(click(link('/contingencia/?uf=MT'))?.url.search).toBe('?uf=MT');
+    // O link da própria página mantém o filtro; com outro filtro, ela tem de abrir de novo.
+    expect(click(link('/ocorrencias/'))?.url.search).toBe('?uf=MT');
+    expect(click(link('/ocorrencias/?uf=SP'))).toBeNull();
+    window.history.replaceState(null, '', '/');
+  });
 });
 
 describe('Root', () => {

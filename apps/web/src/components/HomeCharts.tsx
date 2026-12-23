@@ -170,6 +170,8 @@ function ProblemsCardImpl({ series, end = Date.now(), error }: ChartProps) {
   }, [series, start, end, periodMs]);
   const max = Math.max(0, ...counts);
   const step = periodMs / PROBLEM_BUCKETS;
+  // Sem os dados, a hora seria a de quem montou o HTML, e a hidratação não bateria.
+  const axis = (t: number) => (loading ? '\u00a0' : formatWeekdayHour(t));
 
   return (
     <section className={CARD} style={CARD_STYLE} aria-labelledby="com-problema-title">
@@ -222,9 +224,9 @@ function ProblemsCardImpl({ series, end = Date.now(), error }: ChartProps) {
         style={{ color: 'var(--text-dim)' }}
         aria-hidden="true"
       >
-        <span>{formatWeekdayHour(start)}</span>
-        <span>{formatWeekdayHour(start + periodMs / 3)}</span>
-        <span>{formatWeekdayHour(start + (2 * periodMs) / 3)}</span>
+        <span>{axis(start)}</span>
+        <span>{axis(start + periodMs / 3)}</span>
+        <span>{axis(start + (2 * periodMs) / 3)}</span>
         <span>agora</span>
       </div>
     </section>

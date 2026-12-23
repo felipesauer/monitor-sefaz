@@ -269,7 +269,11 @@ export function RankingPage() {
         </KpiStrip>
       </PageHero>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6"
+      >
         <section className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6" style={card}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-semibold">
@@ -370,7 +374,10 @@ export function RankingPage() {
                             className="h-[17px] w-6 shrink-0 rounded-[3px] object-cover"
                             style={{ boxShadow: '0 0 0 1px var(--border)' }}
                           />
-                          {UF_NAME[row.uf] ?? row.uf}
+                          {/* No celular fica a sigla: o nome empurrava o número para fora da tela. */}
+                          <span className="sr-only sm:not-sr-only">
+                            {UF_NAME[row.uf] ?? row.uf}
+                          </span>
                           <span className="font-mono text-xs font-normal" style={dim}>
                             {row.uf}
                           </span>
@@ -415,7 +422,7 @@ export function RankingPage() {
           </p>
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
           {ranking && ranking.rows.length > 0 && (
             <section className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6" style={card}>
               <div>

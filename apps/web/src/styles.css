@@ -81,8 +81,18 @@
   border-color: var(--border);
 }
 
-html {
-  scroll-behavior: smooth;
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  .animate-live {
+    animation: ping 2s ease-in-out infinite;
+  }
+}
+
+/* O foco vai para o conteúdo por código (o link de pular): sem contorno na página inteira. */
+main:focus {
+  outline: none;
 }
 
 body {
@@ -97,6 +107,8 @@ body {
     Roboto,
     sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* Uma palavra ou um endereço maior que a linha quebra, em vez de sair da tela. */
+  overflow-wrap: break-word;
 }
 
 /*
@@ -181,7 +193,8 @@ h2 {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skeleton {
+  .skeleton,
+  .animate-fade-in {
     animation: none;
   }
 }

@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { ExternalLink, Search } from 'lucide-react';
 import { ALL_UFS, UF_INFO } from '@monitor-sefaz/catalog';
 import { useNfseMunicipalities } from '../hooks/useStatus.js';
+import { useUrlFilter, useUrlText } from '../hooks/useUrlFilter.js';
 import {
   ADHESION_PAGE,
   LIST_STALE_MS,
@@ -56,7 +57,7 @@ function Result({ municipality: m, now }: { municipality: Municipality; now: num
           {m.ufName} ({m.uf})
         </span>
       </h3>
-      <dl className="grid gap-3 sm:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Answer label="Aderiu ao convênio" color="var(--ok)">
           Sim
         </Answer>
@@ -85,9 +86,9 @@ function Result({ municipality: m, now }: { municipality: Municipality; now: num
 export function NfseMunicipalitySearch() {
   const hintId = useId();
   const [wanted, setWanted] = useState(false);
-  const [text, setText] = useState('');
-  const [uf, setUf] = useState('');
-  const query = useNfseMunicipalities(wanted);
+  const [text, setText] = useUrlText('municipio');
+  const [uf, setUf] = useUrlFilter<string>('uf', '', ALL_UFS);
+  const query = useNfseMunicipalities(wanted || text !== '');
   const file = query.data ?? null;
   const index = useMemo(() => (file ? buildMunicipalityIndex(file) : null), [file]);
   const found = useMemo(

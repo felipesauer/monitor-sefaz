@@ -170,7 +170,7 @@ export function AlertPicker({ theme: initial = 'uf', active = [], preselect = fa
             ))}
           </div>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {theme.subjects.map((s) => (
               <button
                 key={s.id}

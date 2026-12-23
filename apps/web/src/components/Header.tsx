@@ -64,6 +64,21 @@ export function Header({ onToggleTheme, homeHref, currentTab }: HeaderProps) {
       className="sticky top-0 z-20 border-b backdrop-blur"
       style={{ background: 'color-mix(in srgb, var(--surface) 88%, transparent)' }}
     >
+      {/* Pelo teclado, eram 16 Tabs do topo ao primeiro documento da página. */}
+      <a
+        href="#conteudo"
+        onClick={(e) => {
+          // Sem trocar o `#`: na página de uma ocorrência, ele diz qual ocorrência é.
+          e.preventDefault();
+          const main = document.querySelector('main');
+          main?.focus({ preventScroll: true });
+          main?.scrollIntoView({ block: 'start' });
+        }}
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-2 focus:z-30 focus:rounded-lg focus:border focus:px-4 focus:py-2 focus:text-sm focus:font-semibold"
+        style={{ background: 'var(--surface)', color: 'var(--link)' }}
+      >
+        Pular para o conteúdo
+      </a>
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 xl:flex-nowrap xl:gap-4">
         {homeHref ? (
           <a href={homeHref} className="flex min-w-0 shrink-0 items-center gap-3">

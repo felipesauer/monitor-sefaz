@@ -1,5 +1,5 @@
 import type { UF } from '@monitor-sefaz/catalog';
-import { EMBED_PATH } from './embed.js';
+import { EMBED_HEIGHT, EMBED_PATH } from './embed.js';
 import { feedPath } from './feed.js';
 import { DOC_LABEL } from './labels.js';
 
@@ -44,7 +44,7 @@ export function embedUrl(site: string, uf: UF, dark: boolean): string {
 
 /** O `<iframe>` do quadro, no tamanho em que ele foi desenhado. */
 export function embedSnippet(site: string, uf: UF, dark: boolean): string {
-  return `<iframe src="${embedUrl(site, uf, dark)}" width="320" height="260" style="border:0" title="Status da SEFAZ-${uf}" loading="lazy"></iframe>`;
+  return `<iframe src="${embedUrl(site, uf, dark)}" width="320" height="${EMBED_HEIGHT}" style="border:0" title="Status da SEFAZ-${uf}" loading="lazy"></iframe>`;
 }
 
 /** RSS das ocorrências: o geral ou o de uma UF. */

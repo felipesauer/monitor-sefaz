@@ -404,7 +404,7 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
         {sharing.length > 0 && (
           <Section title="Quem cai junto" icon={<Users className="h-4 w-4" aria-hidden="true" />}>
             <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
-              O {authorizerLabel(service.authorizer)} autoriza o {docLabel} de mais {sharing.length}{' '}
+              O {authorizerLabel(service.authorizer)} autoriza {docLabel} de mais {sharing.length}{' '}
               {sharing.length > 1 ? 'estados' : 'estado'}. Se ele cair, todos caem juntos.
             </p>
             <UfChipLinks ufs={sharing} label="Estados que caem junto" />
@@ -412,7 +412,7 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
         )}
 
         {DOC_DESCRIPTION[service.document] && (
-          <Section title={`Sobre o ${docLabel}`}>
+          <Section title={`O que é ${docLabel}`}>
             <p className="text-sm leading-relaxed" style={{ color: 'var(--text-dim)' }}>
               {DOC_DESCRIPTION[service.document]}
             </p>

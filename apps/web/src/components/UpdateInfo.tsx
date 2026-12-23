@@ -59,8 +59,8 @@ export function UpdateInfo({ generatedAt }: UpdateInfoProps) {
     <p className="-mt-1 flex items-center gap-2 text-xs" style={{ color: 'var(--text-dim)' }}>
       <span
         aria-hidden
-        className="inline-block h-2 w-2 rounded-full"
-        style={{ background: 'var(--ok)', animation: 'ping 2s ease-in-out infinite' }}
+        className="animate-live inline-block h-2 w-2 rounded-full"
+        style={{ background: 'var(--ok)' }}
       />
       Atualizado há {formatAge(elapsed)} · {nextRound(elapsed)}
     </p>

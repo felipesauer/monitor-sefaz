@@ -33,8 +33,8 @@ export function rememberScroll(): void {
  * Vai para uma página do site. Sem o Root ouvindo (ainda hidratando, ou em
  * teste), cai na navegação normal do navegador.
  */
-export function navigate(page: Page, hash = ''): void {
-  const href = `${pageHref(page)}${hash}`;
+export function navigate(page: Page, hash = '', search = ''): void {
+  const href = `${pageHref(page)}${search}${hash}`;
   if (!listener) {
     window.location.assign(href);
     return;
@@ -86,10 +86,16 @@ export function linkPage(
   const href = anchor.getAttribute('href');
   if (href == null) return null;
   const url = new URL(href, here.href);
-  if (url.origin !== here.origin || url.search !== here.search) return null;
+  if (url.origin !== here.origin) return null;
   const page = pageFromKnownPath(url.pathname, base);
   if (!page) return null;
-  // Âncora na própria página: o navegador já rola até ela.
-  if (url.pathname === here.pathname && url.hash) return null;
+  if (url.pathname === here.pathname) {
+    // Âncora na própria página: o navegador já rola até ela.
+    if (url.hash) return null;
+    // Outro filtro da mesma página: ela só lê o endereço ao abrir.
+    if (url.search && url.search !== here.search) return null;
+    // O link da própria página não desmonta nada: os filtros escolhidos seguem no endereço.
+    url.search = here.search;
+  }
   return { page, url };
 }

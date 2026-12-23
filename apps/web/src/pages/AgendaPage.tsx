@@ -314,7 +314,11 @@ export function AgendaPage() {
         </KpiStrip>
       </PageHero>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-8 px-4 py-6"
+      >
         <div className="flex flex-col gap-3">
           <div
             role="group"
@@ -360,7 +364,7 @@ export function AgendaPage() {
               hint="As datas da tabela destas NTs já passaram, mas um aviso posterior do portal trata delas."
               notes={agenda.noticed.map((note) => ({ note }))}
             />
-            <div className="grid gap-8 lg:grid-cols-2 lg:items-start lg:gap-6">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start lg:gap-6">
               <DateColumn
                 id="agenda-producao"
                 title="Produção"

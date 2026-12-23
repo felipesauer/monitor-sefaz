@@ -43,7 +43,18 @@ export function UptimeMap({ rows, floor }: UptimeMapProps) {
   return (
     <div className="flex flex-col gap-3">
       <p className="min-h-5 text-sm font-semibold" aria-live="polite">
-        {hovered ? label(hovered) : 'Passe o mouse num estado para ver o número.'}
+        {hovered ? (
+          label(hovered)
+        ) : (
+          <>
+            <span className="pointer-coarse:hidden">
+              Passe o mouse num estado para ver o número.
+            </span>
+            <span className="hidden pointer-coarse:inline">
+              Toque num estado para abrir a página dele.
+            </span>
+          </>
+        )}
       </p>
       <svg
         viewBox={BR_VIEWBOX}

@@ -137,7 +137,7 @@ export function DashboardPage() {
   const mapPart = useMemo(
     () => (
       <HydrateLater>
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <BrazilMap
             ufStates={ufStates}
             docFilter={docFilter}
@@ -175,7 +175,7 @@ export function DashboardPage() {
       <HydrateLater>
         <div
           ref={lowerRef}
-          className="overview-deferred grid gap-6 [content-visibility:auto] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
+          className="overview-deferred grid grid-cols-1 gap-6 [content-visibility:auto] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
         >
           <RecentIncidents
             incidents={incidents}
@@ -224,7 +224,7 @@ export function DashboardPage() {
                 Modo TV
               </ButtonLink>
               <div
-                className="flex gap-1 rounded-lg p-0.5"
+                className="flex flex-wrap gap-1 rounded-lg p-0.5"
                 style={{ background: 'var(--surface-2)' }}
                 role="group"
                 aria-label="Como mostrar os estados"
@@ -309,7 +309,11 @@ export function DashboardPage() {
         series={seriesData}
       />
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6"
+      >
         {tv && (
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-semibold">Modo TV · atualiza sozinho a cada minuto</p>

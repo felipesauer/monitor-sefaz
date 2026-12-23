@@ -52,7 +52,7 @@ function useIncidentId(): string | null {
 /** Uma linha da ficha: o nome do dado e o valor, com uma explicação curta se precisar. */
 function Field({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
   return (
-    <div className="grid gap-x-6 gap-y-0.5 border-t py-3 first:border-t-0 first:pt-0 last:pb-0 print:grid-cols-[11rem_minmax(0,1fr)] print:py-1.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-x-6 gap-y-0.5 border-t py-3 first:border-t-0 first:pt-0 last:pb-0 print:grid-cols-[11rem_minmax(0,1fr)] print:py-1.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
       <dt className="text-sm" style={dim}>
         {label}
       </dt>
@@ -115,7 +115,11 @@ export function IncidentPage() {
         intro="O que o Monitor SEFAZ registrou sobre uma queda ou instabilidade: quando começou, quando voltou e quanto durou."
       />
 
-      <main className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6 print:block print:space-y-3 print:p-0">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6 print:block print:space-y-3 print:p-0"
+      >
         <LoadNotice query={archive} what="as ocorrências" className="print:hidden" />
 
         {loading && (
@@ -224,35 +228,37 @@ export function IncidentPage() {
                   Serviços do mesmo autorizador que caíram juntos formam uma ocorrência só. Aqui
                   está cada trecho, com o horário do estado.
                 </p>
-                <table className="w-full text-left text-xs sm:text-sm">
-                  <thead style={dim}>
-                    <tr>
-                      {['Estado', 'Tipo', 'Início', 'Fim', 'Duração'].map((h) => (
-                        <th key={h} scope="col" className="py-1.5 pr-2 font-semibold last:pr-0">
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {parts.map((p) => (
-                      <tr
-                        key={`${p.uf}-${p.start}`}
-                        className="break-inside-avoid border-t align-top"
-                      >
-                        <th scope="row" className="py-2 pr-2 font-semibold">
-                          {p.uf}
-                        </th>
-                        <td className="py-2 pr-2">{capitalize(STATE_PHRASE[p.state])}</td>
-                        <td className="py-2 pr-2">{formatDateTime(p.start)}</td>
-                        <td className="py-2 pr-2">
-                          {p.end === null ? 'Em andamento' : formatDateTime(p.end)}
-                        </td>
-                        <td className="py-2">{formatDuration((p.end ?? readAt) - p.start)}</td>
+                <div className="overflow-x-auto print:overflow-visible">
+                  <table className="w-full text-left text-xs sm:text-sm">
+                    <thead style={dim}>
+                      <tr>
+                        {['Estado', 'Tipo', 'Início', 'Fim', 'Duração'].map((h) => (
+                          <th key={h} scope="col" className="py-1.5 pr-2 font-semibold last:pr-0">
+                            {h}
+                          </th>
+                        ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {parts.map((p) => (
+                        <tr
+                          key={`${p.uf}-${p.start}`}
+                          className="break-inside-avoid border-t align-top"
+                        >
+                          <th scope="row" className="py-2 pr-2 font-semibold">
+                            {p.uf}
+                          </th>
+                          <td className="py-2 pr-2">{capitalize(STATE_PHRASE[p.state])}</td>
+                          <td className="py-2 pr-2">{formatDateTime(p.start)}</td>
+                          <td className="py-2 pr-2">
+                            {p.end === null ? 'Em andamento' : formatDateTime(p.end)}
+                          </td>
+                          <td className="py-2">{formatDuration((p.end ?? readAt) - p.start)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             )}
 

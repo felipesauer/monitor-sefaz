@@ -129,10 +129,10 @@ export function Select({
   const isActive = Boolean(activeStyle && current);
   const box = compact
     ? 'rounded-[7px] px-2.5 py-1.5'
-    : 'min-w-[11rem] rounded-lg border px-3 py-2 text-sm font-medium';
+    : 'w-full min-w-0 sm:min-w-[11rem] rounded-lg border px-3 py-2 text-sm font-medium';
 
   return (
-    <div ref={rootRef} className={`relative flex flex-col gap-1 ${className}`}>
+    <div ref={rootRef} className={`relative flex min-w-0 flex-col gap-1 ${className}`}>
       <span
         id={labelId}
         className={hideLabel ? 'sr-only' : 'text-xs font-semibold'}
