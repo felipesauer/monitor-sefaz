@@ -1,5 +1,24 @@
 # @monitor-sefaz/notifier
 
+## 0.7.0
+
+### Minor Changes
+
+- 4d9f12b: Configuração errada e falha de entrega deixam de passar caladas. `NOTIFY_EVENTS` aceita os tipos em qualquer caixa, e `warnings` (em `Notifier` e no retorno de `parseNotifierConfig`) lista os tipos desconhecidos e as variáveis pela metade, como o token do Telegram sem o chat. O `notify` devolve também `failures`, com o canal, o motivo e o código HTTP, e `describeFailures` os põe em linhas para o log. Os erros dos canais agora são `DeliveryError`, sem a URL do webhook nem o token, que o erro cru do `fetch` trazia.
+- 4d9f12b: Uma queda grande não perde mais avisos no limite de taxa do canal. As mudanças da mesma rodada saem juntas, por tipo, documento e autorizador ("SVRS: NF-e fora do ar em AC, AL"), divididas quando passam do tamanho que o canal aceita. Cada canal tem uma fila que respeita o `Retry-After` de um HTTP 429, com teto de 30 s por `notify` (`maxTotalMs` muda). O webhook genérico segue com um evento por envio, agora com o autorizador em `payload.authorizer` e no máximo quatro envios ao mesmo tempo. `sent` e `failed` continuam contando eventos. Quem tem um canal próprio pode juntar eventos com o método opcional `messages`; sem ele, recebe um `send` por evento, até quatro ao mesmo tempo. O texto maior que o limite do canal passa a ser cortado com reticências.
+- 4d9f12b: Lentidão e falha de leitura deixam de sair como "🔴 Serviço fora do ar". O `SERVICE_DOWN` com `currentState: 'SLOWDOWN'` agora tem o título "🟡 Serviço instável" (e prioridade normal no ntfy), a passagem de lento para fora do ar gera um `SERVICE_DOWN` próprio, que antes se perdia, e a falha de leitura (`ERROR`) não gera mais queda, volta nem saída de contingência. Quem recebe os eventos crus pelo webhook deixa de receber `SERVICE_DOWN` com `currentState: 'ERROR'`. Exporta `labelForEvent`, que dá o título e a cor de um evento.
+- 5f19a20: Canal novo: ntfy, para receber os avisos como notificação push no celular, sem conta. Liga com `NOTIFY_NTFY_URL` (`https://ntfy.sh/meu-topico` ou um servidor próprio) e, em tópico protegido, `NOTIFY_NTFY_TOKEN`. A queda vai com prioridade alta. Exporta `NtfyChannel` e `toNtfyPayload`.
+- 98b1821: Evento novo, `SOURCE_RECOVERED`: a fonte oficial que tinha virado `SOURCE_DEGRADED` voltou a cobrir o esperado. Vale em `NOTIFY_EVENTS` e tem texto em todos os canais.
+
+### Patch Changes
+
+- 4d9f12b: O Telegram deixa de recusar (HTTP 400) o aviso com `_`, `*` ou `[` no texto, como a Nota Técnica "NT2023.002_v1.02". A mensagem agora vai em HTML, com `&`, `<` e `>` escapados: `toTelegramPayload` devolve `parse_mode: 'HTML'`.
+- fac1211: O resumo separa os serviços sem leitura. `failing` agora conta só o que está fora do ar ou instável, `unread` diz quantos ficaram sem leitura porque a fonte do monitor não respondeu, e `availability` é a porcentagem entre os serviços lidos. Antes, uma fonte fora do ar aparecia como queda da SEFAZ. O `contracts` exporta `summarizeServices` e `isFailing`, o `StatusReport` do `core` faz a mesma conta e o resumo diário do `notifier` mostra os serviços sem leitura.
+- Updated dependencies [d8ccac8]
+- Updated dependencies [98b1821]
+- Updated dependencies [fac1211]
+  - @monitor-sefaz/contracts@0.23.0
+
 ## 0.6.0
 
 ### Minor Changes
