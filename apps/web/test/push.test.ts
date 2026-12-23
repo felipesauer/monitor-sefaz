@@ -1,5 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
-import { base64UrlToBytes, loadPushConfig, toggleUf } from '../src/lib/push.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  base64UrlToBytes,
+  disablePush,
+  enablePush,
+  loadPushConfig,
+  PushLimitError,
+  renewPush,
+  storedUfs,
+  toggleUf,
+} from '../src/lib/push.js';
 
 describe('push', () => {
   it('liga e desliga UFs mantendo a lista ordenada e sem repetir', () => {
@@ -50,5 +59,104 @@ describe('push', () => {
     await expect(loadPushConfig(broken as unknown as typeof fetch, env)).rejects.toThrow('503');
     const offline = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
     await expect(loadPushConfig(offline as unknown as typeof fetch, env)).rejects.toThrow('fetch');
+  });
+});
+
+describe('assinatura deste navegador', () => {
+  const DAY = 86_400_000;
+  const NOW = Date.parse('2026-12-23T12:00:00Z');
+  const env = { apiBase: 'https://w.example', base: '/' };
+  const config = { ...env, publicKey: 'AQID' };
+  const unsubscribe = vi.fn(async () => true);
+  const subscription = {
+    endpoint: 'https://push.example/1',
+    toJSON: () => ({ endpoint: 'https://push.example/1', keys: { p256dh: 'p', auth: 'a' } }),
+    unsubscribe,
+  };
+  const getSubscription = vi.fn();
+  const fetchMock = vi.fn();
+  const LIMIT = 'limite de hoje atingido; tente amanhã';
+
+  const turnOn = (...ufs: string[]) =>
+    localStorage.setItem('monitor-sefaz:push-ufs', JSON.stringify(ufs));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    getSubscription.mockResolvedValue(subscription);
+    fetchMock.mockImplementation(async () => Response.json({ changed: false }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('PushManager', class {});
+    vi.stubGlobal('Notification', { requestPermission: async () => 'granted' });
+    const reg = { pushManager: { getSubscription } };
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistration: async () => reg, register: async () => reg, ready: reg },
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+    localStorage.clear();
+  });
+
+  it('renova com os assuntos guardados, no máximo uma vez por dia', async () => {
+    turnOn('MT', 'NT');
+    await renewPush(NOW, env);
+    await renewPush(NOW + DAY - 1, env);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('https://w.example/push/subscribe');
+    expect(JSON.parse(init.body)).toEqual({
+      subscription: subscription.toJSON(),
+      ufs: ['MT', 'NT'],
+    });
+    await renewPush(NOW + DAY, env);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('não pede nada sem assunto guardado, sem assinatura ou sem Worker', async () => {
+    await renewPush(NOW, env);
+    turnOn('MT');
+    await renewPush(NOW, { base: '/' });
+    getSubscription.mockResolvedValue(null);
+    await renewPush(NOW, env);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('se a renovação falha, não lança, mantém os avisos e tenta na próxima visita', async () => {
+    turnOn('MT');
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(renewPush(NOW, env)).resolves.toBeUndefined();
+    expect(storedUfs()).toEqual(['MT']);
+    await renewPush(NOW + 60_000, env);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['com 429', async () => Response.json({ error: LIMIT }, { status: 429 })],
+    ['sem rede', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('desliga no navegador %s', async (_name, reply) => {
+    turnOn('MT');
+    fetchMock.mockImplementation(reply);
+    await expect(disablePush(config, 'MT')).resolves.toEqual([]);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(storedUfs()).toEqual([]);
+  });
+
+  it('com outro estado ligado, não cancela a assinatura nem finge que desligou', async () => {
+    turnOn('MT', 'SP');
+    fetchMock.mockImplementation(async () => Response.json({ error: LIMIT }, { status: 429 }));
+    await expect(disablePush(config, 'MT')).rejects.toThrow(LIMIT);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(storedUfs()).toEqual(['MT', 'SP']);
+  });
+
+  it('ao ligar com o limite atingido, lança o motivo que o Worker deu', async () => {
+    fetchMock.mockImplementation(async () => Response.json({ error: LIMIT }, { status: 429 }));
+    const attempt = enablePush(config, 'MT');
+    await expect(attempt).rejects.toBeInstanceOf(PushLimitError);
+    await expect(attempt).rejects.toThrow(LIMIT);
+    expect(storedUfs()).toEqual([]);
   });
 });

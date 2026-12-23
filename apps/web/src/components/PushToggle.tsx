@@ -5,6 +5,7 @@ import {
   disablePush,
   enablePush,
   loadPushConfig,
+  PushLimitError,
   pushSupported,
   storedUfs,
   type PushConfig,
@@ -31,6 +32,13 @@ const BADGE: Record<Exclude<State, 'mounting'>, { label: string; color: string }
   on: { label: 'Ligado', color: 'var(--ok)' },
   denied: { label: 'Bloqueado', color: 'var(--down)' },
 };
+
+/** Por que não deu para ligar ou desligar. No limite do Worker, o motivo que ele deu. */
+function failure(action: 'ligar' | 'desligar', err: unknown): string {
+  return err instanceof PushLimitError
+    ? `Não foi possível ${action} os avisos: ${err.message}.`
+    : `Não foi possível ${action} os avisos agora. Tente de novo em instantes.`;
+}
 
 /**
  * De uma UF (`uf`), ou de outro assunto que a coleta avisa, como a NFS-e
@@ -129,7 +137,7 @@ export function PushToggle(props: PushToggleProps) {
       await enablePush(config, uf);
       setState('on');
       setMessage(`Pronto. Quando ${when}, você recebe um aviso.`);
-    } catch {
+    } catch (err) {
       if (Notification.permission === 'denied') {
         setState('denied');
       } else if (Notification.permission === 'default') {
@@ -140,7 +148,7 @@ export function PushToggle(props: PushToggleProps) {
         );
       } else {
         setState(await refresh(config));
-        setMessage('Não foi possível ligar os avisos agora. Tente de novo em instantes.');
+        setMessage(failure('ligar', err));
       }
     } finally {
       setBusy(false);
@@ -155,9 +163,9 @@ export function PushToggle(props: PushToggleProps) {
       await disablePush(config, uf);
       setState('off');
       setMessage(`Avisos ${of} desligados neste navegador.`);
-    } catch {
+    } catch (err) {
       setState(await refresh(config));
-      setMessage('Não foi possível desligar os avisos agora. Tente de novo em instantes.');
+      setMessage(failure('desligar', err));
     } finally {
       setBusy(false);
     }

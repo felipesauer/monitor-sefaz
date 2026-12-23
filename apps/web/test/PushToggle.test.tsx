@@ -10,6 +10,7 @@ const push = vi.hoisted(() => ({
   storedUfs: vi.fn(() => [] as string[]),
   enablePush: vi.fn(() => Promise.resolve(['MT'])),
   disablePush: vi.fn(() => Promise.resolve([] as string[])),
+  PushLimitError: class extends Error {},
 }));
 vi.mock('../src/lib/push.js', () => push);
 
@@ -73,6 +74,17 @@ describe('PushToggle', () => {
     render(<PushToggle uf="MT" />);
     expect(await screen.findByText('Indisponível')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Ativar avisos/ })).toBeDisabled();
+  });
+
+  it('com o limite do dia atingido, diz o motivo em vez de um erro genérico', async () => {
+    setPermission('granted');
+    push.enablePush.mockRejectedValueOnce(
+      new push.PushLimitError('limite de hoje atingido; tente amanhã')
+    );
+    render(<PushToggle uf="MT" />);
+    fireEvent.click(await screen.findByRole('button', { name: /Ativar avisos/ }));
+    expect(await screen.findByText(/limite de hoje atingido; tente amanhã\./)).toBeVisible();
+    expect(document.body).not.toHaveTextContent('em instantes');
   });
 
   it('com o serviço de avisos fora do ar, não culpa o navegador e deixa tentar de novo', async () => {
