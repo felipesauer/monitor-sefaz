@@ -682,7 +682,7 @@ Para rodar localmente é necessário Node 22.12+ e pnpm.
     pnpm install
 
     # Gera os arquivos de status consultando as fontes públicas
-    pnpm --filter @monitor-sefaz/collector collect ./apps/web/public/data
+    pnpm --filter @monitor-sefaz/collector collect "$PWD/apps/web/public/data"
 
     # Sobe o dashboard em http://localhost:5173
     pnpm --filter @monitor-sefaz/web dev
@@ -732,6 +732,9 @@ para fixar uma versão, defina `MONITOR_TAG=sha-<commit>`. Para compilar do cód
 com uma mudança sua, clone o repositório e rode:
 
     docker compose up --build
+
+Usa um painel de Docker, como o EasyPanel ou o Coolify? Siga o guia
+[Subir o monitor num painel de Docker](docs/deploy-paineis.md).
 
 Os canais de aviso (`NOTIFY_*`) saem do `.env` ao lado do `docker-compose.yml`: o compose os
 repassa ao contêiner, porque o `.env` não entra na imagem. É o caminho para receber os avisos no Teams ou no

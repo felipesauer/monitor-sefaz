@@ -33,7 +33,7 @@ Requer Node 22.12 ou superior e pnpm.
     pnpm install
 
     # Gera os arquivos de status consultando as fontes públicas
-    pnpm --filter @monitor-sefaz/collector collect ./apps/web/public/data
+    pnpm --filter @monitor-sefaz/collector collect "$PWD/apps/web/public/data"
 
     # Sobe o dashboard em http://localhost:5173
     pnpm --filter @monitor-sefaz/web dev
@@ -121,6 +121,74 @@ O BP-e (#32), a NFCom e o NF3e foram feitos assim; use-os como molde.
 6. **Documentação e versão**: as contagens e a lista de documentos do `README.md` e
    dos READMEs dos pacotes, `pnpm --filter @monitor-sefaz/web readme`, e um
    changeset `minor` para `catalog` e `core`.
+
+### Adicionar uma fonte de status
+
+Uma fonte é um lugar público que diz se cada serviço está no ar: uma página ou uma API. O exemplo
+deste guia é a PR [#278](https://github.com/felipesauer/monitor-sefaz/pull/278), que trouxe a
+página da SEFAZ-MS. Os nomes `sefazms` abaixo são os dela: troque pelos da sua fonte.
+
+Antes de começar, abra uma issue com o endereço da fonte, os documentos e as UFs que ela cobre e
+se ela é oficial.
+
+1. **Parser** (`packages/core/src/<fonte>/`; exemplo: `sefazms/SefazMsParser.ts`). Recebe o texto
+   da página e devolve o estado de cada documento.
+   - Lance um erro quando a página vier num formato que você não conhece. Assim, quem usa o
+     coletor vê o motivo, e uma página que mudou não é lida pela metade.
+   - Não adivinhe o estado. Uma cor ou um código novo vira `null` (sem leitura), nunca "no ar".
+     O consenso fica com a primeira fonte oficial que respondeu, então um palpite errado esconde
+     a leitura certa da fonte seguinte.
+2. **Coletor** (na mesma pasta; exemplo: `SefazMsCollector.ts`). Implementa `StatusCollectorLike`
+   (`integranotas/HybridCollector.ts`) e devolve uma lista de `CollectedStatus`. Ele tem:
+   - o `name` da fonte, a URL e a idade máxima da leitura (15 minutos na SEFAZ-MS). Leitura mais
+     velha fica de fora;
+   - `expectedServices()`, com quantos serviços a fonte deveria trazer, ou `supportedDocuments()`,
+     quando ela cobre todas as UFs dos documentos. A cobertura é medida sobre esse número;
+   - o `cStat`: se a fonte não publica o código, use `stateToCStat` (`domain/cstat.ts`);
+   - `latencyMs: 0`, se a fonte não mede o tempo. O consenso usa o de outra fonte, se houver.
+3. **Busca por HTTP** (na mesma pasta; exemplo: `createHttpSefazMsFetcher`, em `httpFetcher.ts`).
+   Use um timeout curto, nenhuma nova tentativa e o User-Agent do projeto,
+   `monitor-sefaz (+https://github.com/felipesauer/monitor-sefaz)`. O coletor recebe essa função
+   pelo construtor, para os testes a trocarem por uma que lê a fixture. Faça o mínimo de
+   requisições por rodada: a coleta roda a cada 5 minutos.
+4. **Nome da fonte**, em dois lugares:
+   - `STATUS_SOURCES`, em `packages/contracts/src/status-source.ts`. Explique a fonte no
+     comentário de `statusSourceSchema`, em `packages/contracts/src/schemas.ts`;
+   - o tipo `StatusSource`, em `packages/core/src/availability/AvailabilityCollector.ts`.
+5. **Ordem no consenso**: ponha a fonte na lista de `createForNode`, em
+   `packages/core/src/consensus/ConsensusCollector.ts`, com o mesmo nome e com `official: true`
+   ou `false`. As oficiais vêm antes das não oficiais. Entre as oficiais vale a ordem da lista: a
+   primeira que traz um serviço (documento e UF) decide o estado dele.
+6. **Exportação**: exporte o parser, o coletor e a busca em `packages/core/src/index.ts`.
+7. **Site**: o rótulo em `SOURCE_LABEL` (`apps/web/src/lib/sources.ts`; sem ele o `typecheck`
+   falha) e, se a fonte é oficial, uma lista nova com o link da página em
+   `apps/web/src/components/Footer.tsx`.
+8. **README**: a lista de fontes em "Como obtém os dados", a tabela "Documentos × fontes" e um
+   item em "Limitações" com o que a fonte não diz.
+9. **Testes sem rede**: salve a resposta real em `packages/core/test/fixtures/` e leia com
+   `loadFixture` (`packages/core/test/helpers/fixtures.ts`). Confira que ela não traz dado pessoal
+   nem credencial. Os testes ficam em `packages/core/test/<fonte>/` e cobrem a página real, cada
+   estado, a leitura velha e o formato desconhecido. Acrescente a fonte também em
+   `packages/contracts/test/schemas.test.ts` e `apps/web/test/sources.test.ts`.
+10. **Changeset**: `pnpm changeset`, com `minor` para `@monitor-sefaz/contracts` e
+    `@monitor-sefaz/core`.
+
+Para provar que a fonte funciona, rode uma coleta de verdade na sua máquina. Use um caminho
+absoluto e fora do repositório:
+
+    pnpm --filter @monitor-sefaz/collector collect /tmp/coleta
+
+Abra `/tmp/coleta/summary.json` e procure a sua fonte em `sources`. O `collected` é quantos
+serviços ela leu, e o `expected`, quantos deveria ler. Na #278 deu 6 de 6. Se vier `0`, ela falhou:
+a coleta segue com as outras fontes e não mostra o erro na tela. Copie esses números para a
+descrição da PR.
+
+A coleta oficial roda no GitHub Actions, fora do Brasil. Uma fonte pode responder na sua máquina e
+recusar o Actions, então olhe o `sources` de novo depois do merge.
+
+Se a fonte tem limite de requisições, veja também a PR
+[#265](https://github.com/felipesauer/monitor-sefaz/pull/265), da SEFA-PR: ela para de chamar a API
+por um tempo quando é recusada (`packages/core/src/sefapr/circuitBreaker.ts`).
 
 ### Adicionar ou corrigir um autorizador ou endpoint
 
