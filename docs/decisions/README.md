@@ -6,7 +6,7 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-55 em vigor, 5 substituídas, 2 aguardando aceite.
+55 em vigor, 5 substituídas, 3 aguardando aceite.
 
 ## Em vigor
 
@@ -72,6 +72,7 @@ Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-63](adr-063.md) | O agente aceita por conta própria as decisões que registra neste projeto, com a permissão permanente do mantenedor | 2026-12-23 |
 | [ADR-62](adr-062.md) | O limite de requisições da API do self-host vale pela rota casada (request.routeOptions.url), não pela URL crua | 2026-12-23 |
 | [ADR-61](adr-061.md) | O smoke test da imagem do self-host sobe o compose numa rede interna, sem saída para a internet, e confere a API de dentro do contêiner | 2026-12-23 |
 
