@@ -27,4 +27,12 @@ describe('docker-compose.yml', () => {
   it('publica o Redis, que não tem senha, só na própria máquina', () => {
     expect(compose).toMatch(/- '127\.0\.0\.1:\$\{REDIS_PORT:-6379\}:6379'/);
   });
+
+  it('sobe todos os serviços de novo quando o servidor reinicia', () => {
+    const services = compose.match(/^ {4}container_name:/gm) ?? [];
+    const restarts = compose.match(/^ {4}restart: unless-stopped$/gm) ?? [];
+
+    expect(services.length).toBeGreaterThan(0);
+    expect(restarts).toHaveLength(services.length);
+  });
 });

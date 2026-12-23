@@ -59,6 +59,8 @@ updates:
           - minor
           - patch
 
+  # As actions de terceiros são fixadas por SHA, com a versão no comentário ao lado;
+  # o Dependabot atualiza os dois juntos.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -71,3 +73,18 @@ updates:
       actions:
         patterns:
           - '*'
+
+  # A imagem base do Dockerfile. Avisa de versão nova do Node; as correções dentro da
+  # mesma tag chegam pela reconstrução semanal (docker-rebuild.yml).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: America/Sao_Paulo
+    commit-message:
+      prefix: chore
+      include: scope
+    labels:
+      - dependencies

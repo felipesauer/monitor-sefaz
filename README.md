@@ -728,8 +728,11 @@ Com a imagem pronta (amd64 e arm64), basta o `docker-compose.yml`, sem clonar ne
     docker compose up -d        # http://localhost:3333
 
 Para atualizar, `docker compose pull && docker compose up -d`. A tag `latest` segue a `main`;
-para fixar uma versão, defina `MONITOR_TAG=sha-<commit>`. Para compilar do código, por exemplo
-com uma mudança sua, clone o repositório e rode:
+para fixar uma versão, defina `MONITOR_TAG=sha-<commit>`. Toda semana a imagem é refeita, mesmo
+sem mudança no código, para trazer as correções de segurança da base (Node e Alpine).
+
+Os contêineres voltam sozinhos depois de reiniciar o servidor, desde que o Docker suba com ele.
+Para compilar do código, por exemplo com uma mudança sua, clone o repositório e rode:
 
     docker compose up --build
 

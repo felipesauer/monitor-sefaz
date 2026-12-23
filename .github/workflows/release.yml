@@ -21,6 +21,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # Forks não têm o NPM_TOKEN e não devem tentar publicar.
     if: github.repository == 'felipesauer/monitor-sefaz'
     permissions:
@@ -33,7 +34,7 @@ jobs:
           # O changesets compara com o histórico para saber o que mudou.
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -55,7 +56,7 @@ jobs:
         run: pnpm --filter "./packages/*" build
 
       - name: Criar PR de versão ou publicar
-        uses: changesets/action@v2
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           # A v2 da action renomeou estes inputs (version/publish/commit/title).
           version-script: pnpm changeset version

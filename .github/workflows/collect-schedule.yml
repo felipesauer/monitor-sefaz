@@ -19,6 +19,7 @@ permissions:
 jobs:
   dispatch:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Disparar a coleta
         run: gh workflow run collect.yml --ref main --repo "$GITHUB_REPOSITORY"
