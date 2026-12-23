@@ -106,7 +106,7 @@ export function nfseHeadline(file: NfseFileDTO): { status: NfseStatus | 'unread'
 }
 
 /** "Sefin Nacional", "ADN": o nome sem a explicação entre parênteses. */
-export function shortName(service: NfseServiceDTO): string {
+export function shortName(service: { name: string }): string {
   return service.name.replace(/\s*\(.*\)$/, '');
 }
 

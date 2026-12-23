@@ -1,6 +1,11 @@
-import type { IncidentArchiveDTO, IncidentRunDTO } from '@monitor-sefaz/contracts';
+import type {
+  IncidentArchiveDTO,
+  IncidentRunDTO,
+  NfseFileDTO,
+  NfseIncidentDTO,
+} from '@monitor-sefaz/contracts';
 import { MERGE_MS, type Incident } from './incidents.js';
-import { INCIDENT, pageHref } from './pages.js';
+import { INCIDENT, pageHref, pagePath } from './pages.js';
 
 /** Título da página enquanto não há uma ocorrência na tela (e o do HTML pré-renderizado). */
 export const INCIDENT_PAGE_TITLE = 'Registro de ocorrência | Monitor SEFAZ';
@@ -17,11 +22,12 @@ type IncidentKey = Pick<Incident, 'document' | 'authorizer' | 'start' | 'recordS
  * começam com mais de 15 minutos entre elas, então o minuto basta.
  */
 export function incidentId(incident: IncidentKey): string {
-  const start = new Date(incident.recordStart ?? incident.start)
-    .toISOString()
-    .slice(0, 16)
-    .replace(/[-:]/g, '');
-  return `${incident.document}-${incident.authorizer}-${start}Z`;
+  return `${incident.document}-${incident.authorizer}-${minuteUtc(incident.recordStart ?? incident.start)}`;
+}
+
+/** "20261215T1605Z". */
+function minuteUtc(at: number | string): string {
+  return `${new Date(at).toISOString().slice(0, 16).replace(/[-:]/g, '')}Z`;
 }
 
 /**
@@ -71,4 +77,47 @@ export function incidentParts(archive: IncidentArchiveDTO, incident: Incident): 
  */
 export function startsAtArchiveEdge(archive: IncidentArchiveDTO, incident: Incident): boolean {
   return incident.start <= Date.parse(archive.since) + MERGE_MS;
+}
+
+const NFSE_PREFIX = 'NFSe-';
+
+/** O identificador é de uma queda da NFS-e Nacional, que vem do `nfse.json`? */
+export function isNfseIncidentId(id: string | null): id is string {
+  return id !== null && id.startsWith(NFSE_PREFIX);
+}
+
+/**
+ * O identificador de uma queda da NFS-e Nacional: "NFSe-sefin-20261215T1605Z", a API e o
+ * início. Duas quedas da mesma API têm ao menos uma rodada no ar entre elas, e cada uma
+ * dura duas rodadas ou mais, então o minuto basta.
+ */
+export function nfseIncidentId(incident: Pick<NfseIncidentDTO, 'id' | 'start'>): string {
+  return `${NFSE_PREFIX}${incident.id}-${minuteUtc(incident.start)}`;
+}
+
+/** O caminho do registro de uma queda da NFS-e, sem a base: serve ao RSS, que junta a dele. */
+export function nfseIncidentPath(incident: Pick<NfseIncidentDTO, 'id' | 'start'>): string {
+  return `${pagePath(INCIDENT)}#${nfseIncidentId(incident)}`;
+}
+
+export function nfseIncidentHref(incident: Pick<NfseIncidentDTO, 'id' | 'start'>): string {
+  return `${pageHref(INCIDENT)}#${nfseIncidentId(incident)}`;
+}
+
+/** A queda da NFS-e de um identificador; `undefined` se ela não está no arquivo. */
+export function findNfseIncident(file: NfseFileDTO, id: string): NfseIncidentDTO | undefined {
+  return file.incidents?.find(
+    (i) => Number.isFinite(Date.parse(i.start)) && nfseIncidentId(i) === id
+  );
+}
+
+/** O tempo que a coleta guarda das medições da NFS-e. */
+const NFSE_WINDOW_MS = 7 * 86_400_000;
+
+/**
+ * A queda encosta no começo dos 7 dias: as medições de antes já saíram do arquivo, e ela
+ * pode ter começado antes do início mostrado.
+ */
+export function startsAtNfseEdge(file: NfseFileDTO, incident: NfseIncidentDTO): boolean {
+  return Date.parse(incident.start) <= Date.parse(file.measuredAt) - NFSE_WINDOW_MS + MERGE_MS;
 }

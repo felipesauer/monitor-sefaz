@@ -10,6 +10,7 @@ import { STATE_META } from '../components/serviceState.js';
 import { deriveIncidents, type Incident } from './incidents.js';
 import { authorizerLabel, DOC_LABEL } from './labels.js';
 import { feedPath, NFSE_FEED_PATH } from './feedPaths.js';
+import { nfseIncidentPath } from './incidentRecord.js';
 import { NFSE, pagePath } from './pages.js';
 
 import { reportFeedItem } from './reports.js';
@@ -117,7 +118,6 @@ export function renderItem(item: {
 export function nfseFeedItems(file: NfseFileDTO | null | undefined, siteUrl: string): FeedItem[] {
   if (!file) return [];
   const now = Date.parse(file.measuredAt);
-  const link = `${siteUrl}${pagePath(NFSE)}`;
   return (file.incidents ?? [])
     .filter((x: NfseIncidentDTO) => {
       const start = Date.parse(x.start);
@@ -136,7 +136,7 @@ export function nfseFeedItems(file: NfseFileDTO | null | undefined, siteUrl: str
         xml: [
           '    <item>',
           `      <title>${escapeXml(title)}</title>`,
-          `      <link>${escapeXml(link)}</link>`,
+          `      <link>${escapeXml(`${siteUrl}${nfseIncidentPath(x)}`)}</link>`,
           `      <guid isPermaLink="false">${escapeXml(`NFSe:${x.id}:${x.start}`)}</guid>`,
           `      <pubDate>${new Date(start).toUTCString()}</pubDate>`,
           `      <description>${escapeXml(`${since}${until}${why}`)}</description>`,
