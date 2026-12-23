@@ -85,6 +85,22 @@ describe('buildApp (rate limit)', () => {
     expect(asset.statusCode).toBe(200);
   });
 
+  it('conta na cota a rota da API pedida com a URL codificada', async () => {
+    app = await buildApp({
+      store: createEmptyStore(),
+      rateLimitMax: 2,
+      webDistDir,
+    });
+
+    const first = await app.inject({ method: 'GET', url: '/%61pi/v1/health' });
+    const second = await app.inject({ method: 'GET', url: '/ap%69/v1/health' });
+    const third = await app.inject({ method: 'GET', url: '/%61pi/v1/health' });
+
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(200);
+    expect(third.statusCode).toBe(429);
+  });
+
   it('desativa o rate limit para /api/v1 quando rateLimitMax é 0', async () => {
     app = await buildApp({
       store: createEmptyStore(),
