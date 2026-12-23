@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Download, History } from 'lucide-react';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { useIncidentArchive } from '../hooks/useStatus.js';
+import { useNow } from '../hooks/useNow.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Select } from '../components/Select.js';
 import { Header } from '../components/Header.js';
@@ -26,9 +27,10 @@ import {
 } from '../lib/incidentArchive.js';
 import { shortList } from '../lib/trends.js';
 import { IncidentDayChart, IncidentDayLegend } from '../components/IncidentDayChart.js';
-import { formatDuration, formatFullDate } from '../lib/time.js';
+import { formatDuration, formatFullDate, isStale } from '../lib/time.js';
 import { SkeletonLines } from '../components/Skeleton.js';
 import { missingFileText } from '../lib/selfHost.js';
+import { UpdateInfo } from '../components/UpdateInfo.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
@@ -94,6 +96,9 @@ export function IncidentsPage() {
   const now = file ? Math.max(Date.parse(file.updatedAt), 0) || Date.now() : 0;
 
   const uf = ufFilter === 'ALL' ? undefined : ufFilter;
+  const clock = useNow();
+  const stale = !!file && isStale(now, clock);
+
   const all = useMemo(() => (file ? incidentsFromArchive(file, 0, uf) : []), [file, uf]);
   const shown = filterIncidents(all, {
     document: docFilter === 'ALL' ? undefined : docFilter,
@@ -117,7 +122,7 @@ export function IncidentsPage() {
     : null;
   const countContext =
     summary.ongoing > 0
-      ? `${summary.ongoing} em andamento agora`
+      ? `${summary.ongoing} em andamento ${stale ? 'na última leitura' : 'agora'}`
       : previous === null
         ? 'Nenhuma em andamento'
         : previous === summary.count
@@ -297,6 +302,11 @@ export function IncidentsPage() {
               ? `${summary.count} ${summary.count === 1 ? 'ocorrência' : 'ocorrências'} no período`
               : 'Ocorrências no período'}
           </h2>
+          {file && (
+            <div className="mb-3">
+              <UpdateInfo generatedAt={file.updatedAt} />
+            </div>
+          )}
           {archive.isLoading && <SkeletonLines lines={4} label="Carregando as ocorrências…" />}
           <LoadNotice query={archive} what="as ocorrências" className="mb-3" />
           {archive.data && !file && (
@@ -313,6 +323,7 @@ export function IncidentsPage() {
               showService
               recordLinks
               now={now}
+              stale={stale}
               limit={visible}
               onMore={() => setPage({ key: filterKey, size: visible + PAGE_SIZE })}
               emptyText="Nenhuma ocorrência no período com esses filtros."

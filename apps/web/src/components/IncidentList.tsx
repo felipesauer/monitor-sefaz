@@ -26,6 +26,8 @@ interface IncidentListProps {
    * de 90 dias: as do histórico têm o início cortado na janela e não batem com ele.
    */
   recordLinks?: boolean;
+  /** A última leitura já é velha: a ocorrência aberta não pode ser dada como a de agora. */
+  stale?: boolean;
   /** Com ele, o aviso de que há mais vira o botão "Carregar mais". */
   onMore?: () => void;
 }
@@ -43,6 +45,7 @@ export function IncidentList({
   limit = 20,
   onMore,
   recordLinks,
+  stale = false,
 }: IncidentListProps) {
   if (incidents.length === 0) {
     return (
@@ -96,7 +99,7 @@ export function IncidentList({
                     )}
                     <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
                       {ongoing
-                        ? `Desde ${formatTimeFrom(incident.start, now)}, em andamento há ${formatDuration(span)}`
+                        ? `Desde ${formatTimeFrom(incident.start, now)}, ${stale ? `sem voltar até a última leitura (${formatDuration(span)})` : `em andamento há ${formatDuration(span)}`}`
                         : `Das ${formatTimeFrom(incident.start, incident.end!)} às ${formatTime(incident.end!)} · ${formatDuration(span)}`}
                     </p>
                     {showService && incident.ufs.length > 1 && (
@@ -128,7 +131,7 @@ export function IncidentList({
                         color: stateTextColor(meta.color),
                       }}
                     >
-                      {ongoing ? `${meta.label} agora` : meta.label}
+                      {ongoing && !stale ? `${meta.label} agora` : meta.label}
                     </span>
                   </div>
                 </li>

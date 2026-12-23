@@ -112,6 +112,11 @@ export function authorizerCoverage(code: AuthorizerCode): AuthorizerCoverage[] {
   })).filter((c) => c.ufs.length > 0);
 }
 
+/** Os documentos que um autorizador atende num estado. */
+export function documentsBy(code: AuthorizerCode, uf: UF): DocumentType[] {
+  return DOCUMENTS.filter((document) => catalog.resolveAuthorizer(document, uf) === code);
+}
+
 /**
  * Para qual SVC vão, num documento, os estados que o autorizador atende quando
  * a SEFAZ ativa a contingência: um grupo por SVC. Vazio quando o documento não

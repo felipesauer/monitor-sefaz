@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
+import { ALL_UFS, type DocumentType, type UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import {
   POLL_INTERVAL_MS,
@@ -14,6 +14,7 @@ import { PageHero } from '../components/PageHero.js';
 import { Kpi, KpiStrip, KpiUnit } from '../components/Kpi.js';
 import { shortList } from '../lib/trends.js';
 import { Footer } from '../components/Footer.js';
+import { MaintenanceBanners } from '../components/MaintenanceNotice.js';
 import { UpdateInfo } from '../components/UpdateInfo.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
@@ -27,7 +28,7 @@ import {
   NO_DATA,
 } from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
-import { DOCUMENTS, svcAlwaysActive } from '../lib/ufFacts.js';
+import { DOCUMENTS, svcAlwaysActive, svcOf } from '../lib/ufFacts.js';
 import { formatDuration, formatTime } from '../lib/time.js';
 import {
   CONTINGENCY_MODES,
@@ -100,7 +101,9 @@ function ContingencyCard({
 }) {
   const sinceMs = since ? Date.parse(since) : NaN;
   const docs = services.map((s) => DOC_LABEL[s.document] ?? s.document);
-  const via = [...new Set(services.map((s) => authorizerLabel(s.authorizer)))];
+  // Na contingência quem autoriza é o SVC, e não a SEFAZ que caiu.
+  const svcs = services.map((s) => svcOf(s.document as DocumentType, uf as UF));
+  const via = svcs.includes(null) ? [] : [...new Set(svcs.map((c) => authorizerLabel(c!)))];
   const join = (list: string[]) =>
     list.length > 1 ? `${list.slice(0, -1).join(', ')} e ${list[list.length - 1]}` : list[0];
   return (
@@ -129,7 +132,7 @@ function ContingencyCard({
             {UF_NAME[uf as UF] ?? uf} · {join(docs)}
           </span>
           <span className="text-[13px]" style={dim}>
-            Autorizando pela {join(via)}
+            {via.length > 0 ? <>Autorizando pela {join(via)}</> : 'Em contingência'}
             {!Number.isNaN(sinceMs) && <> desde {formatTime(sinceMs)}</>}.
           </span>
         </span>
@@ -325,6 +328,7 @@ export function ContingencyPage() {
       </PageHero>
 
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
+        <MaintenanceBanners documents={DOCUMENTS} />
         <section
           className="flex flex-wrap items-end gap-3 rounded-2xl border p-4"
           style={card}

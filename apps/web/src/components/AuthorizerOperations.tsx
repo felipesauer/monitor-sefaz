@@ -1,6 +1,7 @@
 import type { AuthorizerDetailDTO } from '@monitor-sefaz/contracts';
 import { STATE_META, stateTextColor } from './serviceState.js';
 import { authorizerLabel } from '../lib/labels.js';
+import { formatTime } from '../lib/time.js';
 import { SOURCE_LABEL } from '../lib/sources.js';
 import { isEmptyDetail, operationLabel, type ServiceDetailView } from '../lib/details.js';
 
@@ -45,7 +46,7 @@ function OperationList({ detail }: { detail: AuthorizerDetailDTO }) {
 }
 
 function formatClock(iso: string): string {
-  return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return formatTime(Date.parse(iso));
 }
 
 function SourceLine({ detail }: { detail: AuthorizerDetailDTO }) {

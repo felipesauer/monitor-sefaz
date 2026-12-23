@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CalendarClock, ChevronRight, FileText } from 'lucide-react';
 import { isUp, type NoteImpact, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { useIncidentArchive, useNews, useStatusSnapshot } from '../hooks/useStatus.js';
+import {
+  POLL_INTERVAL_MS,
+  useIncidentArchive,
+  useNews,
+  useStatusSnapshot,
+} from '../hooks/useStatus.js';
+import { useNow } from '../hooks/useNow.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { AlertPicker } from '../components/AlertPicker.js';
 import { Footer } from '../components/Footer.js';
@@ -12,6 +18,8 @@ import { NewsList } from '../components/NewsList.js';
 import { PageHero } from '../components/PageHero.js';
 import { SkeletonLines } from '../components/Skeleton.js';
 import { missingFileText } from '../lib/selfHost.js';
+import { UpdateInfo } from '../components/UpdateInfo.js';
+import { MaintenanceBanners } from '../components/MaintenanceNotice.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { stateTextColor } from '../components/serviceState.js';
@@ -23,7 +31,7 @@ import { AUTHORIZER_NAME, authorizerLabel, NO_DATA } from '../lib/labels.js';
 import { formatNewsDate, safeNewsLink } from '../lib/news.js';
 import { AGENDA, HOME, pageHref } from '../lib/pages.js';
 import { SOURCE_LABEL } from '../lib/sources.js';
-import { dayKey, formatDate, formatTime } from '../lib/time.js';
+import { dayKey, formatDate, formatTime, isStale } from '../lib/time.js';
 
 const dim = { color: 'var(--text-dim)' };
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
@@ -226,7 +234,7 @@ function NoteRow({ note }: { note: BpeNote }) {
  */
 export function BpePage() {
   const { toggle } = useTheme();
-  const status = useStatusSnapshot();
+  const status = useStatusSnapshot(POLL_INTERVAL_MS);
   const news = useNews();
   const archive = useIncidentArchive();
   const [onlyReform, setOnlyReform] = useState(false);
@@ -242,6 +250,8 @@ export function BpePage() {
   const obligations = useMemo(() => bpeObligations(items), [items]);
   const reform = useMemo(() => items.filter((i) => i.taxReform), [items]);
   const schedule = useMemo(() => (today ? bpeSchedule(items, today) : []), [items, today]);
+  const clock = useNow();
+  const stale = !!status.data && isStale(Date.parse(status.data.generatedAt), clock);
   const archived = recordedArchive(archive.data);
   const now = archived ? Math.max(Date.parse(archived.updatedAt), 0) || Date.now() : 0;
   const incidents = useMemo(
@@ -287,7 +297,7 @@ export function BpePage() {
             {allUnread ? NO_DATA : `${up} de ${services.length}`}
           </Kpi>
           <Kpi
-            label="Com problema agora"
+            label={stale ? 'Com problema na última leitura' : 'Com problema agora'}
             small
             text
             loading={status.isLoading}
@@ -316,10 +326,12 @@ export function BpePage() {
       </PageHero>
 
       <main className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-6">
+        <MaintenanceBanners documents={['BPe']} />
         <section aria-labelledby="bpe-status" className="flex flex-col gap-4">
           <h2 id="bpe-status" className="text-xl font-semibold">
-            Quem autoriza, e como está agora
+            Quem autoriza, e como {stale ? 'estava na última leitura' : 'está agora'}
           </h2>
+          {status.data && <UpdateInfo generatedAt={status.data.generatedAt} />}
           {status.isLoading && <SkeletonLines lines={3} label="Carregando o status do BP-e…" />}
           <LoadNotice query={status} what="o status do BP-e" />
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -507,6 +519,7 @@ export function BpePage() {
             <IncidentList
               incidents={incidents}
               now={now}
+              stale={isStale(now, clock)}
               showService
               recordLinks
               limit={10}

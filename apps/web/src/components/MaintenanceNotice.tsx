@@ -62,10 +62,7 @@ export function MaintenanceNoticeView({ file, now, document }: MaintenanceNotice
       ))}
       {window.now && window.status !== 'clear' ? (
         <Banner live>
-          <strong>O SVRS está em manutenção programada agora</strong> (domingo, {WINDOW_HOURS}).
-          Lentidão e quedas nos estados atendidos por ele são esperadas nesse intervalo.{' '}
-          <PortalText window={window} now={now} />
-          <ContingencyLink />
+          <SundayText window={window} now={now} />
         </Banner>
       ) : (
         <p
@@ -100,6 +97,50 @@ export function MaintenanceNoticeView({ file, now, document }: MaintenanceNotice
         </p>
       ))}
     </div>
+  );
+}
+
+/**
+ * Só as faixas, sem a linha discreta: as paradas anunciadas que atingem algum dos
+ * `documents` e a manutenção de domingo enquanto ela acontece. Para as páginas que não são
+ * sobre a manutenção, mas onde a queda que ela causa aparece. Sem nada a avisar, some.
+ */
+export function MaintenanceBanners({ documents }: { documents: readonly string[] }) {
+  const hydrated = useHydrated();
+  const maintenance = useMaintenance();
+  const now = useNow();
+  if (!hydrated || maintenance.isPending || documents.length === 0) return null;
+  const outages = announcedOutages(maintenance.data, now)
+    .filter(({ outage }) => (outage.documents as string[]).some((d) => documents.includes(d)))
+    .slice(0, MAX_OUTAGES);
+  const window = sundayWindow(maintenance.data, now);
+  const inWindow = window.now && window.status !== 'clear';
+  if (outages.length === 0 && !inWindow) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      {outages.map((item) => (
+        <Banner key={item.outage.id} live={item.now}>
+          <OutageText {...item} />
+        </Banner>
+      ))}
+      {inWindow && (
+        <Banner live>
+          <SundayText window={window} now={now} />
+        </Banner>
+      )}
+    </div>
+  );
+}
+
+/** A manutenção de domingo, no horário dela. */
+function SundayText({ window, now }: { window: SundayWindow; now: number }) {
+  return (
+    <>
+      <strong>O SVRS está em manutenção programada agora</strong> (domingo, {WINDOW_HOURS}).
+      Lentidão e quedas nos estados atendidos por ele são esperadas nesse intervalo.{' '}
+      <PortalText window={window} now={now} />
+      <ContingencyLink />
+    </>
   );
 }
 

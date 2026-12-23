@@ -97,7 +97,7 @@ describe('NfsePage', () => {
     expect(cells).toHaveLength(96);
     expect(cells.slice(-4)).toEqual(['EMPTY', 'EMPTY', 'SLOWDOWN', 'OPERATIONAL']);
     expect(screen.queryByRole('region', { name: 'Produção restrita (testes)' })).toBeNull();
-    expect(screen.queryByText(/mais de 3 horas/)).toBeNull();
+    expect(screen.queryByText(/Sem medição nova/)).toBeNull();
   });
 
   it('com a Sefin fora, dá o motivo, o tom de erro e "Fora desde"', () => {
@@ -173,11 +173,19 @@ describe('NfsePage', () => {
     expect(card).toHaveTextContent('Primeira medição');
   });
 
-  it('avisa quando a medição tem mais de 3 horas', () => {
-    renderPage(file([api('sefin', 'Sefin Nacional')], 4 * 60 * 60_000));
-    expect(
-      screen.getByText('A última medição tem mais de 3 horas: a coleta pode estar atrasada.')
-    ).toBeInTheDocument();
+  it('com a medição velha, avisa e para de contar o tempo nela', () => {
+    const measuredAgo = 5 * 60 * 60_000;
+    const since = new Date(Date.now() - measuredAgo - 20 * 60_000).toISOString();
+    renderPage({
+      ...file([api('sefin', 'Sefin Nacional', { since })], measuredAgo),
+      incidents: [
+        { id: 'adn', name: 'ADN', start: since, end: null, detail: null },
+      ] as NfseFileDTO['incidents'],
+    });
+    expect(screen.getByText(/Sem medição nova há 5 h/)).toBeInTheDocument();
+    expect(screen.getByRole('article')).toHaveTextContent('até a última medição (20 min)');
+    expect(screen.getByText(/ainda sem voltar/).closest('li')).toHaveTextContent(/20 min$/);
+    expect(document.body).not.toHaveTextContent('5 h 20 min');
   });
 
   it('sem o nfse.json, explica que a medição sai na próxima coleta', () => {

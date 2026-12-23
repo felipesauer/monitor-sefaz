@@ -1,7 +1,9 @@
 import type { MaintenanceFileDTO, PlannedOutageDTO } from '@monitor-sefaz/contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import { MaintenanceNoticeView } from '../src/components/MaintenanceNotice.js';
+import { MaintenanceBanners, MaintenanceNoticeView } from '../src/components/MaintenanceNotice.js';
+import { documentsBy } from '../src/lib/ufFacts.js';
 import { outageWhen } from '../src/lib/maintenance.js';
 
 const at = (iso: string) => Date.parse(iso);
@@ -141,5 +143,42 @@ describe('outageWhen', () => {
     expect(
       outageWhen({ ...outage, start: '2026-12-27T01:30:00Z', end: '2026-12-27T05:00:00Z' })
     ).toBe('sábado, 26/12/2026, das 22h30 às 2h de 27/12');
+  });
+});
+
+describe('MaintenanceBanners: o aviso nas outras páginas', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const banners = (documents: readonly string[], now: number, data: MaintenanceFileDTO | null) => {
+    vi.useFakeTimers({ now, toFake: ['Date'] });
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    client.setQueryData(['maintenance'], data);
+    return render(
+      <QueryClientProvider client={client}>
+        <MaintenanceBanners documents={documents} />
+      </QueryClientProvider>
+    );
+  };
+  const announced = file('clear', NONE, '2026-12-23T14:15:00Z', { outages: [outage] });
+
+  it('mostra a parada que atinge os documentos da página, e só ela', () => {
+    banners(['NFe'], WEDNESDAY, announced);
+    expect(screen.getByText('Parada anunciada pelo SVRS')).toBeInTheDocument();
+  });
+
+  it('some quando a parada é de outros documentos ou o SVRS não atende o estado', () => {
+    expect(banners(['BPe'], WEDNESDAY, announced).container).toBeEmptyDOMElement();
+    // SP autoriza a NF-e e a NFC-e em casa: uma parada do SVRS nelas não o atinge.
+    expect(documentsBy('SVRS', 'SP')).not.toContain('NFe');
+    expect(documentsBy('SVRS', 'AC')).toContain('NFe');
+    expect(
+      banners(documentsBy('SVRS', 'SP'), WEDNESDAY, announced).container
+    ).toBeEmptyDOMElement();
+  });
+
+  it('avisa a manutenção de domingo só enquanto ela acontece', () => {
+    expect(banners(['BPe'], WEDNESDAY, null).container).toBeEmptyDOMElement();
+    banners(['BPe'], SUNDAY, null);
+    expect(screen.getByRole('status')).toHaveTextContent('em manutenção programada agora');
   });
 });

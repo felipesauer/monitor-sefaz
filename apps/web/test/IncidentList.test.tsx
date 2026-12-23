@@ -49,6 +49,16 @@ describe('IncidentList', () => {
     ).toHaveAttribute('href', '/ocorrencia/#NFE-SP-20261216T1100Z');
   });
 
+  it('com a leitura velha, a ocorrência aberta não é dada como a de agora', () => {
+    const open: Incident[] = [{ ...incidents[0]!, end: null }];
+    const { rerender } = render(<IncidentList incidents={open} now={NOW} emptyText="" />);
+    expect(screen.getByText('Indisponível agora')).toBeInTheDocument();
+    expect(screen.getByText(/em andamento há 1 h/)).toBeInTheDocument();
+    rerender(<IncidentList incidents={open} now={NOW} stale emptyText="" />);
+    expect(screen.getByText('Indisponível')).toBeInTheDocument();
+    expect(screen.getByText(/sem voltar até a última leitura \(1 h\)/)).toBeInTheDocument();
+  });
+
   it('sem nada de fora, não mostra o botão', () => {
     render(
       <IncidentList incidents={incidents} now={NOW} emptyText="" limit={10} onMore={() => {}} />
