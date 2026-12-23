@@ -1,8 +1,7 @@
 import {
   CLASS_TRIB_NEWS_PREFIX,
-  type HistoryFileDTO,
+  type IncidentArchiveDTO,
   type NewsItemDTO,
-  type StatusSnapshotDTO,
 } from '@monitor-sefaz/contracts';
 import {
   AGENDA_KIND_LABEL,
@@ -196,13 +195,13 @@ function renderChannel(
 }
 
 export function renderTopicFeeds(
-  data: { status: StatusSnapshotDTO; history: HistoryFileDTO },
+  archive: IncidentArchiveDTO,
+  now: number,
   news: readonly NewsItemDTO[],
   siteUrl: string
 ): { path: string; content: string }[] {
-  const now = Date.parse(data.status.generatedAt);
   const ofBpe = news.filter(isBpe);
-  const incidents = incidentFeedItems(data.history, data.status, siteUrl, undefined, 'BPe');
+  const incidents = incidentFeedItems(archive, now, siteUrl, undefined, 'BPe');
   const publications = newsItems(ofBpe, siteUrl, bpe);
   const production = productionItems(bpeSchedule(ofBpe, dayKey(now)), siteUrl, now);
   const taxReform = newsItems(

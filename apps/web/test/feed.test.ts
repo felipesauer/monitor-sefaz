@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { HistoryFileDTO, NfseFileDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import {
+  emptyIncidentArchive,
+  recordIncidentRound,
+  type IncidentArchiveDTO,
+  type IncidentRunDTO,
+  type NfseFileDTO,
+  type ServiceStateValue,
+  type StatusSnapshotDTO,
+} from '@monitor-sefaz/contracts';
 import {
   escapeXml,
   feedPath,
@@ -15,11 +23,24 @@ const NOW = '2026-12-15T12:00:00.000Z';
 const SITE = 'https://exemplo.com.br/monitor/';
 const H = 3_600_000;
 const at = (hoursAgo: number) => new Date(Date.parse(NOW) - hoursAgo * H).toISOString();
-const point = (hoursAgo: number, state: 'OPERATIONAL' | 'DOWN' | 'SLOWDOWN') => ({
-  timestamp: at(hoursAgo),
+const NOW_MS = Date.parse(NOW);
+const run = (
+  id: string,
+  startHoursAgo: number,
+  endHoursAgo: number | null,
+  state: IncidentRunDTO['state'] = 'DOWN'
+): IncidentRunDTO => ({
+  id,
+  authorizer: id.endsWith(':SP') ? 'SP' : 'SVRS',
   state,
-  cStat: null,
-  latencyMs: 100,
+  start: at(startHoursAgo),
+  end: endHoursAgo === null ? null : at(endHoursAgo),
+});
+const archiveOf = (...runs: IncidentRunDTO[]): IncidentArchiveDTO => ({
+  v: 1,
+  since: at(24 * 30),
+  updatedAt: NOW,
+  runs,
 });
 
 function service(id: string, state: StatusSnapshotDTO['services'][number]['state']) {
@@ -50,20 +71,17 @@ const status: StatusSnapshotDTO = {
   ],
 };
 
-const history: HistoryFileDTO = {
-  updatedAt: NOW,
-  series: {
-    // Ocorrência já normalizada no SP.
-    'NFe:SP': [point(5, 'OPERATIONAL'), point(4, 'DOWN'), point(3, 'OPERATIONAL')],
-    // Ocorrência em aberto.
-    'CTe:SP': [point(2, 'OPERATIONAL'), point(1, 'DOWN')],
-    // Antiga demais para o feed (mais de 7 dias).
-    'NFe:AC': [point(200, 'DOWN'), point(199, 'OPERATIONAL')],
-  },
-};
+const archive = archiveOf(
+  // Ocorrência já normalizada no SP.
+  run('NFe:SP', 4, 3),
+  // Ocorrência em aberto.
+  run('CTe:SP', 1, null),
+  // Antiga demais para o feed (voltou há mais de 7 dias).
+  run('NFe:AC', 200, 199)
+);
 
 describe('renderIncidentFeed', () => {
-  const xml = renderIncidentFeed(history, status, SITE);
+  const xml = renderIncidentFeed(archive, NOW_MS, SITE);
 
   it('é um RSS 2.0 com link para si mesmo', () => {
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
@@ -87,8 +105,8 @@ describe('renderIncidentFeed', () => {
 });
 
 describe('renderIncidentFeed por UF', () => {
-  const sp = renderIncidentFeed(history, status, SITE, 'SP');
-  const ac = renderIncidentFeed(history, status, SITE, 'AC');
+  const sp = renderIncidentFeed(archive, NOW_MS, SITE, 'SP');
+  const ac = renderIncidentFeed(archive, NOW_MS, SITE, 'AC');
 
   it('se anuncia como o feed da UF, no caminho da página dela', () => {
     expect(sp).toContain('<title>Monitor SEFAZ: ocorrências na SEFAZ-SP</title>');
@@ -124,7 +142,7 @@ describe('quedas da NFS-e Nacional no RSS', () => {
   };
 
   it('entram no feed geral na ordem de quando começaram, junto com as da SEFAZ', () => {
-    const xml = renderIncidentFeed(history, status, SITE, undefined, undefined, nfse);
+    const xml = renderIncidentFeed(archive, NOW_MS, SITE, undefined, undefined, nfse);
     const titles = [...xml.matchAll(/<item>\s*<title>([^<]+)<\/title>/g)].map((m) => m[1]);
     expect(titles).toEqual([
       '[CT-e] SEFAZ-SP: indisponível',
@@ -139,7 +157,7 @@ describe('quedas da NFS-e Nacional no RSS', () => {
   });
 
   it('ficam fora do feed de cada UF', () => {
-    const xml = renderIncidentFeed(history, status, SITE, 'SP', undefined, nfse);
+    const xml = renderIncidentFeed(archive, NOW_MS, SITE, 'SP', undefined, nfse);
     expect(xml).not.toContain('NFS-e');
   });
 
@@ -211,14 +229,14 @@ describe('anúncio do relatório mensal no feed geral', () => {
   const file = { v: 1 as const, months: [old, recent] };
 
   it('anuncia só o relatório gravado nos últimos 7 dias, com o link da página do mês', () => {
-    const xml = renderIncidentFeed(history, status, SITE, undefined, file);
+    const xml = renderIncidentFeed(archive, NOW_MS, SITE, undefined, file);
     expect(xml).toContain('<title>Relatório de novembro de 2026</title>');
     expect(xml).toContain('<link>https://exemplo.com.br/monitor/relatorios/2026-11/</link>');
     expect(xml).not.toContain('outubro de 2026');
   });
 
   it('não entra no feed de uma UF', () => {
-    const xml = renderIncidentFeed(history, status, SITE, 'SP', file);
+    const xml = renderIncidentFeed(archive, NOW_MS, SITE, 'SP', file);
     expect(xml).not.toContain('Relatório de');
   });
 });
@@ -233,17 +251,78 @@ describe('escapeXml', () => {
 
 describe('feed de um estado do SVRS', () => {
   it('traz a volta do estado, mesmo com outro do SVRS ainda fora', () => {
-    const shared: HistoryFileDTO = {
-      updatedAt: NOW,
-      series: {
-        'NFe:AC': [point(5, 'OPERATIONAL'), point(4, 'SLOWDOWN'), point(3, 'OPERATIONAL')],
-        'NFe:AL': [point(5, 'OPERATIONAL'), point(4, 'DOWN')],
-      },
-    };
-    const ac = renderIncidentFeed(shared, status, SITE, 'AC');
+    const shared = archiveOf(run('NFe:AC', 4, 3, 'SLOWDOWN'), run('NFe:AL', 4, null));
+    const ac = renderIncidentFeed(shared, NOW_MS, SITE, 'AC');
     expect(ac).toContain('normalizado às');
     expect(ac).toContain('UFs afetadas: AC.');
     expect(ac).not.toContain('ainda sem normalizar');
-    expect(renderIncidentFeed(shared, status, SITE, 'AL')).toContain('ainda sem normalizar');
+    expect(renderIncidentFeed(shared, NOW_MS, SITE, 'AL')).toContain('ainda sem normalizar');
+  });
+});
+
+describe('guid das ocorrências, coleta a coleta', () => {
+  const STEP = 5 * 60_000;
+  const T0 = Date.parse('2026-12-14T00:00:00Z');
+  const t = (iso: string) => Date.parse(`2026-12-${iso}:00Z`);
+
+  /** Os `guid` que o feed trouxe em cada coleta, de 5 em 5 minutos. */
+  function follow(
+    until: number,
+    stateOf: (id: string, at: number) => ServiceStateValue,
+    uf?: 'AC' | 'AL'
+  ): Map<string, { first: number; last: number }> {
+    const seen = new Map<string, { first: number; last: number }>();
+    let current = emptyIncidentArchive();
+    for (let now = T0; now <= until; now += STEP) {
+      const services = ['NFe:AC', 'NFe:AL'].map((id) => ({
+        id,
+        authorizer: 'SVRS',
+        state: stateOf(id, now),
+      }));
+      current = recordIncidentRound(current, services, new Date(now).toISOString());
+      const xml = renderIncidentFeed(current, now, SITE, uf);
+      for (const [, guid] of xml.matchAll(/<guid[^>]*>([^<]+)</g)) {
+        seen.set(guid!, { first: seen.get(guid!)?.first ?? now, last: now });
+      }
+    }
+    return seen;
+  }
+
+  it('uma queda de 10 horas é um item só, inteiro, até sair do feed', () => {
+    const seen = follow(t('22T12:00'), (id, now) =>
+      id === 'NFe:AC' && now >= t('14T12:10') && now < t('14T22:20') ? 'DOWN' : 'OPERATIONAL'
+    );
+    expect([...seen]).toEqual([
+      ['NFe:SVRS:2026-12-14T12:10:00.000Z', { first: t('14T12:10'), last: t('21T22:20') - STEP }],
+    ]);
+  });
+
+  it('a instabilidade que vira queda continua sendo o mesmo item, com a hora certa da volta', () => {
+    const stateOf = (_: string, now: number): ServiceStateValue =>
+      now >= t('14T10:10') && now < t('14T10:20')
+        ? 'SLOWDOWN'
+        : now >= t('14T10:20') && now < t('14T10:35')
+          ? 'DOWN'
+          : 'OPERATIONAL';
+    expect([...follow(t('14T20:00'), stateOf).keys()]).toEqual([
+      'NFe:SVRS:2026-12-14T10:10:00.000Z',
+    ]);
+    const closed = archiveOf(run('NFe:AC', 2, 2 - 25 / 60));
+    expect(renderIncidentFeed(closed, NOW_MS, SITE)).toContain('normalizado às 15/12, 07:25.');
+  });
+
+  it('o estado que caiu primeiro e voltou antes não muda o item do SVRS ao completar 7 dias', () => {
+    const stateOf = (id: string, now: number): ServiceStateValue =>
+      id === 'NFe:AC'
+        ? now >= t('14T10:00') && now < t('14T11:00')
+          ? 'DOWN'
+          : 'OPERATIONAL'
+        : now >= t('14T10:30') && now < t('14T15:00')
+          ? 'DOWN'
+          : 'OPERATIONAL';
+    const until = t('22T00:00');
+    expect([...follow(until, stateOf).keys()]).toEqual(['NFe:SVRS:2026-12-14T10:00:00.000Z']);
+    // No feed de cada estado, o começo é o dele.
+    expect([...follow(until, stateOf, 'AL').keys()]).toEqual(['NFe:SVRS:2026-12-14T10:30:00.000Z']);
   });
 });

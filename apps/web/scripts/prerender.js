@@ -72,6 +72,18 @@ function collectedData() {
 }
 
 /**
+ * O arquivo de ocorrências (incidents.json), para os RSS delas. Quando falta, o
+ * entry-server avisa e monta as ocorrências do histórico.
+ */
+function incidentsFile() {
+  try {
+    return JSON.parse(readFileSync(join(distDir, 'data', 'incidents.json'), 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Os relatórios mensais (monthly-reports.json). Ficam à parte do status e do
  * histórico: o arquivo só existe depois do primeiro mês fechado, e a falta
  * dele não tira o feed nem os selos.
@@ -125,6 +137,7 @@ function viteManifest() {
 const lastmod = contentLastModified();
 const manifest = viteManifest();
 const data = collectedData();
+const incidents = incidentsFile();
 const reports = monthlyReports();
 const nfse = nfseFile();
 const news = newsFile();
@@ -141,6 +154,7 @@ try {
     },
     apiBaseUrl: process.env.VITE_API_BASE_URL,
     data,
+    incidents,
     reports,
     nfse,
     news,

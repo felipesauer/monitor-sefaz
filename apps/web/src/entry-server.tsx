@@ -14,12 +14,17 @@ import {
 } from './lib/seo.js';
 import { renderRobots, renderSitemap } from './lib/sitemap.js';
 import { renderBadges } from './lib/badges.js';
+import { recordedArchive } from './lib/incidentArchive.js';
 import { feedPath, NFSE_FEED_PATH, renderIncidentFeed, renderNfseFeed } from './lib/feed.js';
 import {
+  emptyIncidentArchive,
+  incidentArchiveSchema,
   monthlyReportsFileSchema,
   newsFileSchema,
   nfseFileSchema,
+  seedIncidentsFromHistory,
   type HistoryFileDTO,
+  type IncidentArchiveDTO,
   type MonthlyReportsFileDTO,
   type NewsItemDTO,
   type NfseFileDTO,
@@ -60,6 +65,11 @@ export interface PrerenderOptions {
    * JSONs dos selos; sem eles (build sem dados), só as páginas.
    */
   data?: { status: StatusSnapshotDTO; history: HistoryFileDTO };
+  /**
+   * O arquivo de ocorrências (`incidents.json`), de onde saem os RSS delas. Sem ele, elas
+   * saem do histórico de `data`, com um aviso no log.
+   */
+  incidents?: unknown;
   /**
    * Os relatórios mensais gravados pela coleta (`monthly-reports.json`). Com
    * eles sai uma página fixa por mês, já com o conteúdo no HTML, e o feed dos
@@ -174,6 +184,7 @@ export function prerender({
   verification,
   apiBaseUrl,
   data,
+  incidents: rawIncidents,
   reports: rawReports,
   nfse: rawNfse,
   news: rawNews,
@@ -186,6 +197,8 @@ export function prerender({
   const reports = parseReports(rawReports);
   const nfse = parseNfse(rawNfse);
   const news = parseNews(rawNews);
+  const now = data ? Date.parse(data.status.generatedAt) : 0;
+  const incidents = data ? incidentArchive(rawIncidents, data) : emptyIncidentArchive();
   const allPages = [...ALL_PAGES, ...(reports?.months ?? []).map((r) => reportPage(r.month))];
   // A página do registro existe no site, mas não no sitemap (é noindex).
   const pages = [...allPages, INCIDENT].map((page) => ({
@@ -219,23 +232,16 @@ export function prerender({
       ? [
           {
             path: feedPath(),
-            content: renderIncidentFeed(
-              data.history,
-              data.status,
-              siteUrl,
-              undefined,
-              reports,
-              nfse
-            ),
+            content: renderIncidentFeed(incidents, now, siteUrl, undefined, reports, nfse),
           },
           ...ALL_UFS.map((uf) => ({
             path: feedPath(uf),
-            content: renderIncidentFeed(data.history, data.status, siteUrl, uf),
+            content: renderIncidentFeed(incidents, now, siteUrl, uf),
           })),
-          ...renderTopicFeeds(data, news, siteUrl),
+          ...renderTopicFeeds(incidents, now, news, siteUrl),
           {
             path: AGENDA_CALENDAR_PATH,
-            content: renderAgendaCalendar(news, Date.parse(data.status.generatedAt), siteUrl),
+            content: renderAgendaCalendar(news, now, siteUrl),
           },
           ...renderBadges(data.status),
         ]
@@ -243,6 +249,24 @@ export function prerender({
     ...(reports ? [{ path: REPORTS_FEED_PATH, content: renderReportsFeed(reports, siteUrl) }] : []),
     ...(nfse ? [{ path: NFSE_FEED_PATH, content: renderNfseFeed(nfse, siteUrl) }] : []),
   ];
+}
+
+/**
+ * O arquivo de ocorrências lido do disco. Sem ele (ou inválido), o mesmo arquivo é montado
+ * do history.json, como a coleta faz na primeira vez: um RSS vazio diria que nada caiu, e
+ * tirá-lo do ar calaria quem depende dele.
+ */
+function incidentArchive(
+  raw: unknown,
+  { status, history }: { status: StatusSnapshotDTO; history: HistoryFileDTO }
+): IncidentArchiveDTO {
+  const archive = recordedArchive(incidentArchiveSchema.safeParse(raw).data);
+  if (archive) return archive;
+  console.warn(
+    `prerender: incidents.json ${raw === undefined ? 'ausente' : 'inválido'}; RSS das ocorrências sai do history.json, com horários na precisão de uma hora`
+  );
+  const authorizer = new Map(status.services.map((s) => [s.id, s.authorizer]));
+  return seedIncidentsFromHistory(emptyIncidentArchive(), history, (id) => authorizer.get(id));
 }
 
 /** A medição da NFS-e lida do disco, validada; inválida, fica de fora (com aviso). */

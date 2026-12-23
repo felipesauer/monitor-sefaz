@@ -479,7 +479,8 @@ antes das do KV. Trocar de par invalida as assinaturas que já existem.
 Cada coleta publica, junto com o site:
 
 - **`feed.xml`**: RSS das ocorrências dos últimos 7 dias (quedas, instabilidades e
-  normalizações), uma entrada por autorizador e documento. Serve para acompanhar num leitor
+  normalizações), uma entrada por autorizador e documento, tiradas do `incidents.json`: o
+  identificador de cada uma é o começo dela e não muda até ela sair do feed. Serve para acompanhar num leitor
   de RSS ou ligar a um canal do Slack ou do Teams. Endereço:
   [felipesauer.github.io/monitor-sefaz/feed.xml](https://felipesauer.github.io/monitor-sefaz/feed.xml).
   Cada UF tem também o seu, só com as ocorrências que a atingiram, no caminho da página

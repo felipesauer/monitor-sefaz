@@ -381,6 +381,76 @@ describe('prerender', () => {
     expect(files.some((f) => f.path === 'feed.xml')).toBe(false);
   });
 
+  describe('de onde saem as ocorrências do RSS', () => {
+    const generatedAt = '2026-12-15T12:00:00.000Z';
+    const at = (time: string) => `2026-12-15T${time}:00.000Z`;
+    const point = (time: string, state: 'OPERATIONAL' | 'DOWN') => ({
+      timestamp: at(time),
+      state,
+      cStat: null,
+      latencyMs: 100,
+    });
+    const base = {
+      template: TEMPLATE,
+      siteUrl: 'https://exemplo.com.br/monitor',
+      lastmod: LASTMOD,
+      data: {
+        status: {
+          environment: 'production' as const,
+          generatedAt,
+          services: [
+            {
+              id: 'NFe:MT',
+              document: 'NFe' as const,
+              uf: 'MT',
+              authorizer: 'MT',
+              environment: 'production' as const,
+              state: 'OPERATIONAL' as const,
+              cStat: null,
+              xMotivo: null,
+              latencyMs: 100,
+              error: null,
+              checkedAt: generatedAt,
+            },
+          ],
+        },
+        history: {
+          updatedAt: generatedAt,
+          series: { 'NFe:MT': [point('10:20', 'DOWN'), point('11:20', 'OPERATIONAL')] },
+        },
+      },
+    };
+    const run = {
+      id: 'NFe:MT',
+      authorizer: 'MT',
+      state: 'DOWN',
+      start: at('10:10'),
+      end: at('10:35'),
+    };
+    const incidents = { v: 1, since: at('00:00'), updatedAt: generatedAt, runs: [run] };
+    afterEach(() => vi.restoreAllMocks());
+
+    it('do incidents.json, sem aviso', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const withArchive = prerender({ ...base, incidents });
+      for (const path of ['feed.xml', 'sefaz-mt/feed.xml']) {
+        expect(file(withArchive, path)).toContain(`NFe:MT:${at('10:10')}</guid>`);
+      }
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['ausente', undefined],
+      ['inválido', { v: 1, runs: 'x' }],
+      ['inválido', { v: 1, since: new Date(0).toISOString(), updatedAt: generatedAt, runs: [] }],
+    ])('com ele %s, do histórico e com um aviso, em vez de vazio', (word, incidentsFile) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const without = prerender({ ...base, incidents: incidentsFile });
+      expect(file(without, 'feed.xml')).toContain(`NFe:MT:${at('10:20')}</guid>`);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(`incidents.json ${word}`));
+    });
+  });
+
   it('publica o quadro embutível', () => {
     expect(file(files, 'embed.html')).toContain("fetch('data/status.json'");
   });

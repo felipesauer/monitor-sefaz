@@ -1,13 +1,12 @@
 import type {
-  HistoryFileDTO,
+  IncidentArchiveDTO,
   MonthlyReportsFileDTO,
   NfseFileDTO,
   NfseIncidentDTO,
-  StatusSnapshotDTO,
 } from '@monitor-sefaz/contracts';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { STATE_META } from '../components/serviceState.js';
-import { deriveIncidents, type Incident } from './incidents.js';
+import { incidentsFromArchive, type Incident } from './incidents.js';
 import { authorizerLabel, DOC_LABEL } from './labels.js';
 import { feedPath, NFSE_FEED_PATH } from './feedPaths.js';
 import { nfseIncidentPath } from './incidentRecord.js';
@@ -17,7 +16,7 @@ import { reportFeedItem } from './reports.js';
 
 export { feedPath, NFSE_FEED_PATH };
 
-/** O feed cobre o mesmo período do history.json publicado. */
+/** O feed traz as ocorrências que ainda estavam abertas neste período. */
 export const FEED_WINDOW_MS = 7 * 24 * 3_600_000;
 /** Teto de itens: leitores de RSS não precisam de mais que isso. */
 export const FEED_MAX_ITEMS = 50;
@@ -172,25 +171,27 @@ export function renderNfseFeed(file: NfseFileDTO, siteUrl: string): string {
   ].join('\n');
 }
 
-/** As ocorrências dos últimos 7 dias como itens de RSS, de uma UF ou de um documento. */
+/**
+ * As ocorrências dos últimos 7 dias como itens de RSS, de uma UF ou de um documento.
+ *
+ * Saem do arquivo de ocorrências, que nunca reescreve um começo: o `guid` leva esse começo,
+ * e o leitor de RSS recebe de novo, como item novo, a ocorrência que mudar de `guid`. Pelo
+ * mesmo motivo, a que começou antes dos 7 dias entra inteira, e o corte vem depois da
+ * junção: sem o estado que caiu primeiro, a ocorrência do SVRS ganharia outro começo.
+ */
 export function incidentFeedItems(
-  history: HistoryFileDTO,
-  status: StatusSnapshotDTO,
+  archive: IncidentArchiveDTO,
+  now: number,
   siteUrl: string,
   uf?: UF,
   document?: string
 ): FeedItem[] {
-  const authorizer = new Map(status.services.map((s) => [s.id, s.authorizer]));
-  // Só o histórico do estado: junto com os outros do SVRS, a hora da volta seria a do último.
-  const series = uf
-    ? Object.fromEntries(Object.entries(history.series).filter(([id]) => id.endsWith(`:${uf}`)))
-    : history.series;
-  return deriveIncidents(
-    series,
-    (id) => authorizer.get(id),
-    Date.parse(status.generatedAt) - FEED_WINDOW_MS
-  )
-    .filter((incident) => !document || incident.document === document)
+  return incidentsFromArchive(archive, 0, uf)
+    .filter(
+      (incident) =>
+        (incident.end ?? now) > now - FEED_WINDOW_MS &&
+        (!document || incident.document === document)
+    )
     .slice(0, FEED_MAX_ITEMS)
     .map((incident) => ({
       at: incident.start,
@@ -219,15 +220,14 @@ export function incidentFeedItems(
  * (`nfse`) junto com as da SEFAZ, na ordem de quando começaram.
  */
 export function renderIncidentFeed(
-  history: HistoryFileDTO,
-  status: StatusSnapshotDTO,
+  archive: IncidentArchiveDTO,
+  now: number,
   siteUrl: string,
   uf?: UF,
   reports?: MonthlyReportsFileDTO,
   nfse?: NfseFileDTO | null
 ): string {
-  const now = Date.parse(status.generatedAt);
-  const sefazItems = incidentFeedItems(history, status, siteUrl, uf);
+  const sefazItems = incidentFeedItems(archive, now, siteUrl, uf);
   const items = [...sefazItems, ...(uf ? [] : nfseFeedItems(nfse, siteUrl))]
     .sort((a, b) => b.at - a.at)
     .slice(0, FEED_MAX_ITEMS)
