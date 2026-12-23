@@ -270,6 +270,29 @@ describe('compactFromSeries', () => {
     expect(points.map((p) => p.state)).toEqual(['OPERATIONAL', 'OPERATIONAL', 'DOWN']);
   });
 
+  it('com `maxGapMs`, o intervalo que ninguém mediu fica sem dados', () => {
+    const series = {
+      'NFe:SP': [
+        point(0, 'OPERATIONAL', 100),
+        point(5, 'DOWN', 0, null),
+        point(605, 'DOWN', 0, null),
+        point(615, 'OPERATIONAL', 100),
+      ],
+    };
+    const file = compactFromSeries(series, at(615), STEP, 15 * 60_000);
+    expect(file.segments['NFe:SP']).toEqual([
+      [T0, 'OPERATIONAL', 107],
+      [T0 + 5 * 60_000, 'DOWN', null],
+      [T0 + 5 * 60_000 + STEP, 'ERROR', null],
+      [T0 + 605 * 60_000, 'DOWN', null],
+      [T0 + 615 * 60_000, 'OPERATIONAL', 107],
+    ]);
+    // Só o estado muda: ninguém inventa latência no buraco.
+    expect(file.latency['NFe:SP']).toEqual(
+      compactFromSeries(series, at(615), STEP).latency['NFe:SP']
+    );
+  });
+
   it('ignora séries vazias e começa no instante da coleta quando não há pontos', () => {
     const file = compactFromSeries({ 'NFe:SP': [] }, at(0), STEP);
     expect(file.segments).toEqual({});

@@ -104,6 +104,35 @@ describe('UptimeCalculator', () => {
       expect(incidents[0]?.endedAt).toBeNull();
     });
 
+    describe('com um intervalo que ninguém mediu', () => {
+      const at = (hhmm: string) => `2026-06-02T${hhmm}:00.000Z`;
+      const HOUR = 60 * 60_000;
+
+      it('termina a queda na última leitura que a viu, e não na volta do servidor', () => {
+        const points = [
+          point('OPERATIONAL', 1, at('00:00')),
+          point('DOWN', 0, at('00:05')),
+          point('DOWN', 0, at('00:10')),
+          point('OPERATIONAL', 1, at('10:10')),
+        ];
+        const [incident] = calc.deriveIncidents('NFe:SP', points, HOUR);
+        expect(incident).toMatchObject({ startedAt: at('00:05'), endedAt: at('00:10') });
+        // Sem o limite, ela teria dez horas.
+        expect(calc.deriveIncidents('NFe:SP', points)[0]?.endedAt).toBe(at('10:10'));
+      });
+
+      it('segue na mesma queda se o serviço ainda está fora quando a leitura volta', () => {
+        const points = [
+          point('DOWN', 0, at('00:05')),
+          point('DOWN', 0, at('10:05')),
+          point('OPERATIONAL', 1, at('10:10')),
+        ];
+        const incidents = calc.deriveIncidents('NFe:SP', points, HOUR);
+        expect(incidents).toHaveLength(1);
+        expect(incidents[0]).toMatchObject({ startedAt: at('00:05'), endedAt: at('10:10') });
+      });
+    });
+
     it('não gera incidente quando sempre operacional', () => {
       const incidents = calc.deriveIncidents('NFe:SP', [
         point('OPERATIONAL'),

@@ -703,19 +703,21 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/incidents`            | Quedas e instabilidades que tocam o período (`?period=6h\|24h\|72h`)                            |
 | GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
 
-O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada, também depois
-de reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia, abaixo do
-piso de cobertura ou em que nenhum serviço foi lido (o servidor sem internet ou o certificado
-recusado, no modo `soap`) não é gravada e sai no log como erro, e um serviço sem leitura há mais
-de 1 hora sai do snapshot. As rotas de dados respondem 503 com o Redis fora, e as do conjunto
-(`/status`, `/summary`, `/history` e `/incidents`) também enquanto não houver a primeira
-rodada. "Sem leitura" (`ERROR`) fica fora do uptime e dos incidentes: é falha da fonte, e não da
-SEFAZ. O `startedAt` do `/incidents` é o início da queda, mesmo quando ela começou antes do período
-pedido, até onde vai a `HISTORY_RETENTION_MS`. Um serviço que saiu do snapshot continua no
-`/history`, que termina "sem dados" depois da última leitura dele, e no `/incidents`, nos períodos
-que a alcançam. Um serviço que não existe responde 404, e o `:id` (`NFe:SP`) aceita maiúsculas ou
-minúsculas. O `/stream` aceita outra origem, como as outras rotas, e até 20 conexões abertas por IP
-(`TRUST_PROXY` vale aqui também).
+O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada, também depois de
+reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia, abaixo do piso de
+cobertura ou em que nenhum serviço foi lido (o servidor sem internet ou o certificado recusado, no
+modo `soap`) não é gravada e sai no log como erro, e um serviço sem leitura há mais de 1 hora sai do
+snapshot. As rotas de dados respondem 503 com o Redis fora, e as do conjunto (`/status`, `/summary`,
+`/history` e `/incidents`) também enquanto não houver a primeira rodada. "Sem leitura" (`ERROR`)
+fica fora do uptime e dos incidentes: é falha da fonte, e não da SEFAZ. O `startedAt` do
+`/incidents` é o início da queda, mesmo quando ela começou antes do período pedido, até onde vai a
+`HISTORY_RETENTION_MS`. O tempo em que ninguém mediu (o servidor desligado, por exemplo) fica sem
+dados: vale para o intervalo maior que 3 vezes o normal entre as rodadas, com piso de 15 minutos, e
+a queda que já tinha acabado na volta termina na última leitura que a viu. Um serviço que saiu do
+snapshot continua no `/history`, que termina "sem dados" depois da última leitura dele, e no
+`/incidents`, nos períodos que a alcançam. Um serviço que não existe responde 404, e o `:id`
+(`NFe:SP`) aceita maiúsculas ou minúsculas. O `/stream` aceita outra origem, como as outras rotas, e
+até 20 conexões abertas por IP (`TRUST_PROXY` vale aqui também).
 
 Os JSONs que o site oficial publica não vão na imagem. A API serve no mesmo endereço os que
 saem do Redis (`/data/status.json`, `/data/summary.json`, `/data/history.json` e

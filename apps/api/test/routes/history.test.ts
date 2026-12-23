@@ -149,6 +149,22 @@ describe('histórico do Redis', () => {
       expect(segments['NFe:MT']).toEqual([[at, 'DOWN', 109]]);
     });
 
+    it('com o servidor desligado, a queda não ganha as horas que ninguém mediu', async () => {
+      const last = at;
+      at += 10 * 60 * 60_000;
+      await round('OPERATIONAL');
+      const endedAt = new Date(last).toISOString();
+      expect(await incidents('24h')).toMatchObject([{ startedAt, endedAt }]);
+      const history = compactHistoryResponseSchema.parse(
+        (await app.inject('/api/v1/history')).json()
+      );
+      expect(history.segments['NFe:MT']!.slice(-3)).toEqual([
+        [START + 2 * STEP, 'DOWN', 109],
+        [last + STEP, 'ERROR', null],
+        [at, 'OPERATIONAL', 107],
+      ]);
+    });
+
     describe('com o serviço fora do painel', () => {
       /** Rodadas em que a fonte só cobre SP, como o Scheduler as grava. */
       const withoutMt = async (count: number) => {

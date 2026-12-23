@@ -9,6 +9,7 @@ import {
   type IncidentDTO,
 } from '@monitor-sefaz/contracts';
 import type { StatusStore } from '../store/StatusStore.js';
+import { maxReadingGap } from './readingGaps.js';
 import type { UptimeCalculator } from './UptimeCalculator.js';
 
 type Series = Readonly<Record<string, readonly HistoryPointDTO[]>>;
@@ -72,24 +73,35 @@ export class RoundHistoryService {
       this.store.getStoredHistory(env),
       this.store.getSnapshot(env),
     ]);
-    const incidents = this.incidents(series);
+    const maxGap = maxReadingGap(series);
+    const incidents = this.incidents(series, maxGap);
     const touching = (period: HistoryPeriod): IncidentDTO[] => {
       const from = new Date(at - PERIOD_MS[period]).toISOString();
       return incidents.filter((i) => i.knownUntil > from).map((i) => i.incident);
     };
     return {
-      history: this.compact(series, new Set(snapshot.map((s) => s.id)), at),
+      history: this.compact(series, new Set(snapshot.map((s) => s.id)), at, maxGap),
       incidents: { '6h': touching('6h'), '24h': touching('24h'), '72h': touching('72h') },
     };
   }
 
   /** As últimas 72 h de cada série. Quem saiu do painel termina "sem dados". */
-  private compact(series: Series, onPanel: ReadonlySet<string>, at: number): CompactHistoryDTO {
+  private compact(
+    series: Series,
+    onPanel: ReadonlySet<string>,
+    at: number,
+    maxGap: number
+  ): CompactHistoryDTO {
     const from = new Date(at - PERIOD_MS['72h']).toISOString();
     const recent = Object.fromEntries(
       Object.entries(series).map(([id, points]) => [id, points.filter((p) => p.timestamp >= from)])
     );
-    const history = compactFromSeries(recent, new Date(at).toISOString(), COMPACT_HISTORY_STEP_MS);
+    const history = compactFromSeries(
+      recent,
+      new Date(at).toISOString(),
+      COMPACT_HISTORY_STEP_MS,
+      maxGap
+    );
     for (const [id, segments] of Object.entries(history.segments)) {
       const last = recent[id]?.at(-1);
       if (onPanel.has(id) || !last || last.state === UNREAD) continue;
@@ -104,10 +116,10 @@ export class RoundHistoryService {
    * As ocorrências de todo o histórico guardado, as mais recentes primeiro. Só depois se
    * filtra o período: cortar os pontos antes faria o início de uma queda andar com o relógio.
    */
-  private incidents(series: Series): KnownIncident[] {
+  private incidents(series: Series, maxGap: number): KnownIncident[] {
     return Object.entries(series)
       .flatMap(([id, points]) =>
-        this.uptimeCalculator.deriveIncidents(id, points).map((incident) => ({
+        this.uptimeCalculator.deriveIncidents(id, points, maxGap).map((incident) => ({
           incident,
           knownUntil: incident.endedAt ?? points.at(-1)!.timestamp,
         }))

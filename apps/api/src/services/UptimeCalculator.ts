@@ -36,8 +36,16 @@ export class UptimeCalculator {
    * Deriva incidentes a partir das transições da série: um incidente começa
    * quando o serviço cai ou fica instável (`countsAsIncident`) e termina quando
    * volta. "Sem dados" não abre nem encerra nada, nem no meio de uma queda.
+   *
+   * Entre duas leituras com mais de `maxGapMs`, ninguém mediu: o serviço que voltou nesse
+   * tempo tem a queda encerrada na última leitura de antes. O que segue fora do ar está na
+   * mesma queda, porque ninguém o viu voltar.
    */
-  public deriveIncidents(serviceId: string, points: readonly HistoryPointDTO[]): IncidentDTO[] {
+  public deriveIncidents(
+    serviceId: string,
+    points: readonly HistoryPointDTO[],
+    maxGapMs = Number.POSITIVE_INFINITY
+  ): IncidentDTO[] {
     const incidents: IncidentDTO[] = [];
     // Acumulador mutável do incidente em curso (mais claro que spreads).
     let open: {
@@ -45,21 +53,24 @@ export class UptimeCalculator {
       worstState: ServiceStateValue;
     } | null = null;
 
+    let previous: string | null = null;
     for (const point of points) {
       if (countsAsIncident(point.state)) {
         open ??= { startedAt: point.timestamp, worstState: point.state };
         // Só há dois estados aqui, e fora do ar é pior que instável.
         if (point.state === 'DOWN') open.worstState = 'DOWN';
-      } else if (open && isUp(point.state)) {
+      } else if (open && previous !== null && isUp(point.state)) {
+        const unmeasured = Date.parse(point.timestamp) - Date.parse(previous) > maxGapMs;
         incidents.push({
           serviceId,
           startedAt: open.startedAt,
-          endedAt: point.timestamp,
+          endedAt: unmeasured ? previous : point.timestamp,
           worstState: open.worstState,
           lastMotivo: null,
         });
         open = null;
       }
+      previous = point.timestamp;
     }
 
     if (open) {

@@ -164,11 +164,15 @@ export function pruneCompactHistory(
  *
  * Diferente de `appendObservations`, aqui temos todas as amostras de uma vez,
  * então a latência de cada hora é a média exata dos pontos daquela hora.
+ *
+ * Com `maxGapMs`, um intervalo maior que ele entre dois pontos vira "sem dados": sem isso,
+ * o estado de antes vale até o ponto seguinte, mesmo que ninguém tenha medido por horas.
  */
 export function compactFromSeries(
   series: Readonly<Record<string, readonly HistoryPointDTO[]>>,
   updatedAt: string,
-  stepMs: number
+  stepMs: number,
+  maxGapMs = Number.POSITIVE_INFINITY
 ): CompactHistoryDTO {
   const segments: CompactHistoryDTO['segments'] = {};
   const latency: CompactHistoryDTO['latency'] = {};
@@ -184,7 +188,10 @@ export function compactFromSeries(
 
     const segs: HistorySegment[] = [];
     const sums = new Map<number, { total: number; count: number }>();
+    let previousMs = points[0]!.ms;
     for (const { ms, p } of points) {
+      if (ms - previousMs > maxGapMs) segs.push([previousMs + stepMs, 'ERROR', null]);
+      previousMs = ms;
       const last = segs[segs.length - 1];
       if (!last || last[1] !== p.state || last[2] !== p.cStat) segs.push([ms, p.state, p.cStat]);
       const bucket = Math.floor(ms / LATENCY_BUCKET_MS) * LATENCY_BUCKET_MS;
