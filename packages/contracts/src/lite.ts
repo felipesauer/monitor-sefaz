@@ -23,3 +23,12 @@ export {
 } from './uptime-day.js';
 export { emptyIncidentArchive } from './incident-archive-empty.js';
 export { STATUS_SOURCES, isKnownStatusSource } from './status-source.js';
+export {
+  SVRS_WINDOW,
+  brasiliaDay,
+  freshWindow,
+  isWindowClear,
+  nextSvrsWindow,
+  outageSpan,
+  upcomingOutages,
+} from './maintenance-window.js';

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseSvrsPublications } from '../../src/technical-notes/TechnicalNotesParser.js';
+import {
+  parseSvrsMaintenanceWindow,
+  parseSvrsPublications,
+} from '../../src/technical-notes/TechnicalNotesParser.js';
+import { loadFixture } from '../helpers/fixtures.js';
 
 const PAGE = 'https://dfe-portal.svrs.rs.gov.br/Bpe/Avisos';
 
@@ -27,6 +31,7 @@ describe('parseSvrsPublications', () => {
         link: `${PAGE}/3023`,
         publishedAt: '2026-12-04',
         summary: 'Homologação atualizada. Produção em 14dez.',
+        agency: 'SEFAZ Virtual RS',
       },
     ]);
   });
@@ -42,5 +47,39 @@ describe('parseSvrsPublications', () => {
       'https://dfe-portal.svrs.rs.gov.br/BPE/DownloadArquivoEstatico/?sistema=BPE&tipoArquivo=2&nomeArquivo=PL_BPe.zip'
     );
     expect(item?.publishedAt).toBe('2026-12-17');
+  });
+
+  it('lê o órgão, a data e o texto de avisos reais, sem a folha de estilo do Word', () => {
+    const avisos = parseSvrsPublications(loadFixture('svrs-avisos/bpe.html'), PAGE);
+    expect(avisos.map(({ agency, publishedAt }) => [agency, publishedAt])).toEqual([
+      ['SVRS', '2019-07-09'],
+      ['SEFAZ-RS', '2018-02-08'],
+    ]);
+    expect(avisos[0]?.summary).toMatch(/^Neste dia será executada uma parada/);
+  });
+});
+
+describe('parseSvrsMaintenanceWindow', () => {
+  const html = loadFixture('svrs-avisos/nfe.html');
+
+  it('devolve o texto do quadro, sem o parágrafo que explica a janela', () => {
+    expect(parseSvrsMaintenanceWindow(html)).toBe(
+      'Não há manutenção prevista para o próximo Domingo'
+    );
+  });
+
+  it('devolve como veio um texto que não conhece, em qualquer marcação', () => {
+    const other = html.replace(
+      /<div class="bg-warning.*<\/div>/,
+      '<ul><li>Haverá manutenção</li><li>Domingo &lt;27/12&gt;</li></ul>'
+    );
+    expect(parseSvrsMaintenanceWindow(other)).toBe('Haverá manutenção Domingo <27/12>');
+  });
+
+  it('devolve null sem o quadro ou com ele vazio', () => {
+    expect(parseSvrsMaintenanceWindow('<html><body></body></html>')).toBeNull();
+    expect(
+      parseSvrsMaintenanceWindow(html.replace(/<div class="bg-warning.*<\/div>/, ''))
+    ).toBeNull();
   });
 });

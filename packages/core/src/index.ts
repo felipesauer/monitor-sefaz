@@ -153,6 +153,7 @@ export {
   parseTechnicalNotes,
   parseSvrsTechnicalNotes,
   parseSvrsPublications,
+  parseSvrsMaintenanceWindow,
   publishedAtFromTitle,
   type TechnicalNote,
   type ParsedTechnicalNote,

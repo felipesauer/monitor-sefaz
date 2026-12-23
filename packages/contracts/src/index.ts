@@ -7,6 +7,8 @@ export * from './detail.js';
 export * from './technical-notes.js';
 export * from './news.js';
 export * from './class-trib.js';
+export * from './maintenance.js';
+export * from './maintenance-window.js';
 export * from './latest-snapshot.js';
 export * from './kv-round.js';
 export * from './uptime-daily.js';

@@ -140,6 +140,8 @@ function svrsLink(href: string | undefined, onclick: string | undefined): string
 export interface SvrsPublication extends ParsedTechnicalNote {
   /** O texto da publicação, sem as tags. */
   readonly summary: string;
+  /** Quem publicou, como o portal escreve ("SVRS", "Coordenação Técnica do ENCAT"). */
+  readonly agency: string | null;
 }
 
 /**
@@ -160,8 +162,10 @@ export function parseSvrsPublications(html: string, pageUrl: string): SvrsPublic
       const date = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(
         $article.find('time').attr('datetime') ?? ''
       );
-      $article.find('header').remove();
-      $article.find('p, li, br').append(' ');
+      const agency = $article.find('.lista-categoria').first().text().trim().replace(/\s+/g, ' ');
+      // O texto colado do Word traz a folha de estilo junto, e ela não é do aviso.
+      $article.find('header, style, script').remove();
+      $article.find('p, li, br, div').append(' ');
       return [
         {
           title,
@@ -170,9 +174,36 @@ export function parseSvrsPublications(html: string, pageUrl: string): SvrsPublic
             : svrsLink($anchor.attr('href'), $anchor.attr('onclick')),
           publishedAt: date ? toIsoDate(date[1]!, date[2]!, date[3]!) : null,
           summary: $article.text().trim().replace(/\s+/g, ' '),
+          agency: agency || null,
         },
       ];
     });
+}
+
+/** O parágrafo fixo do quadro "Janela de Manutenção", que só explica a janela. */
+const WINDOW_INTRO = /^As manutenções programadas do ambiente DFe são sempre efetuadas/i;
+
+/**
+ * O que o quadro "Janela de Manutenção" do Portal DF-e do SVRS diz do próximo
+ * domingo, com o texto como veio, sem o parágrafo que explica a janela. Só se
+ * conhece a frase de quando não há manutenção; por isso o parser não interpreta
+ * nada. `null` quando a página não tem o quadro (a da DC-e não tem) ou ele não diz nada.
+ */
+export function parseSvrsMaintenanceWindow(html: string): string | null {
+  const $ = cheerio.load(html);
+  const $panel = $('section.panel')
+    .filter((_, el) =>
+      /^janela de manutenção$/i.test($(el).find('.panel-title').first().text().trim())
+    )
+    .first();
+  const $body = $panel.find('.panel-body').first();
+  $body.find('style, script').remove();
+  $body
+    .find('p')
+    .filter((_, el) => WINDOW_INTRO.test($(el).text().trim().replace(/\s+/g, ' ')))
+    .remove();
+  $body.find('p, li, br, div').append(' ');
+  return $body.text().trim().replace(/\s+/g, ' ') || null;
 }
 
 /**
