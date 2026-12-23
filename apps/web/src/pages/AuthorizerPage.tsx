@@ -400,7 +400,7 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
               <li key={other}>
                 <a
                   href={pageHref(authorizerPage(other))}
-                  className="inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-semibold hover:underline"
+                  className="inline-flex min-h-9 flex-wrap items-center gap-x-2 rounded-lg border px-3 text-sm font-semibold hover:underline"
                   style={{ borderColor: 'var(--border)', ...link }}
                 >
                   {authorizerLabel(other)}

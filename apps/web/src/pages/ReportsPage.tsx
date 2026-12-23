@@ -184,7 +184,7 @@ function ReportIndex({
               </h2>
               <FeedLink />
             </div>
-            <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {months.map((r) => (
                 <li key={r.month}>
                   <MonthCard report={r} />
@@ -546,7 +546,7 @@ function HowItWorks({ report }: { report?: MonthlyReportDTO | null }) {
   return (
     <section id="como-medimos" className="flex gap-3 rounded-2xl border p-5 sm:p-6" style={card}>
       <Info className="mt-0.5 h-5 w-5 shrink-0" style={link} aria-hidden />
-      <div className="flex flex-col gap-2 text-sm leading-relaxed">
+      <div className="flex min-w-0 flex-col gap-2 text-sm leading-relaxed">
         <h2 className="text-xl font-semibold">Como o relatório é feito</h2>
         <p style={dim}>
           A coleta lê o status de cada webservice de 5 em 5 minutos. A disponibilidade do mês é a

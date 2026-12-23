@@ -202,7 +202,7 @@ export function IntegrationsPage() {
           title="Quadro para o seu sistema"
           intro="O estado de cada documento do estado num quadro pequeno, para pôr num iframe no ERP, no sistema de notas ou na intranet. Ele se atualiza sozinho a cada 5 minutos."
         >
-          <div className="grid gap-4 md:grid-cols-[320px_minmax(0,1fr)] md:items-start">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-[320px_minmax(0,1fr)] md:items-start">
             <iframe
               src={embedUrl(import.meta.env.BASE_URL, uf, dark)}
               width={320}
@@ -364,7 +364,7 @@ export function IntegrationsPage() {
           title="Pacotes no npm"
           intro="O código do monitor em pacotes, todos com licença MIT."
         >
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {NPM_PACKAGES.map((p) => (
               <li
                 key={p.name}

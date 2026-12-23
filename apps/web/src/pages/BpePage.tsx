@@ -180,7 +180,7 @@ function NoteRow({ note }: { note: BpeNote }) {
         </span>
       </div>
 
-      <div className="grid gap-x-10 gap-y-1 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-1 lg:grid-cols-2">
         {content && content.changes.length > 0 && (
           <Detail title={`O que muda (${content.changes.length})`}>
             <ul className="mb-2 mt-1 flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed">
@@ -342,7 +342,7 @@ export function BpePage() {
           {status.data && <UpdateInfo generatedAt={status.data.generatedAt} />}
           {status.isLoading && <SkeletonLines lines={3} label="Carregando o status do BP-e…" />}
           <LoadNotice query={status} what="o status do BP-e" />
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {byAuthorizer(services).map(([code, list]) => (
               <AuthorizerCard key={code} code={code} services={list} />
             ))}
@@ -382,7 +382,7 @@ export function BpePage() {
                 {obligations.map((o) => (
                   <li
                     key={o.what}
-                    className="grid gap-x-6 gap-y-1 border-t px-4 py-3 text-sm leading-relaxed sm:grid-cols-[7rem_minmax(0,1fr)] sm:px-5 lg:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)] lg:px-6"
+                    className="grid grid-cols-1 gap-x-6 gap-y-1 border-t px-4 py-3 text-sm leading-relaxed sm:grid-cols-[7rem_minmax(0,1fr)] sm:px-5 lg:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)] lg:px-6"
                   >
                     <span className="text-[15px] font-bold tabular-nums">
                       {formatNewsDate(o.date)}
@@ -463,7 +463,7 @@ export function BpePage() {
             <div
               role="group"
               aria-label="Assunto das notícias"
-              className="inline-flex gap-1 rounded-xl p-1"
+              className="inline-flex flex-wrap gap-1 rounded-xl p-1"
               style={{ background: 'var(--surface-2)' }}
             >
               {(

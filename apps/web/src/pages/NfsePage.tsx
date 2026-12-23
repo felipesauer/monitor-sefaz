@@ -359,7 +359,7 @@ export function NfsePage() {
             <h2 id="nfse-producao" className="text-xl font-semibold">
               Produção
             </h2>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {groups.production.map((s) => (
                 <ServiceCard key={s.id} file={file} service={s} now={now} stale={stale} />
               ))}
@@ -402,7 +402,7 @@ export function NfsePage() {
                 O ambiente onde sistemas emissores testam a integração. Não vale para notas reais.
               </p>
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {groups.restricted.map((s) => (
                 <ServiceCard key={s.id} file={file} service={s} now={now} stale={stale} />
               ))}
@@ -416,7 +416,7 @@ export function NfsePage() {
           style={card}
         >
           <Info className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--link)' }} aria-hidden />
-          <div className="flex flex-col gap-2 text-sm leading-relaxed">
+          <div className="flex min-w-0 flex-col gap-2 text-sm leading-relaxed">
             <h2 className="text-xl font-semibold">Como medimos</h2>
             <p style={dim}>
               A cada coleta, um servidor do GitHub Actions (fora do Brasil) abre a página pública de
@@ -438,7 +438,7 @@ export function NfsePage() {
               href={DOCS_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 self-start font-semibold hover:underline"
+              className="inline-flex flex-wrap items-center gap-1 self-start font-semibold hover:underline"
               style={{ color: 'var(--link)' }}
             >
               Endereços oficiais das APIs (gov.br/nfse)

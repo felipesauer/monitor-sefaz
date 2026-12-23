@@ -364,7 +364,7 @@ export function AgendaPage() {
               hint="As datas da tabela destas NTs já passaram, mas um aviso posterior do portal trata delas."
               notes={agenda.noticed.map((note) => ({ note }))}
             />
-            <div className="grid gap-8 lg:grid-cols-2 lg:items-start lg:gap-6">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start lg:gap-6">
               <DateColumn
                 id="agenda-producao"
                 title="Produção"

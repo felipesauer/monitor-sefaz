@@ -235,7 +235,7 @@ export function NewsPage() {
       <main
         id="conteudo"
         tabIndex={-1}
-        className="scroll-mt-28 mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start"
+        className="scroll-mt-28 mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start"
       >
         <section aria-label="Publicações recentes" className="flex min-w-0 flex-col gap-4">
           {news.isLoading && <SkeletonLines lines={4} label="Carregando as publicações…" />}

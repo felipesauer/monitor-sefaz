@@ -46,7 +46,7 @@ export function NfseMonth({
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>
-      <dl className="grid gap-4 sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {rows.map((r) => {
           const percent = uptimePercent(r.uptime);
           return (

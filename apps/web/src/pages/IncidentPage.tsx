@@ -52,7 +52,7 @@ function useIncidentId(): string | null {
 /** Uma linha da ficha: o nome do dado e o valor, com uma explicação curta se precisar. */
 function Field({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
   return (
-    <div className="grid gap-x-6 gap-y-0.5 border-t py-3 first:border-t-0 first:pt-0 last:pb-0 print:grid-cols-[11rem_minmax(0,1fr)] print:py-1.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-x-6 gap-y-0.5 border-t py-3 first:border-t-0 first:pt-0 last:pb-0 print:grid-cols-[11rem_minmax(0,1fr)] print:py-1.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
       <dt className="text-sm" style={dim}>
         {label}
       </dt>

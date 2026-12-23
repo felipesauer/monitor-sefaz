@@ -422,7 +422,7 @@ export function RankingPage() {
           </p>
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
           {ranking && ranking.rows.length > 0 && (
             <section className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6" style={card}>
               <div>

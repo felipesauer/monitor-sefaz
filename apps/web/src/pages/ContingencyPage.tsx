@@ -373,7 +373,7 @@ export function ContingencyPage() {
             borderColor: 'color-mix(in srgb, var(--contingency) 28%, var(--border))',
           }}
         >
-          <h2 className="flex items-center gap-2.5 text-xl font-semibold">
+          <h2 className="flex items-center gap-2.5 text-xl font-semibold [overflow-wrap:anywhere]">
             <span
               className="h-2.5 w-2.5 rounded-full"
               style={{
@@ -440,7 +440,7 @@ export function ContingencyPage() {
                         );
                       })}
                     </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       {svcs
                         .filter((s) => s.ufs.length > 0)
                         .map(({ svc, ufs: svcUfList }) => {

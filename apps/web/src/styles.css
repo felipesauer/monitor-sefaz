@@ -107,6 +107,8 @@ body {
     Roboto,
     sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* Uma palavra ou um endereço maior que a linha quebra, em vez de sair da tela. */
+  overflow-wrap: break-word;
 }
 
 /*

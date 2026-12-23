@@ -134,7 +134,7 @@ export function Footer() {
           >
             Fontes oficiais
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <SourceList title="Portal DF-e do SVRS" sources={OFFICIAL_SOURCES} />
             <div className="flex flex-col gap-4">
               <SourceList title="Portais nacionais da Receita" sources={RECEITA_SOURCES} />

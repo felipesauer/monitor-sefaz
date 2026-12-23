@@ -246,7 +246,7 @@ export function IncidentsPage() {
             ]}
             onChange={(v) => setDocFilter(v)}
           />
-          <div role="group" aria-label="Período" className="flex gap-1">
+          <div role="group" aria-label="Período" className="flex flex-wrap gap-1">
             {PERIODS.map((p) => (
               <button
                 key={p.days}
