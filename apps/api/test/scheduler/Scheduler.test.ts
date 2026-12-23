@@ -5,7 +5,7 @@ import type {
   ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
 import type { Notifier } from '@monitor-sefaz/notifier';
-import { Scheduler } from '../../src/scheduler/Scheduler.js';
+import { RESTORE_MAX_AGE_MS, Scheduler } from '../../src/scheduler/Scheduler.js';
 import type { StatusStore } from '../../src/store/StatusStore.js';
 import type { StatusSource } from '../../src/sources/StatusSource.js';
 
@@ -118,5 +118,83 @@ describe('Scheduler', () => {
     await scheduler.runOnce('production');
     await scheduler.runOnce('production');
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  describe('depois de um reinício', () => {
+    const checkedAt = Date.parse(service('OPERATIONAL').checkedAt);
+
+    function restart(
+      before: ServiceStatusDTO['state'] | Error | null,
+      after: ServiceStatusDTO['state'],
+      ageMs = 60_000
+    ) {
+      const store = makeStore();
+      store.getSnapshot = vi.fn(async () => {
+        if (before instanceof Error) throw before;
+        return before ? [service(before)] : [];
+      });
+      const notify = vi.fn(async (_events: NotificationEventDTO[]) => ({ sent: 1, failed: 0 }));
+      const scheduler = new Scheduler(
+        makeSource([after]),
+        store,
+        opts,
+        logger,
+        { enabled: true, notify } as unknown as Notifier,
+        () => checkedAt + ageMs
+      );
+      const types = () => notify.mock.calls.flatMap(([events]) => events.map((e) => e.type));
+      return { store, scheduler, types };
+    }
+
+    it('avisa a queda que aconteceu com a API fora, uma vez só', async () => {
+      const { store, scheduler, types } = restart('OPERATIONAL', 'DOWN');
+      await scheduler.runOnce('production');
+      await scheduler.runOnce('production');
+
+      expect(types()).toEqual(['SERVICE_DOWN']);
+      expect(store.getSnapshot).toHaveBeenCalledOnce();
+    });
+
+    it('avisa a volta que aconteceu com a API fora', async () => {
+      const { scheduler, types } = restart('DOWN', 'OPERATIONAL');
+      await scheduler.runOnce('production');
+      expect(types()).toEqual(['SERVICE_RECOVERED']);
+    });
+
+    it('não repete o aviso de um serviço que já estava fora', async () => {
+      const { scheduler, types } = restart('DOWN', 'DOWN');
+      await scheduler.runOnce('production');
+      expect(types()).toEqual([]);
+    });
+
+    it('sem snapshot, a primeira rodada só semeia', async () => {
+      const { scheduler, types } = restart(null, 'DOWN');
+      await scheduler.runOnce('production');
+      expect(types()).toEqual([]);
+    });
+
+    it('usa a leitura no limite de idade e ignora a mais velha', async () => {
+      const atLimit = restart('OPERATIONAL', 'DOWN', RESTORE_MAX_AGE_MS);
+      await atLimit.scheduler.runOnce('production');
+      expect(atLimit.types()).toEqual(['SERVICE_DOWN']);
+
+      const older = restart('OPERATIONAL', 'DOWN', RESTORE_MAX_AGE_MS + 1);
+      await older.scheduler.runOnce('production');
+      expect(older.types()).toEqual([]);
+    });
+
+    it('falha ao ler o snapshot não impede a rodada', async () => {
+      const { store, scheduler, types } = restart(new Error('Redis fora'), 'DOWN');
+      await scheduler.runOnce('production');
+      expect(store.saveSnapshot).toHaveBeenCalledOnce();
+      expect(types()).toEqual([]);
+    });
+
+    it('duas rodadas simultâneas no boot esperam a mesma leitura e avisam uma vez', async () => {
+      const { store, scheduler, types } = restart('OPERATIONAL', 'DOWN');
+      await Promise.all([scheduler.runOnce('production'), scheduler.runOnce('production')]);
+      expect(store.getSnapshot).toHaveBeenCalledOnce();
+      expect(types()).toEqual(['SERVICE_DOWN']);
+    });
   });
 });
