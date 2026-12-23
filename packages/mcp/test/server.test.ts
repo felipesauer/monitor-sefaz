@@ -30,7 +30,7 @@ describe('createMcpServer', () => {
     expect((r.result as { protocolVersion: string }).protocolVersion).toBe('2025-11-25');
   });
 
-  it('lista as seis ferramentas, todas só de leitura', async () => {
+  it('lista as sete ferramentas, todas só de leitura', async () => {
     const r = await rpc('tools/list');
     const tools = (
       r.result as { tools: { name: string; annotations: { readOnlyHint: boolean } }[] }
@@ -38,6 +38,7 @@ describe('createMcpServer', () => {
     expect(tools.map((t) => t.name)).toEqual([
       'get_sefaz_status',
       'list_sefaz_incidents',
+      'get_sefaz_uptime',
       'list_sefaz_changes',
       'get_sefaz_timeline',
       'list_sefaz_news',

@@ -1,9 +1,12 @@
 /**
  * Os dados que o servidor MCP lê: os mesmos JSONs que o site publica a cada
- * coleta (`data/status.json`, `data/incidents.json`, `data/news.json`). Os tipos
+ * coleta (`data/status.json`, `data/incidents.json`, `data/news.json`,
+ * `data/uptime-daily.json`, `data/monthly-reports.json`). Os tipos
  * aqui são só o pedaço que o servidor usa; o formato completo está em
  * `@monitor-sefaz/contracts`, que este pacote não importa para não ter dependências.
  */
+
+import { isUptimeCount } from './uptime.js';
 
 /** Endereço público do Monitor SEFAZ. */
 export const DEFAULT_SITE_URL = 'https://felipesauer.github.io/monitor-sefaz/';
@@ -85,6 +88,35 @@ export interface NewsFile {
   items: NewsItem[];
 }
 
+/** Leituras no ar e leituras no total: a disponibilidade é `no ar / total`. */
+export type UptimeCount = [number, number];
+
+/** Contadores por dia (`uptime-daily.json`), de uns 6 meses. */
+export interface UptimeDaily {
+  updatedAt: string;
+  /** `{ "2026-12-15": { "NFe:SP": [287, 288] } }`, conferidos só na soma. */
+  days: Record<string, Record<string, unknown>>;
+}
+
+/** O retrato de um mês fechado (`monthly-reports.json`). */
+export interface MonthlyReport {
+  /** `AAAA-MM`. */
+  month: string;
+  days: number;
+  firstDay: string;
+  lastDay: string;
+  uptime: UptimeCount;
+  documents: Record<string, UptimeCount>;
+  ufs: {
+    uf: string;
+    uptime: UptimeCount;
+    documents: Record<string, UptimeCount>;
+    incidents: number;
+  }[];
+  incidentCount: number;
+  incidentsSince: string | null;
+}
+
 /** De onde o servidor tira os dados. O Worker usa a rodada do KV; o stdio, o site. */
 export interface DataSource {
   /** Endereço do site, usado nos links das respostas. */
@@ -92,6 +124,8 @@ export interface DataSource {
   status(): Promise<StatusSnapshot>;
   incidents(): Promise<IncidentArchive>;
   news(): Promise<NewsFile>;
+  uptimeDaily(): Promise<UptimeDaily>;
+  monthlyReports(): Promise<MonthlyReport[]>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -142,6 +176,62 @@ export function parseIncidents(body: unknown): IncidentArchive {
       )
     : {};
   return { since, updatedAt: body.updatedAt, runs, readSince };
+}
+
+/** Valida o mínimo do `uptime-daily.json`; dia fora do formato é descartado. */
+export function parseUptimeDaily(body: unknown): UptimeDaily {
+  if (!isRecord(body) || typeof body.updatedAt !== 'string' || !isRecord(body.days)) {
+    throw new Error('o uptime-daily.json veio num formato inesperado');
+  }
+  const days = Object.fromEntries(
+    Object.entries(body.days).filter(
+      (e): e is [string, Record<string, unknown>] =>
+        /^\d{4}-\d{2}-\d{2}$/.test(e[0]) && isRecord(e[1])
+    )
+  );
+  return { updatedAt: body.updatedAt, days };
+}
+
+function readCounts(value: unknown): Record<string, UptimeCount> | null {
+  if (!isRecord(value)) return null;
+  return Object.fromEntries(
+    Object.entries(value).filter((e): e is [string, UptimeCount] => isUptimeCount(e[1]))
+  );
+}
+
+function readReport(value: unknown): MonthlyReport | null {
+  if (!isRecord(value) || typeof value.month !== 'string') return null;
+  if (!/^\d{4}-\d{2}$/.test(value.month) || !isUptimeCount(value.uptime)) return null;
+  const { days, firstDay, lastDay, incidentCount, incidentsSince } = value;
+  const documents = readCounts(value.documents);
+  const ufs = listOf(value.ufs, (row) => {
+    if (!isRecord(row) || typeof row.uf !== 'string' || !isUptimeCount(row.uptime)) return null;
+    const docs = readCounts(row.documents);
+    if (!docs || typeof row.incidents !== 'number') return null;
+    return { uf: row.uf, uptime: row.uptime, documents: docs, incidents: row.incidents };
+  });
+  if (!documents || !ufs || typeof days !== 'number' || typeof incidentCount !== 'number') {
+    return null;
+  }
+  if (typeof firstDay !== 'string' || typeof lastDay !== 'string') return null;
+  return {
+    month: value.month,
+    days,
+    firstDay,
+    lastDay,
+    uptime: value.uptime,
+    documents,
+    ufs,
+    incidentCount,
+    incidentsSince: typeof incidentsSince === 'string' ? incidentsSince : null,
+  };
+}
+
+/** Valida o mínimo do `monthly-reports.json`; mês fora do formato é descartado. */
+export function parseMonthlyReports(body: unknown): MonthlyReport[] {
+  const months = isRecord(body) ? listOf(body.months, readReport) : null;
+  if (!months) throw new Error('o monthly-reports.json veio num formato inesperado');
+  return months;
 }
 
 /** O maior trecho de texto de portal que chega ao assistente, por campo. */
@@ -298,5 +388,7 @@ export function siteDataSource(
     status: () => load('status.json', parseStatus),
     incidents: () => load('incidents.json', parseIncidents),
     news: () => load('news.json', parseNews),
+    uptimeDaily: () => load('uptime-daily.json', parseUptimeDaily),
+    monthlyReports: () => load('monthly-reports.json', parseMonthlyReports),
   };
 }

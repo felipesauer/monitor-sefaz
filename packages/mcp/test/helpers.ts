@@ -1,9 +1,11 @@
 import type {
   DataSource,
   IncidentArchive,
+  MonthlyReport,
   NewsFile,
   NewsItem,
   StatusSnapshot,
+  UptimeDaily,
 } from '../src/index.js';
 
 /** Domingo, 20/12/2026, 08:00 em Brasília (dentro da janela do SVRS). */
@@ -168,12 +170,52 @@ export const BPE_NEWS: NewsFile = {
   ],
 };
 
+/** Os contadores diários perto de 16/12/2026. */
+export const UPTIME_DAILY: UptimeDaily = {
+  updatedAt: '2026-12-16T15:58:00.000Z',
+  days: {
+    '2026-11-30': { 'NFe:MT': [10, 100] },
+    '2026-12-01': { 'NFe:MT': [280, 288], 'CTe:MT': [288, 288], 'NFe:SP': [288, 288] },
+    '2026-12-15': { 'NFe:MT': [288, 288], 'NFe:SP': [287, 288], 'BPe:MT': [0, 0] },
+    '2026-12-16': { 'NFe:MT': [150, 150], 'NFe:SP': 'estragado' },
+  },
+};
+
+export const MONTHLY_REPORTS: MonthlyReport[] = [
+  {
+    month: '2026-11',
+    days: 30,
+    firstDay: '2026-11-01',
+    lastDay: '2026-11-30',
+    uptime: [19_990, 20_000],
+    documents: { NFe: [9_995, 10_000], CTe: [9_995, 10_000] },
+    ufs: [
+      {
+        uf: 'SP',
+        uptime: [10_000, 10_000],
+        documents: { NFe: [5_000, 5_000], CTe: [5_000, 5_000] },
+        incidents: 0,
+      },
+      {
+        uf: 'MT',
+        uptime: [9_990, 10_000],
+        documents: { NFe: [4_995, 5_000], CTe: [4_995, 5_000] },
+        incidents: 3,
+      },
+    ],
+    incidentCount: 3,
+    incidentsSince: null,
+  },
+];
+
 export function fakeData(overrides: Partial<DataSource> = {}): DataSource {
   return {
     siteUrl: 'https://monitor.example/',
     status: async () => STATUS,
     incidents: async () => INCIDENTS,
     news: async () => NEWS,
+    uptimeDaily: async () => UPTIME_DAILY,
+    monthlyReports: async () => MONTHLY_REPORTS,
     ...overrides,
   };
 }
