@@ -3,7 +3,7 @@ import {
   Environment,
   type AuthorizerCode,
   type CatalogEntry,
-  type DocumentType,
+  DocumentType,
 } from '@monitor-sefaz/catalog';
 import type { CollectedStatus } from '../availability/AvailabilityCollector.js';
 import { SefaPrProvider, type SefaPrFetcher } from './SefaPrProvider.js';
@@ -14,6 +14,14 @@ export const SEFAPR_MAX_AGE_MS = 15 * 60_000;
 
 /** O autorizador nacional, que já tem fonte oficial própria (o portal do SVRS). */
 const SHARED_AUTHORIZER: AuthorizerCode = 'SVRS';
+
+/**
+ * Autorizadores próprios no catálogo que a SEFA-PR publica em outro lugar: a NF3e
+ * de MS e MT aparece no SVRS. Não contam como esperados.
+ */
+const KNOWN_DIVERGENCES: Partial<Record<DocumentType, readonly AuthorizerCode[]>> = {
+  [DocumentType.NF3e]: ['MS', 'MT'],
+};
 
 const brasiliaTime = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',
@@ -51,17 +59,24 @@ export class SefaPrCollector {
   }
 
   /**
-   * Os serviços de autorizador próprio que a SEFA-PR publicou na última rodada.
-   * Um autorizador do catálogo que a API não publica (a NF3e de MS e MT) não conta,
-   * para a divergência conhecida não virar drift; antes da primeira rodada, ou
-   * quando o documento falhou, conta o catálogo inteiro.
+   * Os serviços de autorizador próprio do catálogo, menos as divergências
+   * conhecidas (`KNOWN_DIVERGENCES`). A lista é fixa: se saísse só do que a API
+   * respondeu, um campo renomeado daria 0 de 0 e a fonte sumiria sem aviso. Antes
+   * da primeira rodada, ou quando o documento não trouxe nenhum autorizador
+   * próprio (falhou ou mudou de formato), conta o catálogo inteiro.
    */
   public expectedServices(): number {
     return this.supportedDocuments().reduce((total, document) => {
       const published = this.publishedAuthorizers.get(document);
       const entries = this.ownAuthorizerEntries(document);
+      if (!published || !entries.some((e) => published.has(e.authorizer))) {
+        return total + entries.length;
+      }
+      const divergent = KNOWN_DIVERGENCES[document] ?? [];
       return (
-        total + (published ? entries.filter((e) => published.has(e.authorizer)) : entries).length
+        total +
+        entries.filter((e) => !divergent.includes(e.authorizer) || published.has(e.authorizer))
+          .length
       );
     }, 0);
   }

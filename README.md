@@ -271,7 +271,7 @@ opcional e desativada por padrão.
   [Feed RSS e selos](#feed-rss-e-selos)).
 - **Histórico.** O histórico de 72h vem do KV do Worker, com cada mudança de estado e a
   latência agregada por hora. Se o Worker cair, o painel usa o `history.json` estático: 7 dias, com um ponto por hora
-  (o pior estado da hora) no que passou da última hora. Os minigráficos leem a versão
+  (o pior estado da hora) nas horas que já passaram inteiras da última hora. Os minigráficos leem a versão
   compacta dele, `history-compact.json`, com as mesmas 72h e o mesmo formato do Worker.
 - **Homologação só da Receita.** O detalhe de homologação existe para NF-e e CT-e, lido
   das páginas `hom.*` da Receita; o monitor não lê homologação no SVRS.
@@ -292,7 +292,7 @@ Eventos:
 | `CONTINGENCY_ENTERED` / `CONTINGENCY_EXITED` | Entrou / saiu de contingência (SVC).                       |
 | `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada, com o documento.              |
 | `OFFICIAL_PUBLICATION`                       | Novo Ajuste SINIEF ou Informe Técnico no Portal da NF-e.   |
-| `SOURCE_DEGRADED`                            | Uma fonte oficial ficou degradada (drift).                 |
+| `SOURCE_DEGRADED` / `SOURCE_RECOVERED`       | Uma fonte oficial ficou degradada (drift) / voltou.        |
 | `DAILY_DIGEST`                               | Resumo diário de saúde (opcional, por hora configurável).  |
 | `COLLECTION_STALE`                           | A coleta parou: nenhuma rodada nova há 30 min ou mais.     |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou há 30 min ou mais. |
@@ -313,8 +313,14 @@ Actions) quanto no self-host (API), inclusive o resumo diário: a
 O aviso de Ajuste SINIEF e Informe Técnico (`OFFICIAL_PUBLICATION`) sai do passo do feed de
 notícias, que lê o Portal da NF-e no máximo uma vez por hora: cada publicação nova vira um
 aviso com o tipo, os documentos citados no título e o título. A primeira leitura só guarda
-o que já existe, e uma leitura com mais de 5 novas de uma vez (sinal de que a fonte mudou)
-não avisa nada. As Notas Técnicas seguem no aviso próprio, `TECHNICAL_NOTE`.
+o que já existe, e uma leitura com mais de 5 novas de uma vez (um lote do CONFAZ, ou a fonte
+que mudou de formato) vira um aviso só, com a contagem e os primeiros títulos; no webhook,
+`payload.items` traz a lista inteira. As Notas Técnicas seguem no aviso próprio,
+`TECHNICAL_NOTE`, com o mesmo resumo por documento.
+
+O aviso de fonte degradada (`SOURCE_DEGRADED`) sai uma vez, quando a fonte oficial cai abaixo
+do piso de cobertura, e se repete a cada 6 horas enquanto ela seguir assim; quando
+ela volta, sai um `SOURCE_RECOVERED`.
 
 O aviso de coleta parada sai do Worker, que roda a cada 5 minutos com
 regularidade (o cron do Actions não garante isso). Quando a última rodada no KV

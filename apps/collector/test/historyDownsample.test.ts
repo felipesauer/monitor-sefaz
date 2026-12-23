@@ -41,6 +41,32 @@ describe('downsampleHistory', () => {
     expect(downsampleHistory(once, now)).toEqual(once);
   });
 
+  it('só reduz a hora quando ela inteira saiu da janela recente', () => {
+    // 11:30: a janela recente começa às 10:30, no meio da hora das 10h.
+    const at = now - 30 * 60_000;
+    const hour = Array.from({ length: 12 }, (_, i) => pt(120 - i * 5));
+    expect(downsampleHistory(file(hour), at).series['NFe:SP']).toEqual(hour);
+  });
+
+  it('coleta a coleta, a latência da hora é a mediana das leituras dela', () => {
+    // Onze leituras de 100 ms e uma de 5000 ms na hora das 10h, reduzidas a cada 5 min.
+    let history = file([]);
+    const start = Date.parse('2026-11-11T10:00:00Z');
+    for (let i = 0; i < 36; i += 1) {
+      const at = start + i * 5 * 60_000;
+      const point = { ...pt(0, 'OPERATIONAL', i === 11 ? 5000 : 100) };
+      point.timestamp = new Date(at).toISOString();
+      history = downsampleHistory(
+        { ...history, series: { 'NFe:SP': [...history.series['NFe:SP']!, point] } },
+        at
+      );
+    }
+    const first = history.series['NFe:SP']![0]!;
+    expect(first.timestamp).toBe('2026-11-11T10:00:00.000Z');
+    expect(first.latencyMs).toBe(100);
+    expect(history.series['NFe:SP']).toHaveLength(1 + 24);
+  });
+
   it('cabe 7 dias de 216 serviços em menos de 5 MB', () => {
     const series: HistoryFileDTO['series'] = {};
     for (let s = 0; s < 216; s++) {

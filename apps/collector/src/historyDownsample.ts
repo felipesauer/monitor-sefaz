@@ -1,6 +1,6 @@
 import type { HistoryFileDTO, HistoryPointDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
 
-/** Janela recente que fica com a resolução cheia da coleta (um ponto a cada 5 min). */
+/** Janela recente que fica sempre com a resolução cheia da coleta (um ponto a cada 5 min). */
 export const FULL_RESOLUTION_MS = 60 * 60 * 1000;
 
 /** Um ponto por este intervalo no que é mais antigo que a janela recente. */
@@ -36,8 +36,10 @@ function summarize(points: HistoryPointDTO[]): HistoryPointDTO {
  * hora (ADR-22). Com a coleta a cada 5 minutos, 7 dias de resolução cheia não
  * cabem no teto de tamanho; um ponto por hora cabe, e o pior estado da hora é
  * o que fica, para uma queda não sumir. A latência do ponto é a mediana da
- * hora. Rodar de novo sobre o resultado não muda nada (as horas já reduzidas
- * têm um ponto só).
+ * hora. Uma hora só é reduzida quando sai inteira da janela recente: pela metade,
+ * ela seria reduzida de novo a cada coleta, e a última leitura pesaria tanto quanto
+ * todas as anteriores na mediana. Rodar de novo sobre o resultado não muda nada (as
+ * horas já reduzidas têm um ponto só).
  */
 export function downsampleHistory(
   history: HistoryFileDTO,
@@ -45,7 +47,8 @@ export function downsampleHistory(
   fullResolutionMs = FULL_RESOLUTION_MS,
   stepMs = DOWNSAMPLE_STEP_MS
 ): HistoryFileDTO {
-  const boundary = now - fullResolutionMs;
+  // O começo da hora em que a janela recente começa: ela ainda não saiu inteira.
+  const boundary = Math.floor((now - fullResolutionMs) / stepMs) * stepMs;
   const series: HistoryFileDTO['series'] = {};
   for (const [id, points] of Object.entries(history.series)) {
     const recent: HistoryPointDTO[] = [];

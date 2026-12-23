@@ -13,6 +13,7 @@ import { SefazMsCollector } from '../sefazms/SefazMsCollector.js';
 import { createHttpSefazMsFetcher } from '../sefazms/httpFetcher.js';
 import { SvrsCollector } from '../svrs/SvrsCollector.js';
 import { SvrsProvider } from '../svrs/SvrsProvider.js';
+import { ServiceState } from '../domain/types.js';
 import { createHttpSvrsFetcher } from '../svrs/httpFetcher.js';
 import type { StatusCollectorLike } from '../integranotas/HybridCollector.js';
 import { recordingSvrsFetcher, type PageLog } from '../detail/DetailCollector.js';
@@ -34,6 +35,8 @@ export interface ConsensusSource {
  * publica não puxa as demais para baixo do piso. Não é a fração ideal exata da
  * fonte (o SVRS, por exemplo, só publica as UFs que ele autoriza): o sinal que
  * importa é uma fonte que costuma trazer a maior parte despencar para quase nada.
+ * Uma leitura em `ERROR` não conta em `collected`: a fonte não soube dizer o
+ * estado, que é o que acontece quando o portal muda de formato.
  */
 export interface SourceHealth {
   readonly source: string;
@@ -60,6 +63,8 @@ export interface ConsensusResult {
  *    `state`/`cStat`/`source`: é a verdade-fonte.
  * 2. Fontes não-oficiais só PREENCHEM serviços que nenhuma oficial cobre (o
  *    IntegraNotas, mais completo, completa as UFs que o SVRS/Receita não listam).
+ *    Uma leitura em `ERROR` (sem dados) não vence uma leitura conhecida de outra
+ *    fonte: só fica quando ninguém mais sabe o estado.
  * 3. A `latencyMs` da fonte vencedora é mantida; se ela for 0 (o SVRS não publica
  *    latência de rede), HERDA a latência de outra fonte que mediu o mesmo serviço,
  *    para não regredir a métrica de latência exibida.
@@ -157,13 +162,18 @@ export class ConsensusCollector implements StatusCollectorLike {
 
     const sourceHealth: SourceHealth[] = results.map(({ source, statuses }) => {
       const expected = this.expectedFor(source.collector);
+      const collected = statuses.filter((s) => s.state !== ServiceState.Error).length;
       return {
         source: source.name,
         official: source.official,
-        collected: statuses.length,
+        collected,
         expected,
-        coverage: expected === 0 ? 0 : Number((statuses.length / expected).toFixed(3)),
-        degraded: statuses.length < Math.floor(expected * this.minCoverageRatio),
+        coverage: expected === 0 ? 0 : Number((collected / expected).toFixed(3)),
+        // O piso arredonda para baixo e dá 0 numa fonte de um serviço só: nada
+        // coletado é sempre degradação.
+        degraded:
+          expected > 0 &&
+          (collected === 0 || collected < Math.floor(expected * this.minCoverageRatio)),
       };
     });
 
@@ -183,7 +193,7 @@ export class ConsensusCollector implements StatusCollectorLike {
 
     // Precedência: oficiais primeiro (na ordem dada), depois não-oficiais. Dentro
     // de cada grupo, a primeira fonte a reportar um serviço vence; as seguintes
-    // não sobrescrevem.
+    // não sobrescrevem, a não ser que a leitura que está lá seja `ERROR` e a nova não.
     const ordered = [
       ...results.filter((r) => r.source.official),
       ...results.filter((r) => !r.source.official),
@@ -191,7 +201,8 @@ export class ConsensusCollector implements StatusCollectorLike {
     for (const { statuses } of ordered) {
       for (const s of statuses) {
         const k = key(s);
-        if (winners.has(k)) {
+        const winner = winners.get(k);
+        if (winner && (winner.state !== ServiceState.Error || s.state === ServiceState.Error)) {
           continue; // já decidido por uma fonte de maior precedência
         }
         const latencyMs = s.latencyMs > 0 ? s.latencyMs : (measuredLatency.get(k) ?? 0);

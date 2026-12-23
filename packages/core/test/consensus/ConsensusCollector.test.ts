@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Catalog, DocumentType, Environment, type UF } from '@monitor-sefaz/catalog';
 import { ConsensusCollector } from '../../src/consensus/ConsensusCollector.js';
@@ -103,6 +104,64 @@ describe('ConsensusCollector', () => {
     const out = await consensus.collect();
     expect(out).toHaveLength(1);
     expect(out[0]!.source).toBe('integranotas');
+  });
+
+  it('uma leitura ERROR da oficial não vence a leitura conhecida de outra fonte', async () => {
+    const consensus = new ConsensusCollector([
+      {
+        name: 'svrs',
+        official: true,
+        collector: fake([
+          status('SP', ServiceState.Error, 'svrs'),
+          status('AM', ServiceState.Error, 'svrs'),
+        ]),
+      },
+      {
+        name: 'integranotas',
+        official: false,
+        collector: fake([
+          status('SP', ServiceState.Operational, 'integranotas', 80),
+          status('AM', ServiceState.Error, 'integranotas', 80),
+        ]),
+      },
+    ]);
+
+    const byUf = new Map((await consensus.collect()).map((s) => [s.uf, s]));
+
+    expect(byUf.get('SP')).toMatchObject({
+      state: ServiceState.Operational,
+      source: 'integranotas',
+    });
+    // Ninguém sabe: fica a da fonte de maior precedência.
+    expect(byUf.get('AM')).toMatchObject({ state: ServiceState.Error, source: 'svrs' });
+  });
+
+  it('a página do SVRS num formato ilegível degrada a fonte e deixa a outra decidir', async () => {
+    const page = (url: string): string =>
+      readFileSync(
+        new URL(
+          `../fixtures/svrs/${/br\/(\w+)\//.exec(url)![1]!.toLowerCase()}-disponibilidade.html`,
+          import.meta.url
+        ),
+        'latin1'
+      )
+        .replaceAll('#3c763d', '#198754')
+        .replaceAll('WS com status normal', 'Situação A');
+    const svrs = new SvrsCollector(new SvrsProvider(async (url) => page(url)));
+    const consensus = new ConsensusCollector([
+      { name: 'svrs', official: true, collector: svrs },
+      {
+        name: 'integranotas',
+        official: false,
+        collector: fake([status('AC', ServiceState.Operational, 'integranotas')]),
+      },
+    ]);
+
+    const { services, sources } = await consensus.collectWithDiagnostics();
+
+    expect(sources[0]).toMatchObject({ collected: 0, expected: 216, degraded: true });
+    const ac = services.find((s) => s.uf === 'AC' && s.document === DocumentType.NFe);
+    expect(ac).toMatchObject({ state: ServiceState.Operational, source: 'integranotas' });
   });
 
   describe('collectWithDiagnostics (sinal de drift)', () => {
@@ -264,6 +323,19 @@ describe('ConsensusCollector', () => {
         const health = await healthOf(partial);
 
         expect(health).toMatchObject({ expected: 9, collected: 7, degraded: false });
+      });
+
+      it('uma fonte de um serviço só, sem nada coletado, fica degradada', async () => {
+        const single = (rows: CollectedStatus[]): StatusCollectorLike => ({
+          collect: async () => rows,
+          expectedServices: () => 1,
+        });
+
+        expect(await healthOf(single([]))).toMatchObject({ collected: 0, degraded: true });
+        expect(await healthOf(single(servicesOf([DocumentType.BPe], 1)))).toMatchObject({
+          collected: 1,
+          degraded: false,
+        });
       });
 
       it('documentos repetidos na declaração contam uma vez só', async () => {

@@ -1,7 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
 import {
   countsAsIncident,
-  monthlyReportsFileSchema,
+  monthlyReportSchema,
   uptimeDay,
   type IncidentArchiveDTO,
   type MonthlyReportDTO,
@@ -14,6 +13,7 @@ import {
 } from '@monitor-sefaz/contracts';
 import { NFSE_APIS, type NfseApi } from './nfse.js';
 import type { NfseDailyFile } from './nfseDaily.js';
+import { keepValid, loadStateFile, type Warn } from './stateFile.js';
 
 /**
  * Relatórios mensais: no primeiro dia de cada mês, a coleta grava o retrato do
@@ -39,14 +39,22 @@ export function emptyMonthlyReports(): MonthlyReportsFileDTO {
   return { v: 1, months: [] };
 }
 
-/** Lê o arquivo da coleta anterior; ausente ou ilegível, começa vazio. */
-export function loadMonthlyReports(path: string): MonthlyReportsFileDTO {
-  if (!existsSync(path)) return emptyMonthlyReports();
-  try {
-    return monthlyReportsFileSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-  } catch {
-    return emptyMonthlyReports();
-  }
+/**
+ * Lê o arquivo da coleta anterior, sem os meses que não validam; ausente ou
+ * ilegível, começa vazio.
+ */
+export function loadMonthlyReports(path: string, warn?: Warn): MonthlyReportsFileDTO {
+  return loadStateFile(
+    path,
+    emptyMonthlyReports,
+    (raw, dropped) => {
+      if (raw.v !== 1 || !Array.isArray(raw.months)) return null;
+      const { valid: months, dropped: invalid } = keepValid(monthlyReportSchema, raw.months);
+      dropped('mês(es)', invalid);
+      return { v: 1, months };
+    },
+    warn
+  );
 }
 
 interface Run {

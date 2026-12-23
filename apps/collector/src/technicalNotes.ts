@@ -1,11 +1,34 @@
 import {
   compareTechnicalNotes,
+  technicalNoteSchema,
   type NotificationEventDTO,
   type TechnicalNoteDTO,
   type TechnicalNotesFileDTO,
 } from '@monitor-sefaz/contracts';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import type { TechnicalNote } from '@monitor-sefaz/core';
+import { burstPayload, MAX_PUBLICATIONS_PER_READ } from './burst.js';
+import { normalizeLink } from './normalizeLink.js';
+import { stringOr, keepValid, loadStateFile, type Warn } from './stateFile.js';
+
+/**
+ * Lê o technical-notes.json da coleta anterior, sem as notas que não validam;
+ * ausente ou ilegível, começa vazio.
+ */
+export function loadTechnicalNotes(path: string, warn?: Warn): TechnicalNotesFileDTO {
+  const epoch = new Date(0).toISOString();
+  return loadStateFile(
+    path,
+    () => ({ updatedAt: epoch, notes: [] }),
+    (raw, dropped) => {
+      if (!Array.isArray(raw.notes)) return null;
+      const { valid: notes, dropped: invalid } = keepValid(technicalNoteSchema, raw.notes);
+      dropped('nota(s)', invalid);
+      return { updatedAt: stringOr(raw.updatedAt, epoch), notes };
+    },
+    warn
+  );
+}
 
 /**
  * Documento de uma NT salva. Os arquivos de antes de dez/2026 só tinham a lista
@@ -15,9 +38,13 @@ function documentOf(n: { document?: string }): string {
   return n.document ?? DocumentType.NFe;
 }
 
-/** Chave de identidade de uma NT (documento + título + link) para dedup entre coletas. */
+/**
+ * Chave de identidade de uma NT (documento + título + link) para dedup entre coletas.
+ * O link vai normalizado, como no feed de notícias: se o portal pendurar nele o
+ * `AspxAutoDetectCookieSupport`, a lista inteira não volta como nova.
+ */
 function noteKey(n: { title: string; link: string | null; document?: string }): string {
-  return `${documentOf(n)}|${n.title}|${n.link ?? ''}`;
+  return `${documentOf(n)}|${n.title}|${n.link ? normalizeLink(n.link) : ''}`;
 }
 
 /**
@@ -130,4 +157,22 @@ export function technicalNoteEvents(
     occurredAt,
     payload: { title: n.title, link: n.link, document: n.document ?? DocumentType.NFe },
   }));
+}
+
+/**
+ * Os mesmos eventos para os canais do notifier, em que cada um vira uma mensagem: com
+ * mais de `MAX_PUBLICATIONS_PER_READ` NTs novas de um documento, sai um aviso só,
+ * resumido. O aviso no navegador já junta as NTs e recebe a lista inteira.
+ */
+export function technicalNoteAlerts(
+  fresh: readonly TechnicalNoteDTO[],
+  occurredAt: string
+): NotificationEventDTO[] {
+  const documents = [...new Set(fresh.map(documentOf))];
+  return documents.flatMap((document): NotificationEventDTO[] => {
+    const notes = fresh.filter((n) => documentOf(n) === document);
+    if (notes.length <= MAX_PUBLICATIONS_PER_READ) return technicalNoteEvents(notes, occurredAt);
+    const payload = { ...burstPayload(notes, 'Notas Técnicas novas'), document };
+    return [{ type: 'TECHNICAL_NOTE', occurredAt, payload }];
+  });
 }

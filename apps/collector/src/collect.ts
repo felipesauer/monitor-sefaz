@@ -16,18 +16,14 @@ import {
   fromEnvironment,
   isKnownStatusSource,
   isUp,
-  technicalNotesFileSchema,
   type HistoryFileDTO,
   type HistoryPointDTO,
   type ServiceStatusDTO,
   type SourceHealthDTO,
-  notifierStateSchema,
-  type NotifierStateDTO,
   type NotificationEventDTO,
   type StatusSnapshotDTO,
   type SummaryDTO,
   type TechnicalNoteDTO,
-  type TechnicalNotesFileDTO,
   compactFromSeries,
   COMPACT_HISTORY_STEP_MS,
   PERIOD_MS,
@@ -43,12 +39,20 @@ import {
   parseDigestHour,
   utcDate,
 } from '@monitor-sefaz/notifier';
-import { buildNotificationEvents } from './notifyEvents.js';
+import { buildTransitionEvents } from './notifyEvents.js';
+import { loadNotifierState, type CollectorNotifierState } from './notifierState.js';
+import { planSourceAlerts } from './sourceAlerts.js';
 import { loadHistory } from './historyFile.js';
+import { loadLastState, recordLastState } from './lastState.js';
 import { fileBreakerStore } from './sefaPrBreaker.js';
 import { kvConfigFromEnv, kvRestStore, putRound } from './kvHistory.js';
 import { carryDetails, parsePreviousDetails } from './detailCarry.js';
-import { reconcileTechnicalNotes, technicalNoteEvents } from './technicalNotes.js';
+import {
+  loadTechnicalNotes,
+  reconcileTechnicalNotes,
+  technicalNoteAlerts,
+  technicalNoteEvents,
+} from './technicalNotes.js';
 import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
 import { downsampleHistory } from './historyDownsample.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
@@ -198,17 +202,6 @@ function readJsonOrNull(path: string): unknown {
   }
 }
 
-function loadTechnicalNotes(path: string): TechnicalNotesFileDTO {
-  if (!existsSync(path)) {
-    return { updatedAt: new Date(0).toISOString(), notes: [] };
-  }
-  try {
-    return technicalNotesFileSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-  } catch {
-    return { updatedAt: new Date(0).toISOString(), notes: [] };
-  }
-}
-
 /**
  * Grava a rodada no KV do Worker logo que o status fica pronto e deixa a marca
  * em `KV_WRITTEN_FILE` para o passo `kv-history` não gravar de novo. Sem as
@@ -231,17 +224,6 @@ async function writeRoundToKvNow(snapshot: StatusSnapshotDTO, summary: SummaryDT
     console.warn(
       `KV: gravação na coleta falhou (${err instanceof Error ? err.message : String(err)}); o passo seguinte tenta de novo.`
     );
-  }
-}
-
-function loadNotifierState(path: string): NotifierStateDTO {
-  if (!existsSync(path)) {
-    return { lastDigestDate: null };
-  }
-  try {
-    return notifierStateSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-  } catch {
-    return { lastDigestDate: null };
   }
 }
 
@@ -571,10 +553,11 @@ async function main(): Promise<void> {
 
   const snapshot: StatusSnapshotDTO = { environment: 'production', generatedAt, services };
   const summary = buildSummary(services, generatedAt, sourceHealth);
-  // Carrega o histórico ANTES do append: o último ponto de cada série é o estado
-  // anterior contra o qual detectamos transições para notificar.
   const previousHistory = loadHistory(join(outDir, 'history.json'));
-  // Um ponto por hora no que passou da última hora (ADR-22), e o teto de bytes
+  // O estado anterior, contra o qual detectamos as transições para notificar.
+  const lastStatePath = join(outDir, 'last-state.json');
+  const lastState = loadLastState(lastStatePath, previousHistory, generatedAt);
+  // Um ponto por hora nas horas que já passaram inteiras da última hora (ADR-22), e o teto de bytes
   // como trava: assim os 7 dias de retenção cabem no arquivo.
   const history = capHistoryBytes(
     downsampleHistory(
@@ -587,6 +570,7 @@ async function main(): Promise<void> {
   writeFileSync(join(outDir, 'status.json'), JSON.stringify(snapshot, null, 2));
   writeFileSync(join(outDir, 'summary.json'), JSON.stringify(summary, null, 2));
   writeFileSync(join(outDir, 'history.json'), JSON.stringify(history));
+  writeFileSync(lastStatePath, JSON.stringify(recordLastState(lastState, services, generatedAt)));
   // O site baixa esta versão compacta para os minigráficos e a disponibilidade:
   // o estado só muda de linha quando muda e a latência vem por hora, nas 72h
   // que a tela usa. O history.json inteiro (7 dias, ponto a ponto) segue para o
@@ -657,6 +641,8 @@ async function main(): Promise<void> {
     console.log(`Notas Técnicas: ${freshNotes.length} nova(s)`);
   }
 
+  const transitions = buildTransitionEvents(lastState, services, generatedAt);
+
   // Avisos no navegador: as transições desta coleta (e as Notas Técnicas novas)
   // ficam num arquivo fora da
   // pasta publicada, para o passo de push do collect.yml entregar depois da
@@ -664,12 +650,6 @@ async function main(): Promise<void> {
   const pushEventsFile = process.env.PUSH_EVENTS_FILE;
   if (pushEventsFile) {
     try {
-      const transitions = buildNotificationEvents(
-        previousHistory,
-        services,
-        summary.sources,
-        generatedAt
-      ).filter((e) => e.serviceId);
       writeFileSync(
         pushEventsFile,
         JSON.stringify([
@@ -685,7 +665,7 @@ async function main(): Promise<void> {
     }
   }
 
-  // Notificação (opcional): compara com o estado anterior do histórico e dispara
+  // Notificação (opcional): compara com o último estado conhecido e dispara
   // os eventos aos canais configurados. Sem nenhuma var NOTIFY_*, é no-op. Roda
   // DEPOIS de publicar os JSONs, uma falha de entrega não deve impedir a coleta.
   const notifier = new Notifier(parseNotifierConfig(process.env));
@@ -702,11 +682,11 @@ async function main(): Promise<void> {
     try {
       const statePath = join(outDir, 'notifier-state.json');
       const state = loadNotifierState(statePath);
-      let nextState: NotifierStateDTO = state;
+      let nextState: CollectorNotifierState = state;
       const now = new Date(generatedAt);
       const events = [
-        ...buildNotificationEvents(previousHistory, services, summary.sources, generatedAt),
-        ...technicalNoteEvents(freshNotes, generatedAt),
+        ...transitions,
+        ...technicalNoteAlerts(freshNotes, generatedAt),
         ...nfseNotifications,
       ];
       const { sent, failed } = await notify(events);
@@ -747,6 +727,22 @@ async function main(): Promise<void> {
       if (brazilStale) {
         const { sent: staleSent } = await notify([brazilStale]);
         if (staleSent > 0) nextState = { ...nextState, brazilProbeAlertedAt: generatedAt };
+      }
+
+      // Fonte oficial degradada: avisa quando ela entra e lembra a cada 6 h. Só marca
+      // como avisada a que algum canal recebeu.
+      const alertedAt: Record<string, string> = { ...state.sourceDegradedAlertedAt };
+      const plan = planSourceAlerts(summary.sources, alertedAt, generatedAt);
+      for (const event of plan.events) {
+        const { sent: degradedSent } = await notify([event]);
+        if (degradedSent > 0) alertedAt[event.source!] = generatedAt;
+      }
+      for (const source of plan.recovered) {
+        console.log(`Fonte ${source} voltou ao normal.`);
+        delete alertedAt[source];
+      }
+      if (JSON.stringify(alertedAt) !== JSON.stringify(state.sourceDegradedAlertedAt ?? {})) {
+        nextState = { ...nextState, sourceDegradedAlertedAt: alertedAt };
       }
 
       if (nextState !== state) writeFileSync(statePath, JSON.stringify(nextState, null, 2));

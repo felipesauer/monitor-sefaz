@@ -33,9 +33,9 @@ export interface SvrsAuthorizerStatus {
 /**
  * Mapeia a cor do ícone de status do SVRS para um `ServiceState`. O SVRS usa um
  * `<i class="fa fa-check-circle" style="color: #3c763d">` (verde) para normal e
- * cores quentes para degradação/erro.
+ * cores quentes para degradação/erro. Cor desconhecida devolve `null`.
  */
-function colorToState(style: string): ServiceState {
+function colorToState(style: string): ServiceState | null {
   const s = style.toLowerCase();
   if (s.includes('#3c763d') || s.includes('3c763d')) return ServiceState.Operational; // verde
   if (
@@ -49,21 +49,36 @@ function colorToState(style: string): ServiceState {
   if (s.includes('#a94442') || s.includes('#d9534f') || s.includes('red')) {
     return ServiceState.Down; // vermelho, parada
   }
-  return ServiceState.Error;
+  return null;
+}
+
+/** O texto que acompanha o ícone de um webservice no ar: "WS com status normal". */
+const NORMAL_TEXT_RE = /\bWS com status normal\b/i;
+
+/**
+ * O estado de um webservice: a cor do ícone e, quando ela é desconhecida, o texto
+ * ao lado dele. Só o texto do serviço no ar é conhecido; com qualquer outro, a
+ * linha fica em `Error` (página em formato que não sabemos ler), que o consenso
+ * não conta como leitura e não põe na frente de outra fonte.
+ */
+function rowState(style: string, detail: string): ServiceState {
+  return (
+    colorToState(style) ??
+    (NORMAL_TEXT_RE.test(detail) ? ServiceState.Operational : ServiceState.Error)
+  );
 }
 
 /** Agrega o estado de um autorizador a partir dos seus webservices. */
 function aggregateState(webServices: SvrsWebService[]): ServiceState {
   if (webServices.length === 0) return ServiceState.Error;
   // Pior caso vence (conservador): se qualquer WS caiu, o autorizador não está
-  // 100%. Ordem de severidade: Down > SlowDown > Error > Operational.
+  // 100%. Ordem de severidade: Down > SlowDown > Error > Operational. Uma linha
+  // ilegível não vira degradação: sem saber o que ela diz, o autorizador fica sem
+  // leitura, e não instável.
   if (webServices.some((w) => w.state === ServiceState.Down)) return ServiceState.Down;
   if (webServices.some((w) => w.state === ServiceState.SlowDown)) return ServiceState.SlowDown;
-  if (webServices.every((w) => w.state === ServiceState.Operational))
-    return ServiceState.Operational;
-  // Algum WS em Error mas nenhum Down/SlowDown: trata como degradação.
-  return webServices.some((w) => w.state === ServiceState.Operational)
-    ? ServiceState.SlowDown
+  return webServices.every((w) => w.state === ServiceState.Operational)
+    ? ServiceState.Operational
     : ServiceState.Error;
 }
 
@@ -146,7 +161,7 @@ export class SvrsParser {
 
       webServices.push({
         operation: label,
-        state: colorToState(style),
+        state: rowState(style, detail),
         cStat: cStatMatch?.[1] ? Number.parseInt(cStatMatch[1], 10) : null,
         lastCheckTime: timeMatch?.[1] ?? null,
       });

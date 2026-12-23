@@ -97,6 +97,42 @@ describe('SvrsParser', () => {
     expect(parsed[0]!.cStat).toBe(239);
   });
 
+  it('com a cor do ícone desconhecida, lê o texto ao lado dele', () => {
+    const html = fixture('nfe-disponibilidade.html').replaceAll('#3c763d', '#198754');
+
+    const [rs, svrs] = new SvrsParser().parse(html);
+
+    expect(rs!.state).toBe(ServiceState.Operational);
+    // No SVRS desta captura, uma linha diz "Erro ao executar a Monitoria" com o
+    // ícone verde: sem a cor, o texto não diz se o serviço está no ar.
+    const unreadable = svrs!.webServices.filter((w) => w.state === ServiceState.Error);
+    expect(unreadable.map((w) => w.operation)).toEqual(['WS Consulta Cadastro(URL)']);
+    expect(svrs!.state).toBe(ServiceState.Error);
+  });
+
+  it('sem cor nem texto conhecidos, o webservice e o autorizador ficam sem leitura', () => {
+    // Uma linha só: as outras seguem no ar, mas não dá para dizer que está tudo
+    // bem, nem que está instável.
+    const html = fixture('bpe-disponibilidade.html')
+      .replace('#3c763d', '#198754')
+      .replace('WS com status normal', 'Situação A');
+
+    const [row] = new SvrsParser().parse(html);
+
+    expect(row!.webServices[0]!.state).toBe(ServiceState.Error);
+    expect(row!.webServices[1]!.state).toBe(ServiceState.Operational);
+    expect(row!.state).toBe(ServiceState.Error);
+  });
+
+  it('uma linha ilegível não esconde a queda de outra', () => {
+    const html = fixture('bpe-disponibilidade.html')
+      .replace('#3c763d', '#198754')
+      .replace('WS com status normal', 'Situação A')
+      .replace('#3c763d', '#a94442');
+
+    expect(new SvrsParser().parse(html)[0]!.state).toBe(ServiceState.Down);
+  });
+
   it('devolve [] para HTML sem tabela de webservices', () => {
     expect(new SvrsParser().parse('<html><body>nada</body></html>')).toEqual([]);
   });

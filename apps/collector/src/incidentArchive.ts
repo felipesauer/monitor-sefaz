@@ -1,7 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
 import {
   emptyIncidentArchive,
-  incidentArchiveSchema,
+  incidentRunSchema,
   pruneIncidentArchive,
   recordIncidentRound,
   seedIncidentsFromHistory,
@@ -9,15 +8,41 @@ import {
   type IncidentArchiveDTO,
   type ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
+import { stringOr, isRecord, keepValid, loadStateFile, type Warn } from './stateFile.js';
 
-/** Lê o incidents.json da coleta anterior; ausente ou ilegível, começa vazio. */
-export function loadIncidentArchive(path: string): IncidentArchiveDTO {
-  if (!existsSync(path)) return emptyIncidentArchive();
-  try {
-    return incidentArchiveSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-  } catch {
-    return emptyIncidentArchive();
-  }
+/**
+ * Lê o incidents.json da coleta anterior, sem os trechos que não validam; ausente
+ * ou ilegível, começa vazio.
+ */
+export function loadIncidentArchive(path: string, warn?: Warn): IncidentArchiveDTO {
+  return loadStateFile(
+    path,
+    emptyIncidentArchive,
+    (raw, dropped) => {
+      if (raw.v !== 1 || !Array.isArray(raw.runs)) return null;
+      const { valid: runs, dropped: invalid } = keepValid(incidentRunSchema, raw.runs);
+      dropped('trecho(s)', invalid);
+      const updatedAt = stringOr(raw.updatedAt, emptyIncidentArchive().updatedAt);
+      // Sem o início da cobertura, vale o do trecho mais antigo: a data zero faria a
+      // coleta tratar o arquivo como novo.
+      const oldest = runs.map((r) => r.start).sort()[0] ?? updatedAt;
+      const readSince = isRecord(raw.readSince)
+        ? Object.fromEntries(
+            Object.entries(raw.readSince).filter(
+              (entry): entry is [string, string] => typeof entry[1] === 'string'
+            )
+          )
+        : undefined;
+      return {
+        v: 1,
+        since: stringOr(raw.since, oldest),
+        updatedAt,
+        runs,
+        ...(readSince ? { readSince } : {}),
+      };
+    },
+    warn
+  );
 }
 
 /**
