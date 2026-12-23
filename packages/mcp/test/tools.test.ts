@@ -5,6 +5,7 @@ import {
   INCIDENTS,
   MAINTENANCE,
   MONTHLY_REPORTS,
+  NFSE,
   OUTAGE,
   STATUS,
   SUNDAY_8AM,
@@ -714,6 +715,59 @@ describe('com a coleta parada', () => {
     });
     expect(r.text).toContain('Atenção: a última leitura veio sem data');
     expect(r.text).not.toContain('Nenhuma queda ou instabilidade registrada');
+  });
+});
+
+describe('get_nfse_status', () => {
+  it('diz o estado da Sefin e do ADN, e as quedas da semana', async () => {
+    const r = await call('get_nfse_status');
+    expect(r.text.split('\n').slice(0, 8)).toEqual([
+      'NFS-e Nacional, leitura de 16/12/2026, 12:58 (Brasília):',
+      '- Sefin Nacional: No ar desde 15/12/2026, 09:30. Disponibilidade: 99,82% em 24 h, 100,00% em 7 dias',
+      '- ADN (Ambiente de Dados Nacional): Fora do ar desde 16/12/2026, 12:30 (HTTP 503). Disponibilidade: 98,00% em 24 h',
+      'Produção restrita (ambiente de testes):',
+      '- Sefin Nacional: Lenta',
+      'Quedas em produção nos últimos 7 dias:',
+      '- ADN (Ambiente de Dados Nacional): de 16/12/2026, 12:30 sem fim registrado até a última leitura: HTTP 503',
+      '- Sefin Nacional: de 15/12/2026, 09:00 até 15/12/2026, 09:30 (30 min)',
+    ]);
+    expect(r.text).toContain('https://monitor.example/nfse-nacional/');
+    expect(r.text).not.toContain('Atenção');
+    expect(r.structuredContent).toMatchObject({
+      stale: false,
+      services: [
+        { id: 'sefin', status: 'online', up: true },
+        { id: 'adn', status: 'offline', up: false },
+        { id: 'sefin-restrita', status: 'slow', up: true },
+      ],
+    });
+  });
+
+  it('medição sem leitura não é queda', async () => {
+    const services = NFSE.services.map((s) => (s.id === 'adn' ? { ...s, unread: true } : s));
+    const r = await call('get_nfse_status', {}, WEDNESDAY_1PM, {
+      nfse: async () => ({ ...NFSE, services, incidents: [] }),
+    });
+    expect(r.text).toContain('- ADN (Ambiente de Dados Nacional): Sem leitura');
+    expect(r.text).not.toContain('Fora do ar');
+    expect(r.text).toContain('Nenhuma queda registrada em produção nos últimos 7 dias.');
+    const [, adn] = (r.structuredContent as { services: unknown[] }).services;
+    expect(adn).toMatchObject({ id: 'adn', status: null, up: null, since: null, detail: null });
+  });
+
+  it('avisa quando a leitura é velha', async () => {
+    const r = await call('get_nfse_status', {}, SUNDAY_8AM);
+    expect(r.text).toContain('Atenção: a última leitura é de 3 dias');
+    expect(r.structuredContent).toMatchObject({ stale: true });
+  });
+
+  it('as outras ferramentas mandam a NFS-e para cá', async () => {
+    for (const document of ['NFS-e', 'nfse']) {
+      await expect(call('get_sefaz_status', { document })).rejects.toThrow('get_nfse_status');
+    }
+    await expect(call('get_sefaz_status', { document: 'XPTO' })).rejects.toThrow(
+      'Documento desconhecido: "XPTO"'
+    );
   });
 });
 

@@ -3,6 +3,7 @@ import type {
   IncidentRun,
   Maintenance,
   NewsItem,
+  NfseService,
   PlannedOutage,
   ServiceStatus,
   State,
@@ -18,6 +19,7 @@ import {
   docRank,
   duration,
   fold,
+  isNfse,
   isUp,
   parseDoc,
   parseUf,
@@ -170,6 +172,12 @@ function optionalDoc(args: Record<string, unknown>): Doc | null {
   if (raw === undefined || raw === null || raw === '') return null;
   if (typeof raw !== 'string') throw new ToolInputError('"document" precisa ser um texto.');
   const doc = parseDoc(raw);
+  if (!doc && isNfse(raw)) {
+    throw new ToolInputError(
+      'A NFS-e não passa pela SEFAZ e não está nesta ferramenta. Use get_nfse_status para saber ' +
+        'se a NFS-e Nacional está no ar.'
+    );
+  }
   if (!doc)
     throw new ToolInputError(`Documento desconhecido: "${raw}". Use um de: ${DOCS.join(', ')}.`);
   return doc;
@@ -1301,6 +1309,98 @@ const getMaintenance: Tool = {
   },
 };
 
+const NFSE_STATUS_LABEL: Record<NfseService['status'], string> = {
+  online: 'No ar',
+  slow: 'Lenta',
+  offline: 'Fora do ar',
+};
+
+/** "99,82%", arredondado para baixo, como na página da NFS-e. */
+function ratioText(ratio: number): string {
+  const pct = Math.floor(ratio * 10_000) / 100;
+  return `${pct.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+}
+
+function nfseLine(s: NfseService): string {
+  const uptime = [
+    ...(s.uptime24h === null ? [] : [`${ratioText(s.uptime24h)} em 24 h`]),
+    ...(s.uptime7d === null ? [] : [`${ratioText(s.uptime7d)} em 7 dias`]),
+  ];
+  const tail = uptime.length > 0 ? `. Disponibilidade: ${uptime.join(', ')}` : '';
+  if (s.unread) {
+    return `- ${s.name}: Sem leitura na última medição (a falha foi na rede da coleta; não dá para dizer se está no ar)${tail}`;
+  }
+  const since = s.since === null ? '' : ` desde ${brasilia(Date.parse(s.since))}`;
+  const why = s.status !== 'online' && s.detail ? ` (${s.detail})` : '';
+  return `- ${s.name}: ${NFSE_STATUS_LABEL[s.status]}${since}${why}${tail}`;
+}
+
+const getNfse: Tool = {
+  name: 'get_nfse_status',
+  title: 'Status da NFS-e Nacional',
+  description:
+    'Diz se as APIs da NFS-e Nacional (nota fiscal de serviço, padrão nacional) estão no ar: a ' +
+    'Sefin Nacional, que emite, e o ADN, que guarda e distribui as notas, com a disponibilidade ' +
+    'e as quedas dos últimos 7 dias. Traz também a produção restrita (o ambiente de testes). ' +
+    'Não cobre os sistemas próprios das prefeituras.',
+  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  annotations: { title: 'Status da NFS-e Nacional', ...READ_ONLY },
+  async run(_args, ctx) {
+    const file = await ctx.data.nfse();
+    const now = ctx.now();
+    const page = `${ctx.data.siteUrl}nfse-nacional/`;
+    const production = file.services.filter((s) => s.environment === 'producao');
+    const restricted = file.services.filter((s) => s.environment === 'producao-restrita');
+    const lines = [`NFS-e Nacional, leitura de ${readingDate(file.measuredAt)} (Brasília):`];
+    lines.push(
+      ...(production.length > 0
+        ? production.map(nfseLine)
+        : ['Sem leitura das APIs de produção: não dá para dizer se estão no ar.'])
+    );
+    if (restricted.length > 0) {
+      lines.push('Produção restrita (ambiente de testes):', ...restricted.map(nfseLine));
+    }
+    if (file.incidents?.length === 0) {
+      lines.push('Nenhuma queda registrada em produção nos últimos 7 dias.');
+    } else if (file.incidents) {
+      lines.push('Quedas em produção nos últimos 7 dias:');
+      for (const i of file.incidents) {
+        const start = Date.parse(i.start);
+        const span =
+          i.end === null
+            ? 'sem fim registrado até a última leitura'
+            : `até ${brasilia(Date.parse(i.end))} (${duration(Date.parse(i.end) - start)})`;
+        lines.push(`- ${i.name}: de ${brasilia(start)} ${span}${i.detail ? `: ${i.detail}` : ''}`);
+      }
+    }
+    const late = freshnessNote(file.measuredAt, now);
+    if (late) lines.push(late);
+    lines.push(
+      'O monitor mede se as APIs respondem e não emite nota. Os sistemas próprios das ' +
+        'prefeituras não entram nesta leitura.',
+      `Mais detalhes: ${page}`
+    );
+    return text(lines.join('\n'), {
+      measuredAt: file.measuredAt,
+      stale: late !== null,
+      services: file.services.map((s) => ({
+        id: s.id,
+        name: s.name,
+        environment: s.environment,
+        // Sem leitura não é fora do ar: a falha foi na rede da coleta.
+        status: s.unread ? null : s.status,
+        up: s.unread ? null : s.status !== 'offline',
+        since: s.unread ? null : s.since,
+        detail: s.unread ? null : s.detail,
+        uptime24h: s.uptime24h,
+        uptime7d: s.uptime7d,
+      })),
+      incidents: file.incidents,
+      page,
+    });
+  },
+};
+
 /** Até quantos dias atrás a linha do tempo olha, sem o parâmetro. */
 const TIMELINE_DAYS = 90;
 
@@ -1460,4 +1560,5 @@ export const TOOLS: readonly Tool[] = [
   getTimeline,
   listNews,
   getMaintenance,
+  getNfse,
 ];
