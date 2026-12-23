@@ -724,7 +724,8 @@ Sem o binding `HISTORY` o Worker não tem o que servir: `/status`, `/summary` e
 
 Os canais de aviso (`NOTIFY_*`) saem do `.env` da raiz: o compose os repassa ao contêiner,
 porque o `.env` não entra na imagem. É o caminho para receber os avisos no Teams ou no
-Google Chat sem que a URL do canal saia do seu servidor.
+Google Chat sem que a URL do canal saia do seu servidor. O Redis não tem senha, então o
+compose o publica só em `127.0.0.1`.
 
 ## Configuração
 

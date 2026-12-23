@@ -3,8 +3,10 @@ services:
     image: redis:7-alpine
     container_name: monitor-sefaz-redis
     command: redis-server --appendonly yes
+    # Só na própria máquina: o Redis não tem senha, e porta publicada pelo Docker
+    # passa por cima do firewall do host (ufw).
     ports:
-      - '${REDIS_PORT:-6379}:6379'
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
     volumes:
       - redis-data:/data
     healthcheck:
@@ -22,9 +24,12 @@ services:
     environment:
       PORT: 3333
       REDIS_URL: redis://redis:6379
+      STATUS_SOURCE: ${STATUS_SOURCE:-hybrid}
       CRON_EXPRESSION: ${CRON_EXPRESSION:-*/5 * * * *}
       SEFAZ_TIMEOUT_MS: ${SEFAZ_TIMEOUT_MS:-15000}
       SEFAZ_CONCURRENCY: ${SEFAZ_CONCURRENCY:-5}
+      HISTORY_RETENTION_MS: ${HISTORY_RETENTION_MS:-259200000}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-120}
       # Canais de aviso, lidos do .env da raiz (o .env não entra na imagem).
       # Vazios, nenhum aviso sai. Veja a seção Notificações do README.
       NOTIFY_DISCORD_WEBHOOK_URL: ${NOTIFY_DISCORD_WEBHOOK_URL:-}
