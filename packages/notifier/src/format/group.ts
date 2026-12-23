@@ -1,5 +1,6 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { describeEvent, labelForEvent, serviceChange } from './labels.js';
+import { labelForEvent, serviceChange } from './labels.js';
+import { eventText } from './link.js';
 import type { TextLimit } from './text.js';
 
 /** Vários eventos que saem numa mensagem só. */
@@ -8,7 +9,7 @@ export interface EventGroup {
   readonly events: readonly NotificationEventDTO[];
   /** Evento de referência: dá o título, a cor e a hora da mensagem. */
   readonly event: NotificationEventDTO;
-  /** Corpo da mensagem, uma linha por mudança. */
+  /** Corpo da mensagem: uma linha por mudança, com o endereço da publicação na de baixo. */
   readonly text: string;
 }
 
@@ -27,7 +28,7 @@ function toLines(events: readonly NotificationEventDTO[]): Line[] {
   for (const event of events) {
     const change = serviceChange(event);
     if (!change) {
-      lines.push({ text: describeEvent(event), events: [event] });
+      lines.push({ text: eventText(event), events: [event] });
       continue;
     }
     const key = change.what;

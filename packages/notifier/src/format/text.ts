@@ -12,6 +12,11 @@ export const utf8Bytes = (text: string): number => encoder.encode(text).length;
 /** Tamanho em caracteres. */
 export const characters = (text: string): number => text.length;
 
+/** Os três caracteres que o HTML do Telegram e o texto do Slack exigem escapar. */
+export function escapeMarkup(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 /** Corta o texto que passa do limite, com reticências, sem partir um caractere. */
 export function fitText(text: string, limit: TextLimit): string {
   if (limit.size(text) <= limit.max) return text;

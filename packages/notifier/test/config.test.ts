@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
+import { DocumentType, type NotificationEventDTO } from '@monitor-sefaz/contracts';
 import { parseNotifierConfig } from '../src/config.js';
 import { Notifier } from '../src/Notifier.js';
 import { inspect } from 'node:util';
@@ -99,6 +99,29 @@ describe('parseNotifierConfig', () => {
     expect(warnings!.join()).not.toContain('segredo');
   });
 
+  it('NOTIFY_UFS e NOTIFY_DOCUMENTS viram filtros, em qualquer caixa e com hífen', () => {
+    const cfg = parseNotifierConfig({ NOTIFY_UFS: 'mt, MS', NOTIFY_DOCUMENTS: 'nfe,CT-e,nf3E' });
+    expect([...cfg.ufFilter!]).toEqual(['MT', 'MS']);
+    expect([...cfg.documentFilter!]).toEqual(['NFe', 'CTe', 'NF3e']);
+    expect(cfg.warnings).toEqual([]);
+    expect(parseNotifierConfig({ NOTIFY_UFS: '', NOTIFY_DOCUMENTS: ' ' })).toMatchObject({
+      ufFilter: null,
+      documentFilter: null,
+      warnings: [],
+    });
+  });
+
+  it('avisa da UF e do documento que não existem, e segue com os que valem', () => {
+    const cfg = parseNotifierConfig({ NOTIFY_UFS: 'MT,XX', NOTIFY_DOCUMENTS: 'NFSe,https://x/y' });
+    expect([...cfg.ufFilter!]).toEqual(['MT']);
+    expect(cfg.warnings).toEqual([
+      'NOTIFY_UFS: "XX" não é a sigla de uma UF e foi ignorado',
+      'NOTIFY_DOCUMENTS: "NFSe" não é um documento monitorado e foi ignorado',
+      'NOTIFY_DOCUMENTS: um dos valores não é um documento monitorado e foi ignorado',
+      'NOTIFY_DOCUMENTS não tem nenhum documento válido: nenhum aviso de serviço vai sair',
+    ]);
+  });
+
   it.each(['9h', '09:00', '24', '-1', '9.5'])(
     'avisa que NOTIFY_DIGEST_HOUR=%s desliga o resumo diário',
     (hour) => {
@@ -188,6 +211,56 @@ describe('Notifier', () => {
     });
     await n.notify([ev('SERVICE_DOWN'), ev('SERVICE_RECOVERED'), ev('DAILY_DIGEST')]);
     expect(got.map((e) => e.type)).toEqual(['SERVICE_DOWN']);
+  });
+});
+
+describe('filtro por UF e documento', () => {
+  const service = (document: keyof typeof DocumentType, uf: string): NotificationEventDTO => ({
+    ...ev('SERVICE_DOWN'),
+    serviceId: `${document}:${uf}`,
+    uf,
+    document: DocumentType[document],
+  });
+  const passing = async (env: Record<string, string>, events: NotificationEventDTO[]) => {
+    const got: NotificationEventDTO[] = [];
+    const config = { ...parseNotifierConfig(env), channels: [fakeChannel('a', got)] };
+    await new Notifier(config).notify(events);
+    return got.map((e) => e.serviceId ?? e.type);
+  };
+  const events = [
+    service('NFe', 'MT'),
+    service('CTe', 'MT'),
+    service('NFe', 'SP'),
+    service('CTe', 'SP'),
+  ];
+
+  it('os dois juntos deixam passar só a UF e o documento pedidos', async () => {
+    expect(await passing({ NOTIFY_UFS: 'MT', NOTIFY_DOCUMENTS: 'NFe' }, events)).toEqual([
+      'NFe:MT',
+    ]);
+    expect(await passing({ NOTIFY_UFS: 'MT' }, events)).toEqual(['NFe:MT', 'CTe:MT']);
+    expect(await passing({ NOTIFY_DOCUMENTS: 'CTe' }, events)).toEqual(['CTe:MT', 'CTe:SP']);
+    expect(await passing({}, events)).toHaveLength(4);
+  });
+
+  it('o que não é de um serviço passa sempre', async () => {
+    const others: NotificationEventDTO[] = [
+      { type: 'DAILY_DIGEST', occurredAt: AT },
+      { type: 'COLLECTION_STALE', occurredAt: AT },
+      { type: 'TECHNICAL_NOTE', occurredAt: AT, payload: { document: 'BPe' } },
+      { type: 'NFSE_DOWN', serviceId: 'NFSe:sefin', occurredAt: AT },
+    ];
+    expect(await passing({ NOTIFY_UFS: 'MT', NOTIFY_DOCUMENTS: 'NFe' }, others)).toHaveLength(4);
+  });
+
+  it('o pendente de antes de o filtro mudar também é filtrado', async () => {
+    const got: NotificationEventDTO[] = [];
+    const config = {
+      ...parseNotifierConfig({ NOTIFY_UFS: 'MT' }),
+      channels: [fakeChannel('a', got)],
+    };
+    await new Notifier(config).notify([], [{ event: service('NFe', 'SP'), channels: ['a'] }]);
+    expect(got).toEqual([]);
   });
 });
 

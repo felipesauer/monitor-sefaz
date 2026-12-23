@@ -50,6 +50,8 @@ services:
       NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
       NOTIFY_WEBHOOK_SECRET: ${NOTIFY_WEBHOOK_SECRET:-}
       NOTIFY_EVENTS: ${NOTIFY_EVENTS:-}
+      NOTIFY_UFS: ${NOTIFY_UFS:-}
+      NOTIFY_DOCUMENTS: ${NOTIFY_DOCUMENTS:-}
       NOTIFY_DIGEST_HOUR: ${NOTIFY_DIGEST_HOUR:-}
       # Certificado A1 opcional para mTLS (monte o .pfx via volume e aponte aqui). A API
       # roda como o usuário `node` (uid 1000), que precisa conseguir ler o arquivo:

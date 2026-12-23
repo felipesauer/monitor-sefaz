@@ -129,9 +129,16 @@ export class Notifier {
     };
   }
 
-  /** O evento passa nos filtros da configuração? */
-  private accepts(event: NotificationEventDTO): boolean {
-    return this.config.eventFilter?.has(event.type) ?? true;
+  /**
+   * O evento passa nos filtros da configuração? O de UF e o de documento só valem para o
+   * evento que tem os dois, o de um serviço: a coleta parada, o resumo diário, uma Nota
+   * Técnica e a NFS-e Nacional interessam a quem é de qualquer UF.
+   */
+  private accepts({ type, uf, document }: NotificationEventDTO): boolean {
+    const { eventFilter, ufFilter, documentFilter } = this.config;
+    if (eventFilter && !eventFilter.has(type)) return false;
+    if (!uf || !document) return true;
+    return (ufFilter?.has(uf) ?? true) && (documentFilter?.has(document) ?? true);
   }
 }
 

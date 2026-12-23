@@ -1,9 +1,12 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { describeEvent, labelForEvent } from './labels.js';
+import { labelForEvent } from './labels.js';
+import { eventText, markdownLink, renderText } from './link.js';
 import { characters, fitText, type TextLimit } from './text.js';
 
+const render = (text: string): string => renderText(text, markdownLink);
+
 /** A descrição de um embed aceita 4096 caracteres. */
-export const DISCORD_LIMIT: TextLimit = { max: 4096, size: characters };
+export const DISCORD_LIMIT: TextLimit = { max: 4096, size: (text) => characters(render(text)) };
 
 /** Payload de webhook do Discord (subset que usamos: um embed). */
 export interface DiscordPayload {
@@ -24,7 +27,7 @@ export function discordMessage(event: NotificationEventDTO, text: string): Disco
     embeds: [
       {
         title: label.title,
-        description: fitText(text, DISCORD_LIMIT),
+        description: render(fitText(text, DISCORD_LIMIT)),
         color: label.color,
         timestamp: event.occurredAt,
         ...(footer ? { footer } : {}),
@@ -35,5 +38,5 @@ export function discordMessage(event: NotificationEventDTO, text: string): Disco
 
 /** Formata um evento como embed do Discord (função pura). */
 export function toDiscordPayload(event: NotificationEventDTO): DiscordPayload {
-  return discordMessage(event, describeEvent(event));
+  return discordMessage(event, eventText(event));
 }

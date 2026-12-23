@@ -1,6 +1,6 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
 import { groupEvents } from '../format/group.js';
-import { describeEvent } from '../format/labels.js';
+import { eventText } from '../format/link.js';
 import type { TextLimit } from '../format/text.js';
 import type { Channel, ChannelMessage } from './Channel.js';
 
@@ -22,7 +22,7 @@ export abstract class TextChannel implements Channel {
   ): Promise<void>;
 
   public send(event: NotificationEventDTO, deadline?: number): Promise<void> {
-    return this.post(event, describeEvent(event), deadline);
+    return this.post(event, eventText(event), deadline);
   }
 
   public messages(events: readonly NotificationEventDTO[]): ChannelMessage[] {

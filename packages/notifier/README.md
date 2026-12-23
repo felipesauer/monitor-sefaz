@@ -54,15 +54,17 @@ Variáveis reconhecidas: `NOTIFY_DISCORD_WEBHOOK_URL`, `NOTIFY_SLACK_WEBHOOK_URL
 `NOTIFY_TELEGRAM_BOT_TOKEN` + `NOTIFY_TELEGRAM_CHAT_ID`, `NOTIFY_TEAMS_WEBHOOK_URL`,
 `NOTIFY_GOOGLE_CHAT_WEBHOOK_URL`, `NOTIFY_NTFY_URL` + `NOTIFY_NTFY_TOKEN` (tópico protegido),
 `NOTIFY_WEBHOOK_URL` + `NOTIFY_WEBHOOK_SECRET` (assinatura),
-`NOTIFY_EVENTS` (filtro) e
+`NOTIFY_EVENTS`, `NOTIFY_UFS` e `NOTIFY_DOCUMENTS` (filtros) e
 `NOTIFY_DIGEST_HOUR`.
 
-Os tipos em `NOTIFY_EVENTS` valem em qualquer caixa.
+Os filtros são listas separadas por vírgula, em qualquer caixa. `NOTIFY_UFS` (`MT,MS`) e
+`NOTIFY_DOCUMENTS` (`NFe,CTe`) só valem para o evento que tem `uf` e `document`, o de um serviço; os
+outros passam sempre. O webhook genérico também segue os filtros.
 
 ## Erro de configuração e falha de entrega
 
 O que está configurado errado e deixaria os avisos calados (um tipo que não existe em
-`NOTIFY_EVENTS`, o token do Telegram sem o chat, o segredo do webhook sem a URL, uma
+`NOTIFY_EVENTS`, uma UF que não existe em `NOTIFY_UFS`, o token do Telegram sem o chat, o segredo do webhook sem a URL, uma
 `NOTIFY_DIGEST_HOUR` que não é um número de 0 a 23) vem em
 `notifier.warnings`. O `notify` devolve quantos avisos saíram (`sent`) e quantos se perderam
 (`failed`) e, quando algo falhou, `failures`: o canal, o motivo e o código HTTP.
@@ -81,6 +83,12 @@ Um endereço que redireciona (HTTP 301, 302, 303, 307 ou 308) conta como falha e
 configure o endereço final, por exemplo com `https://` em vez de `http://`. Vale também para um
 receptor que processa o pedido e depois redireciona, como o Google Apps Script: ponha na frente
 dele algo que responda 200.
+
+## Link da publicação
+
+O `TECHNICAL_NOTE` e o `OFFICIAL_PUBLICATION` com `payload.link` levam o link em todos os canais, na
+marcação de cada um; no ntfy, ele vai no texto e no `click`, que abre a página ao tocar no aviso.
+Só entra endereço `http` ou `https`.
 
 ## Tentar de novo na rodada seguinte
 

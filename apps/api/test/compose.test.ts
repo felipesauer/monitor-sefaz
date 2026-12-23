@@ -20,8 +20,18 @@ describe('docker-compose.yml', () => {
     }
   });
 
-  it('repassa a hora do resumo diário', () => {
-    expect(compose).toContain('NOTIFY_DIGEST_HOUR: ${NOTIFY_DIGEST_HOUR:-}');
+  it('repassa toda variável de aviso, que também está no .env.example e na coleta do Actions', () => {
+    const config = read('../../../packages/notifier/src/config.ts');
+    const names = [...new Set([...config.matchAll(/env\.(NOTIFY_[A-Z_]+)/g)].map((m) => m[1]!))];
+    const example = read('../../../.env.example');
+    const collect = read('../../../.github/workflows/collect.yml');
+
+    expect(names).toEqual(expect.arrayContaining(['NOTIFY_DIGEST_HOUR', 'NOTIFY_UFS']));
+    for (const name of names) {
+      expect(compose).toContain(`${name}: \${${name}:-}`);
+      expect(example).toContain(`# ${name}=`);
+      expect(collect).toMatch(new RegExp(`${name}: \\$\\{\\{ (secrets|vars)\\.${name} \\}\\}`));
+    }
   });
 
   it('publica o Redis, que não tem senha, só na própria máquina', () => {
