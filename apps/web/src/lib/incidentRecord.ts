@@ -1,0 +1,71 @@
+import type { IncidentArchiveDTO, IncidentRunDTO } from '@monitor-sefaz/contracts';
+import { MERGE_MS, type Incident } from './incidents.js';
+import { INCIDENT, pageHref } from './pages.js';
+
+/** Título da página enquanto não há uma ocorrência na tela (e o do HTML pré-renderizado). */
+export const INCIDENT_PAGE_TITLE = 'Registro de ocorrência | Monitor SEFAZ';
+
+/**
+ * O identificador de uma ocorrência no endereço: "CTe-SVRS-20261215T1605Z", o documento,
+ * o autorizador e o início (UTC, sem depender do fuso que o navegador conhece).
+ *
+ * Só entra o que não muda: a coleta nunca reescreve o início de um trecho, e um serviço
+ * que cai depois só se junta à ocorrência com um início mais novo. O estado (pode piorar),
+ * o fim e a lista de UFs ficam de fora. Duas ocorrências do mesmo autorizador e documento
+ * começam com mais de 15 minutos entre elas, então o minuto basta.
+ */
+export function incidentId(incident: Pick<Incident, 'document' | 'authorizer' | 'start'>): string {
+  const start = new Date(incident.start).toISOString().slice(0, 16).replace(/[-:]/g, '');
+  return `${incident.document}-${incident.authorizer}-${start}Z`;
+}
+
+/**
+ * O link do registro. A ocorrência vai no `#`: o HTML é um arquivo só (as ocorrências
+ * mudam a cada coleta, e o site é estático), e o roteador do site já leva o `#` junto.
+ */
+export function incidentHref(
+  incident: Pick<Incident, 'document' | 'authorizer' | 'start'>
+): string {
+  return `${pageHref(INCIDENT)}#${incidentId(incident)}`;
+}
+
+/** A ocorrência de um identificador; `undefined` se ela não está no arquivo. */
+export function findIncident(incidents: readonly Incident[], id: string): Incident | undefined {
+  return incidents.find((i) => incidentId(i) === id);
+}
+
+/** Um trecho da ocorrência num estado. */
+export interface IncidentPart {
+  uf: string;
+  state: IncidentRunDTO['state'];
+  start: number;
+  end: number | null;
+}
+
+/**
+ * Os trechos que formam a ocorrência, por UF e início. Uma queda do SVRS junta vários
+ * estados, e cada um pode ter caído e voltado numa hora diferente: quem justifica uma
+ * nota precisa do horário do estado dela.
+ */
+export function incidentParts(archive: IncidentArchiveDTO, incident: Incident): IncidentPart[] {
+  const parts: IncidentPart[] = [];
+  for (const run of archive.runs) {
+    const [document, uf] = run.id.split(':') as [string, string];
+    const start = Date.parse(run.start);
+    const end = run.end === null ? null : Date.parse(run.end);
+    if (document !== incident.document || run.authorizer !== incident.authorizer) continue;
+    // Um trecho fora daqui, do mesmo autorizador e documento, é de outra ocorrência.
+    if (!(start >= incident.start && start <= (incident.end ?? Number.POSITIVE_INFINITY))) continue;
+    if (Number.isNaN(end)) continue;
+    parts.push({ uf, state: run.state, start, end });
+  }
+  return parts.sort((a, b) => a.uf.localeCompare(b.uf) || a.start - b.start);
+}
+
+/**
+ * A ocorrência já vinha de antes do que o arquivo cobre: ela pode ter começado antes, ou
+ * ter trechos que já saíram dos 90 dias (até `MERGE_MS` antes do que sobrou dela).
+ */
+export function startsAtArchiveEdge(archive: IncidentArchiveDTO, incident: Incident): boolean {
+  return incident.start <= Date.parse(archive.since) + MERGE_MS;
+}

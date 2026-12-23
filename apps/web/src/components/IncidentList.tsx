@@ -1,7 +1,15 @@
 import { STATE_META, stateTextColor } from './serviceState.js';
 import { authorizerLabel, DOC_LABEL } from '../lib/labels.js';
+import { incidentHref } from '../lib/incidentRecord.js';
 import type { Incident } from '../lib/incidents.js';
-import { dayKey, formatDay, formatDuration, formatTime, formatTimeFrom } from '../lib/time.js';
+import {
+  dayKey,
+  formatDateTime,
+  formatDay,
+  formatDuration,
+  formatTime,
+  formatTimeFrom,
+} from '../lib/time.js';
 
 interface IncidentListProps {
   incidents: Incident[];
@@ -13,6 +21,11 @@ interface IncidentListProps {
   limit?: number;
   /** Nível do título de cada dia, para seguir a hierarquia de onde a lista entra. */
   headingLevel?: 3 | 4;
+  /**
+   * Põe em cada linha o link para o registro da ocorrência. Só para as que vêm do arquivo
+   * de 90 dias: as do histórico têm o início cortado na janela e não batem com ele.
+   */
+  recordLinks?: boolean;
   /** Com ele, o aviso de que há mais vira o botão "Carregar mais". */
   onMore?: () => void;
 }
@@ -29,6 +42,7 @@ export function IncidentList({
   emptyText,
   limit = 20,
   onMore,
+  recordLinks,
 }: IncidentListProps) {
   if (incidents.length === 0) {
     return (
@@ -62,6 +76,7 @@ export function IncidentList({
               const meta = STATE_META[incident.state];
               const ongoing = incident.end === null;
               const span = (incident.end ?? now) - incident.start;
+              const service = `${DOC_LABEL[incident.document] ?? incident.document} · ${authorizerLabel(incident.authorizer)}`;
               return (
                 <li
                   key={`${incident.document}-${incident.authorizer}-${incident.start}`}
@@ -70,8 +85,7 @@ export function IncidentList({
                   <div className="min-w-0">
                     {showService && (
                       <p className="text-sm font-semibold">
-                        {DOC_LABEL[incident.document] ?? incident.document} ·{' '}
-                        {authorizerLabel(incident.authorizer)}
+                        {service}
                         {incident.ufs.length > 1 && (
                           <span className="font-normal" style={{ color: 'var(--text-dim)' }}>
                             {' '}
@@ -94,15 +108,29 @@ export function IncidentList({
                       </p>
                     )}
                   </div>
-                  <span
-                    className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                    style={{
-                      background: `color-mix(in srgb, ${meta.color} 14%, transparent)`,
-                      color: stateTextColor(meta.color),
-                    }}
-                  >
-                    {ongoing ? `${meta.label} agora` : meta.label}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-3">
+                    {recordLinks && (
+                      <a
+                        href={incidentHref(incident)}
+                        className="py-1 text-xs font-semibold hover:underline"
+                        style={{ color: 'var(--link)' }}
+                      >
+                        Ver registro{' '}
+                        <span className="sr-only">
+                          de {service}, {formatDateTime(incident.start)}
+                        </span>
+                      </a>
+                    )}
+                    <span
+                      className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                      style={{
+                        background: `color-mix(in srgb, ${meta.color} 14%, transparent)`,
+                        color: stateTextColor(meta.color),
+                      }}
+                    >
+                      {ongoing ? `${meta.label} agora` : meta.label}
+                    </span>
+                  </div>
                 </li>
               );
             })}

@@ -23,6 +23,12 @@ const dateFmt = new Intl.DateTimeFormat('pt-BR', {
   month: '2-digit',
   timeZone: TIME_ZONE,
 });
+const fullDateFmt = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: TIME_ZONE,
+});
 const keyFmt = new Intl.DateTimeFormat('en-CA', {
   year: 'numeric',
   month: '2-digit',
@@ -45,6 +51,13 @@ export const dayKey = (ms: number): string => keyFmt.format(ms);
 
 /** "12/12" no horário de Brasília. */
 export const formatDate = (ms: number): string => dateFmt.format(ms);
+
+/** "12/12/2026" no horário de Brasília. */
+export const formatFullDate = (ms: number): string => fullDateFmt.format(ms);
+
+/** "12/12/2026 às 14:05" no horário de Brasília. */
+export const formatDateTime = (ms: number): string =>
+  `${fullDateFmt.format(ms)} às ${timeFmt.format(ms)}`;
 
 /**
  * "14:05" quando cai no mesmo dia de `ref`; "12/12 14:05" quando não cai.

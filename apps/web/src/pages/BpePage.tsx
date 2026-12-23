@@ -499,6 +499,7 @@ export function BpePage() {
               incidents={incidents}
               now={now}
               showService
+              recordLinks
               limit={10}
               emptyText={`Nenhuma queda ou lentidão do BP-e ${period}.`}
             />

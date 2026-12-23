@@ -273,3 +273,36 @@ p a[href] {
     border-left: 0;
   }
 }
+
+/*
+ * Impressão: preto no branco, também com o tema escuro ligado. O navegador costuma
+ * tirar os fundos ao imprimir, e o texto claro do tema escuro e da faixa do topo
+ * sumiria no papel.
+ */
+@media print {
+  :root,
+  :root.dark {
+    --bg: #fff;
+    --surface: #fff;
+    --surface-2: #fff;
+    --border: #8a8a8a;
+    --text: #000;
+    --text-dim: #333;
+    --link: #000;
+    --shadow: none;
+    --hero-bg: #fff;
+    --hero-surface: #8a8a8a;
+    --hero-text: #000;
+    --hero-dim: #333;
+  }
+
+  /* O registro de uma ocorrência sai como um documento: sem menu, caminho nem rodapé. */
+  .print-sheet > header,
+  .print-sheet > footer,
+  .print-sheet nav {
+    display: none;
+  }
+  .print-sheet > section > div {
+    padding: 0 0 16px;
+  }
+}

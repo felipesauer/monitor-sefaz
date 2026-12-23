@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './App.js';
 import { StaticPageView } from './staticPageView.js';
 import { PAGE_MODULES } from './pageModules.js';
-import { ALL_PAGES, pagePath, reportPage, type Page } from './lib/pages.js';
+import { ALL_PAGES, INCIDENT, pagePath, reportPage, type Page } from './lib/pages.js';
 import {
   googleVerificationFile,
   pageMeta,
@@ -184,7 +184,8 @@ export function prerender({
   const reports = parseReports(rawReports);
   const nfse = parseNfse(rawNfse);
   const allPages = [...ALL_PAGES, ...(reports?.months ?? []).map((r) => reportPage(r.month))];
-  const pages = allPages.map((page) => ({
+  // A página do registro existe no site, mas não no sitemap (é noindex).
+  const pages = [...allPages, INCIDENT].map((page) => ({
     path: `${pagePath(page)}index.html`,
     content: fillTemplate(
       template,

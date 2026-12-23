@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.js';
+import { expect, incidentsFixture, test } from './fixtures.js';
 
 test.describe('Painel', () => {
   test('abre com o título e as abas do site', async ({ page }) => {
@@ -37,6 +37,55 @@ test.describe('Ocorrências', () => {
       page.getByRole('heading', { level: 2, name: '1 ocorrência no período' })
     ).toBeVisible();
     await expect(page.getByText('Tempo médio até voltar').locator('..')).toContainText('40 min');
+  });
+});
+
+test.describe('Registro de uma ocorrência', () => {
+  test('abre pela lista, vale ao recarregar e imprime em preto no branco', async ({ page }) => {
+    // Os horários saem do instante do pedido: fixos, o link vale depois de recarregar.
+    const fixed = incidentsFixture();
+    await page.route('**/data/incidents.json', (route) => route.fulfill({ json: fixed }));
+    await page.addInitScript(() => localStorage.setItem('monitor-sefaz:theme', 'dark'));
+    await page.goto('ocorrencias/');
+    await page.getByRole('link', { name: /^Ver registro de CT-e · SEFAZ-MT/ }).click();
+    const title = page.getByRole('heading', {
+      level: 1,
+      name: 'Registro de ocorrência: CT-e, SEFAZ-MT',
+    });
+    await expect(title).toBeVisible();
+    await expect(title).toBeFocused();
+    await expect(page).toHaveURL(/\/ocorrencia\/#CTe-MT-\d{8}T\d{4}Z$/);
+    await expect(page).toHaveTitle(/^Ocorrência CT-e SEFAZ-MT /);
+    await expect(page.getByText('40 min', { exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(title).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(0);
+
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.getByRole('banner')).toBeHidden();
+    await expect(page.getByRole('contentinfo')).toBeHidden();
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(page.getByRole('button')).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Isto não é um documento oficial' })
+    ).toBeVisible();
+    await expect(page.getByText(/^Endereço deste registro: http/)).toBeVisible();
+    await expect(title).toHaveCSS('color', 'rgb(0, 0, 0)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  });
+
+  test('avisa quando a ocorrência não está mais no registro', async ({ page }) => {
+    await page.goto('ocorrencia/#CTe-MT-20200101T0000Z');
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Esta ocorrência não está no registro' })
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Ver as ocorrências dos últimos 90 dias' }).click();
+    await expect(page).toHaveURL(/\/ocorrencias\/$/);
+    await expect(page).toHaveTitle(/^Histórico de quedas/);
   });
 });
 

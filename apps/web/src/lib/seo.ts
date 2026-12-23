@@ -1,10 +1,12 @@
 import { UF_INFO, type UF } from '@monitor-sefaz/catalog';
 import { TOPIC_FEEDS } from './feedPaths.js';
 import { feedPath, feedTitle, NFSE_FEED_PATH, NFSE_FEED_TITLE } from './feed.js';
+import { INCIDENT_PAGE_TITLE } from './incidentRecord.js';
 import { AUTHORIZER_NAME, inUf } from './labels.js';
 import { authorizerCoverage } from './ufFacts.js';
 import {
   authorizerPage,
+  INCIDENT,
   pagePath,
   reportPage,
   type Page,
@@ -42,6 +44,8 @@ export interface PageMeta {
   jsonLd: Record<string, unknown>;
   /** Feed RSS próprio da página (o da UF), anunciado ao lado do feed geral. */
   feed?: { path: string; title: string };
+  /** Fora do índice dos buscadores. */
+  noindex?: boolean;
 }
 
 export function homeMeta(siteUrl: string): PageMeta {
@@ -213,6 +217,21 @@ export function incidentsMeta(siteUrl: string, lastmod: string): PageMeta {
   });
 }
 
+/**
+ * Registro de uma ocorrência. O HTML é o mesmo para todas (a ocorrência vem no `#`), e
+ * sem ela não há o que ler: fica fora do índice.
+ */
+export function incidentMeta(siteUrl: string, lastmod: string): PageMeta {
+  const meta = tabMeta(INCIDENT, siteUrl, lastmod, {
+    title: INCIDENT_PAGE_TITLE,
+    description:
+      'O registro de uma queda ou instabilidade da SEFAZ no Monitor SEFAZ: documento, estado, início, fim e duração, com versão para imprimir.',
+    ogTitle: INCIDENT_PAGE_TITLE,
+    crumb: 'Registro de ocorrência',
+  });
+  return { ...meta, noindex: true };
+}
+
 /** Aba de integrações: mira "api sefaz status", "badge sefaz", "mcp sefaz". */
 export function integrationsMeta(siteUrl: string, lastmod: string): PageMeta {
   return tabMeta({ kind: 'integrations' }, siteUrl, lastmod, {
@@ -305,6 +324,8 @@ export function pageMeta(page: Page, siteUrl: string, lastmod: string): PageMeta
       return rankingMeta(siteUrl, lastmod);
     case 'incidents':
       return incidentsMeta(siteUrl, lastmod);
+    case 'incident':
+      return incidentMeta(siteUrl, lastmod);
     case 'integrations':
       return integrationsMeta(siteUrl, lastmod);
     case 'nfse':
@@ -385,6 +406,7 @@ export function renderHead(
   const tags = [
     `<title>${escapeHtml(meta.title)}</title>`,
     `<meta name="description" content="${escapeHtml(meta.description)}" />`,
+    ...(meta.noindex ? ['<meta name="robots" content="noindex" />'] : []),
     `<link rel="canonical" href="${escapeHtml(meta.url)}" />`,
     // O robots.txt não serve aqui: buscador só o lê na raiz do domínio, e o
     // site mora num subcaminho do github.io. Não é padrão oficial, mas é o

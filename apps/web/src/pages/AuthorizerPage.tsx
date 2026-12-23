@@ -307,6 +307,7 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
               <IncidentList
                 incidents={incidents}
                 showService
+                recordLinks
                 now={now}
                 limit={10}
                 emptyText={`Nenhuma queda do ${label} registrada nos últimos 90 dias.`}

@@ -36,6 +36,19 @@ describe('IncidentList', () => {
     expect(onMore).toHaveBeenCalledOnce();
   });
 
+  it('com recordLinks, cada linha leva ao registro da ocorrência', () => {
+    const { rerender } = render(
+      <IncidentList incidents={incidents} showService now={NOW} emptyText="" />
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    rerender(<IncidentList incidents={incidents} showService recordLinks now={NOW} emptyText="" />);
+    expect(
+      screen.getByRole('link', {
+        name: 'Ver registro de NFE · SEFAZ-SP, 16/12/2026 às 08:00',
+      })
+    ).toHaveAttribute('href', '/ocorrencia/#NFE-SP-20261216T1100Z');
+  });
+
   it('sem nada de fora, não mostra o botão', () => {
     render(
       <IncidentList incidents={incidents} now={NOW} emptyText="" limit={10} onMore={() => {}} />

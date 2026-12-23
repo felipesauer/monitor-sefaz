@@ -6,7 +6,9 @@ import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
  * de integrações, a NFS-e Nacional, o BP-e, os relatórios mensais (o índice e uma
  * página fixa por mês), uma página por ambiente virtual que autoriza por vários
  * estados (SVRS, SVAN e SVSP) e uma página por UF. As páginas dos meses não estão em
- * `ALL_PAGES`: dependem dos dados, e o pré-render as acrescenta.
+ * `ALL_PAGES`: dependem dos dados, e o pré-render as acrescenta. A do registro de uma
+ * ocorrência também não: é uma casca só, que lê do `#` qual ocorrência mostrar
+ * (`incidentRecord.ts`), e fica fora da busca e do sitemap.
  */
 export type Page =
   | { kind: 'home' }
@@ -14,6 +16,7 @@ export type Page =
   | { kind: 'news' }
   | { kind: 'ranking' }
   | { kind: 'incidents' }
+  | { kind: 'incident' }
   | { kind: 'integrations' }
   | { kind: 'nfse' }
   | { kind: 'bpe' }
@@ -44,6 +47,7 @@ export const CONTINGENCY: Page = { kind: 'contingency' };
 export const NEWS: Page = { kind: 'news' };
 export const RANKING: Page = { kind: 'ranking' };
 export const INCIDENTS: Page = { kind: 'incidents' };
+export const INCIDENT: Page = { kind: 'incident' };
 export const INTEGRATIONS: Page = { kind: 'integrations' };
 export const NFSE: Page = { kind: 'nfse' };
 export const BPE: Page = { kind: 'bpe' };
@@ -65,6 +69,7 @@ const TAB_SLUG = {
   news: 'noticias',
   ranking: 'disponibilidade',
   incidents: 'ocorrencias',
+  incident: 'ocorrencia',
   integrations: 'integracoes',
   nfse: 'nfse-nacional',
   bpe: 'bpe',
@@ -140,6 +145,7 @@ function tabFromSlug(slug: string): Page | null {
   if (slug === TAB_SLUG.news) return NEWS;
   if (slug === TAB_SLUG.ranking) return RANKING;
   if (slug === TAB_SLUG.incidents) return INCIDENTS;
+  if (slug === TAB_SLUG.incident) return INCIDENT;
   if (slug === TAB_SLUG.integrations) return INTEGRATIONS;
   if (slug === TAB_SLUG.nfse) return NFSE;
   if (slug === TAB_SLUG.bpe) return BPE;

@@ -84,6 +84,13 @@ describe('hidratação do HTML pré-renderizado', () => {
     }
   });
 
+  it('hidrata o registro de uma ocorrência com o # já no endereço', async () => {
+    window.history.replaceState(null, '', '/ocorrencia/#CTe-MT-20261215T1605Z');
+    const { errors } = await hydrate({ kind: 'incident' });
+    expect(errors).toEqual([]);
+    window.history.replaceState(null, '', '/');
+  });
+
   it('a home vem em pedaços que hidratam depois do topo (mapa, gráficos, estados, rodapé)', () => {
     const html = renderToString(tree(HOME, StaticPageView));
     // Cada fronteira de Suspense pronta sai no HTML entre <!--$--> e <!--/$-->.

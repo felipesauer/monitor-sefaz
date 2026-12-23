@@ -111,8 +111,9 @@ export function Root({ page, View }: { page: Page; View: PageView }) {
       : null;
     if (target) target.scrollIntoView();
     else window.scrollTo(0, scroll.y);
-    // Leitor de tela e teclado começam pelo título da página nova.
-    if (!scroll.hash) {
+    // Leitor de tela e teclado começam pelo título da página nova. Também quando o `#`
+    // não é uma âncora dela: na página de uma ocorrência, ele diz qual ocorrência é.
+    if (!target) {
       const h1 = document.querySelector<HTMLElement>('h1');
       if (h1) {
         if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1');
@@ -130,7 +131,8 @@ async function updateHead(page: Page, siteUrl: string): Promise<void> {
   const ld = document.querySelector('script[type="application/ld+json"]');
   const lastmod = /"dateModified":"([^"]+)"/.exec(ld?.textContent ?? '')?.[1] ?? '';
   const meta = pageMeta(page, siteUrl, lastmod);
-  document.title = meta.title;
+  // A página de uma ocorrência escreve o próprio título, com o documento e o dia.
+  if (page.kind !== 'incident') document.title = meta.title;
   const set = (selector: string, attr: string, value: string) =>
     document.querySelector(selector)?.setAttribute(attr, value);
   set('meta[name="description"]', 'content', meta.description);

@@ -504,7 +504,9 @@ código.
   período (7, 30 ou 90 dias), com a média de tempo até voltar, o estado com mais ocorrências,
   um gráfico por dia e o botão **Baixar CSV** com o que o filtro mostra. Sai do
   `incidents.json`, que a coleta mantém a cada rodada; a página de cada estado mostra as 10
-  últimas.
+  últimas. **Ver registro** abre a ocorrência num endereço só dela (`/ocorrencia/#…`), com serviço,
+  estado, início, fim, duração, fonte e a hora da leitura, e uma versão para imprimir ou salvar em
+  PDF. O link vale enquanto a ocorrência estiver nos 90 dias, e o registro não é documento oficial.
 - **Aba Disponibilidade** (`/disponibilidade/`): o ranking das 27 UFs no mês, da mais
   disponível para a menos, no geral e na NF-e, NFC-e, CT-e e MDF-e, com quantas quedas cada
   UF teve e o tempo médio até voltar, e os últimos 6 meses para escolher. Cada linha traz a

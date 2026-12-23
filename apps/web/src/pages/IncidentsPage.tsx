@@ -26,7 +26,7 @@ import {
 } from '../lib/incidentArchive.js';
 import { shortList } from '../lib/trends.js';
 import { IncidentDayChart, IncidentDayLegend } from '../components/IncidentDayChart.js';
-import { formatDuration } from '../lib/time.js';
+import { formatDuration, formatFullDate } from '../lib/time.js';
 import { SkeletonLines } from '../components/Skeleton.js';
 import { missingFileText } from '../lib/selfHost.js';
 import { LoadNotice } from '../components/LoadNotice.js';
@@ -67,13 +67,6 @@ function download(name: string, text: string, type: string): void {
 const shortDate = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: '2-digit',
-  timeZone: 'America/Sao_Paulo',
-});
-
-const dateFmt = new Intl.DateTimeFormat('pt-BR', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
   timeZone: 'America/Sao_Paulo',
 });
 
@@ -321,6 +314,7 @@ export function IncidentsPage() {
             <IncidentList
               incidents={shown}
               showService
+              recordLinks
               now={now}
               limit={visible}
               onMore={() => setPage({ key: filterKey, size: visible + PAGE_SIZE })}
@@ -329,7 +323,7 @@ export function IncidentsPage() {
           )}
           {file && (
             <p className="mt-4 text-xs leading-relaxed" style={dim}>
-              Registro desde {dateFmt.format(since)}, horários de Brasília. Contingência conta como
+              Registro desde {formatFullDate(since)}, horários de Brasília. Contingência conta como
               no ar e leituras sem dados da fonte não abrem ocorrência. Serviços do mesmo
               autorizador que caíram juntos aparecem como uma ocorrência só.
             </p>
