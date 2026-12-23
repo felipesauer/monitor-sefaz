@@ -45,7 +45,8 @@ describe('rolloutDate', () => {
 describe('rolloutPhase', () => {
   it.each([
     ['19/12/2026', 'upcoming'],
-    ['18/12/2026', 'live'],
+    ['18/12/2026', 'today'],
+    ['17/12/2026', 'live'],
     ['12/2026', 'upcoming'],
     ['11/2026', 'live'],
     ['Já implantado', 'live'],
@@ -71,6 +72,14 @@ describe('bpeSchedule', () => {
       ['2026.006', '1.00', 'upcoming'],
       ['2026.002', '1.01', 'undated'],
       ['2026.004', '1.02', 'live'],
+    ]);
+  });
+
+  it('põe a que entra hoje antes das próximas', () => {
+    expect(bpeSchedule(ITEMS, '2026-12-14').map((n) => [n.number, n.phase])).toEqual([
+      ['2026.004', 'today'],
+      ['2026.006', 'upcoming'],
+      ['2026.002', 'undated'],
     ]);
   });
 

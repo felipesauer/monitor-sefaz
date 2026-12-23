@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { IncidentArchiveDTO } from '@monitor-sefaz/contracts';
 import { incidentsFromArchive, incidentStatsByUf } from '../src/lib/incidents.js';
-import { filterIncidents, incidentsCsv, summarizeIncidents } from '../src/lib/incidentArchive.js';
+import {
+  archiveCoversMonth,
+  filterIncidents,
+  incidentPeriod,
+  incidentsCsv,
+  summarizeIncidents,
+} from '../src/lib/incidentArchive.js';
 import { findIncident, incidentId } from '../src/lib/incidentRecord.js';
 
 const at = (iso: string) => Date.parse(iso);
@@ -50,6 +56,54 @@ const archive: IncidentArchiveDTO = {
     },
   ],
 };
+
+/** O arquivo como a coleta o deixa: o `since` nunca é mais velho que 90 dias. */
+const recordedFrom = (start: string, updatedAt: string): IncidentArchiveDTO => ({
+  v: 1,
+  since: new Date(
+    Math.max(Date.parse(start), Date.parse(updatedAt) - 90 * 86_400_000)
+  ).toISOString(),
+  updatedAt,
+  runs: [],
+});
+const START = '2026-12-14T10:00:00.000Z';
+
+describe('incidentPeriod', () => {
+  it.each([
+    ['2027-01-05T12:00:00.000Z', 'desde 14/12'],
+    ['2027-03-14T09:59:00.000Z', 'desde 14/12'],
+    ['2027-03-14T10:00:00.000Z', 'em 90 dias'],
+    ['2027-06-01T12:00:00.000Z', 'em 90 dias'],
+  ])('em %s, o arquivo começado em 14/12 cobre "%s"', (updatedAt, expected) => {
+    expect(incidentPeriod(recordedFrom(START, updatedAt))).toBe(expected);
+  });
+
+  it('sem o arquivo, ou com o vazio da data zero, não inventa um começo', () => {
+    const zero = new Date(0).toISOString();
+    expect(incidentPeriod(undefined)).toBe('em 90 dias');
+    expect(incidentPeriod({ v: 1, since: zero, updatedAt: zero, runs: [] })).toBe('em 90 dias');
+  });
+});
+
+describe('archiveCoversMonth', () => {
+  it.each([
+    // O mês em que o registro começou conta, enquanto nada dele saiu do arquivo.
+    ['2026-12', '2026-12-20T12:00:00.000Z', true],
+    ['2026-12', '2027-03-14T09:59:00.000Z', true],
+    ['2026-12', '2027-03-14T10:00:00.000Z', false],
+    ['2026-11', '2026-12-20T12:00:00.000Z', false],
+    // Janeiro começa às 3h UTC: inteiro até 90 dias depois disso.
+    ['2027-01', '2027-04-01T03:00:00.000Z', true],
+    ['2027-01', '2027-04-01T03:05:00.000Z', false],
+    ['2027-03', '2027-04-01T03:05:00.000Z', true],
+  ])('%s, com o arquivo de %s: %s', (month, updatedAt, expected) => {
+    expect(archiveCoversMonth(recordedFrom(START, updatedAt), month)).toBe(expected);
+  });
+
+  it('sem o arquivo não cobre mês nenhum', () => {
+    expect(archiveCoversMonth(undefined, '2026-12')).toBe(false);
+  });
+});
 
 describe('incidentsFromArchive', () => {
   it('junta as UFs do mesmo autorizador que caíram juntas, mais recentes primeiro', () => {

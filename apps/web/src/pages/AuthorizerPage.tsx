@@ -19,7 +19,7 @@ import { UpdateInfo } from '../components/UpdateInfo.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { needsAttention, STATE_META, STATE_SEVERITY } from '../components/serviceState.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
-import { recordedArchive } from '../lib/incidentArchive.js';
+import { ARCHIVE_DAYS, incidentPeriod, recordedArchive } from '../lib/incidentArchive.js';
 import {
   AUTHORIZER_NAME,
   DOC_LABEL,
@@ -105,11 +105,14 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
   const byId = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
   const archived = recordedArchive(archive.data);
   const now = archived ? Date.parse(archived.updatedAt) : 0;
+  const period = incidentPeriod(archived);
   const incidents = useMemo(
     () =>
       archived && now > 0
         ? incidentsFromArchive(archived).filter(
-            (i) => i.authorizer === code && (i.end ?? Number.POSITIVE_INFINITY) >= now - 90 * DAY_MS
+            (i) =>
+              i.authorizer === code &&
+              (i.end ?? Number.POSITIVE_INFINITY) >= now - ARCHIVE_DAYS * DAY_MS
           )
         : [],
     [archived, now, code]
@@ -187,7 +190,7 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
             {allUfs.size}
           </Kpi>
           <Kpi
-            label="Quedas em 90 dias"
+            label={`Quedas ${period}`}
             loading={!archive.data && !archive.isError}
             tone={archived ? (incidents.length === 0 ? 'ok' : undefined) : undefined}
             context={
@@ -326,12 +329,12 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
                 now={now}
                 stale={isStale(now, clock)}
                 limit={10}
-                emptyText={`Nenhuma queda do ${label} registrada nos últimos 90 dias.`}
+                emptyText={`Nenhuma queda do ${label} registrada ${period}.`}
               />
             )}
             <p className="mt-3 text-sm">
               <a href={pageHref(INCIDENTS)} className="hover:underline" style={link}>
-                Ver todas as ocorrências dos últimos 90 dias
+                Ver todas as ocorrências
               </a>
             </p>
           </section>

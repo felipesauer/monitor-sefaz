@@ -2,7 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ServiceStatusDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import type {
+  IncidentArchiveDTO,
+  ServiceStatusDTO,
+  StatusSnapshotDTO,
+} from '@monitor-sefaz/contracts';
 import { UfPage } from '../src/pages/UfPage.js';
 
 // O status vem pré-carregado no cache; o resto dos fetches nunca resolve.
@@ -86,6 +90,24 @@ describe('UfPage', () => {
     const am = within(outros).getByRole('link', { name: /AM/ });
     expect(am).toHaveAttribute('href', '/sefaz-am/');
     expect(am).toHaveAttribute('title', 'Status da SEFAZ-AM (Amazonas): Indisponível');
+  });
+
+  it('com poucas semanas de registro, não afirma 90 dias sem queda', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    client.setQueryData(['incident-archive'], {
+      v: 1,
+      since: '2026-12-14T10:00:00.000Z',
+      updatedAt: '2027-01-05T12:00:00.000Z',
+      runs: [],
+    } satisfies IncidentArchiveDTO);
+    render(
+      <QueryClientProvider client={client}>
+        <UfPage uf="SP" />
+      </QueryClientProvider>
+    );
+    expect(screen.getByText('Nenhuma desde 14/12')).toBeInTheDocument();
+    expect(screen.getByText('Nenhuma queda registrada desde 14/12 em São Paulo.')).toBeVisible();
+    expect(document.body).not.toHaveTextContent('90 dias');
   });
 
   /** O item da NF-e em "O que fazer", que não depende do status. */

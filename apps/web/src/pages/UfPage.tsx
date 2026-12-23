@@ -25,7 +25,7 @@ import { MaintenanceBanners } from '../components/MaintenanceNotice.js';
 import { IncidentList } from '../components/IncidentList.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import { BrazilLatencyCard } from '../components/BrazilLatencyCard.js';
-import { filterIncidents } from '../lib/incidentArchive.js';
+import { ARCHIVE_DAYS, filterIncidents, incidentPeriod } from '../lib/incidentArchive.js';
 import { feedPath } from '../lib/feed.js';
 import { ButtonLink } from '../components/ButtonLink.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
@@ -150,11 +150,13 @@ export function UfPage({ uf }: { uf: UF }) {
     () =>
       archive.data && archiveNow > 0
         ? filterIncidents(incidentsFromArchive(archive.data, 0, uf), {
-            since: archiveNow - 90 * 86_400_000,
+            since: archiveNow - ARCHIVE_DAYS * 86_400_000,
           })
         : [],
     [archive.data, archiveNow, uf]
   );
+
+  const period = incidentPeriod(archive.data);
 
   const services = useMemo(
     () =>
@@ -240,6 +242,7 @@ export function UfPage({ uf }: { uf: UF }) {
         lastIncidentAt={lastIncidentAt}
         lastIncident={lastIncident}
         lastIncidentUnknown={!archive.isPending && archiveNow <= 0}
+        incidentPeriod={period}
         series={series.data}
         now={archiveNow}
         nfeContingency={svc}
@@ -303,7 +306,7 @@ export function UfPage({ uf }: { uf: UF }) {
                   now={archiveNow}
                   stale={isStale(archiveNow, clock)}
                   limit={10}
-                  emptyText={`Nenhuma queda registrada ${inUf(uf)} nos últimos 90 dias.`}
+                  emptyText={`Nenhuma queda registrada ${period} ${inUf(uf)}.`}
                 />
               )}
               <p className="mt-3 text-sm">
