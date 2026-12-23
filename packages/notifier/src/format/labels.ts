@@ -55,6 +55,20 @@ function hourInBrasilia(iso: unknown): string {
   }).format(at);
 }
 
+/**
+ * "40 min", "26 h 15 min", "3 dias", "3 dias e 30 min". Até 2 dias, em horas: "26 h" situa
+ * melhor que "1 dia e 2 h".
+ */
+function durationText(total: number): string {
+  const minutes = Math.max(0, Math.round(total));
+  const days = minutes < 48 * 60 ? 0 : Math.floor(minutes / (24 * 60));
+  const hours = Math.floor((minutes - days * 24 * 60) / 60);
+  const rest = minutes % 60;
+  const time = [hours ? `${hours} h` : '', rest ? `${rest} min` : ''].filter(Boolean).join(' ');
+  if (!days) return time || '0 min';
+  return `${days} dias${time ? ` e ${time}` : ''}`;
+}
+
 /** Sigla de exibição de cada documento, com hífen como o público espera. */
 export const DOC_LABEL: Readonly<Record<string, string>> = {
   NFe: 'NF-e',
@@ -186,13 +200,13 @@ export function describeEvent(event: NotificationEventDTO): string {
   if (event.type === 'COLLECTION_STALE') {
     const p = event.payload ?? {};
     const minutes = typeof p.minutesSince === 'number' ? p.minutesSince : null;
-    const since = minutes === null ? 'há tempo demais' : `há ${minutes} min`;
+    const since = minutes === null ? 'há tempo demais' : `há ${durationText(minutes)}`;
     return `Nenhuma coleta nova ${since}: o painel e a API mostram dados antigos`;
   }
   if (event.type === 'BRAZIL_PROBE_STALE') {
     const p = event.payload ?? {};
     const minutes = typeof p.minutesSince === 'number' ? p.minutesSince : null;
-    const since = minutes === null ? 'há tempo demais' : `há ${minutes} min`;
+    const since = minutes === null ? 'há tempo demais' : `há ${durationText(minutes)}`;
     const reason = typeof p.reason === 'string' && p.reason ? ` (último erro: ${p.reason})` : '';
     return `O Worker de São Paulo não entrega medida de latência ${since}${reason}`;
   }
@@ -206,7 +220,7 @@ export function describeEvent(event: NotificationEventDTO): string {
       return `${name} fora do ar${from}${why}`;
     }
     const minutes = typeof p.minutes === 'number' ? p.minutes : null;
-    const span = minutes === null ? '' : `, depois de ${minutes} min fora`;
+    const span = minutes === null ? '' : `, depois de ${durationText(minutes)} fora`;
     return `${name} voltou a responder${span}`;
   }
   return labelFor(event.type).title;
