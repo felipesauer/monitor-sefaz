@@ -8,6 +8,7 @@ import { toGoogleChatPayload } from '../src/format/googleChat.js';
 import { toNtfyPayload } from '../src/format/ntfy.js';
 import { describeEvent } from '../src/format/labels.js';
 import { utf8Bytes } from '../src/format/text.js';
+import { buildDigestEvent, type DigestService } from '../src/digest.js';
 
 const AT = '2026-07-10T00:00:00.000Z';
 /** `AT` em Brasília, a última linha das mensagens de texto. */
@@ -167,9 +168,70 @@ describe('formatters', () => {
       },
     };
     const desc = toDiscordPayload(digest).embeds[0]!.description;
-    expect(desc).toContain('96.3%');
+    expect(desc).toContain('96,3%');
     expect(desc).toContain('130/135');
     expect(desc).toContain('availability'); // fonte degradada listada
+    expect(desc).not.toContain('\n'); // sem problema, uma linha só
+  });
+
+  describe('DAILY_DIGEST com serviços com problema', () => {
+    const digestWith = (services: readonly DigestService[]): NotificationEventDTO =>
+      buildDigestEvent(
+        {
+          environment: 'production',
+          generatedAt: AT,
+          total: 135,
+          operational: 130,
+          failing: 5,
+          availability: 96.3,
+          avgLatencyMs: 200,
+          byDocument: [],
+          byAuthorizer: [],
+        },
+        0,
+        new Date(AT),
+        null,
+        services
+      )!;
+    const service = (
+      document: DigestService['document'],
+      uf: DigestService['uf'],
+      authorizer: DigestService['authorizer'],
+      state: DigestService['state']
+    ): DigestService => ({ document, uf, authorizer, state });
+
+    it('diz quais estão fora do ar e instáveis, por autorizador', () => {
+      const digest = digestWith([
+        service('CTe', 'SP', 'SP', 'SLOWDOWN'),
+        service('NFe', 'MT', 'MT', 'DOWN'),
+        service('NFe', 'AC', 'SVRS', 'DOWN'),
+        service('NFe', 'AL', 'SVRS', 'DOWN'),
+        service('NFe', 'BA', 'BA', 'OPERATIONAL'),
+        service('NFe', 'PR', 'PR', 'CONTINGENCY'),
+        service('NFe', 'PE', 'PE', 'ERROR'),
+      ]);
+      expect(describeEvent(digest).split('\n')).toEqual([
+        'Disponibilidade 96,3% · 130/135 no ar',
+        'SVRS: NF-e fora do ar em AC, AL',
+        'NF-e fora do ar em MT',
+        'CT-e instável em SP',
+      ]);
+      expect(toTeamsPayload(digest).attachments[0]!.content.body).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ text: expect.stringContaining('NF-e fora do ar em MT') }),
+        ])
+      );
+    });
+
+    it('com muitos, mostra os primeiros e conta o resto', () => {
+      const ufs = ['AM', 'BA', 'GO', 'MG', 'MS', 'MT', 'PE', 'PR', 'RS', 'SP'] as const;
+      const lines = describeEvent(
+        digestWith(ufs.map((uf) => service('NFe', uf, uf, 'DOWN')))
+      ).split('\n');
+      expect(lines).toHaveLength(10);
+      expect(lines[8]).toBe('NF-e fora do ar em PR');
+      expect(lines[9]).toBe('e mais 2 serviços');
+    });
   });
 
   it('COLLECTION_STALE diz há quantos minutos não chega coleta nova', () => {

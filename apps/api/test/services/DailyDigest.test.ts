@@ -48,7 +48,16 @@ describe('DailyDigest', () => {
 
     expect(notify).toHaveBeenCalledOnce();
     expect(notify.mock.calls[0]![0]).toMatchObject([
-      { type: 'DAILY_DIGEST', payload: { total: 2, operational: 1, failing: 1, availability: 50 } },
+      {
+        type: 'DAILY_DIGEST',
+        payload: {
+          total: 2,
+          operational: 1,
+          failing: 1,
+          availability: 50,
+          problems: [{ document: 'NFe', authorizer: 'SP', state: 'DOWN', ufs: ['SP'] }],
+        },
+      },
     ]);
   });
 

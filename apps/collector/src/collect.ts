@@ -712,7 +712,8 @@ async function main(): Promise<void> {
             summary,
             parseDigestHour(process.env.NOTIFY_DIGEST_HOUR),
             now,
-            state.lastDigestDate
+            state.lastDigestDate,
+            services
           ),
           brazilStale: brazilFailure
             ? brazilProbeStaleEvent(
