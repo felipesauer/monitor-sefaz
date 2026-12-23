@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SefaPrCollector } from '../../src/sefapr/SefaPrCollector.js';
 import { SefaPrProvider, type SefaPrFetcher } from '../../src/sefapr/SefaPrProvider.js';
+import { ConsensusCollector } from '../../src/consensus/ConsensusCollector.js';
 import { ServiceState } from '../../src/domain/types.js';
 import { loadFixture } from '../helpers/fixtures.js';
 
@@ -86,6 +87,36 @@ describe('SefaPrCollector', () => {
     const services = await collector.collect();
 
     expect(services).toHaveLength(7);
+    expect(collector.expectedServices()).toBe(7);
+  });
+
+  /** Troca o corpo da resposta, para simular uma mudança de formato da API. */
+  const changed =
+    (change: (authorizer: Record<string, unknown>) => Record<string, unknown> | null) =>
+    async (url: string): Promise<string> => {
+      const body = JSON.parse(await fixtures(url)) as { authorizers: Record<string, unknown>[] };
+      const authorizers = body.authorizers.flatMap((a) => change(a) ?? []);
+      return JSON.stringify({ ...body, authorizers });
+    };
+
+  it('um campo renomeado na API deixa a fonte degradada, e não 0 de 0', async () => {
+    const collector = collectorWith(
+      changed(({ authorizerId, ...rest }) => ({ ...rest, id: authorizerId }))
+    );
+
+    const { sources } = await new ConsensusCollector([
+      { name: 'sefapr', official: true, collector },
+    ]).collectWithDiagnostics();
+
+    expect(sources[0]).toMatchObject({ collected: 0, expected: 9, degraded: true });
+  });
+
+  it('um autorizador que some da API continua esperado', async () => {
+    const collector = collectorWith(changed((a) => (a.authorizerId === 'MG' ? a : null)));
+
+    const services = await collector.collect();
+
+    expect(services.map((s) => s.uf)).toEqual(['MG', 'MG']);
     expect(collector.expectedServices()).toBe(7);
   });
 
