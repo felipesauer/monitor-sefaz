@@ -1,12 +1,11 @@
 # Imagem única que builda o monorepo e serve a API (com o dashboard embutido).
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
-
-# Fixa a versão do pnpm definida no package.json.
-RUN corepack enable && corepack prepare pnpm@10.32.1 --activate
 
 # Manifests primeiro para aproveitar cache de instalação.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
+# O pnpm do campo `packageManager` (`pnpm@<versão>`): a imagem do Node não traz mais o corepack.
+RUN npm install -g "$(node -p 'require("./package.json").packageManager')"
 COPY packages/catalog/package.json packages/catalog/
 COPY packages/core/package.json packages/core/
 COPY packages/contracts/package.json packages/contracts/
@@ -24,13 +23,12 @@ ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN pnpm --filter @monitor-sefaz/web build
 
 # ---- Runtime ----
-FROM node:22-alpine AS runtime
+FROM node:26-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 
 # Copia o monorepo (com apps/web/dist). A API roda via tsx, resolvendo os
-# pacotes de workspace direto do TypeScript, sem bundle, o que preserva o
-# monkey-patch do axios-cookiejar-support usado no scraping da SEFAZ.
+# pacotes de workspace direto do TypeScript, sem bundle.
 COPY --from=build /app ./
 
 EXPOSE 3333

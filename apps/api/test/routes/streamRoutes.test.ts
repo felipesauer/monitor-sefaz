@@ -77,7 +77,10 @@ describe('GET /api/v1/stream', () => {
   it('recusa conexões acima do teto por IP e libera a vaga de quem sai', async () => {
     const url = await listen(new StatusBroadcaster(new RedisMock() as unknown as Redis));
     const clients = Array.from({ length: MAX_STREAMS_PER_IP }, () => new AbortController());
-    for (const { signal } of clients) expect((await fetch(url, { signal })).status).toBe(200);
+    // Guardadas até o fim: o fetch do Node fecha a conexão de uma resposta que o GC recolhe.
+    const responses: Response[] = [];
+    for (const { signal } of clients) responses.push(await fetch(url, { signal }));
+    expect(responses.map(({ status }) => status)).toEqual(clients.map(() => 200));
 
     const refused = await fetch(url);
     expect(refused.status).toBe(429);
@@ -88,5 +91,6 @@ describe('GET /api/v1/stream', () => {
     clients[0]!.abort();
     await vi.waitFor(async () => expect((await fetch(url)).status).toBe(200));
     for (const client of clients) client.abort();
+    expect(responses).toHaveLength(MAX_STREAMS_PER_IP);
   });
 });

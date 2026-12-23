@@ -28,7 +28,8 @@ um caminho recusado) com o motivo e as alternativas que ficaram de fora. A lista
 
 ## Ambiente
 
-Requer Node 22.12 ou superior e pnpm.
+Requer Node 22.12 ou superior e pnpm. O CI usa o Node 26, e os testes da web
+(`apps/web`) pedem pelo menos o 22.22.2.
 
     pnpm install
 

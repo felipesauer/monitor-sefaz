@@ -6,12 +6,16 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-90 em vigor, 6 substituídas.
+94 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-100](adr-100.md) | O registro de cada ocorrência é uma página só, /ocorrencia/, com a ocorrência no # do endereço (documento, autorizador e início em UTC), noindex e com a ressalva de que não é documento oficial | 2026-12-23 |
+| [ADR-99](adr-099.md) | A API da NFS-e que falha sem abrir a conexão TCP é conferida por um ping TCP da Globalping no Brasil; se a sonda alcança o servidor, a API fica sem leitura na rodada, e não fora do ar | 2026-12-23 |
+| [ADR-98](adr-098.md) | O CI testa o mínimo declarado (Node 22.12) num job separado, test-minimum-node, sem os testes da web | 2026-12-23 |
+| [ADR-97](adr-097.md) | A imagem do self-host e o job verify do CI passam para o Node 26, com o pnpm instalado pelo npm na versão do packageManager; a coleta e o release mudam depois | 2026-12-23 |
 | [ADR-96](adr-096.md) | O resumo tem uma conta só, no contracts: "sem leitura" vai em unread e fica fora de failing e da disponibilidade | 2026-12-23 |
 | [ADR-95](adr-095.md) | A página 404.html é HTML sozinho, sem React, com links a partir da raiz do site; e a partir de 1280 px a busca volta ao cabeçalho como botão | 2026-12-23 |
 | [ADR-94](adr-094.md) | O navegador renova a assinatura dos avisos no máximo uma vez por dia, e desligar o último assunto cancela no navegador sem esperar o Worker | 2026-12-23 |
