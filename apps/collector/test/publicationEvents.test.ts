@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import type { NewsFileDTO, NewsItemDTO } from '@monitor-sefaz/contracts';
-import { MAX_PUBLICATIONS_PER_READ, publicationEvents } from '../src/news.js';
+import { MAX_PUBLICATIONS_PER_READ } from '../src/burst.js';
+import { publicationEvents } from '../src/news.js';
 
 const BEFORE = '2026-12-15T12:00:00.000Z';
 const NOW = '2026-12-15T13:00:00.000Z';
@@ -86,15 +87,36 @@ describe('publicationEvents', () => {
     expect(skipped).toEqual([{ category: 'legislation', reason: 'primeira leitura, só semeia' }]);
   });
 
-  it('pula a categoria quando aparecem novas demais de uma vez', () => {
+  it('muitas novas de uma vez viram um aviso só, resumido', () => {
     const many = Array.from({ length: MAX_PUBLICATIONS_PER_READ + 1 }, (_, i) =>
-      item({ title: `Ajuste SINIEF ${i}/2026`, firstSeenAt: NOW })
+      item({
+        title: `Ajuste SINIEF ${i + 30}/2026`,
+        link: `https://www.nfe.fazenda.gov.br/${i}`,
+        documents: i % 2 ? [DocumentType.NFe] : [DocumentType.CTe],
+        firstSeenAt: NOW,
+      })
     );
     const { events, skipped } = publicationEvents(known, {
       updatedAt: NOW,
       items: [...many, ...old],
     });
-    expect(events).toEqual([]);
-    expect(skipped[0]!.reason).toContain('provável mudança na fonte');
+    expect(skipped).toEqual([]);
+    expect(events).toEqual([
+      {
+        type: 'OFFICIAL_PUBLICATION',
+        occurredAt: NOW,
+        payload: {
+          category: 'legislation',
+          title:
+            '6 publicações novas de uma vez: Ajuste SINIEF 30/2026; Ajuste SINIEF 31/2026; ' +
+            'Ajuste SINIEF 32/2026 e mais 3',
+          link: null,
+          count: 6,
+          items: many.map(({ title, link }) => ({ title, link })),
+          documents: ['NFe', 'CTe'],
+          publishedAt: null,
+        },
+      },
+    ]);
   });
 });

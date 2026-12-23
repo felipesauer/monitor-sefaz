@@ -6,6 +6,7 @@ import {
   isLinkWithoutPlus,
   reconcileTechnicalNotes,
   repairMojibake,
+  technicalNoteAlerts,
   technicalNoteEvents,
 } from '../src/technicalNotes.js';
 
@@ -143,6 +144,39 @@ describe('technicalNoteEvents', () => {
       occurredAt: AT,
       payload: { title: 'NT-9', link: 'http://x', document: DocumentType.NFe },
     });
+  });
+});
+
+describe('technicalNoteAlerts', () => {
+  const fresh = (count: number, document: DocumentType) =>
+    Array.from({ length: count }, (_, i) => ({
+      title: `NT 2026.00${i}`,
+      link: `l${i}`,
+      firstSeenAt: AT,
+      document,
+    }));
+
+  it('até 5 NTs novas de um documento, um aviso cada', () => {
+    const notes = [...fresh(5, DocumentType.NFe), ...fresh(1, DocumentType.CTe)];
+    expect(technicalNoteAlerts(notes, AT)).toEqual(technicalNoteEvents(notes, AT));
+  });
+
+  it('acima disso, um aviso resumido por documento', () => {
+    const events = technicalNoteAlerts(
+      [...fresh(40, DocumentType.NFe), ...fresh(1, DocumentType.CTe)],
+      AT
+    );
+    expect(events.map((e) => [e.payload!.document, e.payload!.title])).toEqual([
+      [
+        'NFe',
+        '40 Notas Técnicas novas de uma vez: NT 2026.000; NT 2026.001; NT 2026.002 e mais 37',
+      ],
+      ['CTe', 'NT 2026.000'],
+    ]);
+  });
+
+  it('sem NT nova, nenhum aviso', () => {
+    expect(technicalNoteAlerts([], AT)).toEqual([]);
   });
 });
 

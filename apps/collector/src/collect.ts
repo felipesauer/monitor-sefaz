@@ -50,6 +50,7 @@ import { carryDetails, parsePreviousDetails } from './detailCarry.js';
 import {
   loadTechnicalNotes,
   reconcileTechnicalNotes,
+  technicalNoteAlerts,
   technicalNoteEvents,
 } from './technicalNotes.js';
 import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
@@ -685,7 +686,7 @@ async function main(): Promise<void> {
       const now = new Date(generatedAt);
       const events = [
         ...transitions,
-        ...technicalNoteEvents(freshNotes, generatedAt),
+        ...technicalNoteAlerts(freshNotes, generatedAt),
         ...nfseNotifications,
       ];
       const { sent, failed } = await notify(events);

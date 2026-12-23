@@ -313,8 +313,10 @@ Actions) quanto no self-host (API), inclusive o resumo diário: a
 O aviso de Ajuste SINIEF e Informe Técnico (`OFFICIAL_PUBLICATION`) sai do passo do feed de
 notícias, que lê o Portal da NF-e no máximo uma vez por hora: cada publicação nova vira um
 aviso com o tipo, os documentos citados no título e o título. A primeira leitura só guarda
-o que já existe, e uma leitura com mais de 5 novas de uma vez (sinal de que a fonte mudou)
-não avisa nada. As Notas Técnicas seguem no aviso próprio, `TECHNICAL_NOTE`.
+o que já existe, e uma leitura com mais de 5 novas de uma vez (um lote do CONFAZ, ou a fonte
+que mudou de formato) vira um aviso só, com a contagem e os primeiros títulos; no webhook,
+`payload.items` traz a lista inteira. As Notas Técnicas seguem no aviso próprio,
+`TECHNICAL_NOTE`, com o mesmo resumo por documento.
 
 O aviso de fonte degradada (`SOURCE_DEGRADED`) sai uma vez, quando a fonte oficial cai abaixo
 do piso de cobertura, e se repete a cada 6 horas enquanto ela seguir assim.

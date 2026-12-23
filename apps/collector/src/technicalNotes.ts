@@ -7,6 +7,7 @@ import {
 } from '@monitor-sefaz/contracts';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import type { TechnicalNote } from '@monitor-sefaz/core';
+import { burstPayload, MAX_PUBLICATIONS_PER_READ } from './burst.js';
 import { normalizeLink } from './normalizeLink.js';
 import { stringOr, keepValid, loadStateFile, type Warn } from './stateFile.js';
 
@@ -156,4 +157,22 @@ export function technicalNoteEvents(
     occurredAt,
     payload: { title: n.title, link: n.link, document: n.document ?? DocumentType.NFe },
   }));
+}
+
+/**
+ * Os mesmos eventos para os canais do notifier, em que cada um vira uma mensagem: com
+ * mais de `MAX_PUBLICATIONS_PER_READ` NTs novas de um documento, sai um aviso só,
+ * resumido. O aviso no navegador já junta as NTs e recebe a lista inteira.
+ */
+export function technicalNoteAlerts(
+  fresh: readonly TechnicalNoteDTO[],
+  occurredAt: string
+): NotificationEventDTO[] {
+  const documents = [...new Set(fresh.map(documentOf))];
+  return documents.flatMap((document): NotificationEventDTO[] => {
+    const notes = fresh.filter((n) => documentOf(n) === document);
+    if (notes.length <= MAX_PUBLICATIONS_PER_READ) return technicalNoteEvents(notes, occurredAt);
+    const payload = { ...burstPayload(notes, 'Notas Técnicas novas'), document };
+    return [{ type: 'TECHNICAL_NOTE', occurredAt, payload }];
+  });
 }

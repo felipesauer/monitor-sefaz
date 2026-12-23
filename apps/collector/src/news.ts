@@ -10,6 +10,7 @@ import {
 } from '@monitor-sefaz/contracts';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { publishedAtFromTitle } from '@monitor-sefaz/core';
+import { burstPayload, MAX_PUBLICATIONS_PER_READ } from './burst.js';
 import { normalizeLink } from './normalizeLink.js';
 import { mergeSameNews } from './sameNews.js';
 import { isLinkWithoutPlus } from './technicalNotes.js';
@@ -282,13 +283,6 @@ export function shouldRefreshNews(updatedAt: string, now: number, refreshMs: num
  */
 export const NOTIFIED_CATEGORIES: readonly NewsCategory[] = ['legislation', 'technical-report'];
 
-/**
- * Mais publicações novas que isto de uma categoria numa leitura não é o portal
- * publicando: é a fonte que mudou de formato ou de link, e tudo parece novo. O
- * aviso dessa categoria é pulado nessa rodada (e o feed segue igual).
- */
-export const MAX_PUBLICATIONS_PER_READ = 5;
-
 export interface PublicationEvents {
   readonly events: NotificationEventDTO[];
   /** Categorias puladas e por quê, para o log. */
@@ -301,7 +295,8 @@ export interface PublicationEvents {
  *
  * A primeira leitura de uma categoria (nenhuma publicação dela no feed anterior)
  * só semeia, como nas Notas Técnicas: senão a lista inteira do portal viraria
- * uma rajada de avisos.
+ * uma rajada de avisos. Daí em diante, mais de `MAX_PUBLICATIONS_PER_READ` novas de
+ * uma categoria viram um aviso só, resumido.
  */
 export function publicationEvents(known: NewsFileDTO, next: NewsFileDTO): PublicationEvents {
   const events: NotificationEventDTO[] = [];
@@ -316,9 +311,15 @@ export function publicationEvents(known: NewsFileDTO, next: NewsFileDTO): Public
       continue;
     }
     if (fresh.length > MAX_PUBLICATIONS_PER_READ) {
-      skipped.push({
-        category,
-        reason: `${fresh.length} novas de uma vez, provável mudança na fonte`,
+      events.push({
+        type: 'OFFICIAL_PUBLICATION',
+        occurredAt: next.updatedAt,
+        payload: {
+          category,
+          ...burstPayload(fresh, 'publicações novas'),
+          documents: mergeDocuments(...fresh.map((item) => item.documents)),
+          publishedAt: null,
+        },
       });
       continue;
     }
