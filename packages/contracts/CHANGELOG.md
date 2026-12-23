@@ -1,5 +1,18 @@
 # @monitor-sefaz/contracts
 
+## 0.23.0
+
+### Minor Changes
+
+- 98b1821: Evento novo, `SOURCE_RECOVERED`: a fonte oficial que tinha virado `SOURCE_DEGRADED` voltou a cobrir o esperado. Vale em `NOTIFY_EVENTS` e tem texto em todos os canais.
+- fac1211: O resumo separa os serviços sem leitura. `failing` agora conta só o que está fora do ar ou instável, `unread` diz quantos ficaram sem leitura porque a fonte do monitor não respondeu, e `availability` é a porcentagem entre os serviços lidos. Antes, uma fonte fora do ar aparecia como queda da SEFAZ. O `contracts` exporta `summarizeServices` e `isFailing`, o `StatusReport` do `core` faz a mesma conta e o resumo diário do `notifier` mostra os serviços sem leitura.
+
+### Patch Changes
+
+- d8ccac8: `pushSubscriptionSchema` valida melhor as chaves da assinatura de avisos no navegador: `p256dh` tem de ser um ponto P-256 de 65 bytes e `auth`, 16 bytes, os dois em base64url, como o navegador entrega. Uma assinatura vinda de `PushSubscription.toJSON()` continua aceita.
+- Updated dependencies [bbdb8c4]
+  - @monitor-sefaz/catalog@0.7.0
+
 ## 0.22.0
 
 ### Minor Changes

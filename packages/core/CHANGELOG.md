@@ -1,5 +1,17 @@
 # @monitor-sefaz/core
 
+## 0.11.0
+
+### Minor Changes
+
+- fac1211: O resumo separa os serviços sem leitura. `failing` agora conta só o que está fora do ar ou instável, `unread` diz quantos ficaram sem leitura porque a fonte do monitor não respondeu, e `availability` é a porcentagem entre os serviços lidos. Antes, uma fonte fora do ar aparecia como queda da SEFAZ. O `contracts` exporta `summarizeServices` e `isFailing`, o `StatusReport` do `core` faz a mesma conta e o resumo diário do `notifier` mostra os serviços sem leitura.
+
+### Patch Changes
+
+- 98b1821: Mudança de formato num portal não estraga mais o status em silêncio. Com uma cor de ícone desconhecida na página do SVRS, o `SvrsParser` lê o texto ao lado dela; sem um texto conhecido, o autorizador fica em `Error`, e não mais instável. No `ConsensusCollector`, uma leitura em `Error` não vence a leitura conhecida de outra fonte e não conta em `collected`, então a fonte aparece como `degraded`; uma fonte sem nada coletado é sempre `degraded`, mesmo quando espera um serviço só. O `SefaPrCollector` espera uma lista fixa de serviços: um campo renomeado na API não dá mais 0 de 0.
+- Updated dependencies [bbdb8c4]
+  - @monitor-sefaz/catalog@0.7.0
+
 ## 0.10.0
 
 ### Minor Changes
