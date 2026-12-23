@@ -6,12 +6,17 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-113 em vigor, 6 substituídas.
+118 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-124](adr-124.md) | Os filtros de ocorrências, contingência e da busca de município ficam no endereço, sem entrada no histórico, e o município vai pelo nome, não pelo código do IBGE | 2026-12-23 |
+| [ADR-123](adr-123.md) | O Web Push lê as inscrições em lotes de 100 pelo bulk get do KV, com até 3 tentativas, e conta no log as que não conseguiu ler | 2026-12-23 |
+| [ADR-122](adr-122.md) | O selo diz "desatualizado" com leitura velha: 20 minutos no SVG do Worker, 30 nos JSON do site; e o histórico da API responde 400, 404 ou 503 em vez de uma lista vazia | 2026-12-23 |
+| [ADR-121](adr-121.md) | O vigia do Worker usa a hora marcada do cron e só grava no KV quando o aviso não chegou a ninguém, para tentar de novo na execução seguinte; basta um caminho entregar | 2026-12-23 |
+| [ADR-120](adr-120.md) | No self-host, "sem dados" não conta no uptime nem nos incidentes, e um vigia em memória avisa quando a coleta para por 30 minutos | 2026-12-23 |
 | [ADR-119](adr-119.md) | Com um estado escolhido, a ocorrência tem o início, o fim e a gravidade daquele estado; os do conjunto só valem na lista de todos | 2026-12-23 |
 | [ADR-118](adr-118.md) | Quem sai da contingência já fora do ar ou lento continua recebendo o aviso de saída, com título e cor de alerta | 2026-12-23 |
 | [ADR-117](adr-117.md) | NOTIFY_UFS e NOTIFY_DOCUMENTS filtram só os avisos de um serviço; resumo diário, publicações, Notas Técnicas, coleta parada, fonte degradada e NFS-e Nacional passam sempre | 2026-12-23 |
