@@ -12,6 +12,7 @@ import { PageHero } from '../components/PageHero.js';
 import { Footer } from '../components/Footer.js';
 import { Kpi, KpiStrip } from '../components/Kpi.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { isSelfHosted } from '../lib/selfHost.js';
 import { LoadNotice, type LoadState } from '../components/LoadNotice.js';
 import { NfseMonth } from '../components/NfseMonth.js';
 import { STATE_META } from '../components/serviceState.js';
@@ -96,6 +97,17 @@ function FeedLink() {
   );
 }
 
+/** Numa instalação própria, quem monta os relatórios (a coleta do Actions) não roda. */
+function NotInThisInstall() {
+  return (
+    <section className="rounded-2xl border p-5 sm:p-6" style={card}>
+      <p className="text-sm" style={dim}>
+        Os relatórios mensais não estão disponíveis nesta instalação do monitor.
+      </p>
+    </section>
+  );
+}
+
 function ReportIndex({
   file,
   loading,
@@ -147,7 +159,8 @@ function ReportIndex({
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
         {loading && <SkeletonLines lines={4} label="Carregando os relatórios…" />}
         <LoadNotice query={query} what="os relatórios" />
-        {!loading && !query.isError && months.length === 0 && (
+        {!loading && !query.isError && !file && isSelfHosted() && <NotInThisInstall />}
+        {!loading && !query.isError && months.length === 0 && (file || !isSelfHosted()) && (
           <section className="rounded-2xl border p-5 sm:p-6" style={card}>
             <p className="text-sm" style={dim}>
               Ainda não há relatório publicado. O primeiro, de {monthName(next.month)}, sai em{' '}
@@ -288,7 +301,8 @@ function MonthReport({
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
         {loading && <SkeletonLines lines={6} label="Carregando o relatório…" />}
         <LoadNotice query={query} what="o relatório" />
-        {!loading && !query.isError && !report && (
+        {!loading && !query.isError && !file && isSelfHosted() && <NotInThisInstall />}
+        {!loading && !query.isError && !report && (file || !isSelfHosted()) && (
           <section className="rounded-2xl border p-5 sm:p-6" style={card}>
             <p className="text-sm" style={dim}>
               Não há relatório de {monthName(month)}. O relatório de cada mês sai no dia 1º do mês

@@ -11,6 +11,7 @@ import { Kpi, KpiStrip } from '../components/Kpi.js';
 import { NewsList } from '../components/NewsList.js';
 import { PageHero } from '../components/PageHero.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { missingFileText } from '../lib/selfHost.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { stateTextColor } from '../components/serviceState.js';
@@ -397,7 +398,10 @@ export function BpePage() {
             </div>
           ) : (
             <p className="text-sm" style={dim}>
-              As datas aparecem aqui depois da próxima coleta de notícias.
+              {missingFileText(
+                'As datas das Notas Técnicas não estão disponíveis',
+                'As datas aparecem aqui depois da próxima coleta de notícias.'
+              )}
             </p>
           )}
         </section>
@@ -485,7 +489,10 @@ export function BpePage() {
             <SkeletonLines lines={3} label="Carregando as falhas…" />
           ) : !archive.data ? null : !archived ? (
             <p className="text-sm" style={dim}>
-              O arquivo de ocorrências começa a ser gravado na próxima coleta.
+              {missingFileText(
+                'As ocorrências não estão disponíveis',
+                'O arquivo de ocorrências começa a ser gravado na próxima coleta.'
+              )}
             </p>
           ) : (
             <IncidentList

@@ -12,6 +12,7 @@ import { IncidentList } from '../components/IncidentList.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { missingFileText } from '../lib/selfHost.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { needsAttention, STATE_META, STATE_SEVERITY } from '../components/serviceState.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
@@ -296,7 +297,10 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
             <LoadNotice query={archive} what="as ocorrências" />
             {archive.data && !archived && (
               <p className="text-sm" style={dim}>
-                O arquivo de ocorrências começa a ser gravado na próxima coleta.
+                {missingFileText(
+                  'As ocorrências não estão disponíveis',
+                  'O arquivo de ocorrências começa a ser gravado na próxima coleta.'
+                )}
               </p>
             )}
             {archived && (

@@ -7,9 +7,12 @@ import { ApiDataSource, LIVE_TIMEOUT_MS } from '../src/api/ApiDataSource.js';
 import { HybridDataSource } from '../src/api/HybridDataSource.js';
 import { StaticDataSource } from '../src/api/StaticDataSource.js';
 import { DashboardPage } from '../src/pages/DashboardPage.js';
+import { BpePage } from '../src/pages/BpePage.js';
 import { IncidentsPage } from '../src/pages/IncidentsPage.js';
 import { NewsPage } from '../src/pages/NewsPage.js';
+import { NfsePage } from '../src/pages/NfsePage.js';
 import { RankingPage } from '../src/pages/RankingPage.js';
+import { ReportsPage } from '../src/pages/ReportsPage.js';
 import { UfPage } from '../src/pages/UfPage.js';
 
 /** O que cada arquivo responde: um corpo, ou um status HTTP de falha. */
@@ -75,7 +78,10 @@ async function open(page: ReactNode): Promise<QueryClient> {
 
 const kpi = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement!;
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe('arquivo que falhou ao carregar', () => {
   it('Ocorrências não diz "0 ocorrências", e o botão tenta de novo', async () => {
@@ -126,6 +132,34 @@ describe('arquivo que falhou ao carregar', () => {
     expect(await screen.findByText(/Não foi possível carregar as ocorrências/)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('Nenhuma queda registrada');
     expect(kpi('Última queda')).toHaveTextContent('n/d');
+  });
+});
+
+describe('aba sem o arquivo dela numa instalação própria', () => {
+  const PAGES: [string, ReactNode, RegExp][] = [
+    ['Ocorrências', <IncidentsPage />, /^As ocorrências não estão disponíveis nesta instalação/],
+    ['Notícias', <NewsPage />, /^As notícias não estão disponíveis nesta instalação/],
+    ['Disponibilidade', <RankingPage />, /^A disponibilidade do mês não está disponível nesta/],
+    ['NFS-e', <NfsePage />, /^A medição da NFS-e Nacional não está disponível nesta instalação/],
+    ['Relatórios', <ReportsPage month={null} />, /^Os relatórios mensais não estão disponíveis/],
+    ['BP-e', <BpePage />, /^As ocorrências não estão disponíveis nesta instalação/],
+  ];
+
+  it.each(PAGES)('%s diz que o dado não está disponível ali', async (_name, page, text) => {
+    vi.stubEnv('VITE_API_BASE_URL', '/');
+    serve({ 'status.json': status }, 404);
+    await open(page);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('próxima coleta');
+    expect(document.body).not.toHaveTextContent('Ainda não há');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('no site público, com a API em outro endereço, segue dizendo quando aparece', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://worker.example');
+    serve({}, 404);
+    await open(<NfsePage />);
+    expect(await screen.findByText(/aparece depois da próxima coleta/)).toBeInTheDocument();
   });
 });
 

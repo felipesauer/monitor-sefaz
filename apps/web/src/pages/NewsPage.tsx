@@ -14,6 +14,7 @@ import { SVRS_MAINTENANCE, nextSvrsMaintenance } from '../lib/maintenance.js';
 import { TIME_ZONE } from '../lib/time.js';
 import { NO_DATA } from '../lib/labels.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { missingFileText } from '../lib/selfHost.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { DocNames } from '../components/DocNames.js';
 import { PushToggle } from '../components/PushToggle.js';
@@ -152,8 +153,10 @@ export function NewsPage() {
               <NewsList items={items} />
             ) : (
               <p className="text-sm" style={dim}>
-                O feed ainda não tem publicações. Ele é montado pela coleta e aparece aqui depois da
-                primeira rodada.
+                {missingFileText(
+                  'As notícias não estão disponíveis',
+                  'O feed ainda não tem publicações. Ele é montado pela coleta e aparece aqui depois da primeira rodada.'
+                )}
               </p>
             ))}
         </section>

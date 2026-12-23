@@ -28,6 +28,7 @@ import { shortList } from '../lib/trends.js';
 import { IncidentDayChart, IncidentDayLegend } from '../components/IncidentDayChart.js';
 import { formatDuration } from '../lib/time.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { missingFileText } from '../lib/selfHost.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
@@ -310,7 +311,10 @@ export function IncidentsPage() {
           <LoadNotice query={archive} what="as ocorrências" className="mb-3" />
           {archive.data && !file && (
             <p className="text-sm" style={dim}>
-              O arquivo de ocorrências começa a ser gravado na próxima coleta.
+              {missingFileText(
+                'As ocorrências não estão disponíveis',
+                'O arquivo de ocorrências começa a ser gravado na próxima coleta.'
+              )}
             </p>
           )}
           {file && (

@@ -9,6 +9,7 @@ import { PushToggle } from '../components/PushToggle.js';
 import { Kpi, KpiStrip } from '../components/Kpi.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { missingFileText } from '../lib/selfHost.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { NfseMonth } from '../components/NfseMonth.js';
 import { STATE_META } from '../components/serviceState.js';
@@ -284,7 +285,10 @@ export function NfsePage() {
         {!loading && !file && !nfse.isError && (
           <section className="rounded-2xl border p-5 sm:p-6" style={card}>
             <p className="text-sm" style={dim}>
-              Ainda não há medição da NFS-e Nacional. Ela aparece depois da próxima coleta.
+              {missingFileText(
+                'A medição da NFS-e Nacional não está disponível',
+                'Ainda não há medição da NFS-e Nacional. Ela aparece depois da próxima coleta.'
+              )}
             </p>
           </section>
         )}

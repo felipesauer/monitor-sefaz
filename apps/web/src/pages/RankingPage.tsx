@@ -18,6 +18,7 @@ import { INCIDENTS } from '../lib/pages.js';
 import { formatDuration } from '../lib/time.js';
 import { uptimeDay } from '@monitor-sefaz/contracts/lite';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { missingFileText } from '../lib/selfHost.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { UptimeMap } from '../components/UptimeMap.js';
 
@@ -306,7 +307,10 @@ export function RankingPage() {
           <LoadNotice query={daily} what="a disponibilidade do mês" />
           {ranking && ranking.rows.length === 0 && (
             <p className="text-sm" style={dim}>
-              Ainda não há leituras suficientes. O ranking aparece depois das primeiras coletas.
+              {missingFileText(
+                'A disponibilidade do mês não está disponível',
+                'Ainda não há leituras suficientes. O ranking aparece depois das primeiras coletas.'
+              )}
             </p>
           )}
           {ranking && ranking.rows.length > 0 && (
