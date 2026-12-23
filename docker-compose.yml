@@ -16,6 +16,9 @@ services:
       retries: 5
 
   app:
+    # `docker compose up` baixa a imagem pronta; com `--build`, compila deste código.
+    # Para fixar uma versão, use MONITOR_TAG=sha-<commit>.
+    image: ghcr.io/felipesauer/monitor-sefaz:${MONITOR_TAG:-latest}
     build: .
     container_name: monitor-sefaz-app
     depends_on:

@@ -28,8 +28,6 @@ permissions:
   contents: read
 
 env:
-  # Dá à imagem o nome que o compose espera para o serviço `app`.
-  COMPOSE_PROJECT_NAME: monitor-sefaz
   COMPOSE_FILE: docker-compose.yml:docker-compose.smoke.yml
 
 jobs:
@@ -40,12 +38,13 @@ jobs:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
 
+      # Com o nome que o compose usa, para ele subir esta imagem e não a publicada.
       - name: Build da imagem
         uses: docker/build-push-action@v7
         with:
           context: .
           load: true
-          tags: monitor-sefaz-app
+          tags: ghcr.io/felipesauer/monitor-sefaz:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -54,7 +53,7 @@ jobs:
           printf 'networks:\n  default:\n    internal: true\n' > docker-compose.smoke.yml
 
       - name: Subir o compose
-        run: docker compose up -d --no-build
+        run: docker compose up -d --no-build --pull missing
 
       - name: A API responde o health
         run: |

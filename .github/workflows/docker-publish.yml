@@ -1,0 +1,91 @@
+name: Publicar a imagem do self-host
+
+# Publica a imagem do Dockerfile no GitHub Container Registry, para o self-host subir
+# sem clonar nem compilar. As apps não têm número de versão (estão em `ignore` nos
+# changesets), então cada push na `main` vira `latest` mais `sha-<commit>`, que serve
+# para fixar ou voltar uma versão.
+#
+# Não roda em PR: quem confere a imagem lá é o docker-smoke.yml, só com leitura.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'apps/api/**'
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/docker-publish.yml'
+  workflow_dispatch: {}
+
+# Um push novo espera o anterior: cancelar no meio deixaria uma arquitetura sem par.
+concurrency:
+  group: docker-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/felipesauer/monitor-sefaz
+
+jobs:
+  # Cada arquitetura numa máquina dela: a imagem leva binários nativos (esbuild), e
+  # emular o ARM deixaria o build várias vezes mais lento.
+  build:
+    if: github.repository == 'felipesauer/monitor-sefaz' && github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          # Sem o atestado, a tag é a imagem em si, e o passo seguinte junta as duas.
+          provenance: false
+          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}-${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha,scope=publish-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=publish-${{ matrix.arch }}
+
+  # O `latest` só muda quando as duas arquiteturas estão prontas.
+  tag:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Juntar as duas arquiteturas em latest e sha-<commit>
+        run: |
+          docker buildx imagetools create \
+            -t "$IMAGE:latest" -t "$IMAGE:sha-$GITHUB_SHA" \
+            "$IMAGE:sha-$GITHUB_SHA-amd64" "$IMAGE:sha-$GITHUB_SHA-arm64"

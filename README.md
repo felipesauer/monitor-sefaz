@@ -722,10 +722,19 @@ Sem o binding `HISTORY` o Worker não tem o que servir: `/status`, `/summary` e
 **Self-host.** API Fastify com Redis, scheduler e SSE, servindo o dashboard. É o
 único modo com histórico persistido, tempo real e suporte ao modo SOAP+A1.
 
-    docker compose up --build   # http://localhost:3333
+Com a imagem pronta (amd64 e arm64), basta o `docker-compose.yml`, sem clonar nem compilar:
 
-Os canais de aviso (`NOTIFY_*`) saem do `.env` da raiz: o compose os repassa ao contêiner,
-porque o `.env` não entra na imagem. É o caminho para receber os avisos no Teams ou no
+    curl -fLO https://raw.githubusercontent.com/felipesauer/monitor-sefaz/main/docker-compose.yml
+    docker compose up -d        # http://localhost:3333
+
+Para atualizar, `docker compose pull && docker compose up -d`. A tag `latest` segue a `main`;
+para fixar uma versão, defina `MONITOR_TAG=sha-<commit>`. Para compilar do código, por exemplo
+com uma mudança sua, clone o repositório e rode:
+
+    docker compose up --build
+
+Os canais de aviso (`NOTIFY_*`) saem do `.env` ao lado do `docker-compose.yml`: o compose os
+repassa ao contêiner, porque o `.env` não entra na imagem. É o caminho para receber os avisos no Teams ou no
 Google Chat sem que a URL do canal saia do seu servidor. O Redis não tem senha, então o
 compose o publica só em `127.0.0.1`. Uma queda durante um reinício também gera aviso: a
 primeira rodada compara com o último status guardado no Redis, se ele tiver até 6 horas.
