@@ -326,6 +326,46 @@ describe('checkFreshness', () => {
     }
   });
 
+  it('avisa da coleta parada sem esperar o despacho, que não responde', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let giveUp: (() => void) | undefined;
+    const fetchMock = vi.fn((url: string | URL | Request) =>
+      String(url).includes('collect.yml')
+        ? new Promise<Response>((_resolve, reject) => {
+            giveUp = () => reject(new DOMException('sem resposta', 'TimeoutError'));
+          })
+        : Promise.resolve(new Response(null, { status: 204 }))
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const env: Env = {
+        HISTORY: kvWith(round(GENERATED)),
+        GITHUB_DISPATCH_TOKEN: 'tok',
+        GITHUB_REPOSITORY: 'dono/repo',
+        ...discord,
+      };
+      const scheduledTime = T0 + STALE_AFTER_MS;
+      let finished = false;
+      const run = worker.scheduled({ scheduledTime } as ScheduledController, env).then(() => {
+        finished = true;
+      });
+      const asked = (part: string) => fetchMock.mock.calls.some(([u]) => String(u).includes(part));
+      await vi.waitFor(() => expect(asked('collection-stalled.yml')).toBe(true));
+      expect(asked('discord.example')).toBe(true);
+      // O Worker só vive enquanto o handler não termina: ele espera o despacho também.
+      expect(finished).toBe(false);
+      giveUp?.();
+      await run;
+      expect(console.error).toHaveBeenCalledWith(
+        'Despacho da coleta falhou (sem HTTP): o GitHub não respondeu em 10 s'
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
   it('sem KV ou com falha de leitura: não lança nem dá a coleta como parada', async () => {
     expect((await checkFreshness({}, T0)).stale).toBe(false);
     const broken = {

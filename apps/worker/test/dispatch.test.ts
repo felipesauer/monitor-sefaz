@@ -1,5 +1,7 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, it, expect, vi } from 'vitest';
-import { dispatchCollect, dispatchWorkflow } from '../src/dispatch.js';
+import { DISPATCH_TIMEOUT_MS, dispatchCollect, dispatchWorkflow } from '../src/dispatch.js';
 
 const env = { GITHUB_DISPATCH_TOKEN: 'tok', GITHUB_REPOSITORY: 'dono/repo' };
 
@@ -45,6 +47,35 @@ describe('dispatchCollect', () => {
     });
     const result = await dispatchCollect(env, fetchImpl as unknown as typeof fetch);
     expect(result).toEqual({ ok: false, status: null, detail: 'fetch failed' });
+  });
+
+  it.each([
+    ['não responde', false],
+    ['pinga o corpo sem terminar', true],
+  ])('desiste no prazo quando o GitHub %s', { timeout: 2_000 }, async (_name, drips) => {
+    const server = createServer((_req, res) => {
+      if (!drips) return;
+      res.writeHead(500);
+      const timer = setInterval(() => res.write('.'), 20);
+      res.on('close', () => clearInterval(timer));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const local = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+    const abortAfter = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => abortAfter(100));
+    try {
+      const result = await dispatchCollect(env, (_url, init) => fetch(local, init));
+      expect(result).toEqual({
+        ok: false,
+        status: null,
+        detail: 'o GitHub não respondeu em 10 s',
+      });
+      expect(timeout).toHaveBeenCalledWith(DISPATCH_TIMEOUT_MS);
+    } finally {
+      timeout.mockRestore();
+      server.closeAllConnections();
+      server.close();
+    }
   });
 });
 

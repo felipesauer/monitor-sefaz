@@ -6,7 +6,7 @@
  * `@monitor-sefaz/contracts`, que este pacote não importa para não ter dependências.
  */
 
-import { proxyHint } from './proxy.js';
+import { failureReason, proxyHint } from './proxy.js';
 import { isUptimeCount } from './uptime.js';
 
 /** Endereço público do Monitor SEFAZ. */
@@ -448,8 +448,8 @@ function readFailure(err: unknown, url: URL, file: string): unknown {
     return timeoutError(file, proxyHint(url));
   }
   if (!(err.cause instanceof Error)) return err;
-  const code = 'code' in err.cause ? String(err.cause.code) : err.cause.message;
-  return new Error(`sem conexão com ${url.host} para ${file} (${code})${proxyHint(url)}`);
+  const reason = failureReason(err.cause);
+  return new Error(`sem conexão com ${url.host} para ${file} (${reason})${proxyHint(url)}`);
 }
 
 /** Uma página HTML no lugar do JSON (um login, por exemplo) vira um erro que diz isso. */

@@ -12,6 +12,12 @@ export const COLLECT_WORKFLOW = 'collect.yml';
 /** Workflow que abre (ou atualiza) a issue de coleta parada. */
 export const STALE_ISSUE_WORKFLOW = 'collection-stalled.yml';
 
+/**
+ * Prazo da chamada ao GitHub, resposta inteira. O pedido de execução responde em menos
+ * de 1 s; sem o prazo, um GitHub que não responde prendia o cron.
+ */
+export const DISPATCH_TIMEOUT_MS = 10_000;
+
 export interface DispatchEnv {
   /** Token fine-grained: só este repositório, Actions: read and write. */
   GITHUB_DISPATCH_TOKEN?: string;
@@ -68,6 +74,7 @@ export async function dispatchWorkflow(
         'User-Agent': 'monitor-sefaz-worker',
       },
       body: JSON.stringify(inputs ? { ref: 'main', inputs } : { ref: 'main' }),
+      signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS),
     });
     if (res.status === 204) {
       return { ok: true, status: 204, detail: `${workflow} despachado` };
@@ -75,6 +82,10 @@ export async function dispatchWorkflow(
     const body = (await res.text()).slice(0, 200);
     return { ok: false, status: res.status, detail: body };
   } catch (err) {
+    if (err instanceof Error && err.name === 'TimeoutError') {
+      const detail = `o GitHub não respondeu em ${DISPATCH_TIMEOUT_MS / 1000} s`;
+      return { ok: false, status: null, detail };
+    }
     return { ok: false, status: null, detail: err instanceof Error ? err.message : String(err) };
   }
 }

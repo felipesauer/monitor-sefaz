@@ -1,10 +1,10 @@
 import { Agent } from 'node:https';
-import axios from 'axios';
+import { createHttpClient } from '../http/httpClient.js';
 import type { IntegraNotasFetcher } from './IntegraNotasProvider.js';
 
 /** Fetcher do IntegraNotas para Node (axios), contra a rota JSON `/api/sefaz/<doc>`. */
 export function createHttpIntegraNotasFetcher(timeoutMs = 15_000): IntegraNotasFetcher {
-  const http = axios.create({
+  const http = createHttpClient({
     // Uma conexão aberta e reaproveitada: o aquecimento abre, a busca medida usa (ADR-23).
     httpsAgent: new Agent({ keepAlive: true }),
     timeout: timeoutMs,

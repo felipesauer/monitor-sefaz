@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { proxyHint } from '../src/proxy.js';
+import { failureReason, proxyHint } from '../src/proxy.js';
 
 const SITE = new URL('https://exemplo.com/data/status.json');
 const PROXY = 'http://ana:segredo@proxy.empresa:3128';
@@ -38,5 +38,19 @@ describe('proxyHint', () => {
     expect(proxyHint(http, { HTTP_PROXY: PROXY }, '24.0.0')).toContain('HTTP_PROXY');
     const local = new URL('http://localhost:3333/data/status.json');
     expect(proxyHint(local, { HTTP_PROXY: PROXY }, '24.0.0')).toBe('');
+  });
+});
+
+describe('failureReason', () => {
+  it('mostra o código do erro ou, sem ele, o que o proxy respondeu', () => {
+    const dns = Object.assign(new Error('getaddrinfo ENOTFOUND a'), { code: 'ENOTFOUND' });
+    expect(failureReason(dns)).toBe('ENOTFOUND');
+    // O que o undici lança quando o proxy recusa o site.
+    const refused = new DOMException('Request was cancelled.', {
+      name: 'AbortError',
+      cause: new Error('Proxy response (403) !== 200 when HTTP Tunneling'),
+    });
+    expect(failureReason(refused)).toContain('Proxy response (403)');
+    expect(failureReason(new Error('socket hang up'))).toBe('socket hang up');
   });
 });
