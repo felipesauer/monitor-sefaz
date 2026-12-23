@@ -18,17 +18,17 @@ const note = (title: string, link: unknown): NotificationEventDTO => ({
   payload: { title, link, document: 'NFe' },
 });
 
-/** O texto que cada canal manda para o evento. */
+/** O texto que cada canal manda para o evento, sem o título e sem a linha da hora. */
 const texts = (event: NotificationEventDTO): Record<string, string> => ({
   discord: toDiscordPayload(event).embeds[0]!.description,
   slack: toSlackPayload(event).attachments[0]!.text,
-  telegram: toTelegramPayload(event, '1').text.split('\n').slice(1).join('\n'),
+  telegram: toTelegramPayload(event, '1').text.split('\n').slice(1, -1).join('\n'),
   teams: toTeamsPayload(event)
     .attachments[0]!.content.body.slice(1, -1)
     .map((block) => block.text)
     .join('\n'),
-  'google-chat': toGoogleChatPayload(event).text.split('\n').slice(1).join('\n'),
-  ntfy: toNtfyPayload(event, 't').message,
+  'google-chat': toGoogleChatPayload(event).text.split('\n').slice(1, -1).join('\n'),
+  ntfy: toNtfyPayload(event, 't').message.split('\n').slice(0, -1).join('\n'),
 });
 
 describe('link da publicação', () => {
@@ -94,7 +94,9 @@ describe('link da publicação', () => {
     expect(discord.embeds[0].description).toBe(
       '[NF-e] NT 1\n[Abrir a publicação](https://x/1)\n[NF-e] NT 2\n[Abrir a publicação](https://x/2)'
     );
-    expect(ntfy.message).toBe('[NF-e] NT 1\nhttps://x/1\n[NF-e] NT 2\nhttps://x/2');
+    expect(ntfy.message).toBe(
+      '[NF-e] NT 1\nhttps://x/1\n[NF-e] NT 2\nhttps://x/2\n23/12, 09:00 (Brasília)'
+    );
     expect(ntfy).not.toHaveProperty('click');
   });
 });

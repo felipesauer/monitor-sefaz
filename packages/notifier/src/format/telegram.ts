@@ -2,6 +2,7 @@ import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
 import { labelForEvent } from './labels.js';
 import { eventText, LINK_TEXT, renderText } from './link.js';
 import { escapeMarkup, fitText, type TextLimit } from './text.js';
+import { withTime } from './time.js';
 
 /** O modo HTML só exige escapar `&`, `<` e `>`; `_`, `*` e `[` passam como texto. */
 const render = (text: string): string =>
@@ -11,7 +12,7 @@ const render = (text: string): string =>
     escapeMarkup
   );
 
-/** A mensagem aceita 4096 caracteres; a folga é do título. Conta o texto já escapado. */
+/** A mensagem aceita 4096 caracteres; a folga é do título e da hora. Conta o texto já escapado. */
 export const TELEGRAM_LIMIT: TextLimit = { max: 4000, size: (text) => render(text).length };
 
 /** Payload do método sendMessage da Bot API do Telegram. */
@@ -28,9 +29,10 @@ export function telegramMessage(
   text: string
 ): TelegramPayload {
   const label = labelForEvent(event);
+  const body = withTime(render(fitText(text, TELEGRAM_LIMIT)), event.occurredAt);
   return {
     chat_id: chatId,
-    text: `<b>${escapeMarkup(label.title)}</b>\n${render(fitText(text, TELEGRAM_LIMIT))}`,
+    text: `<b>${escapeMarkup(label.title)}</b>\n${body}`,
     parse_mode: 'HTML',
   };
 }

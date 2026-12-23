@@ -183,7 +183,7 @@ describe('queda grande', () => {
     const text = textOf(name, bodies[0]!);
     expect(text).toContain('…');
     expect(text.length).toBeLessThanOrEqual(c.max);
-    if (name === 'telegram') expect(text).toMatch(/(&amp;)+…$/); // nenhuma entidade partida
+    if (name === 'telegram') expect(text).toMatch(/(&amp;)+…\n[^&]+$/); // nenhuma entidade partida
   });
 });
 
