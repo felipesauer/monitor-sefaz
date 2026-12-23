@@ -682,7 +682,7 @@ Para rodar localmente é necessário Node 22.12+ e pnpm.
     pnpm install
 
     # Gera os arquivos de status consultando as fontes públicas
-    pnpm --filter @monitor-sefaz/collector collect ./apps/web/public/data
+    pnpm --filter @monitor-sefaz/collector collect "$PWD/apps/web/public/data"
 
     # Sobe o dashboard em http://localhost:5173
     pnpm --filter @monitor-sefaz/web dev
