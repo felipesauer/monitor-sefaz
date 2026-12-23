@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-120 em vigor, 6 substituídas.
+121 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-127](adr-127.md) | O IntegraNotas fica sem limite de idade: o "consultado_em" dele é a hora da resposta, e não a da leitura na SEFAZ | 2026-12-23 |
 | [ADR-126](adr-126.md) | No CLI, a falta de qualquer serviço que tem fonte pública na leitura sai com código 2; só a NF3e do MT, que não tem fonte, não muda o código | 2026-12-23 |
 | [ADR-125](adr-125.md) | A página de disponibilidade da Receita com mais de 30 minutos, pela "Última Verificação" dela, fica de fora do consenso e do detalhe de produção; sem a data na página, a leitura vale | 2026-12-23 |
 | [ADR-124](adr-124.md) | Os filtros de ocorrências, contingência e da busca de município ficam no endereço, sem entrada no histórico, e o município vai pelo nome, não pelo código do IBGE | 2026-12-23 |
