@@ -80,6 +80,22 @@ O servidor local lê os JSONs que o site publica (`data/status.json`, `data/inci
 SEFAZ, passe `--url <site>` ou defina `MONITOR_SEFAZ_URL`; com usuário e senha no endereço
 (`https://usuario:senha@endereco`), eles vão só no cabeçalho da requisição.
 
+Atrás de um proxy de empresa, ligue `NODE_USE_ENV_PROXY=1`: sem ela o Node ignora o `HTTPS_PROXY`,
+mesmo que o `npx` consiga instalar. Funciona no Node 22.21 ou mais novo da linha 22, e do 24 em
+diante. No arquivo de configuração, vai em `env`:
+
+```json
+{
+  "mcpServers": {
+    "monitor-sefaz": {
+      "command": "npx",
+      "args": ["-y", "@monitor-sefaz/mcp"],
+      "env": { "NODE_USE_ENV_PROXY": "1", "HTTPS_PROXY": "http://proxy.empresa:3128" }
+    }
+  }
+}
+```
+
 Cada leitura tem 10 segundos para responder. Um lote JSON-RPC aceita até 20 mensagens e, por HTTP, o
 corpo vai até 64 KB.
 

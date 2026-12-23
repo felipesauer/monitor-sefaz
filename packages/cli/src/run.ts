@@ -47,7 +47,7 @@ Uso:
 
 Exemplos:
   npx @monitor-sefaz/cli status MT             estado dos documentos de MT
-  npx @monitor-sefaz/cli status "Mato Grosso"   também aceita o nome do estado
+  npx @monitor-sefaz/cli status "Mato Grosso"  também aceita o nome do estado
   npx @monitor-sefaz/cli status                UFs com algum serviço fora do normal
   npx @monitor-sefaz/cli watch MT --doc nfe    vigia a NF-e de MT e sai com 2 se cair
   npx @monitor-sefaz/cli watch SP --until-ok   espera a SEFAZ-SP voltar e sai com 0
