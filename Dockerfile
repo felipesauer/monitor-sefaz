@@ -26,9 +26,6 @@ RUN pnpm --filter @monitor-sefaz/web build
 # ---- Runtime ----
 FROM node:22-alpine AS runtime
 WORKDIR /app
-# Mantém a mesma versão do pnpm utilizada no build.
-RUN corepack enable && corepack prepare pnpm@10.32.1 --activate
-
 ENV NODE_ENV=production
 
 # Copia o monorepo (com apps/web/dist). A API roda via tsx, resolvendo os
@@ -38,4 +35,14 @@ COPY --from=build /app ./
 
 EXPOSE 3333
 WORKDIR /app/apps/api
-CMD ["pnpm", "start"]
+
+# Sem root: a API só lê os próprios arquivos, que continuam do root.
+USER node
+
+# Para o Docker e os painéis verem quando a API para de responder.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD wget -qO /dev/null "http://127.0.0.1:${PORT:-3333}/api/v1/health" || exit 1
+
+# Direto no node, sem o pnpm no meio: o SIGTERM do `docker stop` chega à API, que
+# encerra na hora, e nada precisa ser baixado para subir (#300).
+CMD ["node", "--import", "tsx", "src/server.ts"]

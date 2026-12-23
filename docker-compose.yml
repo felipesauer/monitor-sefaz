@@ -46,7 +46,8 @@ services:
       NOTIFY_WEBHOOK_SECRET: ${NOTIFY_WEBHOOK_SECRET:-}
       NOTIFY_EVENTS: ${NOTIFY_EVENTS:-}
       NOTIFY_DIGEST_HOUR: ${NOTIFY_DIGEST_HOUR:-}
-      # Certificado A1 opcional para mTLS (monte o .pfx via volume e aponte aqui):
+      # Certificado A1 opcional para mTLS (monte o .pfx via volume e aponte aqui). A API
+      # roda como o usuário `node` (uid 1000), que precisa conseguir ler o arquivo:
       # SEFAZ_CERT_PATH: /certs/empresa.pfx
       # SEFAZ_CERT_PASSPHRASE: senha
     ports:

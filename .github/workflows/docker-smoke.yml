@@ -72,6 +72,17 @@ jobs:
           docker compose exec -T app wget -qO- http://127.0.0.1:3333/ | grep -qi '<!doctype html>'
           docker compose exec -T app wget -qO- http://127.0.0.1:3333/api/v1/summary | grep -qF '"environment":"production"'
 
+      - name: Roda sem root e o HEALTHCHECK passa
+        run: |
+          [ "$(docker compose exec -T app id -u)" != 0 ] || { echo "::error::A API roda como root."; exit 1; }
+          for _ in $(seq 45); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' monitor-sefaz-app)
+            [ "$status" = healthy ] && exit 0
+            sleep 1
+          done
+          echo "::error::O HEALTHCHECK está em '$status' depois de 45 s."
+          exit 1
+
       - name: Logs dos contêineres
         if: failure()
         run: docker compose logs --no-color --tail 100
