@@ -171,6 +171,17 @@ describe('ConsensusCollector', () => {
   });
 
   describe('collectWithDiagnostics (sinal de drift)', () => {
+    it('traz o motivo da fonte que falhou inteira', async () => {
+      const broken = { collect: () => Promise.reject(new Error('timeout')) };
+      const consensus = new ConsensusCollector([
+        { name: 'sefazms', official: true, collector: broken },
+        { name: 'svrs', official: true, collector: fake([]) },
+      ]);
+      const { sources } = await consensus.collectWithDiagnostics();
+      expect(sources[0]).toMatchObject({ collected: 0, degraded: true, error: 'timeout' });
+      expect(sources[1]).not.toHaveProperty('error');
+    });
+
     // expected = 216 (8 docs × 27 UFs em produção). Com ratio 0.015, floor = 3:
     // uma fonte com 1 serviço fica degraded; com 3+ fica saudável. Assim testamos
     // os dois lados sem montar 100+ serviços à mão.

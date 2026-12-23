@@ -1,4 +1,9 @@
-import { AVAILABILITY_URLS, readCheckedAt, type PageLog } from '@monitor-sefaz/core';
+import {
+  AVAILABILITY_URLS,
+  readCheckedAt,
+  type PageLog,
+  type SourceHealth,
+} from '@monitor-sefaz/core';
 
 /**
  * Uma linha de log por página da Receita lida na rodada, com a idade da última
@@ -16,4 +21,15 @@ export function receitaAges(pages: PageLog, now: number): string[] {
     const seconds = Math.round((now - Date.parse(checkedAt)) / 1000);
     return `Página da Receita (${host}): verificada há ${seconds} s.`;
   });
+}
+
+/**
+ * Quantos serviços cada fonte trouxe na rodada, e o motivo da que falhou inteira: sem
+ * isto, um serviço que some da coleta não deixa rastro de qual fonte faltou.
+ */
+export function sourceCoverage(sources: readonly SourceHealth[]): string {
+  const list = sources.map(
+    (s) => `${s.source} ${s.collected}/${s.expected}${s.error ? ` (falhou: ${s.error})` : ''}`
+  );
+  return `Serviços por fonte: ${list.join(', ')}.`;
 }
