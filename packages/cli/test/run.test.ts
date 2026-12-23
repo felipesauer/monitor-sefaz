@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXIT_ERROR, EXIT_OK, EXIT_PROBLEM, formatUf, parseArgs, run } from '../src/index.js';
-import { SNAPSHOT, fakeFetch, makeIO } from './helpers.js';
-
-const allOk = {
-  ...SNAPSHOT,
-  services: SNAPSHOT.services.map((s) => ({ ...s, state: 'OPERATIONAL' as const })),
-};
+import { ALL_OK, NOW, SNAPSHOT, fakeFetch, makeIO, withService } from './helpers.js';
 
 describe('run status UF', () => {
   it('mostra um documento por linha e sai com 2 quando algo está fora', async () => {
@@ -13,21 +8,36 @@ describe('run status UF', () => {
     const code = await run(['status', 'mt'], io);
     expect(code).toBe(EXIT_PROBLEM);
     const text = out.join('\n');
-    expect(text).toContain('SEFAZ-MT · atualizado às 13:00 (Brasília)');
+    expect(text).toContain('SEFAZ-MT · atualizado em 15/12/2026 às 13:00 (Brasília)');
     expect(text).toMatch(/NF-e\s+Operacional/);
     expect(text).toMatch(/CT-e\s+Indisponível\s+cStat 108/);
     expect(text.indexOf('NF-e')).toBeLessThan(text.indexOf('CT-e'));
   });
 
   it('sai com 0 quando tudo está operacional', async () => {
-    const { io } = makeIO(fakeFetch(allOk));
+    const { io } = makeIO(fakeFetch(ALL_OK));
     expect(await run(['status', 'MT'], io)).toBe(EXIT_OK);
   });
 
-  it('avisa quando a UF não tem leitura', async () => {
+  it('sai com 2 quando a UF não tem leitura', async () => {
     const { io, out } = makeIO(fakeFetch(SNAPSHOT));
-    expect(await run(['status', 'AC'], io)).toBe(EXIT_OK);
+    expect(await run(['status', 'AC'], io)).toBe(EXIT_PROBLEM);
     expect(out.join('\n')).toContain('Sem leitura para esta UF.');
+  });
+
+  it('sai com 2 e diz qual documento sumiu da leitura', async () => {
+    const { io, out } = makeIO(fakeFetch(withService('NFe:SP', null)));
+    expect(await run(['status', 'SP'], io)).toBe(EXIT_PROBLEM);
+    expect(out.join('\n')).toContain('Sem leitura: NF-e, BP-e, NFCom, NF3e.');
+  });
+
+  it('o documento sem fonte pública na UF aparece como sem leitura, mas não muda o código', async () => {
+    const { io, out } = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', 'MT'], io)).toBe(EXIT_OK);
+    expect(out.join('\n')).toContain('Sem leitura: BP-e, NFCom, NF3e.');
+    const asked = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', 'MT', '--doc', 'bpe'], asked.io)).toBe(EXIT_PROBLEM);
+    expect(asked.out.join('\n')).toContain('Sem leitura de BP-e nesta UF.');
   });
 
   it('recusa UF inválida', async () => {
@@ -39,7 +49,8 @@ describe('run status UF', () => {
 
 describe('run status sem UF', () => {
   it('lista só as UFs com problema', async () => {
-    const { io, out } = makeIO(fakeFetch(SNAPSHOT));
+    const down = withService('CTe:MT', { state: 'DOWN', cStat: 108 });
+    const { io, out } = makeIO(fakeFetch(down));
     expect(await run(['status'], io)).toBe(EXIT_PROBLEM);
     const text = out.join('\n');
     expect(text).toContain('MT  CT-e indisponível');
@@ -48,9 +59,70 @@ describe('run status sem UF', () => {
   });
 
   it('diz quando todas operam normalmente', async () => {
-    const { io, out } = makeIO(fakeFetch(allOk));
-    expect(await run(['status'], io)).toBe(EXIT_OK);
+    const { io, out } = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', '--doc', 'nfe'], io)).toBe(EXIT_OK);
     expect(out.join('\n')).toContain('Todas as 27 UFs operando normalmente.');
+    expect(out.join('\n')).not.toContain('Sem leitura');
+  });
+
+  it('sem nenhuma leitura do documento, não diz que está tudo normal e sai com 2', async () => {
+    const { io, out } = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', '--doc', 'bpe'], io)).toBe(EXIT_PROBLEM);
+    const text = out.join('\n');
+    expect(text).not.toContain('normalmente');
+    expect(text).toContain('Nenhum serviço lido');
+    expect(text).toContain('Sem leitura: BP-e nas 27 UFs.');
+  });
+
+  it('lista as UFs sem leitura de um documento que todas têm e sai com 2', async () => {
+    const { io, out } = makeIO(fakeFetch(withService('NFe:SP', null)));
+    expect(await run(['status', '--doc', 'nfe'], io)).toBe(EXIT_PROBLEM);
+    const text = out.join('\n');
+    expect(text).toContain('Sem leitura: NF-e em SP.');
+    expect(text).not.toContain('Todas as 27 UFs');
+  });
+
+  it('lista as UFs sem fonte do BP-e, e as lidas no ar mantêm o 0', async () => {
+    const bpe = ALL_OK.services
+      .filter((s) => s.document === 'NFe' && !['MG', 'SP'].includes(s.uf))
+      .map((s) => ({ ...s, document: 'BPe' }));
+    const { io, out } = makeIO(fakeFetch({ ...ALL_OK, services: bpe }));
+    expect(await run(['status', '--doc', 'bpe'], io)).toBe(EXIT_OK);
+    const text = out.join('\n');
+    expect(text).toContain('Tudo o que foi lido opera normalmente, em 25 UFs.');
+    expect(text).toContain('Sem leitura: BP-e em MG, SP.');
+  });
+
+  it('com o status vazio, sai com 2', async () => {
+    const { io, out } = makeIO(fakeFetch({ ...ALL_OK, services: [] }));
+    expect(await run(['status'], io)).toBe(EXIT_PROBLEM);
+    expect(out.join('\n')).toContain('Nenhum serviço lido');
+  });
+});
+
+describe('run com leitura velha', () => {
+  const old = { ...ALL_OK, generatedAt: new Date(NOW - 3 * 86_400_000).toISOString() };
+
+  it('mostra a data, avisa e sai com 2 depois de 20 minutos', async () => {
+    const { io, out } = makeIO(fakeFetch(old));
+    expect(await run(['status', 'MT'], io)).toBe(EXIT_PROBLEM);
+    const text = out.join('\n');
+    expect(text).toContain('atualizado em 12/12/2026 às 13:02 (Brasília)');
+    expect(text).toContain('Atenção: esta leitura é de 3 dias atrás; a coleta pode estar parada.');
+  });
+
+  it('com 19 minutos ainda vale', async () => {
+    const recent = { ...ALL_OK, generatedAt: new Date(NOW - 19 * 60_000).toISOString() };
+    const { io, out } = makeIO(fakeFetch(recent));
+    expect(await run(['status', 'MT'], io)).toBe(EXIT_OK);
+    expect(out.join('\n')).not.toContain('Atenção');
+  });
+
+  it('no --json, o aviso vai para o stderr e o JSON segue inteiro', async () => {
+    const { io, out, err } = makeIO(fakeFetch(old));
+    expect(await run(['status', 'MT', '--json'], io)).toBe(EXIT_PROBLEM);
+    expect(JSON.parse(out.join(''))).toMatchObject({ generatedAt: old.generatedAt });
+    expect(err.join('\n')).toContain('esta leitura é de 3 dias atrás');
   });
 });
 
@@ -60,6 +132,15 @@ describe('run --json', () => {
     await run(['status', 'SP', '--json'], io);
     const parsed = JSON.parse(out.join('')) as { services: { uf: string }[] };
     expect(parsed.services.map((s) => s.uf)).toEqual(['SP']);
+  });
+
+  it('traz o que ficou sem leitura', async () => {
+    const { io, out } = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', 'SP', '--doc', 'bpe', '--json'], io)).toBe(EXIT_PROBLEM);
+    expect(JSON.parse(out.join(''))).toMatchObject({
+      services: [],
+      unread: [{ document: 'BPe', ufs: ['SP'] }],
+    });
   });
 });
 

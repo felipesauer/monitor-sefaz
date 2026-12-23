@@ -1,9 +1,19 @@
-import { formatOverview, formatUf } from './format.js';
-import { DEFAULT_SITE_URL, DOC_LABELS, UFS, docKey, fetchStatus, servicesOf } from './status.js';
+import { formatOverview, formatUf, staleNote } from './format.js';
+import {
+  DEFAULT_SITE_URL,
+  DOC_LABELS,
+  UFS,
+  docKey,
+  fetchStatus,
+  isStale,
+  lacksReading,
+  servicesOf,
+  unreadIn,
+} from './status.js';
 import type { ServiceStatus, StatusSnapshot } from './status.js';
 import { watch } from './watch.js';
 
-/** Saída de `0`: tudo operacional; `1`: erro de uso ou de leitura; `2`: algo fora do normal. */
+/** Saída de `0`: tudo operacional; `1`: erro de uso ou de leitura; `2`: algo fora do normal, sem leitura ou com leitura velha. */
 export const EXIT_OK = 0;
 export const EXIT_ERROR = 1;
 export const EXIT_PROBLEM = 2;
@@ -21,7 +31,7 @@ export interface RunIO {
   version: string;
   /** Espera do `watch` entre leituras. Padrão: `setTimeout`. */
   sleep?: (ms: number) => Promise<void>;
-  /** Relógio do `watch` (para o `--max-wait`). Padrão: `Date.now`. */
+  /** Relógio, para a idade da leitura e o `--max-wait`. Padrão: `Date.now`. */
   now?: () => number;
 }
 
@@ -50,7 +60,8 @@ Opções do watch:
   --until-ok         em vez de esperar cair, espera tudo voltar ao normal
   --max-wait <min>   desiste depois desse tempo (0 vigiando, 2 com --until-ok)
 
-Código de saída: 0 tudo operacional, 2 algum serviço fora do normal, 1 erro.`;
+Código de saída: 0 tudo operacional; 2 algum serviço fora do normal, sem leitura ou com a
+leitura de mais de 20 minutos; 1 erro.`;
 
 export interface Args {
   command?: string;
@@ -197,13 +208,19 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     return EXIT_ERROR;
   }
 
+  const now = (io.now ?? Date.now)();
   const scope = scopeOf(snapshot, uf, doc);
   if (args.json) {
-    io.stdout(JSON.stringify({ generatedAt: snapshot.generatedAt, services: scope }, null, 2));
+    const { generatedAt } = snapshot;
+    const unread = unreadIn(scope, uf, doc);
+    io.stdout(JSON.stringify({ generatedAt, services: scope, unread }, null, 2));
+    const note = staleNote(generatedAt, now);
+    if (note) io.stderr(note);
   } else {
-    const opts = { color: io.color };
-    const view = doc ? { ...snapshot, services: scope } : snapshot;
-    io.stdout(uf ? formatUf(view, uf, opts) : formatOverview(view, opts));
+    const opts = { color: io.color, doc, now };
+    io.stdout(uf ? formatUf(snapshot, uf, opts) : formatOverview(snapshot, opts));
   }
-  return hasProblem(scope) ? EXIT_PROBLEM : EXIT_OK;
+  const ok =
+    !hasProblem(scope) && !lacksReading(scope, uf, doc) && !isStale(snapshot.generatedAt, now);
+  return ok ? EXIT_OK : EXIT_PROBLEM;
 }

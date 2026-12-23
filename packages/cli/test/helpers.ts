@@ -1,4 +1,4 @@
-import type { RunIO, StatusSnapshot } from '../src/index.js';
+import { UFS, type RunIO, type ServiceStatus, type StatusSnapshot } from '../src/index.js';
 
 export const SNAPSHOT: StatusSnapshot = {
   generatedAt: '2026-12-15T16:00:00.000Z',
@@ -9,6 +9,38 @@ export const SNAPSHOT: StatusSnapshot = {
     { document: 'NFe', uf: 'SP', state: 'OPERATIONAL', cStat: 107, xMotivo: null },
   ],
 };
+
+/** Relógio dos testes: 2 minutos depois da leitura do `SNAPSHOT`. */
+export const NOW = Date.parse('2026-12-15T16:02:00.000Z');
+
+/** Leitura completa e no ar: os 5 documentos que têm fonte pública nas 27 UFs. */
+export const ALL_OK: StatusSnapshot = {
+  generatedAt: SNAPSHOT.generatedAt,
+  services: UFS.flatMap((uf) =>
+    ['NFe', 'NFCe', 'CTe', 'MDFe', 'DCe'].map((document) => ({
+      document,
+      uf,
+      state: 'OPERATIONAL' as const,
+      cStat: 107,
+      xMotivo: null,
+    }))
+  ),
+};
+
+/** `ALL_OK` com um serviço trocado (`change`) ou fora da leitura (`null`). */
+export function withService(
+  id: string,
+  change: Partial<ServiceStatus> | null,
+  generatedAt = ALL_OK.generatedAt
+): StatusSnapshot {
+  return {
+    generatedAt,
+    services: ALL_OK.services.flatMap((s) => {
+      if (`${s.document}:${s.uf}` !== id) return [s];
+      return change ? [{ ...s, ...change }] : [];
+    }),
+  };
+}
 
 export function fakeFetch(body: unknown, status = 200): typeof fetch {
   return (async () =>
@@ -27,6 +59,7 @@ export function makeIO(fetchImpl: typeof fetch) {
     stderr: (t) => err.push(t),
     color: false,
     version: '9.9.9',
+    now: () => NOW,
   };
   return { io, out, err };
 }

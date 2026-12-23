@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
+import { exitOnBrokenPipe } from './pipe.js';
 import { run } from './run.js';
 
 const { version } = createRequire(import.meta.url)('../package.json') as { version: string };
+
+exitOnBrokenPipe([process.stdout, process.stderr]);
 
 process.exitCode = await run(process.argv.slice(2), {
   fetch,

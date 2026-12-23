@@ -1,5 +1,7 @@
+import { createServer, type RequestListener } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { ALL_UFS } from '@monitor-sefaz/catalog';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SITE_URL, UFS, fetchStatus, servicesOf } from '../src/index.js';
 import { SNAPSHOT, fakeFetch } from './helpers.js';
 
@@ -39,6 +41,46 @@ describe('fetchStatus', () => {
     await expect(fetchStatus(DEFAULT_SITE_URL, fakeFetch({ foo: 1 }))).rejects.toThrow(
       'formato inesperado'
     );
+  });
+});
+
+describe('fetchStatus, falhas de rede', () => {
+  let close: (() => void) | undefined;
+  afterEach(() => close?.());
+
+  async function serve(listener: RequestListener): Promise<string> {
+    const server = createServer(listener).listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    close = () => {
+      server.closeAllConnections();
+      server.close();
+    };
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  }
+
+  it('desiste do servidor que aceita a conexão e não responde', async () => {
+    const url = await serve(() => {});
+    await expect(fetchStatus(url, fetch, 50)).rejects.toThrow('o site não respondeu em 0,05 s');
+  });
+
+  it('desiste também quando o corpo para no meio', async () => {
+    const url = await serve((_req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.write('{"generatedAt":');
+    });
+    await expect(fetchStatus(url, fetch, 200)).rejects.toThrow('o site não respondeu em 0,2 s');
+  });
+
+  it('diz o código do erro quando não há conexão', async () => {
+    const url = await serve(() => {});
+    close?.();
+    await expect(fetchStatus(url)).rejects.toThrow('sem conexão com 127.0.0.1');
+    await expect(fetchStatus(url)).rejects.toThrow('ECONNREFUSED');
+  });
+
+  it('uma página HTML no lugar do JSON vira formato inesperado', async () => {
+    const url = await serve((_req, res) => res.end('<html>login</html>'));
+    await expect(fetchStatus(url)).rejects.toThrow('formato inesperado');
   });
 });
 
