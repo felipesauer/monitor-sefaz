@@ -24,6 +24,10 @@ interface IntegraNotasState {
 /** Formato cru do JSON do IntegraNotas (`/api/sefaz/<doc>`). */
 interface IntegraNotasPayload {
   tipo?: unknown;
+  /**
+   * A hora da resposta, e não a da consulta à SEFAZ: em 180 leituras durante 1 hora teve
+   * sempre 0 ou 1 s de idade. Não serve para descartar uma leitura velha (ADR-127).
+   */
   consultado_em?: unknown;
   estados?: unknown;
 }
