@@ -216,6 +216,10 @@ describe('NfsePage', () => {
     expect(rows[0]).toHaveTextContent(/Sefin Nacional fora do ar desde .*, ainda sem voltar/);
     expect(rows[0]).toHaveTextContent('20 min');
     expect(rows[1]).toHaveTextContent(/^ADN fora do ar de .* às .*35 min$/);
+    expect(within(rows[1]!).getByRole('link', { name: /^Ver registro de ADN, / })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/ocorrencia\/#NFSe-adn-\d{8}T\d{4}Z$/)
+    );
     expect(within(section).getByRole('link', { name: /RSS das quedas da NFS-e/ })).toHaveAttribute(
       'href',
       '/nfse-nacional/feed.xml'

@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { emptyIncidentArchive, type IncidentArchiveDTO } from '@monitor-sefaz/contracts';
+import {
+  emptyIncidentArchive,
+  type IncidentArchiveDTO,
+  type NfseFileDTO,
+} from '@monitor-sefaz/contracts';
 import { IncidentPage } from '../src/pages/IncidentPage.js';
 
 const archive: IncidentArchiveDTO = {
@@ -40,8 +44,10 @@ const archive: IncidentArchiveDTO = {
   ],
 };
 
-const source = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock('../src/api/index.js', () => ({ dataSource: { getIncidentArchive: source.get } }));
+const source = vi.hoisted(() => ({ get: vi.fn(), nfse: vi.fn() }));
+vi.mock('../src/api/index.js', () => ({
+  dataSource: { getIncidentArchive: source.get, getNfse: source.nfse },
+}));
 
 /** Abre a página no endereço da ocorrência e, sem `waiting`, espera a leitura terminar. */
 async function open(id: string, waiting = false) {
@@ -176,5 +182,143 @@ describe('IncidentPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'As ocorrências não estão disponíveis' })
     ).toBeInTheDocument();
+  });
+});
+
+describe('IncidentPage com uma queda da NFS-e Nacional', () => {
+  const nfse: NfseFileDTO = {
+    v: 1,
+    measuredAt: '2026-12-15T18:00:00.000Z',
+    start: '2026-12-14T18:00:00.000Z',
+    stepMinutes: 15,
+    services: [
+      {
+        id: 'sefin',
+        name: 'Sefin Nacional',
+        role: 'Recebe a DPS e emite a NFS-e.',
+        url: 'https://sefin.nfse.gov.br/',
+        environment: 'producao',
+        status: 'online',
+        httpStatus: 200,
+        responseMs: 200,
+        handshakeMs: 100,
+        since: null,
+        uptime24h: 1,
+        uptime7d: 1,
+        strip: '',
+        latency: [],
+      },
+    ],
+    incidents: [
+      {
+        id: 'adn',
+        name: 'ADN (Ambiente de Dados Nacional)',
+        start: '2026-12-15T17:30:20.000Z',
+        end: null,
+      },
+      {
+        id: 'sefin',
+        name: 'Sefin Nacional',
+        start: '2026-12-15T16:05:10.000Z',
+        end: '2026-12-15T16:45:10.000Z',
+        detail: 'HTTP 503',
+      },
+      {
+        id: 'sefin',
+        name: 'Sefin Nacional',
+        start: '2026-12-08T18:04:00.000Z',
+        end: '2026-12-08T19:00:00.000Z',
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    source.get.mockReset().mockResolvedValue(archive);
+    source.nfse.mockReset().mockResolvedValue(nfse);
+  });
+
+  it('mostra serviço, motivo, início, fim, duração e fonte, sem ler o arquivo da SEFAZ', async () => {
+    await open('NFSe-sefin-20261215T1605Z');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Registro de ocorrência: NFS-e, Sefin Nacional'
+    );
+    expect(field('Serviço')).toHaveTextContent('NFS-e Nacional, Sefin Nacional');
+    expect(field('Serviço')).toHaveTextContent('Recebe a DPS e emite a NFS-e.');
+    expect(field('Motivo')).toHaveTextContent('HTTP 503');
+    expect(field('Início')).toHaveTextContent('15/12/2026 às 13:05');
+    expect(field('Fim')).toHaveTextContent('15/12/2026 às 13:45');
+    expect(field('Duração')).toHaveTextContent('40 min');
+    expect(field('Fonte')).toHaveTextContent('Não é um aviso do governo');
+    expect(document.title).toBe('Ocorrência NFS-e Sefin Nacional 15-12-2026 | Monitor SEFAZ');
+    expect(source.get).not.toHaveBeenCalled();
+    expect(screen.queryByText(/pode ter começado antes/)).toBeNull();
+  });
+
+  it('avisa que guarda 7 dias e manda salvar em PDF, e imprime', async () => {
+    const print = vi.fn();
+    vi.stubGlobal('print', print);
+    await open('NFSe-sefin-20261215T1605Z');
+    const note = screen.getByRole('region', { name: 'Isto não é um documento oficial' });
+    expect(note).toHaveTextContent('guarda 7 dias destas quedas, e não 90');
+    expect(note).toHaveTextContent('salve em PDF');
+    expect(note).toHaveTextContent(
+      `Endereço deste registro: ${window.location.origin}/ocorrencia/#NFSe-sefin-20261215T1605Z`
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Imprimir ou salvar em PDF' }));
+    expect(print).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
+  it('em andamento, conta até a última medição e não inventa motivo', async () => {
+    await open('NFSe-adn-20261215T1730Z');
+    expect(field('Fim')).toHaveTextContent('não tinha voltado na medição de 15/12/2026 às 15:00');
+    expect(field('Duração')).toHaveTextContent('30 min até essa medição');
+    expect(screen.queryByText('Motivo')).toBeNull();
+  });
+
+  it('no começo dos 7 dias, diz que a queda pode ter começado antes', async () => {
+    await open('NFSe-sefin-20261208T1804Z');
+    expect(screen.getByText(/Ela pode ter começado antes do início/)).toBeInTheDocument();
+  });
+
+  it('fora dos 7 dias, diz o prazo e leva à lista da NFS-e', async () => {
+    await open('NFSe-sefin-20261101T0000Z');
+    expect(
+      screen.getByRole('heading', { name: 'Esta queda não está mais no registro' })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/guarda 7 dias .* e não 90/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Ver as quedas da NFS-e/ })).toHaveAttribute(
+      'href',
+      '/nfse-nacional/#nfse-quedas'
+    );
+  });
+
+  it('sem o arquivo, não diz que a queda saiu do registro', async () => {
+    source.nfse.mockResolvedValue(null);
+    await open('NFSe-sefin-20261215T1605Z');
+    expect(
+      screen.getByRole('heading', { name: 'As quedas da NFS-e Nacional não estão disponíveis' })
+    ).toBeInTheDocument();
+  });
+
+  it('na falha da leitura, oferece tentar de novo', async () => {
+    source.nfse.mockRejectedValueOnce(new Error('503'));
+    await open('NFSe-sefin-20261215T1605Z');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar as quedas da NFS-e Nacional'
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    });
+    expect(await screen.findByText('Dados da ocorrência')).toBeInTheDocument();
+  });
+
+  it('troca entre uma queda da SEFAZ e uma da NFS-e com a página aberta', async () => {
+    await open('CTe-MT-20261215T1605Z');
+    await act(async () => {
+      window.history.replaceState(null, '', '/ocorrencia/#NFSe-sefin-20261215T1605Z');
+      window.dispatchEvent(new Event('hashchange'));
+    });
+    expect(await screen.findByText('NFS-e Nacional, Sefin Nacional')).toBeInTheDocument();
   });
 });

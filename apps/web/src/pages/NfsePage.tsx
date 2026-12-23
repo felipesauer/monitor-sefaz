@@ -16,10 +16,17 @@ import { NfseMonth } from '../components/NfseMonth.js';
 import { NfseMunicipalitySearch } from '../components/NfseMunicipalitySearch.js';
 import { STATE_META } from '../components/serviceState.js';
 import { NO_DATA } from '../lib/labels.js';
+import { nfseIncidentHref } from '../lib/incidentRecord.js';
 import { HOME, pageHref, reportPage } from '../lib/pages.js';
 import { latestNfseReport, monthName } from '../lib/reports.js';
 import { NFSE_FEED_PATH } from '../lib/feed.js';
-import { formatAge, formatDuration, formatTime, formatTimeFrom } from '../lib/time.js';
+import {
+  formatAge,
+  formatDateTime,
+  formatDuration,
+  formatTime,
+  formatTimeFrom,
+} from '../lib/time.js';
 import {
   NFSE_LABEL,
   NFSE_STATE,
@@ -179,11 +186,23 @@ function IncidentRow({
           ? `fora do ar desde ${formatTimeFrom(start, now)}, ainda sem voltar`
           : `fora do ar de ${formatTimeFrom(start, now)} às ${formatTimeFrom(end, start)}`}
       </span>
-      <span
-        className="font-mono text-xs tabular-nums"
-        style={{ color: end === null ? 'var(--down)' : 'var(--text-dim)' }}
-      >
-        {formatDuration((end ?? measured) - start)}
+      <span className="flex flex-wrap items-baseline gap-x-3">
+        <a
+          href={nfseIncidentHref(incident)}
+          className="py-1 text-xs font-semibold hover:underline"
+          style={{ color: 'var(--link)' }}
+        >
+          Ver registro{' '}
+          <span className="sr-only">
+            de {name}, {formatDateTime(start)}
+          </span>
+        </a>
+        <span
+          className="font-mono text-xs tabular-nums"
+          style={{ color: end === null ? 'var(--down)' : 'var(--text-dim)' }}
+        >
+          {formatDuration((end ?? measured) - start)}
+        </span>
       </span>
     </li>
   );
@@ -198,7 +217,7 @@ function Incidents({ file, now }: { file: NfseFileDTO; now: number }) {
       className="flex flex-col gap-3 rounded-2xl border p-5 sm:p-6"
       style={card}
     >
-      <h2 id="nfse-quedas" className="text-xl font-semibold">
+      <h2 id="nfse-quedas" className="scroll-mt-32 text-xl font-semibold">
         Quedas nos últimos 7 dias
       </h2>
       {incidents.length ? (
