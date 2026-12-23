@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { IncidentArchiveDTO } from '@monitor-sefaz/contracts';
 import { incidentsFromArchive, incidentStatsByUf } from '../src/lib/incidents.js';
-import { filterIncidents, summarizeIncidents } from '../src/lib/incidentArchive.js';
+import { filterIncidents, incidentsCsv, summarizeIncidents } from '../src/lib/incidentArchive.js';
+import { findIncident, incidentId } from '../src/lib/incidentRecord.js';
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -69,10 +70,7 @@ describe('filterIncidents e summarizeIncidents', () => {
   const incidents = incidentsFromArchive(archive);
   const now = at(archive.updatedAt);
 
-  it('filtra por UF mostrando só ela, e por janela', () => {
-    const sc = filterIncidents(incidents, { uf: 'SC', since: 0 });
-    expect(sc).toHaveLength(1);
-    expect(sc[0]?.ufs).toEqual(['SC']);
+  it('filtra por janela', () => {
     const lastDays = filterIncidents(incidents, { since: now - 2 * 86_400_000 });
     expect(lastDays.map((i) => i.document)).toEqual(['NFe', 'CTe']);
   });
@@ -89,16 +87,86 @@ describe('filterIncidents e summarizeIncidents', () => {
 
 describe('incidentStatsByUf', () => {
   it('conta as quedas que começaram no mês, por UF, e a média de volta', () => {
-    const stats = incidentStatsByUf(incidentsFromArchive(archive), '2026-12', [
-      'NFe',
-      'CTe',
-      'MDFe',
-    ]);
+    const stats = incidentStatsByUf(archive, '2026-12', ['NFe', 'CTe', 'MDFe']);
     expect(stats.get('RS')).toEqual({ count: 1, meanRecoveryMs: 30 * 60_000 });
-    expect(stats.get('SC')).toEqual({ count: 1, meanRecoveryMs: 30 * 60_000 });
+    // SC caiu 5 minutos depois do RS, na mesma queda do SVRS.
+    expect(stats.get('SC')).toEqual({ count: 1, meanRecoveryMs: 25 * 60_000 });
     expect(stats.get('MT')).toEqual({ count: 1, meanRecoveryMs: 90 * 60_000 });
     expect(stats.get('SP')).toEqual({ count: 1, meanRecoveryMs: null });
-    const nov = incidentStatsByUf(incidentsFromArchive(archive), '2026-11', ['MDFe']);
+    const nov = incidentStatsByUf(archive, '2026-11', ['MDFe']);
     expect(nov.get('MT')).toEqual({ count: 1, meanRecoveryMs: 20 * 60_000 });
+  });
+});
+
+describe('ocorrências de um estado só', () => {
+  // O AC ficou instável por 15 minutos e voltou; o AL, do mesmo SVRS, caiu e segue fora.
+  const mixed: IncidentArchiveDTO = {
+    ...archive,
+    runs: [
+      {
+        id: 'NFe:AL',
+        authorizer: 'SVRS',
+        state: 'DOWN',
+        start: '2026-12-15T05:00:00.000Z',
+        end: null,
+      },
+      {
+        id: 'NFe:AC',
+        authorizer: 'SVRS',
+        state: 'SLOWDOWN',
+        start: '2026-12-15T05:10:00.000Z',
+        end: '2026-12-15T05:25:00.000Z',
+      },
+    ],
+  };
+  const now = at(archive.updatedAt);
+
+  it('têm o início, o fim e a gravidade do estado, e não os do conjunto', () => {
+    const [ac, ...rest] = incidentsFromArchive(mixed, 0, 'AC');
+    expect(rest).toEqual([]);
+    expect(ac).toMatchObject({
+      ufs: ['AC'],
+      state: 'SLOWDOWN',
+      start: at('2026-12-15T05:10:00.000Z'),
+      end: at('2026-12-15T05:25:00.000Z'),
+    });
+    expect(incidentsFromArchive(mixed, 0, 'AL')[0]).toMatchObject({ state: 'DOWN', end: null });
+    expect(incidentsFromArchive(mixed, 0, 'SP')).toEqual([]);
+  });
+
+  it('a planilha do estado leva os 15 minutos dele', () => {
+    const row = incidentsCsv(incidentsFromArchive(mixed, 0, 'AC'), now)
+      .trim()
+      .split('\n')
+      .at(-1);
+    expect(row).toContain(';15;NFe;SVRS;instável;AC');
+  });
+
+  it('o link abre o registro da ocorrência inteira', () => {
+    const [ac] = incidentsFromArchive(mixed, 0, 'AC');
+    const whole = incidentsFromArchive(mixed);
+    expect(findIncident(whole, incidentId(ac!))?.ufs).toEqual(['AC', 'AL']);
+    // Quem começou a ocorrência tem o mesmo endereço sem precisar de outro início.
+    expect(incidentsFromArchive(mixed, 0, 'AL')[0]?.recordStart).toBeUndefined();
+  });
+
+  it('duas quedas do estado dentro de uma só do SVRS aparecem separadas', () => {
+    const twice: IncidentArchiveDTO = {
+      ...mixed,
+      runs: [
+        ...mixed.runs,
+        {
+          id: 'NFe:AC',
+          authorizer: 'SVRS',
+          state: 'DOWN',
+          start: '2026-12-15T09:00:00.000Z',
+          end: '2026-12-15T09:10:00.000Z',
+        },
+      ],
+    };
+    const ids = incidentsFromArchive(twice, 0, 'AC').map(incidentId);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(1);
+    expect(incidentsFromArchive(twice)).toHaveLength(1);
   });
 });

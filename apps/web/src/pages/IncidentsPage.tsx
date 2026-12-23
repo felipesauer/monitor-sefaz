@@ -93,9 +93,9 @@ export function IncidentsPage() {
   // O "agora" da página: o fim da janela e a duração das ocorrências em andamento.
   const now = file ? Math.max(Date.parse(file.updatedAt), 0) || Date.now() : 0;
 
-  const all = useMemo(() => (file ? incidentsFromArchive(file) : []), [file]);
+  const uf = ufFilter === 'ALL' ? undefined : ufFilter;
+  const all = useMemo(() => (file ? incidentsFromArchive(file, 0, uf) : []), [file, uf]);
   const shown = filterIncidents(all, {
-    uf: ufFilter === 'ALL' ? undefined : ufFilter,
     document: docFilter === 'ALL' ? undefined : docFilter,
     since: now - days * 86_400_000,
   }).filter((i) => kind === 'ALL' || i.state === kind);
@@ -109,10 +109,7 @@ export function IncidentsPage() {
   const previous = file
     ? previousPeriodCount(
         all.filter((i) => kind === 'ALL' || i.state === kind),
-        {
-          uf: ufFilter === 'ALL' ? undefined : ufFilter,
-          document: docFilter === 'ALL' ? undefined : docFilter,
-        },
+        { document: docFilter === 'ALL' ? undefined : docFilter },
         now,
         days,
         since
@@ -325,7 +322,8 @@ export function IncidentsPage() {
             <p className="mt-4 text-xs leading-relaxed" style={dim}>
               Registro desde {formatFullDate(since)}, horários de Brasília. Contingência conta como
               no ar e leituras sem dados da fonte não abrem ocorrência. Serviços do mesmo
-              autorizador que caíram juntos aparecem como uma ocorrência só.
+              autorizador que caíram juntos aparecem como uma ocorrência só; com um estado
+              escolhido, os horários são os dele.
             </p>
           )}
         </section>

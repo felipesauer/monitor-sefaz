@@ -143,8 +143,7 @@ export function UfPage({ uf }: { uf: UF }) {
   const ufIncidents = useMemo(
     () =>
       archive.data && archiveNow > 0
-        ? filterIncidents(incidentsFromArchive(archive.data), {
-            uf,
+        ? filterIncidents(incidentsFromArchive(archive.data, 0, uf), {
             since: archiveNow - 90 * 86_400_000,
           })
         : [],

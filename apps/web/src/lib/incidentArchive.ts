@@ -3,25 +3,24 @@ import type { Incident } from './incidents.js';
 import { TIME_ZONE, dayKey } from './time.js';
 
 export interface IncidentFilter {
-  uf?: string;
   document?: string;
   /** Só as que ainda estavam abertas depois deste instante (ms). */
   since: number;
 }
 
-/** Ocorrências que tocam a janela e batem com os filtros. Numa UF, a ocorrência mostra só ela. */
+/**
+ * Ocorrências que tocam a janela e batem com os filtros. O estado não é um filtro daqui:
+ * a lista de um estado só vem pronta de `incidentsFromArchive`, com os horários dele.
+ */
 export function filterIncidents(
   incidents: readonly Incident[],
   filter: IncidentFilter
 ): Incident[] {
-  return incidents
-    .filter(
-      (i) =>
-        (i.end ?? Number.POSITIVE_INFINITY) >= filter.since &&
-        (!filter.document || i.document === filter.document) &&
-        (!filter.uf || i.ufs.includes(filter.uf))
-    )
-    .map((i) => (filter.uf ? { ...i, ufs: [filter.uf] } : i));
+  return incidents.filter(
+    (i) =>
+      (i.end ?? Number.POSITIVE_INFINITY) >= filter.since &&
+      (!filter.document || i.document === filter.document)
+  );
 }
 
 export interface IncidentSummary {
@@ -86,11 +85,7 @@ export function previousPeriodCount(
   const from = to - days * 86_400_000;
   if (!(archiveSince > 0) || archiveSince > from) return null;
   return incidents.filter(
-    (i) =>
-      i.start >= from &&
-      i.start < to &&
-      (!filter.document || i.document === filter.document) &&
-      (!filter.uf || i.ufs.includes(filter.uf))
+    (i) => i.start >= from && i.start < to && (!filter.document || i.document === filter.document)
   ).length;
 }
 
