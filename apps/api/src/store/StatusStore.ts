@@ -15,10 +15,19 @@ export type { HistoryPeriod };
  * permitir trocar por outra implementação no futuro.
  */
 export interface StatusStore {
+  /** Confere se o armazenamento responde. Rejeita com `StoreUnavailableError` se não. */
+  ping(): Promise<void>;
   /** Grava o snapshot atual de um conjunto de serviços e empurra o histórico. */
   saveSnapshot(env: EnvironmentValue, services: ServiceStatusDTO[]): Promise<void>;
   /** Lê o snapshot atual de um ambiente (vazio se ainda não houver rodada). */
   getSnapshot(env: EnvironmentValue): Promise<ServiceStatusDTO[]>;
+  /** Hora (ms) da última rodada gravada, `null` se ainda não houver nenhuma. */
+  getLastRoundAt(env: EnvironmentValue): Promise<number | null>;
+  /**
+   * Tira do snapshot os serviços sem leitura desde `before` (ms) e devolve os ids deles.
+   * O histórico fica, até sair da retenção.
+   */
+  removeStale(env: EnvironmentValue, before: number): Promise<string[]>;
   /** Lê o status atual de um serviço específico. */
   getService(env: EnvironmentValue, id: string): Promise<ServiceStatusDTO | null>;
   /** Lê a série temporal curta de um serviço dentro de um período. */

@@ -7,3 +7,5 @@
 .env
 .env.local
 certs
+# Dados congelados, só para o desenvolvimento local: no self-host saem do Redis.
+apps/web/public/data

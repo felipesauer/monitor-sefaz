@@ -1,4 +1,5 @@
 import cron, { type ScheduledTask } from 'node-cron';
+import { DEFAULT_MIN_COVERAGE_RATIO } from '@monitor-sefaz/catalog';
 import { type EnvironmentValue, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { describeFailures, detectTransitions, type Notifier } from '@monitor-sefaz/notifier';
 import type { StatusStore } from '../store/StatusStore.js';
@@ -23,6 +24,15 @@ export interface SchedulerLogger {
  */
 export const RESTORE_MAX_AGE_MS = 6 * 60 * 60_000;
 
+/** Estado de quando a leitura falhou, e não a SEFAZ. */
+const UNREAD = 'ERROR';
+
+/**
+ * Tempo sem leitura até um serviço sair do snapshot: 12 rodadas na cadência padrão. Antes
+ * disso vale o último estado, para uma falha passageira da fonte não o tirar do painel.
+ */
+export const STALE_SERVICE_MS = 60 * 60_000;
+
 /**
  * Agenda e executa as rodadas de checagem. Coleta o status via uma `StatusSource`
  * (SOAP ou scraping da página oficial), persiste no store e publica os serviços
@@ -32,8 +42,15 @@ export class Scheduler {
   private task: ScheduledTask | null = null;
   /** Último estado conhecido por `{env}:{id}` para detectar transições. */
   private readonly lastState = new Map<string, string>();
+  /**
+   * Último estado LIDO (diferente de ERROR) por `{env}:{id}`, só para os avisos: em DOWN,
+   * ERROR, OPERATIONAL, a volta é comparada com a queda, e não com a falha de leitura.
+   */
+  private readonly lastRead = new Map<string, string>();
   /** Restauração do `lastState` por ambiente, feita uma vez e esperada por todas as rodadas. */
   private readonly restored = new Map<EnvironmentValue, Promise<void>>();
+  /** Início da rodada em andamento, ou `null` quando não há nenhuma. */
+  private runningSince: number | null = null;
 
   constructor(
     private readonly source: StatusSource,
@@ -65,17 +82,31 @@ export class Scheduler {
     this.task = null;
   }
 
-  /** Executa uma rodada para todos os ambientes configurados. */
+  /**
+   * Executa uma rodada para todos os ambientes configurados. Se a anterior ainda não
+   * terminou (com a SEFAZ lenta, o modo SOAP passa do intervalo do cron), pula esta:
+   * a mais antiga terminaria por último, gravaria um estado velho por cima do novo e
+   * geraria avisos de queda e volta que não aconteceram.
+   */
   public async runAll(): Promise<void> {
-    for (const env of this.options.environments) {
-      await this.runOnce(env);
+    if (this.runningSince !== null) {
+      const seconds = Math.round((this.now() - this.runningSince) / 1000);
+      this.logger.info(`Rodada pulada: a anterior ainda está em andamento, há ${seconds} s`);
+      return;
+    }
+    this.runningSince = this.now();
+    try {
+      for (const env of this.options.environments) {
+        await this.runOnce(env);
+      }
+    } finally {
+      this.runningSince = null;
     }
   }
 
   /**
    * Carrega do snapshot o estado que os serviços tinham antes do reinício, para a
-   * primeira rodada já acusar o que mudou com a API fora do ar. Duas rodadas
-   * simultâneas no boot (a imediata e a do cron) esperam a mesma leitura.
+   * primeira rodada já acusar o que mudou com a API fora do ar. É lido uma vez só.
    */
   private restoreLastState(env: EnvironmentValue): Promise<void> {
     const pending = this.restored.get(env) ?? this.readLastState(env);
@@ -86,9 +117,17 @@ export class Scheduler {
   private async readLastState(env: EnvironmentValue): Promise<void> {
     try {
       for (const service of await this.store.getSnapshot(env)) {
-        if (this.now() - Date.parse(service.checkedAt) <= RESTORE_MAX_AGE_MS) {
-          this.lastState.set(`${env}:${service.id}`, service.state);
-        }
+        if (this.now() - Date.parse(service.checkedAt) > RESTORE_MAX_AGE_MS) continue;
+        const key = `${env}:${service.id}`;
+        this.lastState.set(key, service.state);
+        // Parou numa falha de leitura: o que se sabia antes dela está no histórico.
+        const read =
+          service.state === UNREAD
+            ? (await this.store.getHistory(env, service.id, '6h'))
+                .filter((p) => p.state !== UNREAD)
+                .at(-1)?.state
+            : service.state;
+        if (read !== undefined) this.lastRead.set(key, read);
       }
     } catch (err) {
       this.logger.error(
@@ -101,7 +140,18 @@ export class Scheduler {
   public async runOnce(env: EnvironmentValue): Promise<void> {
     try {
       const services = await this.source.collect(env);
-      if (services.length === 0) {
+      // O mesmo piso da coleta do site: abaixo dele a fonte falhou, e gravar o pouco que
+      // veio faria a coleta parecer em dia.
+      const expected = this.source.expectedServices(env);
+      if (expected === 0 && services.length === 0) {
+        return;
+      }
+      const minimum = Math.max(1, Math.floor(expected * DEFAULT_MIN_COVERAGE_RATIO));
+      if (services.length < minimum) {
+        this.logger.error(
+          `Rodada de ${env} [${this.source.name}] abaixo do piso: ${services.length} de ` +
+            `${expected} serviços (mínimo ${minimum}). Nada foi gravado.`
+        );
         return;
       }
       await this.restoreLastState(env);
@@ -112,7 +162,8 @@ export class Scheduler {
       const changed = services.filter((service) => {
         const key = `${env}:${service.id}`;
         const previous = this.lastState.get(key);
-        if (previous !== undefined) {
+        // Uma falha de leitura não diz nada da SEFAZ: fica fora do diff dos avisos.
+        if (previous !== undefined && service.state !== UNREAD) {
           // Reconstrói o estado anterior carregando SÓ o `state` de fato antigo;
           // os demais campos (cStat/source/latency) do snapshot atual são apenas
           // preenchimento identitário (id/uf/document não mudam para o mesmo
@@ -121,17 +172,32 @@ export class Scheduler {
           // zeramos cStat/source para não passar valores enganosos.
           prev.push({
             ...service,
-            state: previous as ServiceStatusDTO['state'],
+            state: (this.lastRead.get(key) ?? previous) as ServiceStatusDTO['state'],
             cStat: null,
             source: undefined,
           });
         }
         this.lastState.set(key, service.state);
+        if (service.state !== UNREAD) this.lastRead.set(key, service.state);
         return previous !== undefined && previous !== service.state;
       });
 
-      await this.store.saveSnapshot(env, services);
-      await this.store.publishUpdates(env, changed);
+      // Sem gravar, o aviso ainda sai: quem espera a queda da SEFAZ não pode depender
+      // do Redis estar de pé.
+      let saved = true;
+      try {
+        await this.store.saveSnapshot(env, services);
+        await this.store.publishUpdates(env, changed);
+        const stale = await this.store.removeStale(env, this.now() - STALE_SERVICE_MS);
+        if (stale.length > 0) {
+          this.logger.error(`Sem leitura há mais de 1 h, fora do painel: ${stale.join(', ')}`);
+        }
+      } catch (err) {
+        saved = false;
+        this.logger.error(
+          `Falha ao gravar a rodada de ${env}: ${err instanceof Error ? err.message : err}`
+        );
+      }
 
       // Notificação externa (opcional): reusa a MESMA detecção de transições do
       // caminho do collector, mantendo uma só semântica de eventos. No-op se o
@@ -147,9 +213,11 @@ export class Scheduler {
         }
       }
 
-      this.logger.info(
-        `Rodada ${env} [${this.source.name}]: ${services.length} serviços, ${changed.length} mudança(s)`
-      );
+      if (saved) {
+        this.logger.info(
+          `Rodada ${env} [${this.source.name}]: ${services.length} serviços, ${changed.length} mudança(s)`
+        );
+      }
 
       if (await this.digest?.sendIfDue(env, services, new Date(this.now()))) {
         this.logger.info(`Resumo diário de ${env} enviado`);

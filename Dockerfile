@@ -39,9 +39,10 @@ WORKDIR /app/apps/api
 # Sem root: a API só lê os próprios arquivos, que continuam do root.
 USER node
 
-# Para o Docker e os painéis verem quando a API para de responder.
+# Para o Docker e os painéis verem quando a API para de responder ou perde o Redis,
+# sem o qual ela não tem o que servir.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD wget -qO /dev/null "http://127.0.0.1:${PORT:-3333}/api/v1/health" || exit 1
+  CMD wget -qO /dev/null "http://127.0.0.1:${PORT:-3333}/api/v1/ready" || exit 1
 
 # Direto no node, sem o pnpm no meio: o SIGTERM do `docker stop` chega à API, que
 # encerra na hora, e nada precisa ser baixado para subir (#300).

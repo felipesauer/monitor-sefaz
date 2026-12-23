@@ -67,6 +67,14 @@ describe('DailyDigest', () => {
     expect(await digest.sendIfDue('production', services, at('08:10'))).toBe(true);
   });
 
+  it('não repete o resumo quando o Redis lê mas recusa a escrita', async () => {
+    vi.spyOn(redis, 'set').mockRejectedValue(new Error('OOM command not allowed'));
+    const digest = create();
+    await expect(digest.sendIfDue('production', services, at('08:05'))).rejects.toThrow('OOM');
+    expect(await digest.sendIfDue('production', services, at('08:10'))).toBe(false);
+    expect(notify).toHaveBeenCalledOnce();
+  });
+
   it('não manda nada sem hora configurada ou sem canal', async () => {
     await create(null).sendIfDue('production', services, at('08:05'));
     await create(8, false).sendIfDue('production', services, at('08:05'));

@@ -135,8 +135,9 @@ Documentação do Coolify:
 2. Abra o seu domínio. A primeira coleta começa assim que o monitor sobe, e os dados aparecem
    quando ela termina. Depois, ele coleta a cada 5 minutos.
 
-A imagem já traz a checagem de saúde (`HEALTHCHECK`) nesse mesmo endereço, a cada 30 segundos. Você
-não precisa criar outra no painel. Se quiser criar, use o caminho `/api/v1/health` e a porta `3333`.
+A imagem já traz a checagem de saúde (`HEALTHCHECK`), a cada 30 segundos, em `/api/v1/ready`: além de
+a API responder, ela confere o Redis. Você não precisa criar outra no painel. Se quiser criar, use
+esse caminho e a porta `3333`.
 
 ## Certificado A1 (opcional)
 

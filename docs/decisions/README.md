@@ -6,12 +6,15 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-77 em vigor, 6 substituídas.
+80 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-86](adr-086.md) | A imagem do self-host não leva os JSONs congelados do repositório: a API serve do Redis os quatro que o painel lê, e o stream aceita 20 conexões por IP | 2026-12-23 |
+| [ADR-85](adr-085.md) | Com o Redis fora, a API do self-host sobe, responde 503 na hora e continua avisando quedas; o HEALTHCHECK usa a rota de prontidão, que confere o Redis | 2026-12-23 |
+| [ADR-84](adr-084.md) | No self-host, dado velho aparece como velho: rodada ruim não é gravada, generatedAt é a hora da última rodada, e sem rodada a API responde 503 | 2026-12-23 |
 | [ADR-83](adr-083.md) | O MCP avisa leitura velha em todas as ferramentas, conta serviço sem dados à parte e limita o lote a 20 mensagens | 2026-12-23 |
 | [ADR-82](adr-082.md) | No CLI, leitura velha ou incompleta não é "tudo normal": o comando sai com 2 | 2026-12-23 |
 | [ADR-81](adr-081.md) | Rodada ausente ou ilegível no KV conta como coleta parada, e o vigia avisa a cada 6 horas pelo relógio | 2026-12-23 |

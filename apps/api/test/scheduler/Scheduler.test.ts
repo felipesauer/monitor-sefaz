@@ -5,7 +5,7 @@ import type {
   ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
-import { RESTORE_MAX_AGE_MS, Scheduler } from '../../src/scheduler/Scheduler.js';
+import { RESTORE_MAX_AGE_MS, Scheduler, STALE_SERVICE_MS } from '../../src/scheduler/Scheduler.js';
 import type { DailyDigest } from '../../src/services/DailyDigest.js';
 import type { StatusStore } from '../../src/store/StatusStore.js';
 import type { StatusSource } from '../../src/sources/StatusSource.js';
@@ -32,10 +32,12 @@ function makeStore() {
     getSnapshot: vi.fn(async () => []),
     getService: vi.fn(async () => null),
     getHistory: vi.fn(async () => []),
+    removeStale: vi.fn(async () => []),
     publishUpdates: vi.fn(async () => undefined),
   } as unknown as StatusStore & {
     publishUpdates: ReturnType<typeof vi.fn>;
     saveSnapshot: ReturnType<typeof vi.fn>;
+    removeStale: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -43,6 +45,7 @@ function makeSource(sequence: ServiceStatusDTO['state'][]): StatusSource {
   let call = 0;
   return {
     name: 'fake',
+    expectedServices: () => 1,
     collect: vi.fn(async () => [service(sequence[Math.min(call++, sequence.length - 1)]!)]),
   };
 }
@@ -74,13 +77,57 @@ describe('Scheduler', () => {
     expect(changed[0]?.state).toBe('DOWN');
   });
 
-  it('não persiste quando a fonte retorna vazio (ex: homologação no scraping)', async () => {
+  it('não persiste nem reclama quando a fonte não atende o ambiente (homologação)', async () => {
     const store = makeStore();
-    const source: StatusSource = { name: 'empty', collect: async () => [] };
-    const scheduler = new Scheduler(source, store, opts, logger);
+    const error = vi.fn();
+    const source: StatusSource = {
+      name: 'empty',
+      expectedServices: () => 0,
+      collect: async () => [],
+    };
+    const scheduler = new Scheduler(source, store, opts, { info: () => {}, error });
 
     await scheduler.runOnce('homologation');
     expect(store.saveSnapshot).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [0, 'vazia'],
+    [2, 'abaixo de 75%'],
+  ])('com %i de 4 serviços (rodada %s), não grava e registra o erro', async (count) => {
+    const store = makeStore();
+    const error = vi.fn();
+    const source: StatusSource = {
+      name: 'fake',
+      expectedServices: () => 4,
+      collect: async () => Array.from({ length: count }, () => service('OPERATIONAL')),
+    };
+    const scheduler = new Scheduler(source, store, opts, { info: () => {}, error });
+
+    await scheduler.runOnce('production');
+    expect(store.saveSnapshot).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+      `Rodada de production [fake] abaixo do piso: ${count} de 4 serviços (mínimo 3). Nada foi gravado.`
+    );
+  });
+
+  it('tira do painel o serviço sem leitura há mais de uma hora, e diz qual', async () => {
+    const store = makeStore();
+    store.removeStale.mockResolvedValue(['NF3e:MT']);
+    const error = vi.fn();
+    const at = Date.parse('2026-12-23T12:00:00.000Z');
+    const scheduler = new Scheduler(
+      makeSource(['OPERATIONAL']),
+      store,
+      opts,
+      { info: () => {}, error },
+      undefined,
+      () => at
+    );
+    await scheduler.runOnce('production');
+    expect(store.removeStale).toHaveBeenCalledWith('production', at - STALE_SERVICE_MS);
+    expect(error).toHaveBeenCalledWith('Sem leitura há mais de 1 h, fora do painel: NF3e:MT');
   });
 
   it('notifica os eventos de transição, mas não no baseline', async () => {
@@ -137,6 +184,59 @@ describe('Scheduler', () => {
     expect(lines.join('\n')).not.toContain('SEGREDO');
   });
 
+  it('avisa a queda mesmo sem conseguir gravar a rodada, uma vez só, e registra o erro', async () => {
+    const store = makeStore();
+    const notify = vi.fn(async (_events: NotificationEventDTO[]) => ({ sent: 1, failed: 0 }));
+    const info = vi.fn();
+    const error = vi.fn();
+    const scheduler = new Scheduler(
+      makeSource(['OPERATIONAL', 'DOWN']),
+      store,
+      opts,
+      { info, error },
+      { enabled: true, notify } as unknown as Notifier
+    );
+
+    await scheduler.runOnce('production');
+    info.mockClear();
+    store.saveSnapshot.mockRejectedValue(new Error('Redis indisponível: OOM'));
+    await scheduler.runOnce('production'); // OPERATIONAL → DOWN
+    await scheduler.runOnce('production'); // continua DOWN
+
+    expect(notify.mock.calls.flatMap(([events]) => events.map((e) => e.type))).toEqual([
+      'SERVICE_DOWN',
+    ]);
+    expect(error).toHaveBeenCalledWith(
+      'Falha ao gravar a rodada de production: Redis indisponível: OOM'
+    );
+    expect(info).not.toHaveBeenCalledWith(expect.stringContaining('Rodada production'));
+  });
+
+  it.each<[ServiceStatusDTO['state'][], string[]]>([
+    [
+      ['OPERATIONAL', 'DOWN', 'ERROR', 'OPERATIONAL'],
+      ['SERVICE_DOWN', 'SERVICE_RECOVERED'],
+    ],
+    [['OPERATIONAL', 'DOWN', 'ERROR', 'DOWN'], ['SERVICE_DOWN']],
+    [['OPERATIONAL', 'ERROR', 'ERROR', 'OPERATIONAL'], []],
+    [['OPERATIONAL', 'ERROR', 'DOWN'], ['SERVICE_DOWN']],
+    [['ERROR', 'DOWN'], ['SERVICE_DOWN']],
+    [['ERROR', 'OPERATIONAL'], []],
+  ])('na sequência %j, a falha de leitura não esconde nem inventa aviso', async (states, types) => {
+    const store = makeStore();
+    const notify = vi.fn(async (_events: NotificationEventDTO[]) => ({ sent: 1, failed: 0 }));
+    const notifier = { enabled: true, notify } as unknown as Notifier;
+    const scheduler = new Scheduler(makeSource(states), store, opts, logger, notifier);
+    for (const _ of states) await scheduler.runOnce('production');
+
+    expect(notify.mock.calls.flatMap(([events]) => events.map((e) => e.type))).toEqual(types);
+    // O tempo real continua vendo toda mudança, inclusive a falha de leitura.
+    const published = store.publishUpdates.mock.calls.flatMap(([, changed]) =>
+      (changed as ServiceStatusDTO[]).map((s) => s.state)
+    );
+    expect(published).toEqual(states.filter((s, i) => i > 0 && s !== states[i - 1]));
+  });
+
   it('não chama notify quando o Notifier está desabilitado', async () => {
     const store = makeStore();
     const notify = vi.fn(async () => ({ sent: 0, failed: 0 }));
@@ -179,6 +279,39 @@ describe('Scheduler', () => {
       [service('OPERATIONAL')],
       new Date(at)
     );
+  });
+
+  it('com a fonte lenta, pula as rodadas do cron em vez de correr duas juntas', async () => {
+    const releases: (() => void)[] = [];
+    let running = 0;
+    let most = 0;
+    const source: StatusSource = {
+      name: 'lenta',
+      expectedServices: () => 1,
+      collect: async () => {
+        most = Math.max(most, ++running);
+        await new Promise<void>((resolve) => releases.push(resolve));
+        running--;
+        return [service('OPERATIONAL')];
+      },
+    };
+    const info = vi.fn();
+    const store = makeStore();
+    const scheduler = new Scheduler(source, store, opts, { info, error: () => {} });
+
+    const first = scheduler.runAll();
+    await Promise.all([scheduler.runAll(), scheduler.runAll()]);
+    expect(releases).toHaveLength(1);
+    expect(info.mock.calls.filter(([m]) => m.startsWith('Rodada pulada'))).toHaveLength(2);
+
+    releases[0]!();
+    await first;
+    const next = scheduler.runAll();
+    expect(releases).toHaveLength(2);
+    releases[1]!();
+    await next;
+    expect(most).toBe(1);
+    expect(store.saveSnapshot).toHaveBeenCalledTimes(2);
   });
 
   describe('depois de um reinício', () => {
@@ -226,6 +359,21 @@ describe('Scheduler', () => {
       const { scheduler, types } = restart('DOWN', 'DOWN');
       await scheduler.runOnce('production');
       expect(types()).toEqual([]);
+    });
+
+    it('parou numa falha de leitura: compara com o último estado lido do histórico', async () => {
+      const { store, scheduler, types } = restart('ERROR', 'OPERATIONAL');
+      store.getHistory = vi.fn(async () =>
+        (['OPERATIONAL', 'DOWN', 'ERROR', 'ERROR'] as const).map((state) => ({
+          timestamp: service(state).checkedAt,
+          state,
+          cStat: null,
+          latencyMs: 0,
+        }))
+      );
+      await scheduler.runOnce('production');
+      expect(store.getHistory).toHaveBeenCalledWith('production', 'NFe:SP', '6h');
+      expect(types()).toEqual(['SERVICE_RECOVERED']);
     });
 
     it('sem snapshot, a primeira rodada só semeia', async () => {

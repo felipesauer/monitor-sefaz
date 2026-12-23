@@ -1,12 +1,13 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { Redis } from 'ioredis';
 import { BatchChecker, CatalogAuthorizerRegistry, CheckerFactory } from '@monitor-sefaz/core';
 import { Notifier, parseDigestHour, parseNotifierConfig } from '@monitor-sefaz/notifier';
 import { loadConfig } from './config.js';
 import { loadCertificate } from './certificate.js';
 import { buildApp } from './app.js';
+import { shutdown } from './shutdown.js';
+import { connectRedis, connectSubscriber } from './store/connectRedis.js';
 import { RedisStatusStore } from './store/RedisStatusStore.js';
 import { RedisDigestState } from './store/DigestState.js';
 import { DailyDigest } from './services/DailyDigest.js';
@@ -46,13 +47,18 @@ async function main(): Promise<void> {
   // Certificado A1 opcional para mTLS, validado antes de abrir o Redis: só a
   // fonte SOAP o exige, e sem ele válido ela para aqui.
   const certificate = loadCertificate(config);
-  const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
-  // Conexão dedicada para subscribe (não pode emitir comandos normais).
-  const subscriber = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
+  // Até a API existir, os erros vão para o console; depois, para o log dela.
+  let logError = (message: string): void => console.error(message);
+  const redis = connectRedis(config.redisUrl, (m) => logError(m));
+  const subscriber = connectSubscriber(config.redisUrl, (m) => logError(m));
 
   const store = new RedisStatusStore(redis, () => Date.now(), config.historyRetentionMs);
   const broadcaster = new StatusBroadcaster(subscriber);
-  await broadcaster.start();
+  // Sem esperar: com o Redis fora, a API sobe e responde 503, e a assinatura se
+  // completa quando ele voltar.
+  broadcaster
+    .start()
+    .catch((err: Error) => logError(`Tempo real sem assinatura no Redis: ${err.message}`));
 
   // Seleciona a fonte de status. Padrão: consenso multi-fonte (SVRS e página
   // oficial, as duas oficiais, com o IntegraNotas preenchendo lacunas), o MESMO motor
@@ -87,6 +93,7 @@ async function main(): Promise<void> {
     webDistDir,
     logger: true,
   });
+  logError = (message) => app.log.error(message);
 
   // Notificador externo (opcional): ativo só se houver NOTIFY_* no ambiente.
   const notifier = new Notifier(parseNotifierConfig(process.env));
@@ -109,17 +116,21 @@ async function main(): Promise<void> {
     )
   );
 
-  const shutdown = async (): Promise<void> => {
+  const stop = (): void => {
     app.log.info('Encerrando...');
-    scheduler.stop();
-    await broadcaster.stop();
-    await app.close();
-    redis.disconnect();
-    subscriber.disconnect();
-    process.exit(0);
+    void shutdown({
+      steps: [
+        () => scheduler.stop(),
+        () => broadcaster.stop(),
+        () => app.close(),
+        () => redis.disconnect(),
+      ],
+      exit: (code) => process.exit(code),
+      logError,
+    });
   };
-  process.on('SIGINT', () => void shutdown());
-  process.on('SIGTERM', () => void shutdown());
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
 
   await app.listen({ port: config.port, host: config.host });
   scheduler.start();

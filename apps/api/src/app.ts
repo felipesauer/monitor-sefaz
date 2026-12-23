@@ -21,17 +21,18 @@ export interface BuildAppDeps {
   readonly trustProxy?: string | false;
   /** Diretório do front buildado a servir como estático (produção). */
   readonly webDistDir?: string;
-  /** Função de tempo, injetável para testes determinísticos. */
-  readonly now?: () => number;
   readonly logger?: boolean;
 }
 
 /**
+ * As rotas que leem o Redis, em `/api/` e em `/data/`. Os arquivos do dashboard saem todos
+ * da rota curinga do `fastifyStatic`, e não contam.
+ *
  * Recebe a rota que o Fastify casou, e não a URL crua: `/%61pi/v1/status` também
  * chega em `/api/v1/status`, e pela URL crua passaria sem limite.
  */
 function isApiRoute(routeUrl: string | undefined): boolean {
-  return routeUrl?.startsWith('/api/') ?? false;
+  return routeUrl !== undefined && /^\/(api|data)\//.test(routeUrl);
 }
 
 /**
@@ -68,7 +69,6 @@ export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
     store: deps.store,
     summaryService: new SummaryService(),
     uptimeCalculator: new UptimeCalculator(),
-    now: deps.now ?? (() => Date.now()),
   });
 
   if (deps.broadcaster) {
@@ -79,7 +79,8 @@ export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
   if (deps.webDistDir && existsSync(deps.webDistDir)) {
     await app.register(fastifyStatic, { root: deps.webDistDir });
     app.setNotFoundHandler((request, reply) => {
-      if (request.url.startsWith('/api')) {
+      // Um JSON que esta API não serve não pode virar o index.html com 200.
+      if (request.url.startsWith('/api') || request.url.startsWith('/data/')) {
         return reply.code(404).send({ message: 'Not found' });
       }
       return reply.sendFile('index.html');

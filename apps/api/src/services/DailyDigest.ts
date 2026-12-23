@@ -12,6 +12,8 @@ import type { SummaryService } from './SummaryService.js';
 export class DailyDigest {
   /** Rodadas simultâneas no boot não podem mandar o resumo duas vezes. */
   private sending = false;
+  /** Dia do último envio, também na memória: o Redis pode aceitar leitura e recusar escrita. */
+  private lastDate: string | null = null;
 
   constructor(
     private readonly hour: number | null,
@@ -33,12 +35,13 @@ export class DailyDigest {
         this.summaryService.build(env, services, now.toISOString()),
         this.hour,
         now,
-        await this.state.getLastDate()
+        this.lastDate === utcDate(now) ? this.lastDate : await this.state.getLastDate()
       );
       if (!event) return false;
       const { sent } = await this.notifier.notify([event]);
       if (sent === 0) return false;
-      await this.state.setLastDate(utcDate(now));
+      this.lastDate = utcDate(now);
+      await this.state.setLastDate(this.lastDate);
       return true;
     } finally {
       this.sending = false;

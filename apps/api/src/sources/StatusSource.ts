@@ -9,5 +9,10 @@ import type { EnvironmentValue, ServiceStatusDTO } from '@monitor-sefaz/contract
  */
 export interface StatusSource {
   readonly name: string;
+  /**
+   * Quantos serviços a fonte costuma cobrir no ambiente, a base do piso de cobertura;
+   * 0 quando ela não atende o ambiente.
+   */
+  expectedServices(env: EnvironmentValue): number;
   collect(env: EnvironmentValue): Promise<ServiceStatusDTO[]>;
 }

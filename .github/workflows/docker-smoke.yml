@@ -88,7 +88,11 @@ jobs:
       - name: O dashboard e a leitura do Redis respondem
         run: |
           docker compose exec -T app wget -qO- http://127.0.0.1:3333/ | grep -qi '<!doctype html>'
-          docker compose exec -T app wget -qO- http://127.0.0.1:3333/api/v1/summary | grep -qF '"environment":"production"'
+          # Sem internet não há rodada, e o /status responde 503: a prontidão é que lê o Redis.
+          docker compose exec -T app wget -qO- http://127.0.0.1:3333/api/v1/ready | grep -qF '{"status":"ok"}'
+
+      - name: Nenhum dado congelado vai na imagem
+        run: docker compose exec -T app sh -c '[ ! -e ../web/public/data ] && [ ! -e ../web/dist/data ]'
 
       - name: Roda sem root e o HEALTHCHECK passa
         run: |
@@ -100,6 +104,19 @@ jobs:
           done
           echo "::error::O HEALTHCHECK está em '$status' depois de 45 s."
           exit 1
+
+      # O teto do `docker stop` é de 10 s; depois dele vem o SIGKILL, com saída 137.
+      - name: Sem o Redis, a prontidão falha e a API ainda encerra sozinha
+        run: |
+          docker compose stop redis
+          if docker compose exec -T app wget -T 10 -qO- http://127.0.0.1:3333/api/v1/ready; then
+            echo "::error::A prontidão passou com o Redis parado."
+            exit 1
+          fi
+          docker compose exec -T app wget -qO- http://127.0.0.1:3333/api/v1/health
+          docker compose stop app
+          code=$(docker inspect -f '{{.State.ExitCode}}' monitor-sefaz-app)
+          [ "$code" = 0 ] || { echo "::error::A API saiu com $code no docker stop."; exit 1; }
 
       - name: Logs dos contêineres
         if: failure()

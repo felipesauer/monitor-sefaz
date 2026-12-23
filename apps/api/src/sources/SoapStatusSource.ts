@@ -20,6 +20,10 @@ export class SoapStatusSource implements StatusSource {
     private readonly registry: AuthorizerRegistry
   ) {}
 
+  public expectedServices(env: EnvironmentValue): number {
+    return this.registry.listAll(toEnvironment(env)).length;
+  }
+
   public async collect(env: EnvironmentValue): Promise<ServiceStatusDTO[]> {
     const targets = this.registry.listAll(toEnvironment(env));
     const results = await this.batch.checkAll(targets);

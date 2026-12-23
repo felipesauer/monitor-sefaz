@@ -47,8 +47,9 @@ export class StatusBroadcaster {
     return () => this.listeners.delete(listener);
   }
 
-  public async stop(): Promise<void> {
-    await this.subscriber.unsubscribe(UPDATES_CHANNEL);
+  /** Fecha a conexão, sem o `unsubscribe`: com o Redis fora, ele esperaria a volta. */
+  public stop(): void {
     this.listeners.clear();
+    this.subscriber.disconnect();
   }
 }

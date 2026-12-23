@@ -609,14 +609,28 @@ No modo self-host, a API expõe (base `/api/v1`):
 
 | Método | Rota                    | Retorna                                                                                         |
 | ------ | ----------------------- | ----------------------------------------------------------------------------------------------- |
-| GET    | `/health`               | `{ status: 'ok' }`                                                                              |
+| GET    | `/health`               | `{ status: 'ok' }`: o processo responde, com ou sem o Redis                                     |
+| GET    | `/ready`                | `{ status: 'ok' }` quando o Redis responde, 503 quando não; é a do `HEALTHCHECK` da imagem      |
 | GET    | `/status`               | Snapshot atual; filtros `?document=&uf=&env=`                                                   |
 | GET    | `/status/:document/:uf` | Status de um serviço específico                                                                 |
 | GET    | `/summary`              | Agregado: disponibilidade, no ar, com problema, latência média, por documento e por autorizador |
+| GET    | `/history`              | As 72 h de todos os serviços, no formato compacto do Worker                                     |
 | GET    | `/services/:id/history` | Série histórica (`?period=6h\|24h\|72h`)                                                        |
 | GET    | `/services/:id/uptime`  | Uptime %, total de checagens, latência média                                                    |
 | GET    | `/incidents`            | Incidentes derivados da série                                                                   |
 | GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
+
+O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada, também depois
+de reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia ou abaixo do
+piso de cobertura não é gravada e sai no log como erro, e um serviço sem leitura há mais de 1
+hora sai do snapshot. As rotas de dados respondem 503 com o Redis fora, e as do conjunto
+(`/status`, `/summary`, `/history` e `/incidents`) também enquanto não houver a primeira
+rodada. O `/stream` aceita outra origem, como as outras rotas, e até 20 conexões abertas por IP
+(`TRUST_PROXY` vale aqui também).
+
+Os JSONs que o site oficial publica não vão na imagem. A API serve no mesmo endereço os que
+saem do Redis (`/data/status.json`, `/data/summary.json`, `/data/history.json` e
+`/data/history-compact.json`), que o painel e o quadro `/embed.html` leem; os outros respondem 404.
 
 O Cloudflare Worker expõe um subconjunto (`/status`, `/summary`, `/health` e o
 histórico acumulado em `/history` e `/services/:id/history`), o selo em SVG
