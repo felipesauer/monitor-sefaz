@@ -7,7 +7,7 @@
 
 const STORAGE_KEY = 'monitor-sefaz:push-ufs';
 
-/** O que o site precisa para oferecer avisos. Vazio → o botão não aparece. */
+/** O que o site precisa para oferecer avisos. */
 export interface PushConfig {
   readonly apiBase: string;
   readonly publicKey: string;
@@ -15,10 +15,15 @@ export interface PushConfig {
   readonly base: string;
 }
 
+/** O Worker respondeu que não tem chave (404) ou não tem onde guardar assinaturas (501). */
+const NOT_OFFERED: ReadonlySet<number> = new Set([404, 501]);
+
 /**
  * Monta a configuração. A chave pública vem de `VITE_VAPID_PUBLIC_KEY`, se o
  * site foi publicado com ela; senão, do Worker (`GET /push/key`), que a lê do
- * KV onde a coleta guardou o par. Sem Worker ou sem chave → null (sem botão).
+ * KV onde a coleta guardou o par. Sem Worker, ou com um Worker que ainda não tem
+ * chave, → null: esta instalação não oferece avisos. Lança quando o Worker não
+ * responde, que é passageiro e não diz nada sobre o navegador.
  */
 export async function loadPushConfig(
   fetchImpl: typeof fetch = fetch,
@@ -33,16 +38,13 @@ export async function loadPushConfig(
   const base = env.base ?? '/';
   const fromEnv = env.publicKey?.trim();
   if (fromEnv) return { apiBase, publicKey: fromEnv, base };
-  try {
-    const res = await fetchImpl(`${apiBase}/push/key`);
-    if (!res.ok) return null;
-    const body = (await res.json()) as { publicKey?: unknown };
-    return typeof body.publicKey === 'string' && body.publicKey
-      ? { apiBase, publicKey: body.publicKey, base }
-      : null;
-  } catch {
-    return null;
-  }
+  const res = await fetchImpl(`${apiBase}/push/key`);
+  if (NOT_OFFERED.has(res.status)) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as { publicKey?: unknown };
+  return typeof body.publicKey === 'string' && body.publicKey
+    ? { apiBase, publicKey: body.publicKey, base }
+    : null;
 }
 
 /** O navegador aceita Web Push? (No iPhone, só com o site na Tela de Início.) */

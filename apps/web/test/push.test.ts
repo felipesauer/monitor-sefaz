@@ -43,4 +43,12 @@ describe('push', () => {
       await loadPushConfig(notFound as unknown as typeof fetch, { apiBase: 'https://w.example' })
     ).toBeNull();
   });
+
+  it('com o Worker fora do ar, lança: não é o mesmo que não ter avisos', async () => {
+    const env = { apiBase: 'https://w.example' };
+    const broken = vi.fn(async () => new Response('fora', { status: 503 }));
+    await expect(loadPushConfig(broken as unknown as typeof fetch, env)).rejects.toThrow('503');
+    const offline = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+    await expect(loadPushConfig(offline as unknown as typeof fetch, env)).rejects.toThrow('fetch');
+  });
 });

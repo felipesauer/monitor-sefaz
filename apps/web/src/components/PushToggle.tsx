@@ -13,15 +13,20 @@ import {
 /**
  * - `mounting`: ainda no HTML pré-renderizado (não há navegador para perguntar);
  * - `checking`: montou e está lendo a permissão e a assinatura;
- * - `unavailable`: navegador sem Web Push ou Worker sem chave VAPID;
+ * - `unavailable`: navegador sem Web Push;
+ * - `notOffered`: esta instalação não tem o serviço de avisos (sem Worker ou sem chave);
+ * - `offline`: o serviço de avisos não respondeu agora;
  * - `off` / `on`: avisos desligados / ligados para a UF neste navegador;
  * - `denied`: notificações bloqueadas nas configurações do navegador.
  */
-type State = 'mounting' | 'checking' | 'unavailable' | 'off' | 'on' | 'denied';
+type State =
+  'mounting' | 'checking' | 'unavailable' | 'notOffered' | 'offline' | 'off' | 'on' | 'denied';
 
 const BADGE: Record<Exclude<State, 'mounting'>, { label: string; color: string }> = {
   checking: { label: 'Verificando', color: 'var(--text-dim)' },
   unavailable: { label: 'Indisponível', color: 'var(--text-dim)' },
+  notOffered: { label: 'Indisponível', color: 'var(--text-dim)' },
+  offline: { label: 'Fora do ar', color: 'var(--slow)' },
   off: { label: 'Desligado', color: 'var(--text-dim)' },
   on: { label: 'Ligado', color: 'var(--ok)' },
   denied: { label: 'Bloqueado', color: 'var(--down)' },
@@ -46,6 +51,8 @@ export function PushToggle(props: PushToggleProps) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [config, setConfig] = useState<PushConfig | null>(null);
+  /** Sobe a cada "Tentar de novo", para reler o serviço de avisos. */
+  const [attempt, setAttempt] = useState(0);
 
   const uf = 'uf' in props ? props.uf : props.topic;
   const of = 'uf' in props ? `da SEFAZ-${props.uf}` : props.of;
@@ -81,10 +88,16 @@ export function PushToggle(props: PushToggleProps) {
       });
     };
     void (async () => {
-      const loaded = await loadPushConfig();
+      let loaded: PushConfig | null;
+      try {
+        loaded = await loadPushConfig();
+      } catch {
+        if (!cancelled) setState('offline');
+        return;
+      }
       if (cancelled) return;
       if (!loaded) {
-        setState('unavailable');
+        setState('notOffered');
         return;
       }
       loadedConfig = loaded;
@@ -104,7 +117,7 @@ export function PushToggle(props: PushToggleProps) {
       cancelled = true;
       status?.removeEventListener('change', onPermissionChange);
     };
-  }, [uf, refresh]);
+  }, [uf, refresh, attempt]);
 
   if (state === 'mounting') return null;
 
@@ -150,6 +163,12 @@ export function PushToggle(props: PushToggleProps) {
     }
   }
 
+  /** O serviço não respondeu: lê de novo. */
+  function retry() {
+    setMessage(null);
+    setAttempt((n) => n + 1);
+  }
+
   /** Bloqueado: confere de novo, para quem já liberou nas configurações. */
   async function recheck() {
     if (!config) return;
@@ -172,6 +191,8 @@ export function PushToggle(props: PushToggleProps) {
     {
       checking: `Verificando os avisos ${of} neste navegador…`,
       unavailable: `Este navegador não recebe avisos. No iPhone, adicione o site à Tela de Início e abra por lá para ativar os avisos ${of}.`,
+      notOffered: `Esta instalação do monitor não envia avisos no navegador.`,
+      offline: `O serviço de avisos do monitor não respondeu agora. O problema não é do seu navegador: tente de novo em instantes.`,
       off: `Receba um aviso no navegador quando ${when}.`,
       on: `Avisos ${of} ligados neste navegador.`,
       denied: `As notificações deste site estão bloqueadas no navegador. Libere no cadeado ao lado do endereço e clique em Verificar de novo.`,
@@ -185,10 +206,15 @@ export function PushToggle(props: PushToggleProps) {
       ? 'Desligar avisos'
       : state === 'denied'
         ? 'Verificar de novo'
-        : 'Ativar avisos';
-  const Icon = state === 'on' ? BellOff : state === 'denied' ? RefreshCw : Bell;
-  const onClick = state === 'on' ? disable : state === 'denied' ? recheck : enable;
-  const disabled = busy || state === 'checking' || state === 'unavailable';
+        : state === 'offline'
+          ? 'Tentar de novo'
+          : 'Ativar avisos';
+  const Icon =
+    state === 'on' ? BellOff : state === 'denied' || state === 'offline' ? RefreshCw : Bell;
+  const onClick =
+    state === 'on' ? disable : state === 'denied' ? recheck : state === 'offline' ? retry : enable;
+  const disabled =
+    busy || state === 'checking' || state === 'unavailable' || state === 'notOffered';
 
   return (
     <section

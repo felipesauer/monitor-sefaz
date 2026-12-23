@@ -75,6 +75,24 @@ describe('PushToggle', () => {
     expect(screen.getByRole('button', { name: /Ativar avisos/ })).toBeDisabled();
   });
 
+  it('com o serviço de avisos fora do ar, não culpa o navegador e deixa tentar de novo', async () => {
+    setPermission('default');
+    push.loadPushConfig.mockRejectedValueOnce(new Error('HTTP 503'));
+    render(<PushToggle uf="MT" />);
+    expect(await screen.findByText(/O serviço de avisos do monitor não respondeu/)).toBeVisible();
+    expect(document.body).not.toHaveTextContent('Este navegador não recebe avisos');
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('button', { name: /Ativar avisos/ })).toBeEnabled();
+    expect(push.loadPushConfig).toHaveBeenCalledTimes(2);
+  });
+
+  it('numa instalação sem o serviço de avisos, diz isso e não culpa o navegador', async () => {
+    push.loadPushConfig.mockResolvedValueOnce(null as never);
+    render(<PushToggle uf="MT" />);
+    expect(await screen.findByText(/Esta instalação do monitor não envia avisos/)).toBeVisible();
+    expect(screen.getByRole('button', { name: /Ativar avisos/ })).toBeDisabled();
+  });
+
   it('também serve à NFS-e Nacional, com a chave NFSE e o texto dela', async () => {
     setPermission('default');
     render(
