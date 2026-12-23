@@ -156,7 +156,11 @@ function ReportIndex({
         )}
       </PageHero>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6"
+      >
         {loading && <SkeletonLines lines={4} label="Carregando os relatórios…" />}
         <LoadNotice query={query} what="os relatórios" />
         {!loading && !query.isError && !file && isSelfHosted() && <NotInThisInstall />}
@@ -298,7 +302,11 @@ function MonthReport({
         </KpiStrip>
       </PageHero>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6"
+      >
         {loading && <SkeletonLines lines={6} label="Carregando o relatório…" />}
         <LoadNotice query={query} what="o relatório" />
         {!loading && !query.isError && !file && isSelfHosted() && <NotInThisInstall />}

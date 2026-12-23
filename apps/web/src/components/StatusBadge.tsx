@@ -17,7 +17,6 @@ export function StatusBadge({ state, label }: StatusBadgeProps) {
         background: `color-mix(in srgb, ${meta.color} 16%, transparent)`,
         color: stateTextColor(meta.color),
       }}
-      role="status"
     >
       <span className="inline-block h-2 w-2 rounded-full" style={{ background: meta.color }} />
       {label ?? meta.label}

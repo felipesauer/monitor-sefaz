@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Ambiente node de propósito: é onde o prerender roda no build. Um componente
 // que toque em window/document/localStorage durante o render quebra aqui.
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { prerender } from '../src/entry-server.js';
 import { DOCUMENTS } from '../src/lib/ufFacts.js';
 import { reportsFileFixture } from './reportsFixture.js';
@@ -388,5 +388,26 @@ describe('prerender', () => {
   it('publica o openapi.json da API do Worker', () => {
     const doc = JSON.parse(file(files, 'openapi.json')) as { info: { description: string } };
     expect(doc.info.description).toContain('https://exemplo.com.br/monitor/');
+  });
+});
+
+describe('o HTML pronto não depende da hora em que foi montado', () => {
+  afterEach(() => vi.useRealTimers());
+
+  // Quem abre a página horas depois do build hidrata esse HTML: se um texto dependesse do
+  // relógio, o React acusaria a diferença (erro 418) e montaria a página toda de novo.
+  it('é igual em horas e dias diferentes', () => {
+    const pagesAt = (now: string) => {
+      vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] });
+      return prerender({ template: TEMPLATE, siteUrl: 'https://exemplo.com.br/', lastmod: LASTMOD })
+        .filter((f) => f.path.endsWith('index.html'))
+        .map((f) => [f.path, f.content] as const);
+    };
+    const later = new Map(pagesAt('2026-12-27T10:47:00Z'));
+    const changed = pagesAt('2026-12-23T13:05:00Z')
+      .filter(([path, content]) => later.get(path) !== content)
+      .map(([path]) => path);
+    expect(changed).toEqual([]);
+    expect(later.size).toBeGreaterThan(30);
   });
 });

@@ -251,7 +251,11 @@ export function UfPage({ uf }: { uf: UF }) {
         }
       />
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6"
+      >
         <MaintenanceBanners documents={svrsDocuments} />
         <section aria-labelledby="docs-title" className="flex flex-col gap-3.5">
           <h2 id="docs-title" className="text-xl font-semibold">
@@ -282,7 +286,7 @@ export function UfPage({ uf }: { uf: UF }) {
           <PushToggle uf={uf} />
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
           {(archiveNow > 0 || archive.isError) && (
             <section
               className="rounded-2xl border p-5 sm:p-6"
@@ -303,11 +307,11 @@ export function UfPage({ uf }: { uf: UF }) {
               )}
               <p className="mt-3 text-sm">
                 <a
-                  href={pageHref(INCIDENTS)}
+                  href={`${pageHref(INCIDENTS)}?uf=${uf}`}
                   className="hover:underline"
                   style={{ color: 'var(--link)' }}
                 >
-                  Ver todas as ocorrências dos últimos 90 dias
+                  Ver todas as ocorrências {ofUf(uf)}
                 </a>
               </p>
             </section>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ALL_UFS, type DocumentType, type UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import {
@@ -7,6 +7,7 @@ import {
   useHistorySeries,
   useStatusSnapshot,
 } from '../hooks/useStatus.js';
+import { useUrlFilter } from '../hooks/useUrlFilter.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Select } from '../components/Select.js';
 import { Header } from '../components/Header.js';
@@ -174,8 +175,8 @@ const BEFORE_STEPS = [
  */
 export function ContingencyPage() {
   const { toggle } = useTheme();
-  const [docFilter, setDocFilter] = useState<string>('ALL');
-  const [ufFilter, setUfFilter] = useState<string>('ALL');
+  const [docFilter, setDocFilter] = useUrlFilter<string>('documento', 'ALL', DOCUMENTS);
+  const [ufFilter, setUfFilter] = useUrlFilter<string>('uf', 'ALL', ALL_UFS);
 
   const status = useStatusSnapshot(POLL_INTERVAL_MS);
   const series = useHistorySeries();
@@ -297,7 +298,7 @@ export function ContingencyPage() {
             <Kpi
               key={svc}
               label={`NF-e na ${authorizerLabel(svc)}`}
-              context={<span className="truncate">{shortList(ufs, 4)}</span>}
+              context={<span>{shortList(ufs, 4)}</span>}
             >
               {ufs.length}
               <KpiUnit> estados</KpiUnit>
@@ -305,9 +306,10 @@ export function ContingencyPage() {
           ))}
           <Kpi
             label="Última ativação"
+            small
             loading={series.isLoading}
             context={
-              <span className="truncate">
+              <span>
                 {lastStart
                   ? lastService
                     ? `${DOC_LABEL[lastService.document] ?? lastService.document} em ${lastService.uf}`
@@ -327,7 +329,11 @@ export function ContingencyPage() {
         </KpiStrip>
       </PageHero>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6"
+      >
         <MaintenanceBanners documents={DOCUMENTS} />
         <section
           className="flex flex-wrap items-end gap-3 rounded-2xl border p-4"
@@ -401,7 +407,7 @@ export function ContingencyPage() {
             ))}
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           {showSvc ? (
             <div className="flex flex-col gap-6">
               {svcBlocks.map(({ document, totals, svcs }) => {
@@ -572,7 +578,7 @@ export function ContingencyPage() {
               seguem a legislação de cada estado.
             </p>
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {documents.map((d) => {
               const { note } = CONTINGENCY_MODES[d];
               const modes = contingencyModes(d, ufFilter === 'ALL' ? undefined : (ufFilter as UF));

@@ -63,3 +63,22 @@ describe('Header no celular', () => {
     expect(nav.querySelector('ul')).toHaveClass('no-scrollbar', 'overflow-x-auto');
   });
 });
+
+describe('Pular para o conteúdo', () => {
+  it('é o primeiro link, leva o foco ao conteúdo e não troca o # do endereço', () => {
+    window.history.replaceState(null, '', '/ocorrencia/#CTe-MT-20261215T1605Z');
+    Element.prototype.scrollIntoView = vi.fn();
+    render(
+      <>
+        <Header onToggleTheme={vi.fn()} />
+        <main tabIndex={-1}>Conteúdo</main>
+      </>
+    );
+    const skip = screen.getAllByRole('link')[0]!;
+    expect(skip).toHaveTextContent('Pular para o conteúdo');
+    fireEvent.click(skip);
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(window.location.hash).toBe('#CTe-MT-20261215T1605Z');
+    window.history.replaceState(null, '', '/');
+  });
+});

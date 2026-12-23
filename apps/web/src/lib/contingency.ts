@@ -43,7 +43,7 @@ export const CONTINGENCY_MODES: Record<DocumentType, DocumentContingency> = {
         name: 'SVC-AN / SVC-RS',
         tpEmis: '6 / 7',
         description:
-          'Autorização por um ambiente virtual de contingência, quando a SEFAZ ativa o SVC. Cada UF tem o seu: veja a lista abaixo.',
+          'Autorização por um ambiente virtual de contingência, quando a SEFAZ ativa o SVC. Cada UF tem o seu: veja a lista nesta página.',
       },
       {
         name: 'EPEC',
@@ -75,7 +75,7 @@ export const CONTINGENCY_MODES: Record<DocumentType, DocumentContingency> = {
         name: 'SVC-RS / SVC-SP',
         tpEmis: '7 / 8',
         description:
-          'Autorização por um ambiente virtual de contingência, quando a SEFAZ de origem ativa o SVC. Cada UF tem o seu: veja a lista abaixo.',
+          'Autorização por um ambiente virtual de contingência, quando a SEFAZ de origem ativa o SVC. Cada UF tem o seu: veja a lista nesta página.',
       },
       {
         name: 'EPEC',

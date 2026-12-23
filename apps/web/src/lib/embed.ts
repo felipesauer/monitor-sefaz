@@ -8,6 +8,9 @@ import { DOCUMENTS } from './ufFacts.js';
 /** Caminho do quadro embutível, relativo à raiz do site. */
 export const EMBED_PATH = 'embed.html';
 
+/** Altura que mostra os oito documentos, a hora e o aviso de leitura velha sem cortar. */
+export const EMBED_HEIGHT = 390;
+
 /** Cores dos estados, as mesmas do tema do site (styles.css). */
 const STATE_COLOR: Record<ServiceStateValue, string> = {
   OPERATIONAL: 'oklch(0.68 0.18 152)',
@@ -19,7 +22,7 @@ const STATE_COLOR: Record<ServiceStateValue, string> = {
 
 /**
  * Quadro de status para pôr num iframe, em ERPs e sistemas de nota:
- *   <iframe src="<site>/embed.html?uf=MT" width="320" height="260"></iframe>
+ *   <iframe src="<site>/embed.html?uf=MT" width="320" height="390"></iframe>
  *
  * É uma página sozinha, sem React: lê o `data/status.json` publicado (o mesmo
  * do site), mostra o estado de cada documento da UF e se atualiza a cada 5

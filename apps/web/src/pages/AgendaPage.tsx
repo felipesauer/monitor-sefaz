@@ -314,7 +314,11 @@ export function AgendaPage() {
         </KpiStrip>
       </PageHero>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-8 px-4 py-6"
+      >
         <div className="flex flex-col gap-3">
           <div
             role="group"

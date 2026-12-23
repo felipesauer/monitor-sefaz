@@ -70,8 +70,8 @@ export function Kpi({
           <Skeleton className={small ? 'h-[0.9em] w-[6em]' : 'h-[0.85em] w-[3.2em]'} />
         ) : (
           <span
-            className="min-w-0 truncate"
-            title={typeof children === 'string' ? children : undefined}
+            // Quebra a linha em vez de cortar: no celular, o fim do texto sumia.
+            className={`min-w-0 break-words ${small ? 'leading-tight' : ''}`}
           >
             {children}
           </span>

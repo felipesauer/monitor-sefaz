@@ -144,7 +144,7 @@ describe('NfsePage', () => {
     expect(kpi('Consulta (ADN)')).toHaveTextContent('Sem leitura');
     expect(headline()).toHaveTextContent('Sem leitura da NFS-e Nacional na última medição');
     const sefin = screen.getByRole('article', { name: 'Sefin Nacional' });
-    expect(within(sefin).getByRole('status')).toHaveTextContent(/^Sem leitura$/);
+    expect(within(sefin).getByText('Sem leitura')).toBeInTheDocument();
     expect(sefin).toHaveTextContent('Sem leitura: a coleta não conseguiu conectar');
     expect(sefin).toHaveTextContent('Última leitura: fora do ar desde');
     expect(sefin).not.toHaveTextContent('Fora desde');

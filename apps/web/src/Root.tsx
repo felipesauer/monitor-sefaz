@@ -69,7 +69,7 @@ export function Root({ page, View }: { page: Page; View: PageView }) {
       const link = internalLink(e, base);
       if (!link) return;
       e.preventDefault();
-      navigate(link.page, link.url.hash);
+      navigate(link.page, link.url.hash, link.url.search);
     };
     const onPop = (e: PopStateEvent) => {
       const next = pageFromKnownPath(window.location.pathname, base);

@@ -323,7 +323,11 @@ export function NfsePage() {
         </KpiStrip>
       </PageHero>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6"
+      >
         {loading && <SkeletonLines lines={4} label="Carregando a NFS-e Nacional…" />}
         <LoadNotice query={nfse} what="a medição da NFS-e Nacional" />
         {!loading && !file && !nfse.isError && (

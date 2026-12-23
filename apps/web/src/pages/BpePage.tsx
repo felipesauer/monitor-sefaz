@@ -306,7 +306,11 @@ export function BpePage() {
               unread.length > 0 && <span>Sem leitura: {unread.map((s) => s.uf).join(', ')}</span>
             }
           >
-            {allUnread ? NO_DATA : down.map((s) => s.uf).join(', ') || 'Nenhum'}
+            {allUnread
+              ? NO_DATA
+              : down.length > 6
+                ? `${down.length} estados`
+                : down.map((s) => s.uf).join(', ') || 'Nenhum'}
           </Kpi>
           <Kpi
             label="Próxima entrada em produção"
@@ -325,7 +329,11 @@ export function BpePage() {
         </KpiStrip>
       </PageHero>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-8 px-4 py-6"
+      >
         <MaintenanceBanners documents={['BPe']} />
         <section aria-labelledby="bpe-status" className="flex flex-col gap-4">
           <h2 id="bpe-status" className="text-xl font-semibold">

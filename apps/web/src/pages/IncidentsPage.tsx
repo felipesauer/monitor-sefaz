@@ -3,6 +3,7 @@ import { Download, History } from 'lucide-react';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { useIncidentArchive } from '../hooks/useStatus.js';
 import { useNow } from '../hooks/useNow.js';
+import { useUrlFilter } from '../hooks/useUrlFilter.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Select } from '../components/Select.js';
 import { Header } from '../components/Header.js';
@@ -53,6 +54,10 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number]['value'];
 
+/** Os valores que os filtros aceitam no endereço. */
+const DAYS = PERIODS.map((p) => String(p.days));
+const KIND_VALUES = KINDS.map((k) => k.value);
+
 /** Quantas ocorrências a lista mostra de cada vez, como no protótipo. */
 const PAGE_SIZE = 40;
 
@@ -79,10 +84,11 @@ const shortDate = new Intl.DateTimeFormat('pt-BR', {
  */
 export function IncidentsPage() {
   const { toggle } = useTheme();
-  const [ufFilter, setUfFilter] = useState<string>('ALL');
-  const [docFilter, setDocFilter] = useState<string>('ALL');
-  const [days, setDays] = useState<number>(30);
-  const [kind, setKind] = useState<Kind>('ALL');
+  const [ufFilter, setUfFilter] = useUrlFilter<string>('uf', 'ALL', ALL_UFS);
+  const [docFilter, setDocFilter] = useUrlFilter<string>('documento', 'ALL', DOCUMENTS);
+  const [daysFilter, setDaysFilter] = useUrlFilter<string>('dias', '30', DAYS);
+  const days = Number(daysFilter);
+  const [kind, setKind] = useUrlFilter<Kind>('tipo', 'ALL', KIND_VALUES);
   // Quantas linhas a lista mostra; volta ao começo quando um filtro muda.
   const filterKey = `${ufFilter}|${docFilter}|${days}|${kind}`;
   const [page, setPage] = useState({ key: filterKey, size: PAGE_SIZE });
@@ -178,7 +184,7 @@ export function IncidentsPage() {
             loading={archiveLoading}
             context={
               longest ? (
-                <span className="truncate">
+                <span>
                   {DOC_LABEL[longest.document] ?? longest.document} em {shortList(longest.ufs, 2)},{' '}
                   {shortDate.format(longest.start)}
                   {longest.end === null && ', ainda aberta'}
@@ -213,7 +219,11 @@ export function IncidentsPage() {
         </KpiStrip>
       </PageHero>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6"
+      >
         <section
           className="flex flex-wrap items-end gap-3 rounded-2xl border p-4 sm:p-5"
           style={card}
@@ -242,7 +252,7 @@ export function IncidentsPage() {
                 key={p.days}
                 type="button"
                 aria-pressed={p.days === days}
-                onClick={() => setDays(p.days)}
+                onClick={() => setDaysFilter(String(p.days))}
                 className="rounded-md border px-2.5 py-1.5 text-xs font-semibold"
                 style={{
                   borderColor: p.days === days ? 'var(--accent)' : 'var(--border)',

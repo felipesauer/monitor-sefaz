@@ -115,7 +115,7 @@ function DocCard({
       style={CARD_STYLE}
       title={`${label}: ver detalhes`}
     >
-      <span className="flex w-full items-center justify-between gap-2">
+      <span className="flex w-full flex-wrap items-center justify-between gap-2">
         <span className="text-base font-bold">{label}</span>
         <span
           className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold"
@@ -173,7 +173,7 @@ function PlaceholderCard({ document, loading }: { document: string; loading: boo
       aria-busy={loading || undefined}
       title={loading ? undefined : 'A fonte pública não traz este documento no estado.'}
     >
-      <span className="flex w-full items-center justify-between gap-2">
+      <span className="flex w-full flex-wrap items-center justify-between gap-2">
         <span className="text-base font-bold">{DOC_LABEL[document] ?? document}</span>
         <span
           className="rounded-full px-2 py-0.5 text-xs font-semibold"
