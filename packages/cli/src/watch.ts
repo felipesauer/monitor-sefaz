@@ -64,13 +64,15 @@ function withVanished(
 
 /**
  * Lê o status de novo a cada `intervalS` segundos. Sem `--until-ok`, termina
- * com 2 assim que algum serviço do escopo sai do normal ou fica sem leitura (ou já
- * na primeira, se for o caso); com `--until-ok`, termina com 0 quando tudo volta ao
- * normal, numa leitura recente e com todos os serviços que já viu. A cada leitura
- * nova, imprime só o que mudou. `--max-wait` encerra a espera, depois de uma última
- * leitura no fim do prazo: 0 se nada caiu, 2 se ainda não voltou ou se a coleta
- * parou. Leituras que falham vão para o stderr; depois de `WATCH_MAX_FAILURES`
- * seguidas, ou se nenhuma deu certo até o prazo, sai com 1.
+ * com 2 assim que algum serviço do escopo sai do normal, fica sem leitura ou a
+ * coleta para (leitura velha, com aviso dizendo que não é queda confirmada da
+ * SEFAZ) — ou já na primeira leitura, se for o caso. Com `--until-ok`, termina
+ * com 0 quando tudo volta ao normal, numa leitura recente e com todos os
+ * serviços que já viu. A cada leitura nova, imprime só o que mudou. `--max-wait`
+ * encerra a espera, depois de uma última leitura no fim do prazo: 0 se nada
+ * caiu, 2 se ainda não voltou ou se a coleta parou. Leituras que falham vão
+ * para o stderr; depois de `WATCH_MAX_FAILURES` seguidas, ou se nenhuma deu
+ * certo até o prazo, sai com 1.
  */
 export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
   const sleep = io.sleep ?? defaultSleep;
@@ -112,6 +114,13 @@ export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
       last = { generatedAt, scope };
       const problem = hasProblem(scope) || lacksReading(scope, opts.uf, opts.doc);
       if (!opts.untilOk && problem) return EXIT_PROBLEM;
+      if (!opts.untilOk && note !== null) {
+        const why = Number.isNaN(Date.parse(generatedAt)) ? 'leitura sem data' : 'leitura velha';
+        io.stderr(
+          `Saindo com código 2: a coleta parou (${why}), não é uma queda confirmada da SEFAZ.`
+        );
+        return EXIT_PROBLEM;
+      }
       if (opts.untilOk && !problem && note === null) {
         io.stdout(`${where}: tudo normal.`);
         return EXIT_OK;
