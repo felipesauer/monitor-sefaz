@@ -94,6 +94,7 @@ jobs:
         # (do technical-notes.json acima), Informes Técnicos e Ajustes SINIEF do
         # Portal da NF-e e as notícias da Receita sobre documento fiscal. O
         # passo busca as fontes no máximo uma vez por hora (NEWS_REFRESH_MINUTES)
+        # (a que falhou é tentada de novo nas rodadas seguintes, até três vezes)
         # e, se falhar, não segura a coleta: o feed anterior continua publicado.
         continue-on-error: true
         run: pnpm --filter @monitor-sefaz/collector news "$GITHUB_WORKSPACE/$DATA_DIR"

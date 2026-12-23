@@ -16,10 +16,10 @@ import {
   DEFAULT_NEWS_REFRESH_MS,
   reconcileNews,
   publicationEvents,
-  shouldRefreshNews,
   technicalNotesToNews,
 } from './news.js';
-import { CTE_PORTAL, SVRS_PORTAL, fetchNewsSources } from './newsSources.js';
+import { NO_RETRY, nextRetryState, parseRetryState, planNewsFetch } from './newsRetry.js';
+import { CTE_PORTAL, NEWS_SOURCES, SVRS_PORTAL, fetchNewsSources } from './newsSources.js';
 import { syncPdfCopies } from './pdfCopies.js';
 import { addRollouts } from './rollout.js';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
@@ -55,7 +55,8 @@ function loadTechnicalNotes(path: string): TechnicalNotesFileDTO {
  * o navegador buscam nada nas fontes.
  *
  * Tolerante a falha: uma fonte fora do ar só fica de fora desta rodada, e o
- * feed mantém o que já tinha dela.
+ * feed mantém o que já tinha dela. As rodadas seguintes tentam só as que faltaram
+ * (`newsRetry.ts`).
  */
 async function main(): Promise<void> {
   const dataDir = resolve(process.argv[2] ?? 'public/data');
@@ -63,37 +64,59 @@ async function main(): Promise<void> {
   const known = loadNews(path);
   const now = new Date();
 
+  const retryPath = join(dataDir, 'news-retry.json');
+  const retry = existsSync(retryPath) ? parseRetryState(readFileSync(retryPath, 'utf8')) : NO_RETRY;
+  const plan = planNewsFetch(known.updatedAt, now.getTime(), REFRESH_MS, retry);
+
   let file = known;
-  if (shouldRefreshNews(known.updatedAt, now.getTime(), REFRESH_MS)) {
+  if (plan === 'none') {
+    console.log(`Notícias: feed de ${known.updatedAt} ainda vale; nada a buscar.`);
+  } else {
+    const sources =
+      plan === 'all' ? NEWS_SOURCES : NEWS_SOURCES.filter((s) => plan.only.includes(s.name));
+    if (plan !== 'all') {
+      console.log(`Notícias: nova tentativa das fontes que falharam (${plan.only.join(', ')})`);
+    }
     const portal = createHttpTechnicalNotesFetcher();
     const identified = createHttpTechnicalNotesFetcher(undefined, PROJECT_USER_AGENT);
     const notes = loadTechnicalNotes(join(dataDir, 'technical-notes.json'));
-    const { candidates, failures } = await fetchNewsSources((url) =>
-      (url.startsWith(SVRS_PORTAL) || url.startsWith(CTE_PORTAL) ? identified : portal)(url)
+    const { candidates, failures } = await fetchNewsSources(
+      (url) =>
+        (url.startsWith(SVRS_PORTAL) || url.startsWith(CTE_PORTAL) ? identified : portal)(url),
+      sources
     );
     for (const f of failures) {
       console.warn(`Notícias: fonte ${f.source} falhou (${f.error})`);
     }
-    file = reconcileNews(
-      known,
-      [...technicalNotesToNews(notes.notes), ...candidates],
-      now.toISOString()
+    const nextRetry = nextRetryState(
+      plan,
+      retry,
+      failures.map((f) => f.source)
     );
-    const fresh = file.items.filter((item) => item.firstSeenAt === file.updatedAt).length;
-    console.log(`Notícias: ${file.items.length} publicações no feed (${fresh} novas)`);
+    writeFileSync(retryPath, JSON.stringify(nextRetry));
 
-    // Só junto com a busca, no máximo de hora em hora: com o portal fora, a coleta
-    // de 5 em 5 minutos não fica insistindo nos mesmos PDFs.
-    const rollouts = await addRollouts(
-      file,
-      createHttpPdfFetcher(undefined, undefined, PROJECT_USER_AGENT)
-    );
-    file = rollouts.feed;
-    if (rollouts.added)
-      console.log(`Notícias: cronograma lido de ${rollouts.added} Notas Técnicas`);
-    for (const f of rollouts.failed) console.warn(`Notícias: cronograma não lido (${f})`);
-  } else {
-    console.log(`Notícias: feed de ${known.updatedAt} ainda vale; nada a buscar.`);
+    // Nova tentativa sem nenhuma resposta: o feed fica como estava, com a data da
+    // última leitura, para a próxima atualização completa não atrasar.
+    if (plan === 'all' || failures.length < sources.length) {
+      file = reconcileNews(
+        known,
+        [...technicalNotesToNews(notes.notes), ...candidates],
+        now.toISOString()
+      );
+      const fresh = file.items.filter((item) => item.firstSeenAt === file.updatedAt).length;
+      console.log(`Notícias: ${file.items.length} publicações no feed (${fresh} novas)`);
+
+      // Só junto com uma busca que respondeu: com o portal fora, a coleta de 5 em 5
+      // minutos não fica insistindo nos mesmos PDFs.
+      const rollouts = await addRollouts(
+        file,
+        createHttpPdfFetcher(undefined, undefined, PROJECT_USER_AGENT)
+      );
+      file = rollouts.feed;
+      if (rollouts.added)
+        console.log(`Notícias: cronograma lido de ${rollouts.added} Notas Técnicas`);
+      for (const f of rollouts.failed) console.warn(`Notícias: cronograma não lido (${f})`);
+    }
   }
 
   // Toda rodada, e não só quando o feed é atualizado: o que não baixou numa

@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-61 em vigor, 5 substituídas.
+62 em vigor, 5 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-67](adr-067.md) | A fonte de notícias que falha é tentada de novo só nela, nas rodadas seguintes e no máximo três vezes, em vez de esperar a próxima hora | 2026-12-23 |
 | [ADR-66](adr-066.md) | No feed, a mesma notícia da Receita, da Fazenda e do CGIBS é juntada por semelhança do título, e fica a da fonte mais específica: CGIBS, depois Receita, depois Fazenda | 2026-12-23 |
 | [ADR-65](adr-065.md) | O resumo diário do self-host usa a regra do collector, movida para o @monitor-sefaz/notifier, e guarda o dia do último envio no Redis | 2026-12-23 |
 | [ADR-64](adr-064.md) | Depois de um reinício, a API do self-host compara a primeira rodada com o snapshot do Redis, usando só leituras de até 6 horas | 2026-12-23 |
