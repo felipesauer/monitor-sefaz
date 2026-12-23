@@ -109,7 +109,7 @@ describe('HomeHero', () => {
     const availability = screen.getByText('Disponibilidade agora').parentElement!;
     expect(availability).toHaveTextContent('Hoje 100%, 50 pp acima de ontem');
     const latency = screen.getByText('Tempo médio de acesso').parentElement!;
-    expect(latency).toHaveTextContent('7 dias: 480 ms');
+    expect(latency).toHaveTextContent('3 dias: 480 ms');
   });
 
   it('liga os estados com problema agora às páginas deles', () => {

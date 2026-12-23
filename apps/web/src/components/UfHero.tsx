@@ -42,7 +42,7 @@ interface UfHeroProps {
   lastIncidentUnknown?: boolean;
   /** A ocorrência mais recente da UF (documento e duração), quando houve. */
   lastIncident?: Incident | null;
-  /** Histórico de 7 dias de todas as séries; a faixa usa só as da UF. */
+  /** Histórico de 3 dias de todas as séries; a faixa usa só as da UF. */
   series?: HistorySeries;
   /** Agora, pelo relógio do arquivo de ocorrências (para "há N dias"). */
   now: number;
@@ -106,7 +106,7 @@ export function UfHero({
         : null,
     [series, end, uf]
   );
-  const week = trends?.latency7d ? formatLatency(trends.latency7d) : null;
+  const recent = trends?.latency3d ? formatLatency(trends.latency3d) : null;
   const name = UF_NAME[uf] ?? uf;
   // Mesmo critério do topo da home: contingência está no ar, e "sem leitura" é a
   // fonte do monitor que não respondeu. Nenhuma das duas é problema da SEFAZ.
@@ -253,9 +253,9 @@ export function UfHero({
                     values={trends.latencyHourly}
                     label={`Tempo de acesso hora a hora ${inUf(uf)} nas últimas 24 horas`}
                   />
-                  {week && (
+                  {recent && (
                     <span>
-                      7 dias: {week.value} {week.unit}
+                      3 dias: {recent.value} {recent.unit}
                     </span>
                   )}
                 </>

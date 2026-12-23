@@ -14,6 +14,8 @@ vi.stubGlobal('fetch', NEVER());
 
 afterEach(() => {
   vi.stubGlobal('fetch', NEVER());
+  // Os filtros ficam no endereço: sem isto, passam de um teste para o outro.
+  window.history.replaceState(null, '', '/');
 });
 
 function service(
@@ -124,13 +126,13 @@ describe('ContingencyPage', () => {
     expect(card).not.toHaveTextContent('Autorizando');
   });
 
-  it('sem contingência, diz que nenhum serviço está nela e conta os últimos 7 dias', () => {
+  it('sem contingência, diz que nenhum serviço está nela e conta os últimos 3 dias', () => {
     renderPage({
       status: now([service('NFe', 'SP'), service('NFe', 'MT')]),
       series: { 'NFe:MT': [point(3000, 'CONTINGENCY'), point(10, 'OPERATIONAL')] },
     });
     expect(kpi('Em contingência agora')).toHaveTextContent('Nenhum');
-    expect(kpi('Em contingência agora')).toHaveTextContent('1 entrou nos últimos 7 dias');
+    expect(kpi('Em contingência agora')).toHaveTextContent('1 esteve nos últimos 3 dias');
     expect(
       screen.getByText(/Nenhum serviço\s+está em contingência na última leitura/)
     ).toBeInTheDocument();
@@ -187,5 +189,37 @@ describe('ContingencyPage', () => {
     // Sem leitura, não dá para afirmar que está tudo normal nem que não houve ativação.
     expect(kpi('Em contingência agora')).not.toHaveTextContent('Todos no modo normal');
     expect(kpi('Última ativação')).not.toHaveTextContent('Nenhuma');
+  });
+
+  it('a contingência mais velha que o histórico diz "há mais de 3 dias", sem inventar a hora', () => {
+    const status = now([service('NFe', 'PE', 'CONTINGENCY')]);
+    const hours = (from: number) =>
+      Array.from({ length: from + 1 }, (_, i) => point((from - i) * 60 + 1, 'CONTINGENCY'));
+    renderPage({ status, series: { 'NFe:PE': hours(72) } });
+    const card = screen.getByRole('link', { name: /Pernambuco · NF-e/ });
+    expect(card).toHaveTextContent('há mais de 3 dias');
+    expect(card).not.toHaveTextContent('desde');
+    expect(screen.getByText('Há mais de 3 dias')).toBeInTheDocument();
+  });
+
+  it('a que começou ontem traz o dia junto da hora', () => {
+    const status = now([service('NFe', 'PE', 'CONTINGENCY')]);
+    renderPage({
+      status,
+      series: { 'NFe:PE': [point(1600, 'OPERATIONAL'), point(1500, 'CONTINGENCY')] },
+    });
+    expect(screen.getByRole('link', { name: /Pernambuco · NF-e/ })).toHaveTextContent(
+      /desde \d{2}\/\d{2} \d{2}:\d{2}.*há 25 h/
+    );
+  });
+
+  it('diz 3 dias, que é o que o histórico guarda', () => {
+    renderPage({
+      status: now([service('NFe', 'PE')]),
+      series: { 'NFe:PE': [point(60, 'OPERATIONAL')] },
+    });
+    expect(screen.getByText('Nenhum nos últimos 3 dias')).toBeInTheDocument();
+    expect(screen.getByText('Nenhuma nos últimos 3 dias')).toBeInTheDocument();
+    expect(screen.queryByText(/7 dias/)).toBeNull();
   });
 });

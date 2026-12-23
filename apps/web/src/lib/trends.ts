@@ -12,12 +12,12 @@ export function brasiliaMidnight(ms: number): number {
 }
 
 /**
- * O contexto dos números do topo, tirado do histórico de 7 dias numa passada
- * só (são ~200 séries com até 2.000 leituras cada):
+ * O contexto dos números do topo, tirado do histórico de 3 dias numa passada
+ * só (são ~200 séries):
  * - o pior estado de cada uma das últimas 24 horas;
  * - quantos serviços tiveram problema (queda ou instabilidade) nessas 24 horas;
  * - a disponibilidade de hoje e a de ontem, no horário de Brasília;
- * - o tempo de acesso médio de cada hora das últimas 24 e o dos últimos 7 dias.
+ * - o tempo de acesso médio de cada hora das últimas 24 e o dos últimos 3 dias.
  *
  * "Sem dados" (ERROR) é falha da fonte, não da SEFAZ: não conta como queda nem
  * entra na disponibilidade, como no resto do site.
@@ -37,8 +37,8 @@ export interface Trends {
   availabilityYesterday: number | null;
   /** Tempo de acesso médio de cada hora (ms), da mais antiga para a atual. */
   latencyHourly: (number | null)[];
-  /** Tempo de acesso médio dos últimos 7 dias (ms), ou null sem medida. */
-  latency7d: number | null;
+  /** Tempo de acesso médio dos últimos 3 dias (ms), ou null sem medida. */
+  latency3d: number | null;
 }
 
 interface Acc {
@@ -61,13 +61,13 @@ export function computeTrends(
   const today = brasiliaMidnight(end);
   const yesterday = today - DAY_MS;
   const start24 = end - hours * HOUR_MS;
-  const start7d = end - 7 * DAY_MS;
+  const start3d = end - 3 * DAY_MS;
 
   const hourly: (ServiceStateValue | null)[] = Array.from({ length: hours }, () => null);
   const latSum = new Array<number>(hours).fill(0);
   const latCount = new Array<number>(hours).fill(0);
-  let lat7Sum = 0;
-  let lat7Count = 0;
+  let lat3Sum = 0;
+  let lat3Count = 0;
   const todayAcc: Acc = { up: 0, total: 0 };
   const yesterdayAcc: Acc = { up: 0, total: 0 };
   let failed24h = 0;
@@ -77,10 +77,10 @@ export function computeTrends(
     let failed = false;
     for (const p of points) {
       const t = Date.parse(p.timestamp);
-      if (Number.isNaN(t) || t > end || t < start7d) continue;
+      if (Number.isNaN(t) || t > end || t < start3d) continue;
       if (p.latencyMs != null && p.latencyMs > 0) {
-        lat7Sum += p.latencyMs;
-        lat7Count += 1;
+        lat3Sum += p.latencyMs;
+        lat3Count += 1;
       }
       if (p.state === 'ERROR') continue;
       const up = isUp(p.state);
@@ -113,7 +113,7 @@ export function computeTrends(
     latencyHourly: latSum.map((sum, i) =>
       latCount[i]! > 0 ? Math.round(sum / latCount[i]!) : null
     ),
-    latency7d: lat7Count > 0 ? Math.round(lat7Sum / lat7Count) : null,
+    latency3d: lat3Count > 0 ? Math.round(lat3Sum / lat3Count) : null,
   };
 }
 

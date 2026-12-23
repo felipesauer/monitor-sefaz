@@ -44,11 +44,12 @@ describe('computeTrends', () => {
     expect(t.hourly[0]).toBeNull();
   });
 
-  it('filtra as séries e tira a média do tempo de acesso por hora e em 7 dias', () => {
+  it('filtra as séries e tira a média do tempo de acesso por hora e em 3 dias', () => {
     const t = computeTrends(
       {
         'NFe:SP': [
-          p(100, 'OPERATIONAL', 1000),
+          p(70, 'OPERATIONAL', 1000),
+          p(80, 'OPERATIONAL', 9999),
           p(1, 'OPERATIONAL', 300),
           p(0.5, 'OPERATIONAL', 500),
         ],
@@ -60,13 +61,13 @@ describe('computeTrends', () => {
     );
     expect(t.latencyHourly[23]).toBe(400);
     expect(t.latencyHourly[0]).toBeNull();
-    expect(t.latency7d).toBe(600);
+    expect(t.latency3d).toBe(600);
   });
 
   it('sem leitura fica sem número', () => {
     const t = computeTrends({}, END);
     expect(t.availabilityToday).toBeNull();
-    expect(t.latency7d).toBeNull();
+    expect(t.latency3d).toBeNull();
     expect(t.failed24h).toBe(0);
   });
 });
