@@ -68,6 +68,21 @@ describe('buildApp (rate limit)', () => {
     expect(secondApi.statusCode).toBe(200);
   });
 
+  it('arquivo de dados que a API não serve responde 404, e não o index.html', async () => {
+    app = await buildApp({ store: createEmptyStore(), rateLimitMax: 2, webDistDir });
+    for (const url of ['/data/news.json', '/data/pdf/x.pdf']) {
+      expect((await app.inject(url)).statusCode).toBe(404);
+    }
+  });
+
+  it('os dados do Redis em /data/ contam na cota, como as rotas da API', async () => {
+    app = await buildApp({ store: createEmptyStore(), rateLimitMax: 2, webDistDir });
+    const urls = ['/data/status.json', '/api/v1/status', '/data/status.json'];
+    const codes = [];
+    for (const url of urls) codes.push((await app.inject(url)).statusCode);
+    expect(codes).toEqual([200, 200, 429]);
+  });
+
   it('retorna 429 ao exceder rateLimitMax em rotas /api/v1', async () => {
     app = await buildApp({
       store: createEmptyStore(),

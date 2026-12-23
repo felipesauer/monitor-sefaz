@@ -74,7 +74,8 @@ describe('statusRoutes', () => {
   });
 
   it('sem rodada gravada, responde 503 em vez de um painel vazio e em dia', async () => {
-    for (const path of ['/api/v1/status', '/api/v1/summary']) {
+    const paths = ['status', 'summary', 'history', 'incidents'].map((p) => `/api/v1/${p}`);
+    for (const path of paths) {
       const res = await app.inject(`${path}?env=homologation`);
       expect(res.statusCode, path).toBe(503);
       expect(res.json().message).toBe('Ainda não há rodada gravada de homologation');

@@ -1,12 +1,15 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   DocumentType,
+  expandAllSeries,
   historyQuerySchema,
+  LATENCY_BUCKET_MS,
   statusQuerySchema,
   type EnvironmentValue,
 } from '@monitor-sefaz/contracts';
 import type { StatusStore } from '../store/StatusStore.js';
 import { lastRound } from './lastRound.js';
+import { RoundHistoryService } from '../services/RoundHistoryService.js';
 import { SummaryService } from '../services/SummaryService.js';
 import { UptimeCalculator } from '../services/UptimeCalculator.js';
 
@@ -32,6 +35,7 @@ export interface StatusRoutesDeps {
  */
 export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDeps): void {
   const { store, summaryService, uptimeCalculator } = deps;
+  const roundHistory = new RoundHistoryService(store, uptimeCalculator);
 
   // Prova de vida: o processo responde, com ou sem o Redis.
   app.get('/api/v1/health', async () => ({ status: 'ok' }));
@@ -42,7 +46,7 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
     return { status: 'ok' };
   });
 
-  app.get('/api/v1/status', async (request) => {
+  const getStatus = async (request: FastifyRequest) => {
     const query = statusQuerySchema.parse(request.query);
     const at = await lastRound(store, query.env);
     const all = await store.getSnapshot(query.env);
@@ -54,7 +58,8 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
       generatedAt: new Date(at).toISOString(),
       services,
     };
-  });
+  };
+  app.get('/api/v1/status', getStatus);
 
   app.get<{ Params: { document: string; uf: string } }>(
     '/api/v1/status/:document/:uf',
@@ -73,11 +78,33 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
     }
   );
 
-  app.get('/api/v1/summary', async (request) => {
+  const getSummary = async (request: FastifyRequest) => {
     const env: EnvironmentValue = statusQuerySchema.parse(request.query).env;
     const at = await lastRound(store, env);
     const services = await store.getSnapshot(env);
     return summaryService.build(env, services, new Date(at).toISOString());
+  };
+  app.get('/api/v1/summary', getSummary);
+
+  /** As 72 h de todos os serviços no formato compacto, o mesmo do `/history` do Worker. */
+  const getHistory = async (request: FastifyRequest) => {
+    const env = statusQuerySchema.parse(request.query).env;
+    return (await roundHistory.forRound(env, await lastRound(store, env))).history;
+  };
+  app.get('/api/v1/history', getHistory);
+
+  // Os arquivos que o site oficial lê da coleta do Actions não vão na imagem: seriam os
+  // de quando ela foi compilada. O painel e o /embed.html recebem estes, do Redis.
+  app.get('/data/status.json', getStatus);
+  app.get('/data/summary.json', getSummary);
+  app.get('/data/history-compact.json', getHistory);
+  app.get('/data/history.json', async (request) => {
+    const history = await getHistory(request);
+    // Um ponto por hora, a mesma resolução do arquivo do site oficial.
+    return {
+      updatedAt: history.updatedAt,
+      series: expandAllSeries(history, { stepMs: LATENCY_BUCKET_MS }),
+    };
   });
 
   app.get<{ Params: { id: string } }>('/api/v1/services/:id/history', async (request) => {
@@ -95,17 +122,7 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
 
   app.get('/api/v1/incidents', async (request) => {
     const { env, period } = historyQuerySchema.parse(request.query);
-    const snapshot = await store.getSnapshot(env);
-    const incidents = (
-      await Promise.all(
-        snapshot.map(async (service) => {
-          const points = await store.getHistory(env, service.id, period);
-          return uptimeCalculator.deriveIncidents(service.id, points);
-        })
-      )
-    ).flat();
-    // mais recentes primeiro
-    incidents.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-    return { period, incidents };
+    const { incidents } = await roundHistory.forRound(env, await lastRound(store, env));
+    return { period, incidents: incidents[period] };
   });
 }

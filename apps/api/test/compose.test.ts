@@ -41,4 +41,8 @@ describe('Dockerfile', () => {
   it('o HEALTHCHECK usa a rota que confere o Redis', () => {
     expect(read('../../../Dockerfile')).toMatch(/HEALTHCHECK[^#]*\/api\/v1\/ready"/);
   });
+
+  it('os dados congelados do repositório ficam fora da imagem', () => {
+    expect(read('../../../.dockerignore').split('\n')).toContain('apps/web/public/data');
+  });
 });

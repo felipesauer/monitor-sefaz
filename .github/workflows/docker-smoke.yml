@@ -91,6 +91,9 @@ jobs:
           # Sem internet não há rodada, e o /status responde 503: a prontidão é que lê o Redis.
           docker compose exec -T app wget -qO- http://127.0.0.1:3333/api/v1/ready | grep -qF '{"status":"ok"}'
 
+      - name: Nenhum dado congelado vai na imagem
+        run: docker compose exec -T app sh -c '[ ! -e ../web/public/data ] && [ ! -e ../web/dist/data ]'
+
       - name: Roda sem root e o HEALTHCHECK passa
         run: |
           [ "$(docker compose exec -T app id -u)" != 0 ] || { echo "::error::A API roda como root."; exit 1; }
