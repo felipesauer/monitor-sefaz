@@ -55,6 +55,10 @@ export type NoteContentDTO = z.infer<typeof noteContentSchema>;
 export const deadlineSchema = z.object({ what: z.string(), date: z.string() });
 export type DeadlineDTO = z.infer<typeof deadlineSchema>;
 
+/** Uma Nota Técnica citada por um aviso: "CTe NT 2026.004" → `{ document: 'CTe', number: '2026.004' }`. */
+export const citedNoteSchema = z.object({ document: documentTypeSchema, number: z.string() });
+export type CitedNoteDTO = z.infer<typeof citedNoteSchema>;
+
 /** Uma publicação no feed. */
 export const newsItemSchema = z.object({
   /** Chave estável da publicação (link normalizado, ou fonte + título). */
@@ -88,7 +92,17 @@ export const newsItemSchema = z.object({
    * não tem a tabela; ausente enquanto não foi lido.
    */
   rollout: z.array(rolloutRowSchema).optional(),
-  /** O conteúdo lido do mesmo PDF; ausente enquanto não foi lido. */
+  /** ISO 8601, quando a tabela de datas foi lida do PDF. Ausente no que foi lido antes de o campo existir. */
+  rolloutReadAt: z.string().optional(),
+  /**
+   * As Notas Técnicas cujas datas este aviso do portal muda ou confirma. O portal adia uma
+   * NT por aviso, sem republicar o PDF: a data da tabela dela pode não valer mais.
+   */
+  dateNotice: z.array(citedNoteSchema).optional(),
+  /**
+   * O conteúdo lido do mesmo PDF, só nas publicações do BP-e e nos atos: nos outros
+   * documentos ficam só as datas (`rollout`), para o arquivo não inchar.
+   */
   note: noteContentSchema.optional(),
   /** As datas de obrigatoriedade do BP-e, quando a publicação é um ato que as fixa. */
   deadlines: z.array(deadlineSchema).optional(),

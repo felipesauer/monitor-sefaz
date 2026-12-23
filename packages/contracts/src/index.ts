@@ -9,6 +9,7 @@ export * from './news.js';
 export * from './class-trib.js';
 export * from './maintenance.js';
 export * from './maintenance-window.js';
+export * from './note-versions.js';
 export * from './latest-snapshot.js';
 export * from './kv-round.js';
 export * from './uptime-daily.js';
