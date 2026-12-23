@@ -6,12 +6,15 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-122 em vigor, 6 substituídas.
+125 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-131](adr-131.md) | No cron do Worker, o vigia da coleta corre junto com o pedido ao GitHub, que desiste em 10 s | 2026-12-23 |
+| [ADR-130](adr-130.md) | Cada leitura do core tem um prazo para a resposta inteira, o dobro do timeout da fonte, dado pelo cliente HTTP comum e com o mesmo erro do timeout | 2026-12-23 |
+| [ADR-129](adr-129.md) | As rodadas da NFS-e de antes de 23/12/2026 11:30 UTC em que as quatro APIs não responderam juntas passam a "sem leitura", na janela de 7 dias e na conta por dia | 2026-12-23 |
 | [ADR-128](adr-128.md) | Os pacotes publicados usam a condição "default" no lugar de "import" no publishConfig.exports, para o require() funcionar no Node que carrega ESM | 2026-12-23 |
 | [ADR-127](adr-127.md) | O IntegraNotas fica sem limite de idade: o "consultado_em" dele é a hora da resposta, e não a da leitura na SEFAZ | 2026-12-23 |
 | [ADR-126](adr-126.md) | No CLI, a falta de qualquer serviço que tem fonte pública na leitura sai com código 2; só a NF3e do MT, que não tem fonte, não muda o código | 2026-12-23 |
