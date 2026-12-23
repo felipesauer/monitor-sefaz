@@ -6,12 +6,16 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-125 em vigor, 6 substituídas.
+129 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-135](adr-135.md) | A página da Receita volta a contar no aviso de fonte degradada e no drift-check: o aviso sai depois de 6 coletas seguidas, e o drift-check só acusa depois de confirmar em outra máquina | 2026-12-23 |
+| [ADR-134](adr-134.md) | O /incidents do self-host deriva as ocorrências de todo o histórico guardado, inclusive dos serviços que saíram do painel, e só depois filtra o período | 2026-12-23 |
+| [ADR-133](adr-133.md) | A rodada do self-host em que nenhum serviço foi lido não é gravada nem conta para o vigia, e uma leitura só basta para ela valer | 2026-12-23 |
+| [ADR-132](adr-132.md) | No self-host, os avisos pendentes têm uma cópia no Redis, gravada antes da rodada e atualizada a cada entrega, e o encerramento espera a rodada que já grava e avisa | 2026-12-23 |
 | [ADR-131](adr-131.md) | No cron do Worker, o vigia da coleta corre junto com o pedido ao GitHub, que desiste em 10 s | 2026-12-23 |
 | [ADR-130](adr-130.md) | Cada leitura do core tem um prazo para a resposta inteira, o dobro do timeout da fonte, dado pelo cliente HTTP comum e com o mesmo erro do timeout | 2026-12-23 |
 | [ADR-129](adr-129.md) | As rodadas da NFS-e de antes de 23/12/2026 11:30 UTC em que as quatro APIs não responderam juntas passam a "sem leitura", na janela de 7 dias e na conta por dia | 2026-12-23 |
