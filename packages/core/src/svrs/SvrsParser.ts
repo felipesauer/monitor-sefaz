@@ -59,13 +59,15 @@ const NORMAL_TEXT_RE = /\bWS com status normal\b/i;
  * O estado de um webservice: a cor do ícone e, quando ela é desconhecida, o texto
  * ao lado dele. Só o texto do serviço no ar é conhecido; com qualquer outro, a
  * linha fica em `Error` (página em formato que não sabemos ler), que o consenso
- * não conta como leitura e não põe na frente de outra fonte.
+ * não conta como leitura e não põe na frente de outra fonte. Vale o mesmo para o ícone
+ * verde ao lado de um cStat 108 ou 109, os de serviço paralisado: um desmente o outro.
  */
-function rowState(style: string, detail: string): ServiceState {
-  return (
-    colorToState(style) ??
-    (NORMAL_TEXT_RE.test(detail) ? ServiceState.Operational : ServiceState.Error)
-  );
+function rowState(style: string, detail: string, cStat: number | null): ServiceState {
+  const byColor = colorToState(style);
+  if (byColor === ServiceState.Operational && (cStat === 108 || cStat === 109)) {
+    return ServiceState.Error;
+  }
+  return byColor ?? (NORMAL_TEXT_RE.test(detail) ? ServiceState.Operational : ServiceState.Error);
 }
 
 /** Agrega o estado de um autorizador a partir dos seus webservices. */
@@ -151,18 +153,21 @@ export class SvrsParser {
       const cells = $(tr).find('td');
       if (cells.length < 2) return;
 
-      const label = cells.eq(1).find('b').first().text().trim();
-      if (!/^WS\s+/i.test(label)) return; // não é uma linha de webservice
+      const label = cells.eq(1).find('b, strong').first().text().trim();
+      const style = cells.eq(0).find('i').attr('style') ?? '';
+      // Linha sem o nome de um webservice só conta com o ícone de status: um serviço
+      // caído não some da conta por vir com outro nome.
+      if (!/^WS\s+/i.test(label) && colorToState(style) === null) return;
 
       const detail = cells.eq(1).text();
       const cStatMatch = detail.match(CSTAT_RE);
+      const cStat = cStatMatch?.[1] ? Number.parseInt(cStatMatch[1], 10) : null;
       const timeMatch = detail.match(TIME_RE);
-      const style = cells.eq(0).find('i').attr('style') ?? '';
 
       webServices.push({
-        operation: label,
-        state: rowState(style, detail),
-        cStat: cStatMatch?.[1] ? Number.parseInt(cStatMatch[1], 10) : null,
+        operation: label || detail.replace(/\s+/g, ' ').trim().slice(0, 60),
+        state: rowState(style, detail, cStat),
+        cStat,
         lastCheckTime: timeMatch?.[1] ?? null,
       });
     });

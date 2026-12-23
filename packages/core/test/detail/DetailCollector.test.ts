@@ -34,7 +34,15 @@ function roundPages(): Map<string, string> {
 }
 
 describe('DetailCollector', () => {
-  const collector = new DetailCollector();
+  /** Um minuto depois da captura das páginas da Receita. */
+  const CAPTURED = Date.parse('2026-06-02T15:41:00-03:00');
+  const collector = new DetailCollector(undefined, () => CAPTURED);
+
+  it('deixa de fora a página da Receita parada, como no consenso', () => {
+    const late = new DetailCollector(undefined, () => CAPTURED + 60 * 60_000);
+    const sources = new Set(late.fromPages(roundPages()).map((d) => d.source));
+    expect([...sources]).toEqual(['svrs']);
+  });
 
   it('lê as operações de cada autorizador nas páginas da rodada', () => {
     const details = collector.fromPages(roundPages());

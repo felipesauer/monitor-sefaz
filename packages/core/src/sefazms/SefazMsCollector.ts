@@ -2,6 +2,7 @@ import { Catalog, Environment, type CatalogEntry, type DocumentType } from '@mon
 import type { CollectedStatus } from '../availability/AvailabilityCollector.js';
 import { stateToCStat } from '../domain/cstat.js';
 import { SEFAZMS_MODELS, SefazMsParser, type SefazMsServiceStatus } from './SefazMsParser.js';
+import { brasiliaTime } from '../domain/brasiliaTime.js';
 
 /** Transporte HTTP injetável: recebe a URL e devolve o HTML da página. */
 export type SefazMsFetcher = (url: string) => Promise<string>;
@@ -11,14 +12,6 @@ export const SEFAZMS_STATUS_URL = 'https://disponibilidade.sefaz.ms.gov.br/';
 
 /** Leitura mais velha que isto fica de fora: três rodadas de 5 minutos. */
 export const SEFAZMS_MAX_AGE_MS = 15 * 60_000;
-
-const brasiliaTime = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: 'America/Sao_Paulo',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
 
 /**
  * Fonte de status da página oficial de disponibilidade da SEFAZ-MS, que consulta

@@ -8,6 +8,33 @@ export interface AvailabilityRow {
   readonly state: ServiceState;
   /** Tempo médio reportado pela SEFAZ (segundos), quando disponível. */
   readonly tMedSeconds: number | null;
+  /** Quando a Receita conferiu os serviços (ISO 8601), se a página disser. */
+  readonly checkedAt?: string;
+}
+
+/**
+ * Página da Receita mais velha que isto fica de fora: ela segue no ar, com as bolinhas
+ * da última conferência, mesmo que o robô dela pare. A página do CT-e se renova a cada
+ * minuto.
+ */
+export const AVAILABILITY_MAX_AGE_MS = 30 * 60_000;
+
+/**
+ * A "Última Verificação: DD/MM/AAAA HH:MM:SS" do topo da página, no horário de Brasília,
+ * em ISO 8601. `null` quando a página não a traz. O texto vem sem os acentos na busca
+ * porque a página chega decodificada como latin-1.
+ */
+export function readCheckedAt(html: string): string | null {
+  const match =
+    /ltima\s+Verifica[^:<\d]{1,12}:\s*(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}:\d{2}:\d{2})/i.exec(html);
+  if (!match) return null;
+  const at = Date.parse(`${match[3]}-${match[2]}-${match[1]}T${match[4]}-03:00`);
+  return Number.isNaN(at) ? null : new Date(at).toISOString();
+}
+
+/** A conferência está longe demais de agora? Sem data na página, não dá para dizer. */
+export function isOldCheck(checkedAt: string | null | undefined, now: number): boolean {
+  return !!checkedAt && Math.abs(now - Date.parse(checkedAt)) > AVAILABILITY_MAX_AGE_MS;
 }
 
 /** Todas as operações de um autorizador, uma por coluna com bolinha. */
@@ -158,6 +185,7 @@ export class AvailabilityParser {
    */
   public parseWithDiagnostics(html: string): AvailabilityParseResult {
     const $ = cheerio.load(html);
+    const checkedAt = readCheckedAt(html);
 
     // Tenta resolver as colunas pelo cabeçalho da PRIMEIRA linha que tem <th>.
     let resolved: { statusIndex: number; tMedIndex: number } | null = null;
@@ -200,6 +228,7 @@ export class AvailabilityParser {
         authorizer: normalizeAuthorizer(authorizer),
         state,
         tMedSeconds: tMedMatch ? Number.parseInt(tMedMatch[0], 10) : null,
+        ...(checkedAt ? { checkedAt } : {}),
       });
     });
 

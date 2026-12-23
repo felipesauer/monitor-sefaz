@@ -7,7 +7,8 @@ import {
 } from '@monitor-sefaz/catalog';
 import { ServiceState } from '../domain/types.js';
 import { stateToCStat } from '../domain/cstat.js';
-import type { AvailabilityRow } from './AvailabilityParser.js';
+import { isOldCheck, type AvailabilityRow } from './AvailabilityParser.js';
+import { brasiliaTime } from '../domain/brasiliaTime.js';
 
 /**
  * De onde veio a medição. Em AMBAS, `latencyMs` é a latência de REDE real do
@@ -29,7 +30,7 @@ export interface CollectedStatus {
   readonly source: StatusSource;
   /**
    * Horário "HH:MM:SS" em que a PRÓPRIA fonte verificou o serviço, quando ela o
-   * publica (hoje só o SVRS). É o frescor real do dado oficial: distinto do
+   * publica. É o frescor real do dado oficial: distinto do
    * `checkedAt` do snapshot (quando o monitor coletou). Ausente nas fontes que
    * não expõem essa informação.
    */
@@ -110,7 +111,9 @@ export class AvailabilityCollector {
     for (const [i, document] of documents.entries()) {
       const result = fetched[i];
       if (result?.status !== 'fulfilled') continue;
-      const { rows, latencyMs } = result.value;
+      const { latencyMs } = result.value;
+      // Robô da Receita parado com a página no ar: o consenso usa a próxima fonte.
+      const rows = result.value.rows.filter((r) => !isOldCheck(r.checkedAt, this.now()));
       const byAuthorizer = new Map(rows.map((r) => [r.authorizer, r]));
       for (const row of rows) {
         globalByAuthorizer.set(row.authorizer, row);
@@ -146,6 +149,7 @@ export class AvailabilityCollector {
         cStat: stateToCStat(row.state),
         latencyMs: latencyByAuthorizer.get(entry.authorizer) ?? 0,
         source: 'availability',
+        ...(row.checkedAt ? { sourceCheckedAt: brasiliaTime.format(new Date(row.checkedAt)) } : {}),
       });
     }
     return out;

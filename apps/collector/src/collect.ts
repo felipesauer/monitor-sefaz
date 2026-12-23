@@ -49,6 +49,7 @@ import { planSourceAlerts } from './sourceAlerts.js';
 import { loadHistory } from './historyFile.js';
 import { loadLastState, recordLastState } from './lastState.js';
 import { fileBreakerStore } from './sefaPrBreaker.js';
+import { receitaAges } from './receitaAge.js';
 import { kvConfigFromEnv, kvRestStore, putRound } from './kvHistory.js';
 import { carryDetails, parsePreviousDetails } from './detailCarry.js';
 import {
@@ -332,6 +333,7 @@ async function main(): Promise<void> {
   );
   const productionHosts = catalog.listAll(Environment.Production).map((e) => hostKey(e.url));
   const { services: collected, sources: sourceHealth } = await collector.collectWithDiagnostics();
+  for (const line of receitaAges(pages, Date.now())) console.log(line);
   // A latência por servidor é medida DEPOIS da coleta, com todos os hosts de uma
   // vez: rodando junto, o trabalho da coleta atrasava o relógio da sonda e
   // inflava os números. Com o teto da rodada, o atraso máximo é previsível.
