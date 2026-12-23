@@ -13,6 +13,16 @@ export interface PendingDelivery {
 /** Um aviso mais velho que isto não é mais tentado: chegaria tarde demais para ajudar. */
 export const PENDING_MAX_AGE_MS = 60 * 60_000;
 
+/** Publicações (Nota Técnica e Ajuste SINIEF) seguem relevantes mesmo após uma queda curta do canal. */
+export const PENDING_PUBLICATION_MAX_AGE_MS = 3 * 24 * 60 * 60_000;
+
+function maxAgeFor(type: NotificationEventDTO['type']): { ms: number; label: string } {
+  if (type === 'TECHNICAL_NOTE' || type === 'OFFICIAL_PUBLICATION') {
+    return { ms: PENDING_PUBLICATION_MAX_AGE_MS, label: '3 dias' };
+  }
+  return { ms: PENDING_MAX_AGE_MS, label: '1 h' };
+}
+
 /**
  * O estado de agora do serviço de um evento (`DOWN` ou `OPERATIONAL` numa API da NFS-e), ou
  * `undefined` quando não há leitura ou o evento não é de um serviço.
@@ -68,8 +78,9 @@ export function pendingToRetry(
 
   for (const { event, channels } of pending) {
     const state = stateOf(event);
-    if (!(now - Date.parse(event.occurredAt) <= PENDING_MAX_AGE_MS)) {
-      drop(channels, 'tem mais de 1 h');
+    const maxAge = maxAgeFor(event.type);
+    if (!(now - Date.parse(event.occurredAt) <= maxAge.ms)) {
+      drop(channels, `tem mais de ${maxAge.label}`);
     } else if (state && !stillHolds(event, state)) {
       drop(channels, 'o serviço já mudou de estado');
     } else if (state && event.currentState && event.currentState !== state) {

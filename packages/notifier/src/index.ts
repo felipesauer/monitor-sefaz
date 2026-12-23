@@ -50,6 +50,7 @@ export { Notifier, type NotifyResult } from './Notifier.js';
 export {
   pendingToRetry,
   PENDING_MAX_AGE_MS,
+  PENDING_PUBLICATION_MAX_AGE_MS,
   type PendingDelivery,
   type StateOf,
 } from './pending.js';
