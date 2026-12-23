@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Download, History } from 'lucide-react';
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
-import { useIncidentArchive } from '../hooks/useStatus.js';
+import { POLL_INTERVAL_MS, useIncidentArchive, useStatusSnapshot } from '../hooks/useStatus.js';
 import { useNow } from '../hooks/useNow.js';
 import { useUrlFilter } from '../hooks/useUrlFilter.js';
 import { useTheme } from '../hooks/useTheme.js';
@@ -16,6 +16,7 @@ import { HOME, pageHref } from '../lib/pages.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import {
+  archiveWithLiveStatus,
   filterIncidents,
   incidentsCsv,
   incidentsPerDay,
@@ -23,7 +24,6 @@ import {
   medianRecoveryMs,
   mostAffectedUf,
   previousPeriodCount,
-  recordedArchive,
   summarizeIncidents,
 } from '../lib/incidentArchive.js';
 import { shortList } from '../lib/trends.js';
@@ -93,11 +93,15 @@ export function IncidentsPage() {
   const filterKey = `${ufFilter}|${docFilter}|${days}|${kind}`;
   const [page, setPage] = useState({ key: filterKey, size: PAGE_SIZE });
   const visible = page.key === filterKey ? page.size : PAGE_SIZE;
+  const status = useStatusSnapshot(POLL_INTERVAL_MS);
   const archive = useIncidentArchive();
   const archiveLoading = !archive.data && !archive.isError;
   // Sem o arquivo (404) a consulta devolve um vazio com data zero: não há registro
   // para contar, e "0 ocorrências" seria mentira.
-  const file = recordedArchive(archive.data);
+  const file = useMemo(
+    () => archiveWithLiveStatus(archive.data, status.data),
+    [archive.data, status.data]
+  );
   // O "agora" da página: o fim da janela e a duração das ocorrências em andamento.
   const now = file ? Math.max(Date.parse(file.updatedAt), 0) || Date.now() : 0;
 

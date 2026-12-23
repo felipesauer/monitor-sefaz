@@ -19,7 +19,7 @@ import { UpdateInfo } from '../components/UpdateInfo.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { needsAttention, STATE_META, STATE_SEVERITY } from '../components/serviceState.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
-import { recordedArchive } from '../lib/incidentArchive.js';
+import { archiveWithLiveStatus } from '../lib/incidentArchive.js';
 import {
   AUTHORIZER_NAME,
   DOC_LABEL,
@@ -103,7 +103,10 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
     [status.data, code]
   );
   const byId = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
-  const archived = recordedArchive(archive.data);
+  const archived = useMemo(
+    () => archiveWithLiveStatus(archive.data, status.data),
+    [archive.data, status.data]
+  );
   const now = archived ? Date.parse(archived.updatedAt) : 0;
   const incidents = useMemo(
     () =>
