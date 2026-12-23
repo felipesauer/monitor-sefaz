@@ -1,5 +1,5 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { exitedWithProblem, isSlowdown, labelForEvent } from './labels.js';
+import { backViaContingency, exitedWithProblem, isSlowdown, labelForEvent } from './labels.js';
 import { eventText, markdownLink, renderText } from './link.js';
 import { fitText, type TextLimit, utf8Bytes } from './text.js';
 
@@ -39,7 +39,9 @@ export interface TeamsPayload {
  * leva a mais próxima da cor que tem nos outros canais.
  */
 function teamsColor(event: NotificationEventDTO): TeamsTextBlock['color'] {
-  if (isSlowdown(event) || exitedWithProblem(event)) return 'Warning';
+  if (isSlowdown(event) || exitedWithProblem(event) || backViaContingency(event)) {
+    return 'Warning';
+  }
   switch (event.type) {
     case 'SERVICE_DOWN':
     case 'NFSE_DOWN':

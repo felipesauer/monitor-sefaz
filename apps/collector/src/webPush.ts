@@ -41,7 +41,8 @@ export function pushableEvents(events: readonly NotificationEventDTO[]): Notific
       case 'SERVICE_DOWN':
         return REAL_PROBLEM.has(e.currentState ?? '');
       case 'SERVICE_RECOVERED':
-        return REAL_PROBLEM.has(e.previousState ?? '');
+        // Quem voltou pela contingência também gera o CONTINGENCY_ENTERED, que diz o que houve.
+        return REAL_PROBLEM.has(e.previousState ?? '') && e.currentState !== 'CONTINGENCY';
       case 'CONTINGENCY_ENTERED':
         return true;
       case 'CONTINGENCY_EXITED':
