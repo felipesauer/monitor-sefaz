@@ -1,5 +1,5 @@
 # Imagem única que builda o monorepo e serve a API (com o dashboard embutido).
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 
 # Fixa a versão do pnpm definida no package.json.
@@ -24,7 +24,7 @@ ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN pnpm --filter @monitor-sefaz/web build
 
 # ---- Runtime ----
-FROM node:22-alpine AS runtime
+FROM node:26-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 
