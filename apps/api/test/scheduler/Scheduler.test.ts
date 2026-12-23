@@ -212,6 +212,31 @@ describe('Scheduler', () => {
     expect(info).not.toHaveBeenCalledWith(expect.stringContaining('Rodada production'));
   });
 
+  it.each<[ServiceStatusDTO['state'][], string[]]>([
+    [
+      ['OPERATIONAL', 'DOWN', 'ERROR', 'OPERATIONAL'],
+      ['SERVICE_DOWN', 'SERVICE_RECOVERED'],
+    ],
+    [['OPERATIONAL', 'DOWN', 'ERROR', 'DOWN'], ['SERVICE_DOWN']],
+    [['OPERATIONAL', 'ERROR', 'ERROR', 'OPERATIONAL'], []],
+    [['OPERATIONAL', 'ERROR', 'DOWN'], ['SERVICE_DOWN']],
+    [['ERROR', 'DOWN'], ['SERVICE_DOWN']],
+    [['ERROR', 'OPERATIONAL'], []],
+  ])('na sequência %j, a falha de leitura não esconde nem inventa aviso', async (states, types) => {
+    const store = makeStore();
+    const notify = vi.fn(async (_events: NotificationEventDTO[]) => ({ sent: 1, failed: 0 }));
+    const notifier = { enabled: true, notify } as unknown as Notifier;
+    const scheduler = new Scheduler(makeSource(states), store, opts, logger, notifier);
+    for (const _ of states) await scheduler.runOnce('production');
+
+    expect(notify.mock.calls.flatMap(([events]) => events.map((e) => e.type))).toEqual(types);
+    // O tempo real continua vendo toda mudança, inclusive a falha de leitura.
+    const published = store.publishUpdates.mock.calls.flatMap(([, changed]) =>
+      (changed as ServiceStatusDTO[]).map((s) => s.state)
+    );
+    expect(published).toEqual(states.filter((s, i) => i > 0 && s !== states[i - 1]));
+  });
+
   it('não chama notify quando o Notifier está desabilitado', async () => {
     const store = makeStore();
     const notify = vi.fn(async () => ({ sent: 0, failed: 0 }));
@@ -334,6 +359,21 @@ describe('Scheduler', () => {
       const { scheduler, types } = restart('DOWN', 'DOWN');
       await scheduler.runOnce('production');
       expect(types()).toEqual([]);
+    });
+
+    it('parou numa falha de leitura: compara com o último estado lido do histórico', async () => {
+      const { store, scheduler, types } = restart('ERROR', 'OPERATIONAL');
+      store.getHistory = vi.fn(async () =>
+        (['OPERATIONAL', 'DOWN', 'ERROR', 'ERROR'] as const).map((state) => ({
+          timestamp: service(state).checkedAt,
+          state,
+          cStat: null,
+          latencyMs: 0,
+        }))
+      );
+      await scheduler.runOnce('production');
+      expect(store.getHistory).toHaveBeenCalledWith('production', 'NFe:SP', '6h');
+      expect(types()).toEqual(['SERVICE_RECOVERED']);
     });
 
     it('sem snapshot, a primeira rodada só semeia', async () => {

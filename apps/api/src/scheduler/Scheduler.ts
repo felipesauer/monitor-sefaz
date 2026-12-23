@@ -24,6 +24,9 @@ export interface SchedulerLogger {
  */
 export const RESTORE_MAX_AGE_MS = 6 * 60 * 60_000;
 
+/** Estado de quando a leitura falhou, e não a SEFAZ. */
+const UNREAD = 'ERROR';
+
 /**
  * Tempo sem leitura até um serviço sair do snapshot: 12 rodadas na cadência padrão. Antes
  * disso vale o último estado, para uma falha passageira da fonte não o tirar do painel.
@@ -39,6 +42,11 @@ export class Scheduler {
   private task: ScheduledTask | null = null;
   /** Último estado conhecido por `{env}:{id}` para detectar transições. */
   private readonly lastState = new Map<string, string>();
+  /**
+   * Último estado LIDO (diferente de ERROR) por `{env}:{id}`, só para os avisos: em DOWN,
+   * ERROR, OPERATIONAL, a volta é comparada com a queda, e não com a falha de leitura.
+   */
+  private readonly lastRead = new Map<string, string>();
   /** Restauração do `lastState` por ambiente, feita uma vez e esperada por todas as rodadas. */
   private readonly restored = new Map<EnvironmentValue, Promise<void>>();
   /** Início da rodada em andamento, ou `null` quando não há nenhuma. */
@@ -109,9 +117,17 @@ export class Scheduler {
   private async readLastState(env: EnvironmentValue): Promise<void> {
     try {
       for (const service of await this.store.getSnapshot(env)) {
-        if (this.now() - Date.parse(service.checkedAt) <= RESTORE_MAX_AGE_MS) {
-          this.lastState.set(`${env}:${service.id}`, service.state);
-        }
+        if (this.now() - Date.parse(service.checkedAt) > RESTORE_MAX_AGE_MS) continue;
+        const key = `${env}:${service.id}`;
+        this.lastState.set(key, service.state);
+        // Parou numa falha de leitura: o que se sabia antes dela está no histórico.
+        const read =
+          service.state === UNREAD
+            ? (await this.store.getHistory(env, service.id, '6h'))
+                .filter((p) => p.state !== UNREAD)
+                .at(-1)?.state
+            : service.state;
+        if (read !== undefined) this.lastRead.set(key, read);
       }
     } catch (err) {
       this.logger.error(
@@ -146,7 +162,8 @@ export class Scheduler {
       const changed = services.filter((service) => {
         const key = `${env}:${service.id}`;
         const previous = this.lastState.get(key);
-        if (previous !== undefined) {
+        // Uma falha de leitura não diz nada da SEFAZ: fica fora do diff dos avisos.
+        if (previous !== undefined && service.state !== UNREAD) {
           // Reconstrói o estado anterior carregando SÓ o `state` de fato antigo;
           // os demais campos (cStat/source/latency) do snapshot atual são apenas
           // preenchimento identitário (id/uf/document não mudam para o mesmo
@@ -155,12 +172,13 @@ export class Scheduler {
           // zeramos cStat/source para não passar valores enganosos.
           prev.push({
             ...service,
-            state: previous as ServiceStatusDTO['state'],
+            state: (this.lastRead.get(key) ?? previous) as ServiceStatusDTO['state'],
             cStat: null,
             source: undefined,
           });
         }
         this.lastState.set(key, service.state);
+        if (service.state !== UNREAD) this.lastRead.set(key, service.state);
         return previous !== undefined && previous !== service.state;
       });
 
