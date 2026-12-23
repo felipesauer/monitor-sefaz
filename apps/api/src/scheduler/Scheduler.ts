@@ -146,8 +146,18 @@ export class Scheduler {
         return previous !== undefined && previous !== service.state;
       });
 
-      await this.store.saveSnapshot(env, services);
-      await this.store.publishUpdates(env, changed);
+      // Sem gravar, o aviso ainda sai: quem espera a queda da SEFAZ não pode depender
+      // do Redis estar de pé.
+      let saved = true;
+      try {
+        await this.store.saveSnapshot(env, services);
+        await this.store.publishUpdates(env, changed);
+      } catch (err) {
+        saved = false;
+        this.logger.error(
+          `Rodada de ${env} não gravada: ${err instanceof Error ? err.message : err}`
+        );
+      }
 
       // Notificação externa (opcional): reusa a MESMA detecção de transições do
       // caminho do collector, mantendo uma só semântica de eventos. No-op se o
@@ -163,9 +173,11 @@ export class Scheduler {
         }
       }
 
-      this.logger.info(
-        `Rodada ${env} [${this.source.name}]: ${services.length} serviços, ${changed.length} mudança(s)`
-      );
+      if (saved) {
+        this.logger.info(
+          `Rodada ${env} [${this.source.name}]: ${services.length} serviços, ${changed.length} mudança(s)`
+        );
+      }
 
       if (await this.digest?.sendIfDue(env, services, new Date(this.now()))) {
         this.logger.info(`Resumo diário de ${env} enviado`);

@@ -137,6 +137,32 @@ describe('Scheduler', () => {
     expect(lines.join('\n')).not.toContain('SEGREDO');
   });
 
+  it('avisa a queda mesmo sem conseguir gravar a rodada, uma vez só, e registra o erro', async () => {
+    const store = makeStore();
+    const notify = vi.fn(async (_events: NotificationEventDTO[]) => ({ sent: 1, failed: 0 }));
+    const info = vi.fn();
+    const error = vi.fn();
+    const scheduler = new Scheduler(
+      makeSource(['OPERATIONAL', 'DOWN']),
+      store,
+      opts,
+      { info, error },
+      { enabled: true, notify } as unknown as Notifier
+    );
+
+    await scheduler.runOnce('production');
+    info.mockClear();
+    store.saveSnapshot.mockRejectedValue(new Error('Redis indisponível: OOM'));
+    await scheduler.runOnce('production'); // OPERATIONAL → DOWN
+    await scheduler.runOnce('production'); // continua DOWN
+
+    expect(notify.mock.calls.flatMap(([events]) => events.map((e) => e.type))).toEqual([
+      'SERVICE_DOWN',
+    ]);
+    expect(error).toHaveBeenCalledWith('Rodada de production não gravada: Redis indisponível: OOM');
+    expect(info).not.toHaveBeenCalledWith(expect.stringContaining('Rodada production'));
+  });
+
   it('não chama notify quando o Notifier está desabilitado', async () => {
     const store = makeStore();
     const notify = vi.fn(async () => ({ sent: 0, failed: 0 }));

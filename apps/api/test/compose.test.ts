@@ -36,3 +36,9 @@ describe('docker-compose.yml', () => {
     expect(restarts).toHaveLength(services.length);
   });
 });
+
+describe('Dockerfile', () => {
+  it('o HEALTHCHECK usa a rota que confere o Redis', () => {
+    expect(read('../../../Dockerfile')).toMatch(/HEALTHCHECK[^#]*\/api\/v1\/ready"/);
+  });
+});

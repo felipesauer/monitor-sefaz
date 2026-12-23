@@ -15,6 +15,8 @@ export type { HistoryPeriod };
  * permitir trocar por outra implementação no futuro.
  */
 export interface StatusStore {
+  /** Confere se o armazenamento responde. Rejeita com `StoreUnavailableError` se não. */
+  ping(): Promise<void>;
   /** Grava o snapshot atual de um conjunto de serviços e empurra o histórico. */
   saveSnapshot(env: EnvironmentValue, services: ServiceStatusDTO[]): Promise<void>;
   /** Lê o snapshot atual de um ambiente (vazio se ainda não houver rodada). */

@@ -101,6 +101,19 @@ jobs:
           echo "::error::O HEALTHCHECK está em '$status' depois de 45 s."
           exit 1
 
+      # O teto do `docker stop` é de 10 s; depois dele vem o SIGKILL, com saída 137.
+      - name: Sem o Redis, a prontidão falha e a API ainda encerra sozinha
+        run: |
+          docker compose stop redis
+          if docker compose exec -T app wget -T 10 -qO- http://127.0.0.1:3333/api/v1/ready; then
+            echo "::error::A prontidão passou com o Redis parado."
+            exit 1
+          fi
+          docker compose exec -T app wget -qO- http://127.0.0.1:3333/api/v1/health
+          docker compose stop app
+          code=$(docker inspect -f '{{.State.ExitCode}}' monitor-sefaz-app)
+          [ "$code" = 0 ] || { echo "::error::A API saiu com $code no docker stop."; exit 1; }
+
       - name: Logs dos contêineres
         if: failure()
         run: docker compose logs --no-color --tail 100

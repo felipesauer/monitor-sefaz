@@ -8,6 +8,7 @@ import type { StatusStore } from '../src/store/StatusStore.js';
 
 function createEmptyStore(): StatusStore {
   return {
+    ping: async () => {},
     saveSnapshot: async () => {},
     getSnapshot: async () => [],
     getService: async () => null,

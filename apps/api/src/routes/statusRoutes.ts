@@ -33,7 +33,14 @@ export interface StatusRoutesDeps {
 export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDeps): void {
   const { store, summaryService, uptimeCalculator, now } = deps;
 
+  // Prova de vida: o processo responde, com ou sem o Redis.
   app.get('/api/v1/health', async () => ({ status: 'ok' }));
+
+  // Prontidão: a API consegue servir. É a que o HEALTHCHECK da imagem usa.
+  app.get('/api/v1/ready', async () => {
+    await store.ping();
+    return { status: 'ok' };
+  });
 
   app.get('/api/v1/status', async (request) => {
     const query = statusQuerySchema.parse(request.query);

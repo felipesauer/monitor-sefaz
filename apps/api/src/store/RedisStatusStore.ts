@@ -1,6 +1,15 @@
 import type { Redis } from 'ioredis';
 import type { EnvironmentValue, HistoryPointDTO, ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import { StoreUnavailableError } from './StoreUnavailableError.js';
 import { PERIOD_MS, UPDATES_CHANNEL, type HistoryPeriod, type StatusStore } from './StatusStore.js';
+
+/**
+ * Transação recusada chega como "EXECABORT, veja os erros anteriores"; o motivo (memória
+ * cheia, por exemplo) está neles.
+ */
+function rootMessage(err: Error & { previousErrors?: Error[] }): string {
+  return (err.previousErrors?.[0] ?? err).message;
+}
 
 /**
  * Implementação de `StatusStore` sobre Redis.
@@ -21,6 +30,22 @@ export class RedisStatusStore implements StatusStore {
     private readonly retentionMs: number = PERIOD_MS['72h']
   ) {}
 
+  /** Executa um comando e diz que o Redis está indisponível quando ele falha. */
+  private async run<T>(command: () => Promise<T>): Promise<T> {
+    try {
+      return await command();
+    } catch (err) {
+      // Sem conexão, a mensagem do ioredis fala da fila dele, e não do que aconteceu.
+      const connected = this.redis.status === 'ready';
+      const reason = connected && err instanceof Error ? rootMessage(err) : 'sem conexão';
+      throw new StoreUnavailableError(reason, err);
+    }
+  }
+
+  public async ping(): Promise<void> {
+    await this.run(() => this.redis.ping());
+  }
+
   private snapshotKey(env: EnvironmentValue): string {
     return `snapshot:${env}`;
   }
@@ -35,7 +60,9 @@ export class RedisStatusStore implements StatusStore {
     }
     const ts = this.now();
     const cutoff = ts - this.retentionMs;
-    const pipeline = this.redis.pipeline();
+    // Transação: com o Redis recusando escritas (memória cheia, por exemplo), nada da
+    // rodada entra, em vez de um pedaço dela.
+    const pipeline = this.redis.multi();
 
     const fields: Record<string, string> = {};
     for (const service of services) {
@@ -53,16 +80,21 @@ export class RedisStatusStore implements StatusStore {
       pipeline.pexpire(historyKey, this.retentionMs);
     }
     pipeline.hset(this.snapshotKey(env), fields);
-    await pipeline.exec();
+    const results = await this.run(() => pipeline.exec());
+    // O `exec` resolve mesmo quando um comando falha: o erro vem no resultado dele.
+    const failure = results?.find(([err]) => err)?.[0];
+    if (failure) {
+      throw new StoreUnavailableError(failure.message, failure);
+    }
   }
 
   public async getSnapshot(env: EnvironmentValue): Promise<ServiceStatusDTO[]> {
-    const all = await this.redis.hgetall(this.snapshotKey(env));
+    const all = await this.run(() => this.redis.hgetall(this.snapshotKey(env)));
     return Object.values(all).map((raw) => JSON.parse(raw) as ServiceStatusDTO);
   }
 
   public async getService(env: EnvironmentValue, id: string): Promise<ServiceStatusDTO | null> {
-    const raw = await this.redis.hget(this.snapshotKey(env), id);
+    const raw = await this.run(() => this.redis.hget(this.snapshotKey(env), id));
     return raw ? (JSON.parse(raw) as ServiceStatusDTO) : null;
   }
 
@@ -72,7 +104,9 @@ export class RedisStatusStore implements StatusStore {
     period: HistoryPeriod
   ): Promise<HistoryPointDTO[]> {
     const from = this.now() - PERIOD_MS[period];
-    const raws = await this.redis.zrangebyscore(this.historyKey(env, id), from, '+inf');
+    const raws = await this.run(() =>
+      this.redis.zrangebyscore(this.historyKey(env, id), from, '+inf')
+    );
     return raws.map((raw) => JSON.parse(raw) as HistoryPointDTO);
   }
 
@@ -80,9 +114,7 @@ export class RedisStatusStore implements StatusStore {
     if (changed.length === 0) {
       return;
     }
-    await this.redis.publish(
-      UPDATES_CHANNEL,
-      JSON.stringify({ environment: env, services: changed })
-    );
+    const message = JSON.stringify({ environment: env, services: changed });
+    await this.run(() => this.redis.publish(UPDATES_CHANNEL, message));
   }
 }

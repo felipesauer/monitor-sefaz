@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import RedisMock from 'ioredis-mock';
 import type { Redis } from 'ioredis';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
@@ -57,6 +57,33 @@ describe('RedisStatusStore', () => {
     expect(states).not.toContain('DOWN'); // podado
     expect(states).toContain('OPERATIONAL');
     expect(states).toContain('SLOWDOWN');
+  });
+
+  it('acusa o erro que o Redis devolve dentro da transação', async () => {
+    const store = new RedisStatusStore(redis);
+    const transaction = redis.multi();
+    vi.spyOn(transaction, 'exec').mockResolvedValue([
+      [null, 1],
+      [new Error('OOM command not allowed'), null],
+    ]);
+    vi.spyOn(redis, 'multi').mockReturnValue(transaction);
+    await expect(store.saveSnapshot('production', [makeService()])).rejects.toThrow(
+      'Redis indisponível: OOM command not allowed'
+    );
+  });
+
+  it('com a transação recusada, diz o motivo e não só que ela foi descartada', async () => {
+    const store = new RedisStatusStore(redis);
+    const aborted = Object.assign(new Error('EXECABORT Transaction discarded'), {
+      previousErrors: [new Error('OOM command not allowed')],
+    });
+    const transaction = redis.multi();
+    vi.spyOn(transaction, 'exec').mockRejectedValue(aborted);
+    vi.spyOn(redis, 'multi').mockReturnValue(transaction);
+    Object.assign(redis, { status: 'ready' });
+    await expect(store.saveSnapshot('production', [makeService()])).rejects.toThrow(
+      'Redis indisponível: OOM command not allowed'
+    );
   });
 
   it('não falha ao salvar snapshot vazio', async () => {

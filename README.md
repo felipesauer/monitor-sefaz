@@ -609,7 +609,8 @@ No modo self-host, a API expõe (base `/api/v1`):
 
 | Método | Rota                    | Retorna                                                                                         |
 | ------ | ----------------------- | ----------------------------------------------------------------------------------------------- |
-| GET    | `/health`               | `{ status: 'ok' }`                                                                              |
+| GET    | `/health`               | `{ status: 'ok' }`: o processo responde, com ou sem o Redis                                     |
+| GET    | `/ready`                | `{ status: 'ok' }` quando o Redis responde, 503 quando não; é a do `HEALTHCHECK` da imagem      |
 | GET    | `/status`               | Snapshot atual; filtros `?document=&uf=&env=`                                                   |
 | GET    | `/status/:document/:uf` | Status de um serviço específico                                                                 |
 | GET    | `/summary`              | Agregado: disponibilidade, no ar, com problema, latência média, por documento e por autorizador |
