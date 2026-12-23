@@ -212,9 +212,17 @@ export function messagesByUf(events: readonly NotificationEventDTO[]): Map<strin
 export interface PushStore {
   listKeys(prefix: string): Promise<string[]>;
   get(key: string): Promise<string | null>;
+  /**
+   * Lê até `KV_BULK_GET_MAX` chaves num pedido só. A que não existe fica fora do mapa;
+   * se a leitura falhar, rejeita, e nenhuma chave passa por inexistente.
+   */
+  getMany(keys: readonly string[]): Promise<ReadonlyMap<string, string>>;
   put(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
 }
+
+/** Chaves por pedido da leitura em lote do KV (`keys`: "maximum of 100" na API). */
+export const KV_BULK_GET_MAX = 100;
 
 export interface VapidPair {
   readonly publicKey: string;
@@ -287,6 +295,26 @@ export function kvPushStore(config: KvRestConfig, fetchImpl: typeof fetch = fetc
       if (!res.ok) throw new Error(`KV GET: HTTP ${res.status}`);
       return res.text();
     },
+    // https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/methods/bulk_get/
+    async getMany(keys) {
+      const res = await fetchImpl(`${ns}/bulk/get`, {
+        method: 'POST',
+        headers: { ...auth, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keys, type: 'text' }),
+      });
+      if (!res.ok) throw new Error(`KV bulk get: HTTP ${res.status}`);
+      // O erro do JSON.parse cita um pedaço do texto, que aqui é a assinatura de alguém.
+      const body = (await res.json().catch(() => null)) as {
+        result?: { values?: Record<string, unknown> | null } | null;
+      } | null;
+      const values = body?.result?.values;
+      if (!values) throw new Error('KV bulk get: resposta fora do formato');
+      return new Map(
+        Object.entries(values).filter((entry): entry is [string, string] => {
+          return typeof entry[1] === 'string';
+        })
+      );
+    },
     async put(key, value) {
       const res = await fetchImpl(`${ns}/values/${encodeURIComponent(key)}`, {
         method: 'PUT',
@@ -313,6 +341,8 @@ export interface PushDeliveryResult {
   readonly sent: number;
   readonly failed: number;
   readonly removed: number;
+  /** Assinaturas que a leitura do KV não trouxe por falha: quem as fez ficou sem o aviso. */
+  readonly unread: number;
 }
 
 /**
@@ -321,6 +351,9 @@ export interface PushDeliveryResult {
  */
 export const MAX_PUSH_SUBSCRIPTIONS = 5000;
 const BATCH_SIZE = 20;
+/** Tentativas de ler um lote, e a espera entre elas. */
+const READ_ATTEMPTS = 3;
+const READ_RETRY_MS = 2_000;
 
 /** A assinatura gravada, `'invalid'` se a chave não serve para cifrar, ou `null` se é ilegível. */
 function readSubscription(raw: string): PushRecordDTO | 'invalid' | null {
@@ -350,16 +383,18 @@ function readSubscription(raw: string): PushRecordDTO | 'invalid' | null {
 /**
  * Entrega os avisos desta coleta. Sem transição que interesse, não toca o KV.
  * Assinatura que o serviço de push dá como inexistente (404/410), ou com chave que
- * não serve para cifrar, é apagada.
+ * não serve para cifrar, é apagada. A que não deu para ler do KV é contada em `unread`,
+ * e o motivo vai para o log, sem a chave nem o endereço dela.
  */
 export async function deliverPush(
   events: readonly NotificationEventDTO[],
   store: PushStore,
   send: PushSender,
-  log: (line: string) => void = () => {}
+  log: (line: string) => void = () => {},
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
 ): Promise<PushDeliveryResult> {
   const messages = messagesByUf(events);
-  const empty = { subscriptions: 0, sent: 0, failed: 0, removed: 0 };
+  const empty = { subscriptions: 0, sent: 0, failed: 0, removed: 0, unread: 0 };
   if (messages.size === 0) return empty;
 
   const keys = await store.listKeys(PUSH_KEY_PREFIX);
@@ -367,10 +402,30 @@ export async function deliverPush(
   let sent = 0;
   let failed = 0;
   let removed = 0;
+  let unread = 0;
+  let attempts = READ_ATTEMPTS;
 
-  const deliver = async (key: string): Promise<void> => {
-    const raw = await store.get(key).catch(() => null);
-    const record = raw === null ? null : readSubscription(raw);
+  const read = async (batch: readonly string[]): Promise<ReadonlyMap<string, string>> => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await store.getMany(batch);
+      } catch (err) {
+        if (attempt < attempts) {
+          await sleep(READ_RETRY_MS);
+          continue;
+        }
+        // Com o KV fora, insistir em cada lote só atrasaria a coleta: os próximos têm uma chance.
+        attempts = 1;
+        unread += batch.length;
+        const reason = err instanceof Error ? err.message : String(err);
+        log(`push: ${batch.length} assinaturas não lidas, sem aviso nesta coleta (${reason})`);
+        return new Map();
+      }
+    }
+  };
+
+  const deliver = async (key: string, raw: string): Promise<void> => {
+    const record = readSubscription(raw);
     if (record === null) return;
     if (record === 'invalid') {
       await store.delete(key).then(
@@ -399,11 +454,14 @@ export async function deliverPush(
     }
   };
 
-  for (let i = 0; i < keys.length && subscriptions < MAX_PUSH_SUBSCRIPTIONS;) {
-    const size = Math.min(BATCH_SIZE, MAX_PUSH_SUBSCRIPTIONS - subscriptions);
-    await Promise.all(keys.slice(i, i + size).map(deliver));
-    i += size;
+  for (let k = 0; k < keys.length && subscriptions < MAX_PUSH_SUBSCRIPTIONS; k += KV_BULK_GET_MAX) {
+    const found = [...(await read(keys.slice(k, k + KV_BULK_GET_MAX)))];
+    for (let i = 0; i < found.length && subscriptions < MAX_PUSH_SUBSCRIPTIONS;) {
+      const size = Math.min(BATCH_SIZE, MAX_PUSH_SUBSCRIPTIONS - subscriptions);
+      await Promise.all(found.slice(i, i + size).map(([key, raw]) => deliver(key, raw)));
+      i += size;
+    }
   }
 
-  return { subscriptions, sent, failed, removed };
+  return { subscriptions, sent, failed, removed, unread };
 }
