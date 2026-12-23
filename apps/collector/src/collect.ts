@@ -37,14 +37,10 @@ import {
   parseNotifierConfig,
   buildDigestEvent,
   parseDigestHour,
-  utcDate,
 } from '@monitor-sefaz/notifier';
 import { buildTransitionEvents } from './notifyEvents.js';
-import {
-  notifyWithPending,
-  saveNotifierState,
-  type CollectorNotifierState,
-} from './notifierState.js';
+import { notifyWithPending, saveNotifierState } from './notifierState.js';
+import { sendRoundAlerts } from './roundAlerts.js';
 import { planSourceAlerts } from './sourceAlerts.js';
 import { loadHistory } from './historyFile.js';
 import { loadLastState, recordLastState } from './lastState.js';
@@ -707,65 +703,35 @@ async function main(): Promise<void> {
           (retried > 0 ? ` e ${retried} da coleta anterior` : '') +
           `, ${result.sent} entregues, ${result.failed} falharam`
       );
-      let nextState: CollectorNotifierState = state;
-
-      // Digest enviado SEPARADAMENTE para saber se ELE foi de fato entregue: só
-      // então marcamos o dia como concluído. Isso evita "perder" o digest quando
-      // nenhum canal entregou (rede caiu) ou quando NOTIFY_EVENTS o filtra, nesses
-      // casos `digestSent === 0` e o state não avança, então uma próxima rodada do
-      // mesmo dia tenta de novo.
-      const digest = buildDigestEvent(
-        summary,
-        parseDigestHour(process.env.NOTIFY_DIGEST_HOUR),
-        now,
-        state.lastDigestDate
+      // O resumo diário, a sonda de São Paulo parada e as fontes oficiais saem à parte, para
+      // só marcar como avisado o que algum canal recebeu (`sendRoundAlerts`).
+      const nextState = await sendRoundAlerts(
+        notify,
+        {
+          digest: buildDigestEvent(
+            summary,
+            parseDigestHour(process.env.NOTIFY_DIGEST_HOUR),
+            now,
+            state.lastDigestDate
+          ),
+          brazilStale: brazilFailure
+            ? brazilProbeStaleEvent(
+                brazilFailure.lastMeasuredAt,
+                generatedAt,
+                state.brazilProbeAlertedAt,
+                brazilFailure.reason
+              )
+            : null,
+          sources: planSourceAlerts(
+            summary.sources,
+            state.sourceDegradedAlertedAt ?? {},
+            state.sourceDegradedRounds ?? {},
+            generatedAt
+          ),
+        },
+        state,
+        generatedAt
       );
-      if (digest) {
-        const { sent: digestSent } = await notify([digest]);
-        if (digestSent > 0) {
-          nextState = { ...nextState, lastDigestDate: utcDate(now) };
-        } else {
-          console.warn(
-            'Digest não entregue a nenhum canal; não marcado como enviado (tentará de novo).'
-          );
-        }
-      }
-
-      // Sonda de São Paulo parada: avisa uma vez por parada (e lembra a cada 6 h).
-      // Só marca como avisado quando algum canal entregou.
-      const brazilStale = brazilFailure
-        ? brazilProbeStaleEvent(
-            brazilFailure.lastMeasuredAt,
-            generatedAt,
-            state.brazilProbeAlertedAt,
-            brazilFailure.reason
-          )
-        : null;
-      if (brazilStale) {
-        const { sent: staleSent } = await notify([brazilStale]);
-        if (staleSent > 0) nextState = { ...nextState, brazilProbeAlertedAt: generatedAt };
-      }
-
-      // Fonte oficial degradada: avisa depois de meia hora assim e lembra a cada 6 h. Só marca
-      // como avisada a que algum canal recebeu.
-      const alertedAt: Record<string, string> = { ...state.sourceDegradedAlertedAt };
-      const rounds = state.sourceDegradedRounds ?? {};
-      const plan = planSourceAlerts(summary.sources, alertedAt, rounds, generatedAt);
-      for (const event of plan.events) {
-        const { sent: degradedSent } = await notify([event]);
-        if (degradedSent > 0) alertedAt[event.source!] = generatedAt;
-      }
-      for (const source of plan.recovered) {
-        console.log(`Fonte ${source} voltou ao normal.`);
-        delete alertedAt[source];
-      }
-      if (JSON.stringify(alertedAt) !== JSON.stringify(state.sourceDegradedAlertedAt ?? {})) {
-        nextState = { ...nextState, sourceDegradedAlertedAt: alertedAt };
-      }
-      if (JSON.stringify(plan.rounds) !== JSON.stringify(rounds)) {
-        nextState = { ...nextState, sourceDegradedRounds: plan.rounds };
-      }
-
       if (nextState !== state) saveNotifierState(statePath, nextState);
     } catch (err) {
       console.warn(
