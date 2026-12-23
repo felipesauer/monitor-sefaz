@@ -115,7 +115,7 @@ export function Header({ onToggleTheme, homeHref, currentTab }: HeaderProps) {
           </button>
           {/* No celular a estrela sai: o rodapé já leva ao código. O texto "Star no
               GitHub" só aparece entre lg e xl, onde sobra espaço; nas outras larguras
-              ela fica com o ícone e o número, e o lugar vai para o Receber alertas. */}
+              ela fica com o ícone (e o número, abaixo de xl), e o lugar vai para o Receber alertas. */}
           <span className="hidden sm:contents">
             <GitHubStarButton />
           </span>

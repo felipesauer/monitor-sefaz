@@ -146,18 +146,17 @@ test.describe('Integrações', () => {
       await expect(nav.getByRole('link', { name: 'Integrações' })).toBeInViewport();
     }
 
-    // No Windows a barra de rolagem tira uns 17px da página, e o Chrome do teste não a
-    // mostra: a linha tem de caber também com esse tanto a menos.
+    // A linha tem de caber com folga: a barra de rolagem do Windows tira uns 17px, que o
+    // Chrome do teste não mostra, e a letra varia um pouco de um sistema para outro.
     await page.setViewportSize({ width: 1280, height: 900 });
-    await expect(page.getByRole('link', { name: /Star no GitHub/ })).toContainText('1,2 mil');
     const spill = await page
       .getByRole('banner')
       .locator('> div')
       .evaluate((row) => {
-        document.documentElement.style.paddingRight = '17px';
+        document.documentElement.style.paddingRight = '32px';
         return row.scrollWidth - row.clientWidth;
       });
-    expect(spill, 'cabeçalho com barra de rolagem em 1280px').toBe(0);
+    expect(spill, 'folga do cabeçalho em 1280px').toBe(0);
   });
 });
 
