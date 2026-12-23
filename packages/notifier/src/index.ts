@@ -1,5 +1,8 @@
 export { detectTransitions } from './diff.js';
 
+// Resumo diário (regra pura; quem chama guarda o dia do último envio)
+export { buildDigestEvent, parseDigestHour, utcDate } from './digest.js';
+
 // Formatters (funções puras evento → payload)
 export { toDiscordPayload, type DiscordPayload } from './format/discord.js';
 export { toSlackPayload, type SlackPayload } from './format/slack.js';

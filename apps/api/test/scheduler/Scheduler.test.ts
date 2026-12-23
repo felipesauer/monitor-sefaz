@@ -6,6 +6,7 @@ import type {
 } from '@monitor-sefaz/contracts';
 import type { Notifier } from '@monitor-sefaz/notifier';
 import { RESTORE_MAX_AGE_MS, Scheduler } from '../../src/scheduler/Scheduler.js';
+import type { DailyDigest } from '../../src/services/DailyDigest.js';
 import type { StatusStore } from '../../src/store/StatusStore.js';
 import type { StatusSource } from '../../src/sources/StatusSource.js';
 
@@ -118,6 +119,33 @@ describe('Scheduler', () => {
     await scheduler.runOnce('production');
     await scheduler.runOnce('production');
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('confere o resumo diário ao fim da rodada, e a falha dele não derruba a seguinte', async () => {
+    const store = makeStore();
+    const sendIfDue = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Redis fora'))
+      .mockResolvedValue(true);
+    const at = Date.parse('2026-12-23T08:05:00.000Z');
+    const scheduler = new Scheduler(
+      makeSource(['OPERATIONAL']),
+      store,
+      opts,
+      logger,
+      undefined,
+      () => at,
+      { sendIfDue } as unknown as DailyDigest
+    );
+
+    await scheduler.runOnce('production');
+    await scheduler.runOnce('production');
+    expect(store.saveSnapshot).toHaveBeenCalledTimes(2);
+    expect(sendIfDue).toHaveBeenLastCalledWith(
+      'production',
+      [service('OPERATIONAL')],
+      new Date(at)
+    );
   });
 
   describe('depois de um reinício', () => {

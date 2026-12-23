@@ -3,6 +3,7 @@ import { type EnvironmentValue, type ServiceStatusDTO } from '@monitor-sefaz/con
 import { detectTransitions, type Notifier } from '@monitor-sefaz/notifier';
 import type { StatusStore } from '../store/StatusStore.js';
 import type { StatusSource } from '../sources/StatusSource.js';
+import type { DailyDigest } from '../services/DailyDigest.js';
 
 export interface SchedulerOptions {
   readonly cronExpression: string;
@@ -42,7 +43,9 @@ export class Scheduler {
     /** Notificador opcional; quando habilitado, dispara eventos de transição. */
     private readonly notifier?: Notifier,
     /** Função de tempo, injetável para testes. */
-    private readonly now: () => number = () => Date.now()
+    private readonly now: () => number = () => Date.now(),
+    /** Resumo diário opcional, conferido ao fim de cada rodada. */
+    private readonly digest?: DailyDigest
   ) {}
 
   /** Inicia o cron e dispara uma rodada imediata. */
@@ -141,6 +144,10 @@ export class Scheduler {
       this.logger.info(
         `Rodada ${env} [${this.source.name}]: ${services.length} serviços, ${changed.length} mudança(s)`
       );
+
+      if (await this.digest?.sendIfDue(env, services, new Date(this.now()))) {
+        this.logger.info(`Resumo diário de ${env} enviado`);
+      }
     } catch (err) {
       this.logger.error(`Falha na rodada ${env}: ${err instanceof Error ? err.message : err}`);
     }

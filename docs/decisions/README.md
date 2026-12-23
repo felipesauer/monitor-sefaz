@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-59 em vigor, 5 substituídas.
+60 em vigor, 5 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-65](adr-065.md) | O resumo diário do self-host usa a regra do collector, movida para o @monitor-sefaz/notifier, e guarda o dia do último envio no Redis | 2026-12-23 |
 | [ADR-64](adr-064.md) | Depois de um reinício, a API do self-host compara a primeira rodada com o snapshot do Redis, usando só leituras de até 6 horas | 2026-12-23 |
 | [ADR-63](adr-063.md) | O agente aceita por conta própria as decisões que registra neste projeto, com a permissão permanente do mantenedor | 2026-12-23 |
 | [ADR-62](adr-062.md) | O limite de requisições da API do self-host vale pela rota casada (request.routeOptions.url), não pela URL crua | 2026-12-23 |

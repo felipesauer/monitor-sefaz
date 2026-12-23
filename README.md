@@ -307,7 +307,8 @@ leva uma assinatura HMAC-SHA256 que o receptor confere, veja o
 `NOTIFY_WEBHOOK_URL`, `NOTIFY_WEBHOOK_SECRET`, `NOTIFY_EVENTS`, `NOTIFY_DIGEST_HOUR`) estão
 documentadas em
 [`.env.example`](.env.example). Funciona tanto no caminho estático (via GitHub
-Actions) quanto no self-host (API).
+Actions) quanto no self-host (API), inclusive o resumo diário: a
+`NOTIFY_DIGEST_HOUR` é a hora UTC, e ele sai uma vez por dia.
 
 O aviso de Ajuste SINIEF e Informe Técnico (`OFFICIAL_PUBLICATION`) sai do passo do feed de
 notícias, que lê o Portal da NF-e no máximo uma vez por hora: cada publicação nova vira um
