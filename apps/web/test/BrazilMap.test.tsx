@@ -26,10 +26,11 @@ function renderMap() {
       ufStates={[
         { uf: 'MT', state: 'OPERATIONAL' },
         { uf: 'BA', state: 'DOWN' },
+        { uf: 'AC', state: 'ERROR' },
       ]}
       docFilter="ALL"
       onDocFilter={() => {}}
-      services={[svc('NFe', 'MT'), svc('NFe', 'BA', 'DOWN')]}
+      services={[svc('NFe', 'MT'), svc('NFe', 'BA', 'DOWN'), svc('NFe', 'AC', 'ERROR')]}
       documents={[DocumentType.NFe]}
     />
   );
@@ -40,6 +41,10 @@ describe('BrazilMap', () => {
     renderMap();
     expect(screen.getByRole('link', { name: 'Mato Grosso, tudo no ar' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Bahia: NF-e fora do ar' })).toBeInTheDocument();
+    // Sem leitura não é problema, e também não é "tudo no ar".
+    expect(
+      screen.getByRole('link', { name: 'Acre, com documento sem leitura' })
+    ).toBeInTheDocument();
   });
 
   it('abre o cartão flutuante no estado em foco, sem trocar a coluna ao lado', () => {

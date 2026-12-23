@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Activity, Moon, Search, Sun, X } from 'lucide-react';
 import { AlertsMenu } from './AlertsMenu.js';
 import { GitHubStarButton } from './GitHubStarButton.js';
@@ -25,6 +25,24 @@ export function Header({ onToggleTheme, homeHref, currentTab }: HeaderProps) {
   // No celular a busca não cabe na linha da marca: um botão abre uma linha só
   // para ela, logo abaixo, já com o cursor.
   const [searchOpen, setSearchOpen] = useState(false);
+  const inlineSearch = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  // A tecla "/" leva à busca: põe o cursor na que está à vista (entre md e xl) ou
+  // abre a do botão. Nas larguras em que ela fica escondida, focar não faria nada.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      if (e.key !== '/' || typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      const box = inlineSearch.current;
+      if (box && getComputedStyle(box).display !== 'none') box.querySelector('input')?.focus();
+      else setSearchOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const brand = (
     <>
       {/* Quadrado escuro com o pulso verde: a marca nova (rodada 9). Fica escuro
@@ -59,7 +77,15 @@ export function Header({ onToggleTheme, homeHref, currentTab }: HeaderProps) {
             linha quebra e elas descem para baixo de tudo (order-last). Com seis abas,
             em 1024 a linha única passava da tela. */}
         {searchOpen && (
-          <div id="busca-celular" className="order-last w-full md:hidden">
+          <div
+            id="busca-celular"
+            className="order-last w-full md:hidden xl:absolute xl:right-4 xl:top-full xl:mt-2 xl:block xl:w-80 xl:rounded-xl xl:border xl:bg-[var(--surface)] xl:p-3 xl:shadow-[var(--shadow-lift)]"
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return;
+              setSearchOpen(false);
+              toggleRef.current?.focus();
+            }}
+          >
             <UfSearch autoFocus />
           </div>
         )}
@@ -71,13 +97,15 @@ export function Header({ onToggleTheme, homeHref, currentTab }: HeaderProps) {
 
         <div className="flex shrink-0 items-center gap-2">
           {/* Entre md e xl as abas descem para a linha de baixo e sobra espaço;
-              em xl elas dividem a linha com tudo e a busca sai para dar lugar ao
-              Receber alertas. */}
-          <UfSearch className="hidden w-56 md:block xl:hidden" />
+              em xl elas dividem a linha com tudo, e a busca vira um botão como no celular. */}
+          <div ref={inlineSearch} className="hidden w-56 md:block xl:hidden">
+            <UfSearch />
+          </div>
           <button
+            ref={toggleRef}
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
-            className="flex h-9 w-9 items-center justify-center rounded-[10px] border transition-colors hover:opacity-80 md:hidden"
+            className="flex h-9 w-9 items-center justify-center rounded-[10px] border transition-colors hover:opacity-80 md:hidden xl:flex"
             style={{ background: 'var(--surface)' }}
             aria-expanded={searchOpen}
             aria-controls="busca-celular"

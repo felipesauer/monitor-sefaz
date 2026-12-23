@@ -197,6 +197,25 @@ export const UF_CONTINGENCY_AUTHORIZERS: Readonly<
 };
 
 /**
+ * UFs cujas notas não podem usar o EPEC, por documento. Desde 05/10/2026 o
+ * Ambiente Nacional rejeita o EPEC da NF-e de quem emite no PR e na PB (Ajuste
+ * SINIEF 25/2026 e NT 2014.001, a partir da v1.40). A nota técnica é da NF-e: o
+ * EPEC do CT-e não muda. Conferido em 2026-12-23.
+ */
+export const UFS_WITHOUT_EPEC: Readonly<Partial<Record<DocumentType, readonly UF[]>>> = {
+  [DocumentType.NFe]: ['PB', 'PR'],
+};
+
+/**
+ * UFs cujo SVC fica ativo por tempo indeterminado, por documento: a contingência
+ * não espera a SEFAZ ativar. No PR, a Receita Estadual deixou a SVC-RS da NF-e
+ * assim quando o EPEC acabou. Conferido em 2026-12-23.
+ */
+export const UFS_WITH_SVC_ALWAYS_ACTIVE: Readonly<Partial<Record<DocumentType, readonly UF[]>>> = {
+  [DocumentType.NFe]: ['PR'],
+};
+
+/**
  * Códigos IBGE (`cUF`) dos autorizadores virtuais/nacionais, usados no envelope
  * SOAP quando o alvo não corresponde a uma UF física.
  */

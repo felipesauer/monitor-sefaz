@@ -10,6 +10,7 @@ const push = vi.hoisted(() => ({
   storedUfs: vi.fn(() => [] as string[]),
   enablePush: vi.fn(() => Promise.resolve(['MT'])),
   disablePush: vi.fn(() => Promise.resolve([] as string[])),
+  PushLimitError: class extends Error {},
 }));
 vi.mock('../src/lib/push.js', () => push);
 
@@ -72,6 +73,35 @@ describe('PushToggle', () => {
     push.pushSupported.mockReturnValue(false);
     render(<PushToggle uf="MT" />);
     expect(await screen.findByText('Indisponível')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ativar avisos/ })).toBeDisabled();
+  });
+
+  it('com o limite do dia atingido, diz o motivo em vez de um erro genérico', async () => {
+    setPermission('granted');
+    push.enablePush.mockRejectedValueOnce(
+      new push.PushLimitError('limite de hoje atingido; tente amanhã')
+    );
+    render(<PushToggle uf="MT" />);
+    fireEvent.click(await screen.findByRole('button', { name: /Ativar avisos/ }));
+    expect(await screen.findByText(/limite de hoje atingido; tente amanhã\./)).toBeVisible();
+    expect(document.body).not.toHaveTextContent('em instantes');
+  });
+
+  it('com o serviço de avisos fora do ar, não culpa o navegador e deixa tentar de novo', async () => {
+    setPermission('default');
+    push.loadPushConfig.mockRejectedValueOnce(new Error('HTTP 503'));
+    render(<PushToggle uf="MT" />);
+    expect(await screen.findByText(/O serviço de avisos do monitor não respondeu/)).toBeVisible();
+    expect(document.body).not.toHaveTextContent('Este navegador não recebe avisos');
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('button', { name: /Ativar avisos/ })).toBeEnabled();
+    expect(push.loadPushConfig).toHaveBeenCalledTimes(2);
+  });
+
+  it('numa instalação sem o serviço de avisos, diz isso e não culpa o navegador', async () => {
+    push.loadPushConfig.mockResolvedValueOnce(null as never);
+    render(<PushToggle uf="MT" />);
+    expect(await screen.findByText(/Esta instalação do monitor não envia avisos/)).toBeVisible();
     expect(screen.getByRole('button', { name: /Ativar avisos/ })).toBeDisabled();
   });
 

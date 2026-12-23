@@ -4,7 +4,6 @@ import type {
   HistoryResponseDTO,
   NewsFileDTO,
   StatusSnapshotDTO,
-  SummaryDTO,
   TechnicalNotesFileDTO,
   UptimeDailyDTO,
   IncidentArchiveDTO,
@@ -39,6 +38,28 @@ function mergePoints(
 }
 
 /**
+ * As duas leituras do histórico, ou só a que deu certo: o arquivo estático fora do
+ * ar não derruba a fonte ao vivo, nem o contrário. Só lança quando as duas falham.
+ */
+async function bothOrOne<T>(
+  statPromise: Promise<T>,
+  livePromise: Promise<T>
+): Promise<[T | undefined, T | undefined]> {
+  const [stat, live] = await Promise.allSettled([statPromise, livePromise]);
+  if (stat.status === 'rejected' && live.status === 'rejected') throw live.reason;
+  if (live.status === 'rejected') {
+    console.warn('Histórico ao vivo indisponível; usando só o estático.', live.reason);
+  }
+  if (stat.status === 'rejected') {
+    console.warn('Histórico estático indisponível; usando só o ao vivo.', stat.reason);
+  }
+  return [
+    stat.status === 'fulfilled' ? stat.value : undefined,
+    live.status === 'fulfilled' ? live.value : undefined,
+  ];
+}
+
+/**
  * Combina duas fontes: a AO VIVO (Worker/API) e a ESTÁTICA (JSONs versionados
  * pelo GitHub Actions), com a estática sempre como rede de segurança.
  *
@@ -66,39 +87,26 @@ export class HybridDataSource implements DataSource {
     }
   }
 
-  public async getSummary(): Promise<SummaryDTO> {
-    try {
-      return await this.live.getSummary();
-    } catch (err) {
-      console.warn('Fonte ao vivo indisponível em getSummary; usando o estático.', err);
-      return this.history.getSummary();
-    }
-  }
-
   public async getHistory(id: string, period: HistoryPeriod): Promise<HistoryResponseDTO> {
-    const stat = await this.history.getHistory(id, period);
-    try {
-      const live = await this.live.getHistory(id, period);
-      return { id, period, points: mergePoints(stat.points, live.points) };
-    } catch (err) {
-      console.warn('Histórico ao vivo indisponível; usando só o estático.', err);
-      return stat;
-    }
+    const [stat, live] = await bothOrOne(
+      this.history.getHistory(id, period),
+      this.live.getHistory(id, period)
+    );
+    if (!stat || !live) return (live ?? stat)!;
+    return { id, period, points: mergePoints(stat.points, live.points) };
   }
 
   public async getHistorySeries(): Promise<HistorySeries> {
-    const stat = await this.history.getHistorySeries();
-    try {
-      const live = await this.live.getHistorySeries();
-      const merged: HistorySeries = { ...stat };
-      for (const [id, points] of Object.entries(live)) {
-        merged[id] = mergePoints(stat[id] ?? [], points);
-      }
-      return merged;
-    } catch (err) {
-      console.warn('Séries ao vivo indisponíveis; usando só o estático.', err);
-      return stat;
+    const [stat, live] = await bothOrOne(
+      this.history.getHistorySeries(),
+      this.live.getHistorySeries()
+    );
+    if (!stat || !live) return (live ?? stat)!;
+    const merged: HistorySeries = { ...stat };
+    for (const [id, points] of Object.entries(live)) {
+      merged[id] = mergePoints(stat[id] ?? [], points);
     }
+    return merged;
   }
 
   public getTechnicalNotes(): Promise<TechnicalNotesFileDTO> {

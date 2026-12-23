@@ -6,12 +6,17 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-84 em vigor, 6 substituídas.
+89 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-95](adr-095.md) | A página 404.html é HTML sozinho, sem React, com links a partir da raiz do site; e a partir de 1280 px a busca volta ao cabeçalho como botão | 2026-12-23 |
+| [ADR-94](adr-094.md) | O navegador renova a assinatura dos avisos no máximo uma vez por dia, e desligar o último assunto cancela no navegador sem esperar o Worker | 2026-12-23 |
+| [ADR-93](adr-093.md) | O site se considera instalação própria quando a API responde no mesmo endereço do site, e nela as abas sem arquivo dizem que o dado não está disponível ali | 2026-12-23 |
+| [ADR-92](adr-092.md) | O site calcula o resumo a partir dos serviços do status.json e separa "com problema" de "sem leitura", que fica fora da disponibilidade | 2026-12-23 |
+| [ADR-91](adr-091.md) | O catalog diz em quais UFs o EPEC é rejeitado e em quais o SVC fica sempre ativo; na NF-e, o site orienta SVC-RS ou FS-DA no PR e SVC-AN ou FS-DA na PB | 2026-12-23 |
 | [ADR-90](adr-090.md) | Mais de 5 publicações novas de uma vez viram um aviso só, resumido; PDF que falha vai para o fim da fila e, depois de 5 tentativas, é tentado uma vez por hora | 2026-12-23 |
 | [ADR-89](adr-089.md) | Um registro inválido ou uma falha do site não apagam o histórico da coleta: sai só o registro ruim, e só o 404 conta como arquivo ausente na restauração | 2026-12-23 |
 | [ADR-88](adr-088.md) | Portal que muda de formato aparece como fonte degradada: leitura ERROR não conta como coletada nem vence outra fonte, e o aviso sai na entrada, a cada 6 horas e na volta | 2026-12-23 |

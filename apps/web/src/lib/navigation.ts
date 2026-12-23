@@ -45,6 +45,15 @@ export function navigate(page: Page, hash = ''): void {
 }
 
 /**
+ * Abre o endereço atual com carga completa. Depois de um deploy, o código das outras
+ * páginas muda de nome e quem deixou o site aberto não acha mais o antigo: o HTML
+ * novo traz os nomes certos.
+ */
+export function loadFully(): void {
+  window.location.reload();
+}
+
+/**
  * O link interno que este clique deve trocar por dentro, ou `null` quando o
  * navegador deve seguir sozinho: tecla de nova aba, outro botão do mouse,
  * `target`, `download`, outro domínio, arquivo que não é página, ou só uma

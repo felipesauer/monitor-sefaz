@@ -17,7 +17,13 @@ describe('computeUptime', () => {
     expect(computeUptime(points, '24h').uptime).toBe(100);
   });
 
-  it('conta DOWN/ERROR como queda', () => {
+  it('deixa "sem dados" fora da conta: é falha da fonte, não da SEFAZ', () => {
+    const points = [pt('2026-06-28T00:00:00Z', 'OPERATIONAL'), pt('2026-06-28T03:00:00Z', 'ERROR')];
+    expect(computeUptime(points, '24h').uptime).toBe(100);
+    expect(computeUptime(points.slice(1), '24h').uptime).toBeNull();
+  });
+
+  it('conta DOWN como queda', () => {
     const points = [pt('2026-06-28T00:00:00Z', 'OPERATIONAL'), pt('2026-06-28T03:00:00Z', 'DOWN')];
     expect(computeUptime(points, '24h').uptime).toBe(50);
   });

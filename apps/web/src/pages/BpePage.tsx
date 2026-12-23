@@ -11,10 +11,13 @@ import { Kpi, KpiStrip } from '../components/Kpi.js';
 import { NewsList } from '../components/NewsList.js';
 import { PageHero } from '../components/PageHero.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { missingFileText } from '../lib/selfHost.js';
+import { LoadNotice } from '../components/LoadNotice.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { stateTextColor } from '../components/serviceState.js';
+import { isFailing } from '../lib/summary.js';
 import { bpeObligations, bpeSchedule, isBpe, type BpeNote, type RolloutPhase } from '../lib/bpe.js';
-import { filterIncidents } from '../lib/incidentArchive.js';
+import { filterIncidents, recordedArchive } from '../lib/incidentArchive.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import { AUTHORIZER_NAME, authorizerLabel, NO_DATA } from '../lib/labels.js';
 import { formatNewsDate, safeNewsLink } from '../lib/news.js';
@@ -35,7 +38,10 @@ function byAuthorizer(services: readonly ServiceStatusDTO[]): [string, ServiceSt
 }
 
 function AuthorizerCard({ code, services }: { code: string; services: ServiceStatusDTO[] }) {
-  const s = services.find((x) => !isUp(x.state)) ?? services[0]!;
+  const s =
+    services.find((x) => isFailing(x.state)) ??
+    services.find((x) => !isUp(x.state)) ??
+    services[0]!;
   return (
     <li className="flex flex-col gap-3 rounded-2xl border p-5" style={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -236,23 +242,26 @@ export function BpePage() {
   const obligations = useMemo(() => bpeObligations(items), [items]);
   const reform = useMemo(() => items.filter((i) => i.taxReform), [items]);
   const schedule = useMemo(() => (today ? bpeSchedule(items, today) : []), [items, today]);
-  const now = archive.data ? Math.max(Date.parse(archive.data.updatedAt), 0) || Date.now() : 0;
+  const archived = recordedArchive(archive.data);
+  const now = archived ? Math.max(Date.parse(archived.updatedAt), 0) || Date.now() : 0;
   const incidents = useMemo(
     () =>
-      archive.data
-        ? filterIncidents(incidentsFromArchive(archive.data), {
+      archived
+        ? filterIncidents(incidentsFromArchive(archived), {
             document: 'BPe',
             since: now - DAYS * DAY_MS,
           })
         : [],
-    [archive.data, now]
+    [archived, now]
   );
 
   // O arquivo de falhas pode ser mais novo que os 90 dias: aí o período é o dele.
-  const since = archive.data ? Date.parse(archive.data.since) : 0;
+  const since = archived ? Date.parse(archived.since) : 0;
   const period = since > now - DAYS * DAY_MS ? `desde ${formatDate(since)}` : `em ${DAYS} dias`;
   const up = services.filter((s) => isUp(s.state)).length;
-  const down = services.filter((s) => !isUp(s.state));
+  const down = services.filter((s) => isFailing(s.state));
+  const unread = services.filter((s) => s.state === 'ERROR');
+  const allUnread = unread.length === services.length;
   const next = schedule.find((n) => n.phase === 'upcoming');
   const loadingNews = news.isLoading || today === null;
 
@@ -270,21 +279,24 @@ export function BpePage() {
           <Kpi
             label="Estados no ar"
             loading={status.isLoading}
-            tone={services.length > 0 && down.length === 0 ? 'ok' : undefined}
+            tone={up > 0 && up === services.length ? 'ok' : undefined}
             context={
               status.data && <span>lido às {formatTime(Date.parse(status.data.generatedAt))}</span>
             }
           >
-            {services.length ? `${up} de ${services.length}` : NO_DATA}
+            {allUnread ? NO_DATA : `${up} de ${services.length}`}
           </Kpi>
           <Kpi
             label="Com problema agora"
             small
             text
             loading={status.isLoading}
-            tone={services.length ? (down.length ? 'bad' : 'ok') : undefined}
+            tone={down.length ? 'bad' : up > 0 && !unread.length ? 'ok' : undefined}
+            context={
+              unread.length > 0 && <span>Sem leitura: {unread.map((s) => s.uf).join(', ')}</span>
+            }
           >
-            {services.length ? down.map((s) => s.uf).join(', ') || 'Nenhum' : NO_DATA}
+            {allUnread ? NO_DATA : down.map((s) => s.uf).join(', ') || 'Nenhum'}
           </Kpi>
           <Kpi
             label="Próxima entrada em produção"
@@ -298,7 +310,7 @@ export function BpePage() {
             loading={archive.isLoading}
             context={<span>quedas e lentidão</span>}
           >
-            {archive.data ? incidents.length : NO_DATA}
+            {archived ? incidents.length : NO_DATA}
           </Kpi>
         </KpiStrip>
       </PageHero>
@@ -309,6 +321,7 @@ export function BpePage() {
             Quem autoriza, e como está agora
           </h2>
           {status.isLoading && <SkeletonLines lines={3} label="Carregando o status do BP-e…" />}
+          <LoadNotice query={status} what="o status do BP-e" />
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {byAuthorizer(services).map(([code, list]) => (
               <AuthorizerCard key={code} code={code} services={list} />
@@ -362,6 +375,8 @@ export function BpePage() {
           )}
           {loadingNews ? (
             <SkeletonLines lines={3} label="Carregando as datas…" />
+          ) : news.isError && !news.data ? (
+            <LoadNotice query={news} what="as datas das Notas Técnicas" />
           ) : schedule.length > 0 ? (
             <div className="rounded-2xl border" style={card}>
               <div
@@ -383,7 +398,10 @@ export function BpePage() {
             </div>
           ) : (
             <p className="text-sm" style={dim}>
-              As datas aparecem aqui depois da próxima coleta de notícias.
+              {missingFileText(
+                'As datas das Notas Técnicas não estão disponíveis',
+                'As datas aparecem aqui depois da próxima coleta de notícias.'
+              )}
             </p>
           )}
         </section>
@@ -445,9 +463,10 @@ export function BpePage() {
               ))}
             </div>
           </div>
+          <LoadNotice query={news} what="as publicações" />
           {news.isLoading ? (
             <SkeletonLines lines={4} label="Carregando as publicações…" />
-          ) : items.length > 0 ? (
+          ) : !news.data ? null : items.length > 0 ? (
             <NewsList
               key={String(onlyReform)}
               items={onlyReform ? reform : items}
@@ -465,19 +484,23 @@ export function BpePage() {
           <h2 id="bpe-falhas" className="text-xl font-semibold">
             Falhas {period}
           </h2>
+          <LoadNotice query={archive} what="o histórico de falhas" />
           {archive.isLoading ? (
             <SkeletonLines lines={3} label="Carregando as falhas…" />
+          ) : !archive.data ? null : !archived ? (
+            <p className="text-sm" style={dim}>
+              {missingFileText(
+                'As ocorrências não estão disponíveis',
+                'O arquivo de ocorrências começa a ser gravado na próxima coleta.'
+              )}
+            </p>
           ) : (
             <IncidentList
               incidents={incidents}
               now={now}
               showService
               limit={10}
-              emptyText={
-                archive.data
-                  ? `Nenhuma queda ou lentidão do BP-e ${period}.`
-                  : 'O histórico de falhas não carregou. Recarregue a página para tentar de novo.'
-              }
+              emptyText={`Nenhuma queda ou lentidão do BP-e ${period}.`}
             />
           )}
         </section>

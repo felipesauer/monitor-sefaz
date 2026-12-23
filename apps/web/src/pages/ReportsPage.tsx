@@ -12,6 +12,8 @@ import { PageHero } from '../components/PageHero.js';
 import { Footer } from '../components/Footer.js';
 import { Kpi, KpiStrip } from '../components/Kpi.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { isSelfHosted } from '../lib/selfHost.js';
+import { LoadNotice, type LoadState } from '../components/LoadNotice.js';
 import { NfseMonth } from '../components/NfseMonth.js';
 import { STATE_META } from '../components/serviceState.js';
 import { authorizerLabel, DOC_LABEL, NO_DATA, UF_NAME } from '../lib/labels.js';
@@ -73,9 +75,9 @@ export function ReportsPage({ month }: { month: string | null }) {
     <div style={{ minHeight: '100vh' }}>
       <Header homeHref={pageHref(HOME)} onToggleTheme={toggle} />
       {month === null ? (
-        <ReportIndex file={file} loading={loading} />
+        <ReportIndex file={file} loading={loading} query={reports} />
       ) : (
-        <MonthReport month={month} file={file} loading={loading} />
+        <MonthReport month={month} file={file} loading={loading} query={reports} />
       )}
       <Footer />
     </div>
@@ -95,7 +97,26 @@ function FeedLink() {
   );
 }
 
-function ReportIndex({ file, loading }: { file: MonthlyReportsFileDTO | null; loading: boolean }) {
+/** Numa instalação própria, quem monta os relatórios (a coleta do Actions) não roda. */
+function NotInThisInstall() {
+  return (
+    <section className="rounded-2xl border p-5 sm:p-6" style={card}>
+      <p className="text-sm" style={dim}>
+        Os relatórios mensais não estão disponíveis nesta instalação do monitor.
+      </p>
+    </section>
+  );
+}
+
+function ReportIndex({
+  file,
+  loading,
+  query,
+}: {
+  file: MonthlyReportsFileDTO | null;
+  loading: boolean;
+  query: LoadState;
+}) {
   const months = file ? [...file.months].sort((a, b) => b.month.localeCompare(a.month)) : [];
   const latest = months[0];
   const latestPercent = latest ? uptimePercent(latest.uptime) : null;
@@ -137,7 +158,9 @@ function ReportIndex({ file, loading }: { file: MonthlyReportsFileDTO | null; lo
 
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
         {loading && <SkeletonLines lines={4} label="Carregando os relatórios…" />}
-        {!loading && months.length === 0 && (
+        <LoadNotice query={query} what="os relatórios" />
+        {!loading && !query.isError && !file && isSelfHosted() && <NotInThisInstall />}
+        {!loading && !query.isError && months.length === 0 && (file || !isSelfHosted()) && (
           <section className="rounded-2xl border p-5 sm:p-6" style={card}>
             <p className="text-sm" style={dim}>
               Ainda não há relatório publicado. O primeiro, de {monthName(next.month)}, sai em{' '}
@@ -209,10 +232,12 @@ function MonthReport({
   month,
   file,
   loading,
+  query,
 }: {
   month: string;
   file: MonthlyReportsFileDTO | null;
   loading: boolean;
+  query: LoadState;
 }) {
   const report = findReport(file, month);
   const percent = report ? uptimePercent(report.uptime) : null;
@@ -275,7 +300,9 @@ function MonthReport({
 
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
         {loading && <SkeletonLines lines={6} label="Carregando o relatório…" />}
-        {!loading && !report && (
+        <LoadNotice query={query} what="o relatório" />
+        {!loading && !query.isError && !file && isSelfHosted() && <NotInThisInstall />}
+        {!loading && !query.isError && !report && (file || !isSelfHosted()) && (
           <section className="rounded-2xl border p-5 sm:p-6" style={card}>
             <p className="text-sm" style={dim}>
               Não há relatório de {monthName(month)}. O relatório de cada mês sai no dia 1º do mês

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ALL_UFS, DocumentType, type UF } from '@monitor-sefaz/catalog';
+import { ALL_UFS, DocumentType, type AuthorizerCode, type UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import {
   POLL_INTERVAL_MS,
@@ -16,6 +16,7 @@ import { PushToggle } from '../components/PushToggle.js';
 import { UfDocCards } from '../components/UfDocCards.js';
 import { CopyLinkButton } from '../components/CopyLinkButton.js';
 import { ServiceDetailPanel } from '../components/ServiceDetailPanel.js';
+import { LoadNotice } from '../components/LoadNotice.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { Footer } from '../components/Footer.js';
 import { MonthlyUptimeTable } from '../components/MonthlyUptimeTable.js';
@@ -48,8 +49,10 @@ import {
 import {
   cteContingency,
   DOCUMENTS,
+  epecBlocked,
   nfeContingency,
   SVC_TP_EMIS,
+  svcAlwaysActive,
   ufAuthorizations,
   ufsSharingAuthorizer,
 } from '../lib/ufFacts.js';
@@ -83,6 +86,37 @@ function NfeSharing({ uf }: { uf: UF }) {
       A NF-e {ofUf(uf)} é autorizada pelo {label}, que atende também outros {others.length}{' '}
       {others.length > 1 ? 'estados' : 'estado'}. Quando o {label} cai, todos eles ficam sem NF-e ao
       mesmo tempo.
+    </>
+  );
+}
+
+/**
+ * O que fazer na NF-e quando a SEFAZ da UF cai. No PR e na PB o EPEC é
+ * rejeitado, e no PR o SVC já fica ativo: o conselho comum estaria errado ali.
+ */
+function NfeFallback({ uf, svc }: { uf: UF; svc: AuthorizerCode }) {
+  const label = authorizerLabel(svc);
+  const tpEmis = SVC_TP_EMIS[DocumentType.NFe]?.[svc];
+  const fsda = <span className="whitespace-nowrap">FS-DA</span>;
+  const blocked = epecBlocked(DocumentType.NFe, uf);
+  if (svcAlwaysActive(DocumentType.NFe, uf)) {
+    return (
+      <>
+        O {label} fica ativo por tempo indeterminado: se a SEFAZ-{uf} não autorizar, emita por ele
+        (tpEmis {tpEmis}), sem esperar um aviso.{' '}
+        {blocked ? 'O EPEC não é aceito no estado: a' : 'A'} outra saída é o {fsda}.
+      </>
+    );
+  }
+  return (
+    <>
+      Numa paralisação longa, a SEFAZ ativa a emissão pelo {label} (tpEmis {tpEmis}): acompanhe o
+      aviso e ajuste o emissor. Sem SVC ativa,{' '}
+      {blocked ? (
+        <>a saída é o {fsda}: o EPEC não é aceito no estado.</>
+      ) : (
+        <>dá para emitir em EPEC ou {fsda}.</>
+      )}
     </>
   );
 }
@@ -196,12 +230,13 @@ export function UfPage({ uf }: { uf: UF }) {
         loading={!status.data && !status.isError}
         error={!status.data && status.isError}
         generatedAt={status.data?.generatedAt}
-        refreshIntervalMs={POLL_INTERVAL_MS}
         lastIncidentAt={lastIncidentAt}
         lastIncident={lastIncident}
+        lastIncidentUnknown={!archive.isPending && archiveNow <= 0}
         series={series.data}
         now={archiveNow}
         nfeContingency={svc}
+        nfeContingencyAlwaysActive={svcAlwaysActive(DocumentType.NFe, uf)}
         actions={
           <>
             <CopyLinkButton label="Copiar link do estado" />
@@ -216,11 +251,7 @@ export function UfPage({ uf }: { uf: UF }) {
             Documentos
           </h2>
           <NoScriptNotice />
-          {status.isError && (
-            <p className="py-10 text-center text-sm" style={{ color: 'var(--down)' }}>
-              Não foi possível carregar o status. Tente novamente.
-            </p>
-          )}
+          <LoadNotice query={status} what="o status" />
           {status.isLoading && (
             <UfDocCards loading documents={DOCUMENTS} services={[]} onSelect={() => {}} />
           )}
@@ -245,19 +276,22 @@ export function UfPage({ uf }: { uf: UF }) {
         </div>
 
         <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-          {archive.data && archiveNow > 0 && (
+          {(archiveNow > 0 || archive.isError) && (
             <section
               className="rounded-2xl border p-5 sm:p-6"
               style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
             >
               <h2 className="mb-3 text-xl font-semibold">Últimas ocorrências {ofUf(uf)}</h2>
-              <IncidentList
-                incidents={ufIncidents}
-                showService
-                now={archiveNow}
-                limit={10}
-                emptyText={`Nenhuma queda registrada ${inUf(uf)} nos últimos 90 dias.`}
-              />
+              <LoadNotice query={archive} what="as ocorrências" className="mb-3" />
+              {archiveNow > 0 && (
+                <IncidentList
+                  incidents={ufIncidents}
+                  showService
+                  now={archiveNow}
+                  limit={10}
+                  emptyText={`Nenhuma queda registrada ${inUf(uf)} nos últimos 90 dias.`}
+                />
+              )}
               <p className="mt-3 text-sm">
                 <a
                   href={pageHref(INCIDENTS)}
@@ -295,10 +329,7 @@ export function UfPage({ uf }: { uf: UF }) {
                   <strong>
                     Na NF-e, a contingência {ofUf(uf)} é o {authorizerLabel(svc)}.
                   </strong>{' '}
-                  Numa paralisação longa, a SEFAZ ativa a emissão pelo {authorizerLabel(svc)}{' '}
-                  (tpEmis {SVC_TP_EMIS[DocumentType.NFe]?.[svc]}): acompanhe o aviso e ajuste o
-                  emissor. Sem SVC ativa, dá para emitir em EPEC ou{' '}
-                  <span className="whitespace-nowrap">FS-DA</span>.
+                  <NfeFallback uf={uf} svc={svc} />
                 </li>
               )}
               <li>

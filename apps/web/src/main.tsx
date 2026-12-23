@@ -7,6 +7,9 @@ import { pageFromId, pageFromPath } from './lib/pages.js';
 import { REPORTS_SEED_ID } from './lib/reports.js';
 import './styles.css';
 
+/** Espera a página assentar antes de renovar os avisos, para não disputar com ela. */
+const PUSH_RENEW_DELAY_MS = 5_000;
+
 const queryClient = new QueryClient();
 
 // As páginas de relatório vêm com os relatórios embutidos (o mesmo JSON que o
@@ -50,3 +53,8 @@ void loadPageView(page).then((View) => {
     createRoot(rootElement).render(app);
   }
 });
+
+// Quem tem avisos ligados renova a assinatura no Worker, em segundo plano.
+setTimeout(() => {
+  import('./lib/push.js').then(({ renewPush }) => renewPush()).catch(() => {});
+}, PUSH_RENEW_DELAY_MS);

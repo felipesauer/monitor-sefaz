@@ -10,7 +10,7 @@ import { STATE_SEVERITY } from '../components/serviceState.js';
 const FALLBACK_INTERVAL_MS = 5 * 60 * 1000;
 
 export interface UptimeStats {
-  /** % de disponibilidade no período (0–100), ou null se não há pontos. */
+  /** % de disponibilidade no período (0–100), ou null se não há leitura nele. */
   uptime: number | null;
   /** Pontos efetivamente coletados no período. */
   points: number;
@@ -35,7 +35,7 @@ function medianGapMs(points: HistoryPointDTO[]): number {
 
 /**
  * Calcula uptime e a CONFIABILIDADE dele. O uptime simples (operacionais /
- * total de pontos) engana com histórico esparso: uma falha de horas que caia
+ * total de leituras) engana com histórico esparso: uma falha de horas que caia
  * entre coletas não aparece. Em vez de comparar contra um intervalo fixo
  * presumido (a coleta é pedida a cada 5 minutos, mas o Actions pode atrasar ou
  * pular rodadas, e a série antiga é esparsa), medimos
@@ -47,8 +47,10 @@ export function computeUptime(points: HistoryPointDTO[], period: HistoryPeriod):
   if (total === 0) {
     return { uptime: null, points: 0, expectedPoints: 0, coverage: 0, lowCoverage: true };
   }
-  const operational = points.filter((p) => isUp(p.state)).length;
-  const uptime = Number(((operational / total) * 100).toFixed(1));
+  // "Sem dados" é falha da fonte, não da SEFAZ (ADR-19): não derruba a disponibilidade.
+  const read = points.filter((p) => p.state !== 'ERROR');
+  const operational = read.filter((p) => isUp(p.state)).length;
+  const uptime = read.length > 0 ? Number(((operational / read.length) * 100).toFixed(1)) : null;
 
   // Cadência típica observada (mediana). Com 1 ponto, cai no fallback.
   const typicalGap = medianGapMs(points);

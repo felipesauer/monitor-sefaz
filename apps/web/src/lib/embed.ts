@@ -2,6 +2,7 @@ import { ALL_UFS } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue } from '@monitor-sefaz/contracts';
 import { STATE_META } from '../components/serviceState.js';
 import { DOC_LABEL } from './labels.js';
+import { STALE_AFTER_MS } from './time.js';
 import { DOCUMENTS } from './ufFacts.js';
 
 /** Caminho do quadro embutível, relativo à raiz do site. */
@@ -22,8 +23,9 @@ const STATE_COLOR: Record<ServiceStateValue, string> = {
  *
  * É uma página sozinha, sem React: lê o `data/status.json` publicado (o mesmo
  * do site), mostra o estado de cada documento da UF e se atualiza a cada 5
- * minutos. `?tema=escuro` troca as cores. Os dados entram na página só como
- * texto (`textContent`), nunca como HTML.
+ * minutos. `?tema=escuro` troca as cores. Uma leitura com mais de 30 minutos sai
+ * com aviso, a data e as bolinhas apagadas: dentro de um ERP, ninguém confere a hora.
+ * Os dados entram na página só como texto (`textContent`), nunca como HTML.
  */
 export function renderEmbed(siteUrl: string): string {
   const config = {
@@ -35,6 +37,7 @@ export function renderEmbed(siteUrl: string): string {
         { label: STATE_META[s].label, color: STATE_COLOR[s] },
       ])
     ),
+    staleAfterMs: STALE_AFTER_MS,
     siteUrl,
   };
   // `<` escapado: o JSON vai dentro de <script> e não pode fechar a tag.
@@ -47,8 +50,8 @@ export function renderEmbed(siteUrl: string): string {
 <meta name="robots" content="noindex" />
 <title>Status da SEFAZ | Monitor SEFAZ</title>
 <style>
-  :root { color-scheme: light; --bg: #fff; --text: #1f2430; --dim: #6b7280; --border: #e5e7eb; }
-  :root.escuro { color-scheme: dark; --bg: #1b1e26; --text: #e6e8ee; --dim: #9aa1ad; --border: #2e3340; }
+  :root { color-scheme: light; --bg: #fff; --text: #1f2430; --dim: #6b7280; --border: #e5e7eb; --warn-bg: #fef3c7; --warn: #78350f; }
+  :root.escuro { color-scheme: dark; --bg: #1b1e26; --text: #e6e8ee; --dim: #9aa1ad; --border: #2e3340; --warn-bg: #3b2a0a; --warn: #fcd34d; }
   * { box-sizing: border-box; }
   body { margin: 0; padding: 12px; font: 14px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); }
   h1 { margin: 0 0 8px; font-size: 15px; }
@@ -58,12 +61,15 @@ export function renderEmbed(siteUrl: string): string {
   .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
   .doc { font-weight: 600; min-width: 56px; }
   .state { margin-left: auto; color: var(--dim); }
+  #aviso { margin: 0 0 6px; padding: 6px 8px; border-radius: 6px; font-size: 12px; background: var(--warn-bg); color: var(--warn); }
+  .velho .dot { opacity: 0.35; }
   footer { margin-top: 8px; font-size: 12px; color: var(--dim); }
   a { color: inherit; }
 </style>
 </head>
 <body>
 <h1 id="titulo">Status da SEFAZ</h1>
+<p id="aviso" role="status" hidden></p>
 <ul id="lista"><li>Carregando…</li></ul>
 <footer><span id="hora"></span> · <a id="link" href="${siteUrl}" target="_blank" rel="noopener">Monitor SEFAZ</a></footer>
 <script>
@@ -84,7 +90,18 @@ export function renderEmbed(siteUrl: string): string {
   }
   document.getElementById('titulo').textContent = 'Status da SEFAZ-' + uf;
   document.getElementById('link').href = cfg.siteUrl + 'sefaz-' + uf.toLowerCase() + '/';
+  var last = null;
+  var fuso = 'America/Sao_Paulo';
+  function dia(at) {
+    return at.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: fuso });
+  }
+  // A data só aparece quando a leitura não é de hoje; sem ela, a hora engana.
+  function quando(at) {
+    var hora = at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: fuso });
+    return (dia(at) === dia(new Date()) ? 'às ' : 'em ' + dia(at) + ' às ') + hora;
+  }
   function render(snapshot) {
+    last = snapshot;
     var rows = [];
     cfg.documents.forEach(function (doc) {
       var svc = snapshot.services.find(function (s) { return s.document === doc.id && s.uf === uf; });
@@ -107,13 +124,22 @@ export function renderEmbed(siteUrl: string): string {
     var at = new Date(snapshot.generatedAt);
     document.getElementById('hora').textContent = isNaN(at)
       ? ''
-      : 'Atualizado às ' + at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) + ' (Brasília)';
+      : 'Atualizado ' + quando(at) + ' (Brasília)';
+    var velho = isNaN(at) || Date.now() - at >= cfg.staleAfterMs;
+    var aviso = document.getElementById('aviso');
+    aviso.hidden = !velho;
+    aviso.textContent = velho ? 'Dados desatualizados: o status pode ter mudado.' : '';
+    lista.className = velho ? 'velho' : '';
   }
   function load() {
     fetch('data/status.json', { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(render)
-      .catch(function () { lista.replaceChildren(item('Não foi possível ler o status agora.')); });
+      .catch(function () {
+        // Uma atualização que falha não apaga a lista: ela fica, com a idade conferida.
+        if (last) render(last);
+        else lista.replaceChildren(item('Não foi possível ler o status agora.'));
+      });
   }
   load();
   setInterval(load, 5 * 60 * 1000);

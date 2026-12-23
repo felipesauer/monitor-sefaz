@@ -1,18 +1,33 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import type { Page } from '../src/lib/pages.js';
 import { pageFromKnownPath, pageHref } from '../src/lib/pages.js';
 import { internalLink } from '../src/lib/navigation.js';
 
+const loadFully = vi.hoisted(() => vi.fn());
+vi.mock('../src/lib/navigation.js', async (original) => ({
+  ...(await original<typeof import('../src/lib/navigation.js')>()),
+  loadFully,
+}));
+
 vi.mock('../src/pageViews.js', () => ({
-  loadPageView: async (page: Page) =>
-    function View({ page: p }: { page: Page }) {
+  loadPageView: vi.fn(async (page: Page) => {
+    // Depois de um deploy, o arquivo desta página já não existe com o nome antigo.
+    if (page.kind === 'news') throw new TypeError('Failed to fetch dynamically imported module');
+    return function View({ page: p }: { page: Page }) {
+      const [uf, setUf] = useState('SP');
       const name = p.kind === 'uf' ? `Estado ${p.uf}` : `Página ${p.kind}`;
       return (
         <main>
           <h1>{name}</h1>
           <a href={pageHref({ kind: 'uf', uf: 'MT' })}>Ir para MT</a>
           <a href={pageHref({ kind: 'incidents' })}>Ocorrências</a>
+          <a href={pageHref({ kind: 'news' })}>Notícias</a>
+          <a href={`${pageHref(p)}#rss`}>RSS</a>
+          <a href={pageHref(p)}>Esta página</a>
+          <button onClick={() => setUf('MT')}>Escolher MT</button>
+          <p id="rss">Escolhido: {uf}</p>
           <a href={`${pageHref({ kind: 'home' })}feed.xml`}>Feed</a>
           <a href={pageHref({ kind: 'home' })} target="_blank" rel="noreferrer">
             Nova aba
@@ -20,7 +35,8 @@ vi.mock('../src/pageViews.js', () => ({
           <span data-testid="kind">{page.kind}</span>
         </main>
       );
-    },
+    };
+  }),
 }));
 
 const { Root } = await import('../src/Root.js');
@@ -130,5 +146,43 @@ describe('Root', () => {
     blank.dispatchEvent(ev2);
     expect(ev2.defaultPrevented).toBe(false);
     expect(screen.getByTestId('kind')).toHaveTextContent('home');
+  });
+
+  it('abre o destino com carga completa quando o código da página não existe mais', async () => {
+    window.history.replaceState(null, '', '/');
+    const home: Page = { kind: 'home' };
+    render(<Root page={home} View={await loadPageView(home)} />);
+    await act(async () => {
+      // O pré-carregamento do mouse também falha, e não pode virar erro solto.
+      fireEvent.pointerOver(screen.getByRole('link', { name: 'Notícias' }));
+    });
+    expect(loadFully).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('link', { name: 'Notícias' }));
+    });
+    expect(window.location.pathname).toBe('/noticias/');
+    expect(loadFully).toHaveBeenCalledTimes(1);
+  });
+
+  it('num link da própria página, só rola: o que a pessoa escolheu fica', async () => {
+    window.history.replaceState(null, '', '/integracoes/');
+    const page: Page = { kind: 'integrations' };
+    render(<Root page={page} View={await loadPageView(page)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Escolher MT' }));
+    const scrollIntoView = vi.fn();
+    document.getElementById('rss')!.scrollIntoView = scrollIntoView;
+
+    // O navegador trata a âncora sozinho e avisa com um popstate.
+    await act(async () => {
+      window.history.pushState(null, '', '/integracoes/#rss');
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    });
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(screen.getByText('Escolhido: MT')).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('link', { name: 'Esta página' }));
+    });
+    expect(screen.getByText('Escolhido: MT')).toBeInTheDocument();
   });
 });

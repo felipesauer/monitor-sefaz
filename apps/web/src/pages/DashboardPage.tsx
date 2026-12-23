@@ -1,12 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import type { ServiceStatusDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
 import type { HistorySeries } from '../api/DataSource.js';
-import {
-  useHistorySeries,
-  useStatusSnapshot,
-  useSummary,
-  POLL_INTERVAL_MS,
-} from '../hooks/useStatus.js';
+import { useHistorySeries, useStatusSnapshot, POLL_INTERVAL_MS } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { HomeHero } from '../components/HomeHero.js';
@@ -22,10 +17,11 @@ import { deriveIncidents } from '../lib/incidents.js';
 import { ServiceDetailPanel } from '../components/ServiceDetailPanel.js';
 import { Footer } from '../components/Footer.js';
 import { BrazilMap } from '../components/BrazilMap.js';
+import { LoadNotice } from '../components/LoadNotice.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { HydrateLater } from '../components/HydrateLater.js';
 import { UfGrid } from '../components/UfGrid.js';
-import { STATE_SEVERITY } from '../components/serviceState.js';
+import { needsAttention, STATE_SEVERITY } from '../components/serviceState.js';
 import { ufsWithoutStatus } from '../lib/coverage.js';
 import { DOC_LABEL } from '../lib/labels.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
@@ -69,7 +65,6 @@ export function DashboardPage() {
 
   const refresh = POLL_INTERVAL_MS;
   const status = useStatusSnapshot(refresh);
-  const summary = useSummary(refresh);
   const series = useHistorySeries();
 
   // O status e o histórico chegam juntos e redesenham ~5.000 elementos (mapa,
@@ -131,6 +126,9 @@ export function DashboardPage() {
   );
   const shownUfs = ALL_UFS;
 
+  // O histórico, ou o status que dá a hora dele, não carregou: nada a esperar.
+  const seriesError = (!seriesData && series.isError) || (!statusData && status.isError);
+
   // Cada pedaço abaixo do topo hidrata depois, em fatias (HydrateLater). O
   // elemento é memorizado com os valores adiados: quando o status chega, o
   // React re-renderiza a página com urgência, e um pedaço ainda não hidratado
@@ -153,6 +151,7 @@ export function DashboardPage() {
               series={docsNear ? seriesData : undefined}
               documents={shownDocuments}
               end={statusData ? Date.parse(statusData.generatedAt) : undefined}
+              error={seriesError}
             />
           </div>
         </div>
@@ -167,6 +166,7 @@ export function DashboardPage() {
       docsRef,
       docsNear,
       seriesData,
+      seriesError,
       statusData,
     ]
   );
@@ -180,18 +180,21 @@ export function DashboardPage() {
           <RecentIncidents
             incidents={incidents}
             now={statusData ? Date.parse(statusData.generatedAt) : Date.now()}
-            loading={!(seriesData && statusData && lowerNear)}
+            loading={!(seriesData && statusData && lowerNear) && !seriesError}
+            error={seriesError}
           />
           <ProblemsCard
             series={lowerNear ? seriesData : undefined}
             end={statusData ? Date.parse(statusData.generatedAt) : undefined}
+            error={seriesError}
           />
         </div>
       </HydrateLater>
     ),
-    [lowerRef, incidents, statusData, seriesData, lowerNear]
+    [lowerRef, incidents, statusData, seriesData, seriesError, lowerNear]
   );
-  const statusError = status.isError;
+  // Uma atualização que falhou não apaga os estados que já estavam na tela.
+  const statusError = status.isError && !statusData;
   const statesPart = useMemo(
     () => (
       <HydrateLater>
@@ -270,7 +273,7 @@ export function DashboardPage() {
             deferOffscreen
             compact={tv || ufView === 'compact'}
             services={
-              onlyProblems && !tv ? visible.filter((s) => STATE_SEVERITY[s.state] > 0) : visible
+              onlyProblems && !tv ? visible.filter((s) => needsAttention(s.state)) : visible
             }
             documents={shownDocuments}
             ufs={shownUfs}
@@ -299,10 +302,9 @@ export function DashboardPage() {
       <Header currentTab="home" onToggleTheme={toggle} generatedAt={status.data?.generatedAt} />
 
       <HomeHero
-        summary={summary.data}
-        services={all}
+        services={status.data?.services}
         generatedAt={status.data?.generatedAt}
-        refreshIntervalMs={POLL_INTERVAL_MS}
+        error={!status.data && status.isError}
         tv={tv}
         series={seriesData}
       />
@@ -314,6 +316,8 @@ export function DashboardPage() {
             <ButtonLink href="#">Sair do modo TV</ButtonLink>
           </div>
         )}
+
+        <LoadNotice query={status} what="o status" />
 
         <MaintenanceNotice />
 
@@ -345,11 +349,6 @@ export function DashboardPage() {
           />
         )}
         <NoScriptNotice />
-        {status.isError && (
-          <p className="py-16 text-center text-sm" style={{ color: 'var(--down)' }}>
-            Não foi possível carregar o status. Tente novamente.
-          </p>
-        )}
         {statesPart}
       </main>
 

@@ -6,8 +6,11 @@
  */
 
 const STORAGE_KEY = 'monitor-sefaz:push-ufs';
+/** Quando este navegador renovou a assinatura no Worker pela última vez (ms). */
+const RENEWED_KEY = 'monitor-sefaz:push-renovado';
+const RENEW_EVERY_MS = 24 * 60 * 60_000;
 
-/** O que o site precisa para oferecer avisos. Vazio → o botão não aparece. */
+/** O que o site precisa para oferecer avisos. */
 export interface PushConfig {
   readonly apiBase: string;
   readonly publicKey: string;
@@ -15,10 +18,15 @@ export interface PushConfig {
   readonly base: string;
 }
 
+/** O Worker respondeu que não tem chave (404) ou não tem onde guardar assinaturas (501). */
+const NOT_OFFERED: ReadonlySet<number> = new Set([404, 501]);
+
 /**
  * Monta a configuração. A chave pública vem de `VITE_VAPID_PUBLIC_KEY`, se o
  * site foi publicado com ela; senão, do Worker (`GET /push/key`), que a lê do
- * KV onde a coleta guardou o par. Sem Worker ou sem chave → null (sem botão).
+ * KV onde a coleta guardou o par. Sem Worker, ou com um Worker que ainda não tem
+ * chave, → null: esta instalação não oferece avisos. Lança quando o Worker não
+ * responde, que é passageiro e não diz nada sobre o navegador.
  */
 export async function loadPushConfig(
   fetchImpl: typeof fetch = fetch,
@@ -33,16 +41,13 @@ export async function loadPushConfig(
   const base = env.base ?? '/';
   const fromEnv = env.publicKey?.trim();
   if (fromEnv) return { apiBase, publicKey: fromEnv, base };
-  try {
-    const res = await fetchImpl(`${apiBase}/push/key`);
-    if (!res.ok) return null;
-    const body = (await res.json()) as { publicKey?: unknown };
-    return typeof body.publicKey === 'string' && body.publicKey
-      ? { apiBase, publicKey: body.publicKey, base }
-      : null;
-  } catch {
-    return null;
-  }
+  const res = await fetchImpl(`${apiBase}/push/key`);
+  if (NOT_OFFERED.has(res.status)) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as { publicKey?: unknown };
+  return typeof body.publicKey === 'string' && body.publicKey
+    ? { apiBase, publicKey: body.publicKey, base }
+    : null;
 }
 
 /** O navegador aceita Web Push? (No iPhone, só com o site na Tela de Início.) */
@@ -97,17 +102,31 @@ async function registration(config: PushConfig): Promise<ServiceWorkerRegistrati
   return navigator.serviceWorker.ready;
 }
 
-async function post(config: PushConfig, path: string, body: unknown): Promise<void> {
+/** O Worker recusou o pedido por excesso (429); `message` é o motivo que ele deu. */
+export class PushLimitError extends Error {}
+
+async function post(
+  config: Pick<PushConfig, 'apiBase'>,
+  path: string,
+  body: unknown
+): Promise<void> {
   const res = await fetch(`${config.apiBase}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (res.ok) return;
+  if (res.status === 429) {
+    const reply = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    if (typeof reply?.error === 'string') throw new PushLimitError(reply.error);
+  }
+  throw new Error(`HTTP ${res.status}`);
 }
 
 /** A assinatura que já existe neste navegador, se houver. */
-export async function currentSubscription(config: PushConfig): Promise<PushSubscription | null> {
+export async function currentSubscription(
+  config: Pick<PushConfig, 'base'>
+): Promise<PushSubscription | null> {
   const reg = await navigator.serviceWorker.getRegistration(config.base);
   return reg ? reg.pushManager.getSubscription() : null;
 }
@@ -133,8 +152,10 @@ export async function enablePush(config: PushConfig, uf: string): Promise<string
 }
 
 /**
- * Desliga os avisos de uma UF. Sem nenhuma UF ligada, apaga a assinatura no
- * Worker e no navegador.
+ * Desliga os avisos de uma UF. Sem nenhuma UF ligada, cancela a assinatura no
+ * navegador mesmo que o Worker recuse ou não responda: dali em diante o serviço de
+ * push devolve 410 e a coleta apaga o que ficou gravado. Com outras UFs ligadas, a
+ * lista nova depende do Worker, e a falha é lançada.
  */
 export async function disablePush(config: PushConfig, uf: string): Promise<string[]> {
   const ufs = toggleUf(storedUfs(), uf, false);
@@ -143,10 +164,37 @@ export async function disablePush(config: PushConfig, uf: string): Promise<strin
     if (ufs.length > 0) {
       await post(config, '/push/subscribe', { subscription: subscription.toJSON(), ufs });
     } else {
-      await post(config, '/push/unsubscribe', { endpoint: subscription.endpoint });
+      const { endpoint } = subscription;
       await subscription.unsubscribe();
+      post(config, '/push/unsubscribe', { endpoint }).catch(() => {});
     }
   }
   storeUfs(ufs);
   return ufs;
+}
+
+/**
+ * Renova no Worker a assinatura deste navegador, que lá vence em 180 dias: manda de
+ * novo a mesma lista, no máximo uma vez por dia. Quem não ligou avisos não gera
+ * pedido nenhum. Nunca lança: se falhar, a próxima visita tenta de novo.
+ */
+export async function renewPush(
+  now: number = Date.now(),
+  env: { apiBase?: string; base?: string } = {
+    apiBase: import.meta.env.VITE_API_BASE_URL as string | undefined,
+    base: import.meta.env.BASE_URL as string | undefined,
+  }
+): Promise<void> {
+  try {
+    const apiBase = env.apiBase?.trim().replace(/\/$/, '');
+    const ufs = storedUfs();
+    if (!apiBase || ufs.length === 0 || !pushSupported()) return;
+    if (now - Number(localStorage.getItem(RENEWED_KEY) ?? 0) < RENEW_EVERY_MS) return;
+    const subscription = await currentSubscription({ base: env.base ?? '/' });
+    if (!subscription) return;
+    await post({ apiBase }, '/push/subscribe', { subscription: subscription.toJSON(), ufs });
+    localStorage.setItem(RENEWED_KEY, String(now));
+  } catch {
+    // Em silêncio: os avisos seguem ligados com o que já está gravado.
+  }
 }

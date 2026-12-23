@@ -1,4 +1,3 @@
-import { readStatusSnapshot } from '../lib/homeShapes.js';
 import type {
   DetailSnapshotDTO,
   HistoryPeriod,
@@ -10,7 +9,6 @@ import type {
   NfseFileDTO,
   MonthlyReportsFileDTO,
   StatusSnapshotDTO,
-  SummaryDTO,
   TechnicalNotesFileDTO,
   UptimeDailyDTO,
 } from '@monitor-sefaz/contracts';
@@ -32,7 +30,6 @@ export interface StatusFilters {
  */
 export interface DataSource {
   getStatus(filters?: StatusFilters): Promise<StatusSnapshotDTO>;
-  getSummary(): Promise<SummaryDTO>;
   getHistory(id: string, period: HistoryPeriod): Promise<HistoryResponseDTO>;
   /** Todas as séries de uma vez (para os sparklines dos cards). */
   getHistorySeries(): Promise<HistorySeries>;
@@ -77,26 +74,34 @@ export class HttpError extends Error {
   }
 }
 
-export async function fetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!response.ok) {
-    throw new HttpError(`Falha ao buscar ${url}: HTTP ${response.status}`, response.status);
+/**
+ * Baixa e lê um JSON. Com `timeoutMs`, desiste (e lança) quando a resposta
+ * inteira não chega nesse prazo: um servidor que aceita a conexão e não responde
+ * deixaria a tela esperando para sempre.
+ */
+export async function fetchJson(url: string, timeoutMs?: number): Promise<unknown> {
+  const abort = timeoutMs === undefined ? null : new AbortController();
+  const timer = abort ? setTimeout(() => abort.abort(), timeoutMs) : undefined;
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      ...(abort ? { signal: abort.signal } : {}),
+    });
+    if (!response.ok) {
+      throw new HttpError(`Falha ao buscar ${url}: HTTP ${response.status}`, response.status);
+    }
+    return await response.json();
+  } catch (err) {
+    if (abort?.signal.aborted) {
+      throw new Error(`Sem resposta de ${url} em ${timeoutMs} ms`, { cause: err });
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  return response.json();
 }
 
-/**
- * Valida um snapshot de status de forma resiliente em duas camadas:
- * 1. services inválidos individualmente são descartados (schema tolerante);
- * 2. se a estrutura toda for inválida (ex.: `services` não é array), em vez de
- *    lançar e apagar o dashboard, loga e devolve um snapshot vazio: a UI mostra
- *    o estado "sem serviços" em vez de uma tela de erro.
- */
-export function parseStatusSnapshot(data: unknown, source: string): StatusSnapshotDTO {
-  const snapshot = readStatusSnapshot(data);
-  if (snapshot) {
-    return snapshot;
-  }
-  console.warn(`Snapshot de status inválido (${source}); exibindo vazio.`);
-  return { environment: 'production', generatedAt: new Date().toISOString(), services: [] };
+/** O servidor respondeu que o arquivo não existe (404), e não que algo falhou. */
+export function isNotFound(err: unknown): boolean {
+  return err instanceof HttpError && err.status === 404;
 }

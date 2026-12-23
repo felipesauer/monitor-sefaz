@@ -18,6 +18,8 @@ import { INCIDENTS } from '../lib/pages.js';
 import { formatDuration } from '../lib/time.js';
 import { uptimeDay } from '@monitor-sefaz/contracts/lite';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { missingFileText } from '../lib/selfHost.js';
+import { LoadNotice } from '../components/LoadNotice.js';
 import { UptimeMap } from '../components/UptimeMap.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
@@ -211,11 +213,13 @@ export function RankingPage() {
             small
             loading={rankingLoading}
             context={
-              <span>
-                {measuredDays > 0
-                  ? `${measuredDays} ${measuredDays === 1 ? 'dia medido' : 'dias medidos'}`
-                  : 'Sem leitura no mês'}
-              </span>
+              daily.data && (
+                <span>
+                  {measuredDays > 0
+                    ? `${measuredDays} ${measuredDays === 1 ? 'dia medido' : 'dias medidos'}`
+                    : 'Sem leitura no mês'}
+                </span>
+              )
             }
           >
             {ranking?.month ? formatMonth(ranking.month) : NO_DATA}
@@ -300,9 +304,13 @@ export function RankingPage() {
             )}
           </div>
           {daily.isLoading && <SkeletonLines lines={4} label="Carregando a disponibilidade…" />}
+          <LoadNotice query={daily} what="a disponibilidade do mês" />
           {ranking && ranking.rows.length === 0 && (
             <p className="text-sm" style={dim}>
-              Ainda não há leituras suficientes. O ranking aparece depois das primeiras coletas.
+              {missingFileText(
+                'A disponibilidade do mês não está disponível',
+                'Ainda não há leituras suficientes. O ranking aparece depois das primeiras coletas.'
+              )}
             </p>
           )}
           {ranking && ranking.rows.length > 0 && (

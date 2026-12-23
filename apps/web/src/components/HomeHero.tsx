@@ -1,33 +1,38 @@
 import { useMemo, type CSSProperties } from 'react';
-import type { ServiceStatusDTO, SummaryDTO } from '@monitor-sefaz/contracts';
-import { isUp } from '@monitor-sefaz/contracts/lite';
+import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import type { HistorySeries } from '../api/DataSource.js';
 import { DOC_LABEL, formatLatency, formatPercent, NO_DATA } from '../lib/labels.js';
 import { compareWithYesterday, computeTrends, problems24h } from '../lib/trends.js';
 import { HourStrip, Kpi, KpiStrip, KpiUnit, MiniLine, toneColor } from './Kpi.js';
+import { countStatus, isFailing, type StatusCounts } from '../lib/summary.js';
 import { UpdateInfo } from './UpdateInfo.js';
+import { useNow } from '../hooks/useNow.js';
+import { formatAge, formatDate, formatTime, isStale } from '../lib/time.js';
 import { pageHref, RANKING } from '../lib/pages.js';
 
 interface HomeHeroProps {
   /** Ausente enquanto o resumo carrega: a faixa mantém a mesma altura. */
-  summary?: SummaryDTO;
-  /** Snapshot atual, para dizer quais serviços estão com problema. */
+  /** Os serviços da última leitura, de onde saem os números; ausente enquanto carrega. */
   services?: ServiceStatusDTO[];
+  /** O status não carregou e não há nada para mostrar: para de dizer "Carregando". */
+  error?: boolean;
   generatedAt?: string;
-  refreshIntervalMs: number;
   /** No modo TV o texto de apresentação sai: a tela é de quem já conhece o painel. */
   tv?: boolean;
   /** Histórico de 7 dias, para o contexto dos números; ausente enquanto carrega. */
   series?: HistorySeries;
 }
 
-export type Tone = 'ok' | 'warn' | 'bad' | 'loading';
+export type Tone = 'ok' | 'warn' | 'bad' | 'loading' | 'unknown' | 'partial' | 'stale';
 
 const TONE_COLOR: Record<Tone, string> = {
   ok: 'var(--brand-pulse)',
   warn: 'var(--hero-warn)',
   bad: 'var(--hero-bad)',
   loading: 'var(--hero-dim)',
+  unknown: 'var(--hero-warn)',
+  partial: 'var(--hero-dim)',
+  stale: 'var(--hero-warn)',
 };
 
 /**
@@ -46,11 +51,41 @@ const HERO_SCOPE = {
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
-function headline(summary: SummaryDTO | undefined): { tone: Tone; chip: string; title: string } {
-  if (!summary) {
+function headline(
+  counts: StatusCounts | undefined,
+  error: boolean,
+  /** Idade da leitura, quando ela passou do limite ("42 dias"). */
+  staleFor: string | null
+): { tone: Tone; chip: string; title: string } {
+  if (!counts && error) {
+    return {
+      tone: 'unknown',
+      chip: 'Sem leitura',
+      title: 'Não foi possível ler o status agora',
+    };
+  }
+  if (!counts) {
     return { tone: 'loading', chip: 'Carregando', title: 'Lendo o status ao vivo da SEFAZ' };
   }
-  const n = summary.failing;
+  // Leitura velha não diz como a SEFAZ está agora: nem "ao vivo", nem "tudo no ar".
+  if (staleFor) {
+    return {
+      tone: 'stale',
+      chip: 'Dados desatualizados',
+      title: `Sem leitura nova da SEFAZ há ${staleFor}`,
+    };
+  }
+  if (counts.availability === null) {
+    return { tone: 'partial', chip: 'Sem leitura', title: 'Nenhum serviço com leitura agora' };
+  }
+  const n = counts.failing;
+  if (n === 0 && counts.unread > 0) {
+    return {
+      tone: 'partial',
+      chip: 'Leitura parcial',
+      title: 'Nenhum problema nos serviços lidos',
+    };
+  }
   if (n === 0) {
     return {
       tone: 'ok',
@@ -59,7 +94,7 @@ function headline(summary: SummaryDTO | undefined): { tone: Tone; chip: string; 
     };
   }
   const servicos = n === 1 ? '1 serviço com problema' : `${n} serviços com problema`;
-  return summary.availability >= 80
+  return counts.availability >= 80
     ? { tone: 'warn', chip: 'Operação parcial', title: `Operação parcial: ${servicos}` }
     : { tone: 'bad', chip: 'Instabilidade', title: `Instabilidade generalizada: ${servicos}` };
 }
@@ -69,9 +104,20 @@ function headline(summary: SummaryDTO | undefined): { tone: Tone; chip: string; 
  * quem emite. As quatro têm tamanho parecido, para a faixa não pular quando o
  * status chega.
  */
-export function heroText(tone: Tone, failingUfs: number): string {
+export function heroText(
+  tone: Exclude<Tone, 'stale'>,
+  failingUfs: number,
+  /** Serviços sem leitura agora. */
+  unread = 0
+): string {
   if (tone === 'loading') {
     return 'Acompanhe em tempo real a autorização de NF-e, NFC-e, CT-e, MDF-e e demais documentos fiscais em todas as UFs.';
+  }
+  if (tone === 'unknown') {
+    return 'O painel tenta de novo sozinho a cada minuto.';
+  }
+  if (tone === 'partial') {
+    return `${unread === 1 ? '1 serviço está' : `${unread} serviços estão`} sem leitura: foi a fonte do monitor que não respondeu, e isso não quer dizer que a SEFAZ esteja fora do ar.`;
   }
   if (tone === 'ok') {
     return 'Autorização de NF-e, NFC-e, CT-e, MDF-e e demais documentos funcionando em todas as UFs.';
@@ -87,28 +133,26 @@ export function heroText(tone: Tone, failingUfs: number): string {
  * última leitura e quatro números (no ar, disponibilidade, tempo de acesso e
  * com problema). Substitui o banner de saúde geral só na home.
  */
-export function HomeHero({
-  summary,
-  services = [],
-  generatedAt,
-  refreshIntervalMs,
-  tv,
-  series,
-}: HomeHeroProps) {
-  const { tone, chip, title } = headline(summary);
+export function HomeHero({ services, error = false, generatedAt, tv, series }: HomeHeroProps) {
+  // A hora da leitura: fecha a janela dos números e diz se eles já envelheceram.
+  const end = generatedAt ? Date.parse(generatedAt) : NaN;
+  const now = useNow();
+  const stale = Number.isFinite(end) && isStale(end, now);
+  const counts = useMemo(() => services && countStatus(services), [services]);
+  const { tone, chip, title } = headline(counts, error, stale ? formatAge(now - end) : null);
+  const loading = !counts && !error;
+  // Numa leitura velha, "hoje" e "em 24 h" seriam de outro dia: os números só dizem de quando são.
+  const lastReading = tone === 'stale' ? <span>Na última leitura</span> : null;
   const color = TONE_COLOR[tone];
 
-  // O mesmo isUp do summary.failing: contingência está "no ar" e não entra aqui.
-  const affected = services
-    .filter((s) => !isUp(s.state))
-    .map((s) => `${DOC_LABEL[s.document] ?? s.document}/${s.uf}`);
+  // Contingência está "no ar" e "sem leitura" não é problema da SEFAZ: nenhuma entra aqui.
+  const failing = (services ?? []).filter((s) => isFailing(s.state));
+  const affected = failing.map((s) => `${DOC_LABEL[s.document] ?? s.document}/${s.uf}`);
   const affectedLabel =
     affected.length > 0
       ? affected.slice(0, 8).join(', ') + (affected.length > 8 ? ` +${affected.length - 8}` : '')
       : null;
 
-  // O contexto dos números: a janela fecha na última coleta.
-  const end = generatedAt ? Date.parse(generatedAt) : NaN;
   const trends = useMemo(
     () => (series && Number.isFinite(end) ? computeTrends(series, end) : null),
     [series, end]
@@ -118,11 +162,11 @@ export function HomeHero({
     : null;
   const week = trends?.latency7d ? formatLatency(trends.latency7d) : null;
   // Os estados com algum serviço fora do ar ou instável agora, em ordem alfabética.
-  const failingUfs = [...new Set(services.filter((s) => !isUp(s.state)).map((s) => s.uf))].sort();
+  const failingUfs = [...new Set(failing.map((s) => s.uf))].sort();
 
   const latency =
-    summary?.avgLatencyMs != null && summary.avgLatencyMs > 0
-      ? formatLatency(summary.avgLatencyMs)
+    counts?.avgLatencyMs != null && counts.avgLatencyMs > 0
+      ? formatLatency(counts.avgLatencyMs)
       : null;
 
   return (
@@ -159,18 +203,21 @@ export function HomeHero({
                 className="max-w-2xl text-[15px] leading-relaxed"
                 style={{ color: 'var(--hero-dim)' }}
               >
-                {heroText(tone, failingUfs.length)}
+                {tone === 'stale'
+                  ? `O que aparece abaixo é de ${formatDate(end)} às ${formatTime(end)} e pode não valer mais. É o monitor que está sem atualizar: não quer dizer que a SEFAZ esteja fora do ar.`
+                  : heroText(tone, failingUfs.length, counts?.unread)}
               </p>
             )}
             {affectedLabel && (
               <p className="text-sm" style={{ color: 'var(--hero-dim)' }}>
-                Com problema agora: <span style={{ color }}>{affectedLabel}</span>
+                {stale ? 'Com problema na última leitura' : 'Com problema agora'}:{' '}
+                <span style={{ color }}>{affectedLabel}</span>
               </p>
             )}
           </div>
           {/* A hora da leitura e, logo abaixo, de onde vêm os números (protótipo). */}
           <div className="flex flex-col gap-1.5 sm:items-end">
-            <UpdateInfo generatedAt={generatedAt} refreshIntervalMs={refreshIntervalMs} />
+            {!(error && !counts) && <UpdateInfo generatedAt={generatedAt} />}
             <a
               href={`${pageHref(RANKING)}#como-medimos`}
               className="text-xs underline-offset-2 hover:underline"
@@ -184,9 +231,10 @@ export function HomeHero({
         <KpiStrip>
           <Kpi
             label="Serviços no ar"
-            loading={!summary}
+            loading={loading}
             context={
-              trends ? (
+              lastReading ??
+              (trends ? (
                 <>
                   <HourStrip
                     states={trends.hourly}
@@ -196,21 +244,24 @@ export function HomeHero({
                 </>
               ) : (
                 <span>Últimas 24 horas</span>
-              )
+              ))
             }
           >
-            {summary && (
+            {counts ? (
               <>
-                {summary.operational}
-                <KpiUnit> / {summary.total}</KpiUnit>
+                {counts.operational}
+                <KpiUnit> / {counts.total}</KpiUnit>
               </>
+            ) : (
+              NO_DATA
             )}
           </Kpi>
           <Kpi
             label="Disponibilidade agora"
-            loading={!summary}
+            loading={loading}
             context={
-              trends?.availabilityToday != null ? (
+              lastReading ??
+              (trends?.availabilityToday != null ? (
                 <span>
                   Hoje {formatPercent(round1(trends.availabilityToday))}
                   {comparison && (
@@ -230,16 +281,17 @@ export function HomeHero({
                 </span>
               ) : (
                 <span>Leitura mais recente</span>
-              )
+              ))
             }
           >
-            {summary && formatPercent(summary.availability)}
+            {counts?.availability != null ? formatPercent(counts.availability) : NO_DATA}
           </Kpi>
           <Kpi
             label="Tempo médio de acesso"
-            loading={!summary}
+            loading={loading}
             context={
-              trends ? (
+              lastReading ??
+              (trends ? (
                 <>
                   <MiniLine
                     values={trends.latencyHourly}
@@ -253,7 +305,7 @@ export function HomeHero({
                 </>
               ) : (
                 <span>Média dos serviços</span>
-              )
+              ))
             }
           >
             {latency ? (
@@ -267,11 +319,23 @@ export function HomeHero({
           </Kpi>
           <Kpi
             label="Com problema agora"
-            loading={!summary}
-            tone={summary ? (summary.failing === 0 ? 'ok' : 'bad') : undefined}
+            loading={loading}
+            tone={
+              !counts || (!counts.failing && (counts.unread || lastReading))
+                ? undefined
+                : counts.failing
+                  ? 'bad'
+                  : 'ok'
+            }
             context={
-              failingUfs.length === 0 ? (
-                <span>Todos os estados operando</span>
+              lastReading ??
+              (failingUfs.length === 0 ? (
+                counts &&
+                (counts.unread > 0 ? (
+                  <span>{counts.unread} sem leitura</span>
+                ) : (
+                  <span>Todos os estados operando</span>
+                ))
               ) : (
                 <span className="min-w-0">
                   {failingUfs.slice(0, 5).map((uf, i) => (
@@ -287,11 +351,16 @@ export function HomeHero({
                     </span>
                   ))}
                   {failingUfs.length > 5 && ` e mais ${failingUfs.length - 5}`}
+                  {counts && counts.unread > 0 && ` · ${counts.unread} sem leitura`}
                 </span>
-              )
+              ))
             }
           >
-            {summary && (summary.failing === 0 ? 'Nenhum' : summary.failing)}
+            {counts?.availability == null
+              ? NO_DATA
+              : counts.failing === 0
+                ? 'Nenhum'
+                : counts.failing}
           </Kpi>
         </KpiStrip>
       </div>

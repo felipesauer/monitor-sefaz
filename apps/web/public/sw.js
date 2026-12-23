@@ -12,10 +12,14 @@ self.addEventListener('push', (event) => {
   }
   const title = typeof data.title === 'string' ? data.title : 'Monitor SEFAZ';
   const path = typeof data.path === 'string' && !/^[a-z]+:|^\/\//i.test(data.path) ? data.path : '';
+  const tag = typeof data.tag === 'string' && data.tag ? data.tag : undefined;
   event.waitUntil(
     self.registration.showNotification(title, {
       body: typeof data.body === 'string' ? data.body : '',
-      tag: typeof data.tag === 'string' ? data.tag : undefined,
+      tag,
+      // O aviso novo troca o anterior do mesmo assunto; sem isto, trocaria em silêncio.
+      // O navegador recusa `renotify` sem etiqueta.
+      renotify: tag !== undefined,
       icon: new URL('apple-touch-icon.png', self.registration.scope).href,
       data: { url: new URL(path, self.registration.scope).href },
     })

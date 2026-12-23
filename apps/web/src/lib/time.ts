@@ -64,3 +64,28 @@ export function formatDuration(ms: number): string {
   const rest = min % 60;
   return rest ? `${h} h ${rest} min` : `${h} h`;
 }
+
+/** De quanto em quanto tempo a coleta grava um status novo (o Cron Trigger do Worker). */
+export const COLLECT_INTERVAL_MS = 5 * 60_000;
+
+/**
+ * Sem coleta nova há este tempo, o que aparece na tela pode estar velho, e o site
+ * avisa. É o mesmo limite do vigia do Worker.
+ */
+export const STALE_AFTER_MS = 30 * 60_000;
+
+/** A leitura feita em `generatedAt` (ms) já passou do limite. */
+export const isStale = (generatedAt: number, now: number): boolean =>
+  now - generatedAt >= STALE_AFTER_MS;
+
+/** A idade de uma leitura: "40 s", "12 min", "5 h", "1 dia", "42 dias". */
+export function formatAge(ms: number): string {
+  const sec = Math.max(0, Math.round(ms / 1000));
+  if (sec < 60) return `${sec} s`;
+  const min = Math.round(sec / 60);
+  if (min < 60) return `${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} h`;
+  const days = Math.floor(ms / 86_400_000) || 1;
+  return days === 1 ? '1 dia' : `${days} dias`;
+}

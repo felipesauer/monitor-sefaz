@@ -1,3 +1,4 @@
+import type { IncidentArchiveDTO } from '@monitor-sefaz/contracts';
 import type { Incident } from './incidents.js';
 import { TIME_ZONE, dayKey } from './time.js';
 
@@ -133,6 +134,16 @@ export function incidentsPerDay(
   return out;
 }
 
+/**
+ * O arquivo, se a coleta já gravou algum. Sem ele (404) a leitura devolve um vazio
+ * com data zero: contar "0 ocorrências" ali seria afirmar o que ninguém mediu.
+ */
+export function recordedArchive(
+  archive: IncidentArchiveDTO | undefined
+): IncidentArchiveDTO | undefined {
+  return archive && Date.parse(archive.since) > 0 ? archive : undefined;
+}
+
 /** A UF que mais aparece nas ocorrências, com quantas; null sem ocorrência. */
 export function mostAffectedUf(
   incidents: readonly Incident[]
@@ -177,5 +188,6 @@ export function incidentsCsv(incidents: readonly Incident[], now: number): strin
     i.state === 'DOWN' ? 'fora do ar' : 'instável',
     i.ufs.join(' '),
   ]);
-  return [head, ...rows].map((r) => r.map(csvCell).join(';')).join('\n') + '\n';
+  // Sem a marca (BOM) no começo, o Excel lê o arquivo como ANSI e troca os acentos.
+  return '\uFEFF' + [head, ...rows].map((r) => r.map(csvCell).join(';')).join('\n') + '\n';
 }

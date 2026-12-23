@@ -18,13 +18,21 @@ import { UpdateInfo } from '../components/UpdateInfo.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
 import { STATE_META, stateTextColor } from '../components/serviceState.js';
-import { AUTHORIZER_NAME, DOC_LABEL, UF_NAME, authorizerLabel, NO_DATA } from '../lib/labels.js';
+import {
+  AUTHORIZER_NAME,
+  DOC_LABEL,
+  UF_NAME,
+  authorizerLabel,
+  inUf,
+  NO_DATA,
+} from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
-import { DOCUMENTS } from '../lib/ufFacts.js';
+import { DOCUMENTS, svcAlwaysActive } from '../lib/ufFacts.js';
 import { formatDuration, formatTime } from '../lib/time.js';
 import {
   CONTINGENCY_MODES,
   cellKey,
+  contingencyModes,
   contingencySince,
   lastContingencyStart,
   nfeSvcUfs,
@@ -35,6 +43,7 @@ import {
   svcUfs,
 } from '../lib/contingency.js';
 import { SkeletonLines } from '../components/Skeleton.js';
+import { LoadNotice } from '../components/LoadNotice.js';
 import { ALL_DOC_NAMES, DocNames, NoHyphenBreak } from '../components/DocNames.js';
 
 const weekdayTime = new Intl.DateTimeFormat('pt-BR', {
@@ -255,15 +264,17 @@ export function ContingencyPage() {
             loading={status.isLoading}
             tone={status.data && inContingency === 0 ? 'ok' : undefined}
             context={
-              <span>
-                {contingencyUfs.length > 0
-                  ? `Em ${shortList(contingencyUfs, 4)}`
-                  : recentContingency === null
-                    ? 'Todos no modo normal'
-                    : recentContingency === 0
-                      ? 'Nenhum nos últimos 7 dias'
-                      : `${recentContingency} ${recentContingency === 1 ? 'entrou' : 'entraram'} nos últimos 7 dias`}
-              </span>
+              status.data && (
+                <span>
+                  {contingencyUfs.length > 0
+                    ? `Em ${shortList(contingencyUfs, 4)}`
+                    : recentContingency === null
+                      ? 'Todos no modo normal'
+                      : recentContingency === 0
+                        ? 'Nenhum nos últimos 7 dias'
+                        : `${recentContingency} ${recentContingency === 1 ? 'entrou' : 'entraram'} nos últimos 7 dias`}
+                </span>
+              )
             }
           >
             {status.data ? (
@@ -298,7 +309,9 @@ export function ContingencyPage() {
                   ? lastService
                     ? `${DOC_LABEL[lastService.document] ?? lastService.document} em ${lastService.uf}`
                     : 'Nos últimos 7 dias'
-                  : 'Nenhuma nos últimos 7 dias'}
+                  : series.data
+                    ? 'Nenhuma nos últimos 7 dias'
+                    : 'O histórico não carregou'}
               </span>
             }
           >
@@ -337,10 +350,7 @@ export function ContingencyPage() {
           />
           {status.data && (
             <div className="sm:ml-auto">
-              <UpdateInfo
-                generatedAt={status.data.generatedAt}
-                refreshIntervalMs={POLL_INTERVAL_MS}
-              />
+              <UpdateInfo generatedAt={status.data.generatedAt} />
             </div>
           )}
         </section>
@@ -366,11 +376,7 @@ export function ContingencyPage() {
           </h2>
           <NoScriptNotice />
           {status.isLoading && <SkeletonLines lines={3} label="Carregando o status ao vivo…" />}
-          {status.isError && (
-            <p className="text-sm" style={{ color: 'var(--down)' }}>
-              Não foi possível carregar o status. Tente novamente.
-            </p>
-          )}
+          <LoadNotice query={status} what="o status" />
           {status.data &&
             (activeByUf.length > 0 ? (
               <ul className="flex flex-wrap gap-3">
@@ -412,6 +418,17 @@ export function ContingencyPage() {
                         autorização passa para um destes ambientes virtuais. O estado de cada um vem
                         da última coleta.
                       </p>
+                      {svcs.map(({ svc, ufs: list }) => {
+                        const always = list.filter((u) => svcAlwaysActive(document, u));
+                        return (
+                          always.length > 0 && (
+                            <p key={svc} className="mt-1 text-sm leading-relaxed" style={dim}>
+                              O {authorizerLabel(svc)} fica ativo por tempo indeterminado{' '}
+                              {always.map(inUf).join(' e ')}.
+                            </p>
+                          )
+                        );
+                      })}
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       {svcs
@@ -553,7 +570,8 @@ export function ContingencyPage() {
           </div>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {documents.map((d) => {
-              const { modes, note } = CONTINGENCY_MODES[d];
+              const { note } = CONTINGENCY_MODES[d];
+              const modes = contingencyModes(d, ufFilter === 'ALL' ? undefined : (ufFilter as UF));
               return (
                 <li
                   key={d}

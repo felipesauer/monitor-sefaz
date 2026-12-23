@@ -1,8 +1,14 @@
 import type { DocumentType, UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { isUp } from '@monitor-sefaz/contracts/lite';
-import { STATE_META, STATE_PHRASE, STATE_SEVERITY, stateTextColor } from './serviceState.js';
+import {
+  needsAttention,
+  STATE_META,
+  STATE_PHRASE,
+  STATE_SEVERITY,
+  stateTextColor,
+} from './serviceState.js';
 import { DOC_LABEL, UF_NAME } from '../lib/labels.js';
+import { isFailing } from '../lib/summary.js';
 
 interface MapDetailProps {
   /** O estado em foco no mapa (mouse ou teclado). */
@@ -29,7 +35,7 @@ function median(values: number[]): number | null {
 export function problemsOf(own: readonly ServiceStatusDTO[]): string | null {
   const groups = new Map<ServiceStateValue, string[]>();
   for (const s of own) {
-    if (s.state === 'OPERATIONAL' || s.state === 'ERROR') continue;
+    if (!needsAttention(s.state)) continue;
     groups.set(s.state, [...(groups.get(s.state) ?? []), DOC_LABEL[s.document] ?? s.document]);
   }
   if (groups.size === 0) return null;
@@ -49,10 +55,11 @@ export function MapDetail({ uf, services, documents, loading }: MapDetailProps) 
   const name = UF_NAME[uf] ?? uf;
   const own = services.filter((s) => s.uf === uf);
   const worst = worstOf(own);
-  const failing = own.filter((s) => !isUp(s.state)).length;
+  const failing = own.filter((s) => isFailing(s.state)).length;
+  const unread = own.filter((s) => s.state === 'ERROR').length;
   const latency = median(own.map((s) => s.latencyMs).filter((v) => v >= 0));
   const problems = problemsOf(own);
-  const pillState: ServiceStateValue = failing && worst ? worst : 'OPERATIONAL';
+  const pillState: ServiceStateValue = failing && worst ? worst : unread ? 'ERROR' : 'OPERATIONAL';
   const pillColor = STATE_META[pillState].color;
 
   return (
@@ -81,7 +88,7 @@ export function MapDetail({ uf, services, documents, loading }: MapDetailProps) 
               color: stateTextColor(pillColor),
             }}
           >
-            {failing ? `${failing} com problema` : 'Tudo no ar'}
+            {failing ? `${failing} com problema` : unread ? `${unread} sem leitura` : 'Tudo no ar'}
           </span>
         )}
       </div>

@@ -27,7 +27,6 @@ const base = {
   uf: 'MT' as const,
   breadcrumb: <nav aria-label="Trilha de navegação">Monitor SEFAZ / SEFAZ-MT</nav>,
   intro: 'Texto de apresentação',
-  refreshIntervalMs: 60_000,
   now: NOW,
   nfeContingency: 'SVCAN',
 };
@@ -69,6 +68,35 @@ describe('UfHero', () => {
     );
     expect(screen.getByText(/Com problema:/)).toHaveTextContent('NF-e');
     expect(kpi('Última queda')).toHaveTextContent('agora');
+  });
+
+  it('com a fonte fora, diz que falta leitura e não que há problema na SEFAZ', () => {
+    const { rerender } = render(
+      <UfHero {...base} loading={false} services={[svc('NFe'), svc('CTe', { state: 'ERROR' })]} />
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Nenhum problema nos serviços lidos de Mato Grosso: 1 no ar e 1 sem leitura'
+    );
+    expect(document.body).not.toHaveTextContent('Com problema:');
+    expect(screen.getByText(/^Sem leitura: CT-e\./)).toBeInTheDocument();
+
+    rerender(<UfHero {...base} loading={false} services={[svc('CTe', { state: 'ERROR' })]} />);
+    expect(screen.getByRole('status')).toHaveTextContent('com leitura agora');
+    expect(kpi('Serviços no ar')).toHaveTextContent('n/d');
+  });
+
+  it('com a leitura velha, diz de quando ela é em vez de "estão no ar"', () => {
+    render(
+      <UfHero
+        {...base}
+        loading={false}
+        services={[svc('NFe'), svc('CTe')]}
+        generatedAt="2026-11-10T17:56:00.000Z"
+      />
+    );
+    expect(
+      screen.getByText('Na leitura de 10/11 às 14:56, 2 de 2 serviços estavam no ar')
+    ).toBeInTheDocument();
   });
 
   it('conta a última queda pelo dia de Brasília', () => {

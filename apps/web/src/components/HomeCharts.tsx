@@ -1,8 +1,9 @@
 import { memo, useMemo, useState } from 'react';
 import type { DocumentType } from '@monitor-sefaz/catalog';
-import { isUp, PERIOD_MS } from '@monitor-sefaz/contracts/lite';
+import { PERIOD_MS } from '@monitor-sefaz/contracts/lite';
 import type { HistorySeries } from '../api/DataSource.js';
 import { STATE_META } from './serviceState.js';
+import { isFailing } from '../lib/summary.js';
 import { bucketTimeline, computeUptime } from '../lib/uptime.js';
 import { DOC_LABEL, formatPercent, NO_DATA } from '../lib/labels.js';
 import { formatTime, formatWeekdayHour } from '../lib/time.js';
@@ -20,6 +21,8 @@ interface ChartProps {
   series?: HistorySeries;
   /** Fim da janela (ms): o horário da última coleta. */
   end?: number;
+  /** O histórico não carregou: para de esperar e não afirma nada sobre ele. */
+  error?: boolean;
 }
 
 /**
@@ -31,8 +34,9 @@ function DocTimelineCardImpl({
   series,
   documents,
   end = Date.now(),
+  error,
 }: ChartProps & { documents: readonly DocumentType[] }) {
-  const loading = !series;
+  const loading = !series && !error;
   const rows = useMemo(() => {
     const entries = Object.entries(series ?? {});
     const periodMs = PERIOD_MS['24h'];
@@ -52,7 +56,7 @@ function DocTimelineCardImpl({
   // Um documento com problema nas 24 horas aparece sempre, mesmo fora dos quatro.
   const [expanded, setExpanded] = useState(false);
   const folded = rows.filter(
-    ({ buckets }, i) => i >= MOBILE_DOCS && !buckets.some((b) => b.state && !isUp(b.state))
+    ({ buckets }, i) => i >= MOBILE_DOCS && !buckets.some((b) => b.state && isFailing(b.state))
   ).length;
 
   return (
@@ -76,7 +80,7 @@ function DocTimelineCardImpl({
         <tbody>
           {rows.map(({ document, buckets, uptime }, i) => {
             const label = DOC_LABEL[document] ?? document;
-            const bad = buckets.filter((b) => b.state && !isUp(b.state)).length;
+            const bad = buckets.filter((b) => b.state && isFailing(b.state)).length;
             const fold = !expanded && i >= MOBILE_DOCS && bad === 0;
             return (
               <tr key={document} className={fold ? 'max-sm:hidden' : undefined}>
@@ -87,7 +91,7 @@ function DocTimelineCardImpl({
                   <div
                     className="flex h-[22px] gap-[2px]"
                     role="img"
-                    aria-label={`${label}: ${bad === 0 ? 'nenhuma hora com problema' : `${bad} ${bad === 1 ? 'hora' : 'horas'} com problema`}`}
+                    aria-label={`${label}: ${error ? 'histórico não carregado' : bad === 0 ? 'nenhuma hora com problema' : `${bad} ${bad === 1 ? 'hora' : 'horas'} com problema`}`}
                   >
                     {buckets.map((b, i) => (
                       <span
@@ -147,8 +151,8 @@ const PROBLEM_BUCKETS = 36;
  * "Serviços com problema": quantos serviços estavam fora do normal ao mesmo
  * tempo nas últimas 72 horas, em 36 barras de 2 horas.
  */
-function ProblemsCardImpl({ series, end = Date.now() }: ChartProps) {
-  const loading = !series;
+function ProblemsCardImpl({ series, end = Date.now(), error }: ChartProps) {
+  const loading = !series && !error;
   const periodMs = PERIOD_MS['72h'];
   const start = end - periodMs;
   const counts = useMemo(() => {
@@ -158,7 +162,7 @@ function ProblemsCardImpl({ series, end = Date.now() }: ChartProps) {
       for (const p of pts) {
         const t = Date.parse(p.timestamp);
         if (Number.isNaN(t) || t < start || t > end) continue;
-        if (isUp(p.state)) continue;
+        if (!isFailing(p.state)) continue;
         failing[Math.min(PROBLEM_BUCKETS - 1, Math.floor((t - start) / size))]!.add(id);
       }
     }
@@ -176,6 +180,8 @@ function ProblemsCardImpl({ series, end = Date.now() }: ChartProps) {
         <p className="mt-1 text-sm" style={{ color: 'var(--text-dim)' }}>
           {loading ? (
             <Skeleton className="h-3.5 w-56 max-w-full" label="Carregando o histórico…" />
+          ) : error ? (
+            'Não foi possível carregar o histórico.'
           ) : max === 0 ? (
             'Nenhum serviço com problema nas últimas 72 horas.'
           ) : (
@@ -190,7 +196,9 @@ function ProblemsCardImpl({ series, end = Date.now() }: ChartProps) {
         aria-label={
           loading
             ? 'Carregando'
-            : `No máximo ${max} ${max === 1 ? 'serviço' : 'serviços'} com problema ao mesmo tempo`
+            : error
+              ? 'Histórico não carregado'
+              : `No máximo ${max} ${max === 1 ? 'serviço' : 'serviços'} com problema ao mesmo tempo`
         }
       >
         {counts.map((n, i) => (

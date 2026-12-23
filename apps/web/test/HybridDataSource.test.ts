@@ -11,7 +11,6 @@ function point(iso: string, latencyMs = 1): HistoryPointDTO {
 function source(overrides: Partial<DataSource> = {}): DataSource {
   return {
     getStatus: vi.fn(),
-    getSummary: vi.fn(),
     getHistory: vi.fn(),
     getHistorySeries: vi.fn(async () => ({})),
     getTechnicalNotes: vi.fn(),
@@ -95,6 +94,32 @@ describe('HybridDataSource.getHistorySeries', () => {
       source({ getHistorySeries: vi.fn(async () => ({ 'NFe:SP': ESTATICO })) })
     );
     expect(await hybrid.getHistorySeries()).toEqual({ 'NFe:SP': ESTATICO });
+  });
+});
+
+describe('HybridDataSource com o arquivo estático fora', () => {
+  const failing = vi.fn(async () => {
+    throw new Error('HTTP 503');
+  });
+
+  it('usa só a fonte ao vivo no histórico', async () => {
+    const hybrid = new HybridDataSource(
+      source({
+        getHistorySeries: vi.fn(async () => ({ 'NFe:SP': AO_VIVO })),
+        getHistory: vi.fn(async () => ({ id: 'x', period: '24h', points: AO_VIVO })),
+      }),
+      source({ getHistorySeries: failing, getHistory: failing })
+    );
+    expect(await hybrid.getHistorySeries()).toEqual({ 'NFe:SP': AO_VIVO });
+    expect((await hybrid.getHistory('x', '24h')).points).toEqual(AO_VIVO);
+  });
+
+  it('lança quando as duas falham', async () => {
+    const hybrid = new HybridDataSource(
+      source({ getHistorySeries: failing }),
+      source({ getHistorySeries: failing })
+    );
+    await expect(hybrid.getHistorySeries()).rejects.toThrow('HTTP 503');
   });
 });
 

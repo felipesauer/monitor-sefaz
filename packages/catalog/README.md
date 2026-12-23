@@ -49,6 +49,11 @@ catalog.resolveContingency(DocumentType.NFe, 'PR'); // 'SVCRS'
 // E o CT-e? SVC-RS para AP, MS, MT, PE, RR e SP; SVC-SP para os demais.
 catalog.resolveContingency(DocumentType.CTe, 'SP'); // 'SVCRS'
 catalog.resolveContingency(DocumentType.CTe, 'PR'); // 'SVCSP'
+
+// O EPEC da NF-e é rejeitado no PR e na PB desde 05/10/2026.
+catalog.isEpecBlocked(DocumentType.NFe, 'PR'); // true
+// E no PR a SVC-RS da NF-e fica ativa por tempo indeterminado.
+catalog.isContingencyAlwaysActive(DocumentType.NFe, 'PR'); // true
 ```
 
 Só NF-e e CT-e usam SVC; para os demais documentos, que têm contingência off-line ou EPEC,
@@ -67,6 +72,8 @@ import {
   UF_AUTHORIZERS, // mapa documento → UF → autorizador
   UF_CONTINGENCY_AUTHORIZERS, // mapa documento → UF → SVC (NF-e e CT-e)
   UF_INFO, // nome, código IBGE e região de cada UF
+  UFS_WITH_SVC_ALWAYS_ACTIVE, // UFs com o SVC sempre ativo, por documento
+  UFS_WITHOUT_EPEC, // UFs em que o EPEC é rejeitado, por documento
 } from '@monitor-sefaz/catalog';
 ```
 
