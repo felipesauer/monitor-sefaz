@@ -233,6 +233,16 @@ async function route(request: Request, env: Env): Promise<Response> {
   return error('rota não encontrada', 404);
 }
 
+/** Pede a coleta ao GitHub Actions e registra o resultado. */
+async function requestCollection(env: Env): Promise<void> {
+  const result = await dispatchCollect(env);
+  if (result.ok) {
+    console.log('Coleta despachada para o GitHub Actions.');
+  } else {
+    console.error(`Despacho da coleta falhou (${result.status ?? 'sem HTTP'}): ${result.detail}`);
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     // Sem isto, uma falha (o KV fora do ar, por exemplo) sai como a página de
@@ -258,17 +268,14 @@ export default {
    * foi para o Actions, que grava a última rodada e o histórico neste KV pela
    * API REST; aqui fica só a chamada que a dispara, com CPU desprezível.
    *
-   * A promise é aguardada AQUI, e não passada para `ctx.waitUntil`: no handler
-   * `scheduled` o runtime só garante vida ao Worker enquanto a promise
+   * As duas correm juntas: um GitHub lento ou fora do ar não atrasa nem impede o
+   * aviso de coleta parada. Nenhuma lança.
+   *
+   * As promises são aguardadas AQUI, e não passadas para `ctx.waitUntil`: no
+   * handler `scheduled` o runtime só garante vida ao Worker enquanto a promise
    * RETORNADA pelo handler não resolve.
    */
   async scheduled(event: ScheduledController, env: Env): Promise<void> {
-    const result = await dispatchCollect(env);
-    if (result.ok) {
-      console.log('Coleta despachada para o GitHub Actions.');
-    } else {
-      console.error(`Despacho da coleta falhou (${result.status ?? 'sem HTTP'}): ${result.detail}`);
-    }
-    await checkFreshness(env, event.scheduledTime);
+    await Promise.all([requestCollection(env), checkFreshness(env, event.scheduledTime)]);
   },
 };

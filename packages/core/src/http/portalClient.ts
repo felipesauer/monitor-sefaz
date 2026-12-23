@@ -1,9 +1,10 @@
 import type { ClientRequestArgs } from 'node:http';
 import type { Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
-import axios, { type AxiosInstance } from 'axios';
+import type { AxiosInstance } from 'axios';
 import { HttpCookieAgent, HttpsCookieAgent } from 'http-cookie-agent/http';
 import { CookieJar } from 'tough-cookie';
+import { createHttpClient } from './httpClient.js';
 import { trustedRootCertificates } from './trustedRoots.js';
 
 /**
@@ -77,7 +78,8 @@ class PortalHttpsAgent extends HttpsCookieAgent {
  * Root YR.
  *
  * O prazo de abrir a conexão (`connectTimeoutMs`) é à parte do da resposta: um portal
- * lento tem o `timeoutMs` inteiro, e um host sem rota não prende a rodada.
+ * lento tem o `timeoutMs` inteiro, e um host sem rota não prende a rodada. A resposta
+ * inteira tem o dobro do `timeoutMs` (`createHttpClient`).
  */
 export function createPortalClient(
   timeoutMs: number,
@@ -93,7 +95,7 @@ export function createPortalClient(
   });
   httpAgent.connectTimeoutMs = connectTimeoutMs;
   httpsAgent.connectTimeoutMs = connectTimeoutMs;
-  return axios.create({
+  return createHttpClient({
     httpAgent,
     httpsAgent,
     timeout: timeoutMs,

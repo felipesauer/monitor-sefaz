@@ -1,5 +1,5 @@
-import axios from 'axios';
 import { withAttempts } from '../domain/retry.js';
+import { createHttpClient } from '../http/httpClient.js';
 import type { SefazMsFetcher } from './SefazMsCollector.js';
 
 /**
@@ -8,7 +8,7 @@ import type { SefazMsFetcher } from './SefazMsCollector.js';
  * rodada. O User-Agent identifica o projeto para quem mantém a página.
  */
 export function createHttpSefazMsFetcher(timeoutMs = 15_000): SefazMsFetcher {
-  const http = axios.create({
+  const http = createHttpClient({
     timeout: timeoutMs,
     headers: {
       Accept: 'text/html',

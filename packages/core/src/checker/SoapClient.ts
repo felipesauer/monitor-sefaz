@@ -1,5 +1,6 @@
 import https from 'node:https';
-import axios, { type AxiosInstance } from 'axios';
+import type { AxiosInstance } from 'axios';
+import { createHttpClient } from '../http/httpClient.js';
 
 /** Resposta crua de uma requisição SOAP, com latência medida. */
 export interface SoapResponse {
@@ -9,6 +10,7 @@ export interface SoapResponse {
 }
 
 export interface SoapRequestOptions {
+  /** Prazo sem receber nada. O `AxiosSoapClient` dá o dobro dele à resposta inteira. */
   readonly timeoutMs: number;
 }
 
@@ -57,7 +59,7 @@ export class AxiosSoapClient implements SoapClient {
         ? { pfx: options.certificate.pfx, passphrase: options.certificate.passphrase }
         : {}),
     });
-    this.http = axios.create({
+    this.http = createHttpClient({
       httpsAgent,
       validateStatus: () => true,
       headers: {

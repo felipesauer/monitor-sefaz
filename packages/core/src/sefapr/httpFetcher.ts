@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { createHttpClient } from '../http/httpClient.js';
 import { SefaPrRateLimitError } from './circuitBreaker.js';
 import type { SefaPrFetcher } from './SefaPrProvider.js';
 
@@ -20,7 +20,7 @@ export function retryAfterMs(headers: Record<string, unknown>): number {
  * quando ela está fora. O User-Agent identifica o projeto para quem mantém a API.
  */
 export function createHttpSefaPrFetcher(timeoutMs = 10_000): SefaPrFetcher {
-  const http = axios.create({
+  const http = createHttpClient({
     timeout: timeoutMs,
     headers: {
       Accept: 'application/json',
