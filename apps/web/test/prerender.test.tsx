@@ -57,15 +57,25 @@ describe('prerender', () => {
     expect(html).toMatch(/<svg viewBox="0 0 620 640"[^>]*><\/svg>/);
   });
 
-  it('gera a home, as abas e uma página por UF', () => {
+  it('gera a home, as abas, o registro de ocorrência e uma página por UF', () => {
     const pages = files.filter((f) => f.path.endsWith('index.html')).map((f) => f.path);
-    expect(pages).toHaveLength(39);
+    expect(pages).toHaveLength(40);
     expect(pages).toContain('contingencia/index.html');
     expect(pages).toContain('noticias/index.html');
     expect(pages).toContain('disponibilidade/index.html');
     expect(pages).toContain('ocorrencias/index.html');
     expect(pages).toContain('sefaz-sp/index.html');
     expect(pages).toContain('sefaz-to/index.html');
+  });
+
+  it('gera a página do registro de ocorrência fora do índice e do sitemap', () => {
+    const html = file(files, 'ocorrencia/index.html');
+    expect(html).toContain('data-page="ocorrencia"');
+    expect(html).toContain('<meta name="robots" content="noindex" />');
+    expect(html).toContain('<title>Registro de ocorrência | Monitor SEFAZ</title>');
+    expect(html).toContain('Carregando a ocorrência…');
+    expect(file(files, 'sitemap.xml')).not.toContain('/ocorrencia/');
+    expect(file(files, 'ocorrencias/index.html')).not.toContain('noindex');
   });
 
   it('põe metadados próprios na página da UF', () => {
@@ -324,7 +334,7 @@ describe('prerender', () => {
       verification: { google: '<meta name="google-site-verification" content="g-123" />' },
     });
     const pages = verified.filter((f) => f.path.endsWith('index.html'));
-    expect(pages).toHaveLength(39);
+    expect(pages).toHaveLength(40);
     for (const page of pages) {
       expect(page.content).toContain('<meta name="google-site-verification" content="g-123" />');
     }

@@ -287,6 +287,7 @@ export function UfPage({ uf }: { uf: UF }) {
                 <IncidentList
                   incidents={ufIncidents}
                   showService
+                  recordLinks
                   now={archiveNow}
                   limit={10}
                   emptyText={`Nenhuma queda registrada ${inUf(uf)} nos últimos 90 dias.`}

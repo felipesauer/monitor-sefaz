@@ -26,6 +26,7 @@ vi.mock('../src/pageViews.js', () => ({
           <a href={pageHref({ kind: 'news' })}>Notícias</a>
           <a href={`${pageHref(p)}#rss`}>RSS</a>
           <a href={pageHref(p)}>Esta página</a>
+          <a href={`${pageHref({ kind: 'incident' })}#CTe-MT-20261215T1605Z`}>Registro</a>
           <button onClick={() => setUf('MT')}>Escolher MT</button>
           <p id="rss">Escolhido: {uf}</p>
           <a href={`${pageHref({ kind: 'home' })}feed.xml`}>Feed</a>
@@ -130,6 +131,27 @@ describe('Root', () => {
       await new Promise((r) => setTimeout(r, 20));
     });
     expect(await screen.findByRole('heading', { name: 'Estado MT' })).toBeInTheDocument();
+  });
+
+  it('abre o registro de uma ocorrência com o # e o foco no título', async () => {
+    window.history.replaceState(null, '', '/');
+    document.head.innerHTML =
+      '<title>Título da página</title><link rel="canonical" href="https://exemplo.com.br/" />';
+    const home: Page = { kind: 'home' };
+    render(<Root page={home} View={await loadPageView(home)} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('link', { name: 'Registro' }));
+    });
+    const h1 = await screen.findByRole('heading', { name: 'Página incident' });
+    expect(window.location.hash).toBe('#CTe-MT-20261215T1605Z');
+    expect(document.activeElement).toBe(h1);
+    // O resto do <head> muda, mas o título é da própria página.
+    await vi.waitFor(() =>
+      expect(document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href).toBe(
+        'https://exemplo.com.br/ocorrencia/'
+      )
+    );
+    expect(document.title).toBe('Título da página');
   });
 
   it('não intercepta link de arquivo nem de nova aba', async () => {

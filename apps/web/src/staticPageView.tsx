@@ -4,6 +4,7 @@ import { ContingencyPage } from './pages/ContingencyPage.js';
 import { NewsPage } from './pages/NewsPage.js';
 import { RankingPage } from './pages/RankingPage.js';
 import { IncidentsPage } from './pages/IncidentsPage.js';
+import { IncidentPage } from './pages/IncidentPage.js';
 import { IntegrationsPage } from './pages/IntegrationsPage.js';
 import { BpePage } from './pages/BpePage.js';
 import { NfsePage } from './pages/NfsePage.js';
@@ -27,6 +28,8 @@ export function StaticPageView({ page }: { page: Page }) {
       return <RankingPage />;
     case 'incidents':
       return <IncidentsPage />;
+    case 'incident':
+      return <IncidentPage />;
     case 'integrations':
       return <IntegrationsPage />;
     case 'nfse':

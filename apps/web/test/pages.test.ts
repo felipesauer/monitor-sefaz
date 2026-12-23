@@ -5,6 +5,7 @@ import {
   HOME,
   NEWS,
   RANKING,
+  INCIDENT,
   INCIDENTS,
   INTEGRATIONS,
   BPE,
@@ -57,6 +58,14 @@ describe('páginas', () => {
     expect(pageFromPath('/relatorios/2026-13/', '/')).not.toEqual(reportPage('2026-13'));
     expect(pageFromId('relatorio-2026-1')).toBeNull();
     expect(ALL_PAGES).not.toContainEqual(november);
+  });
+
+  it('dá ao registro de ocorrência uma página só, fora da lista das abas', () => {
+    expect(pagePath(INCIDENT)).toBe('ocorrencia/');
+    expect(pageFromId(pageId(INCIDENT))).toEqual(INCIDENT);
+    expect(pageFromKnownPath('/monitor-sefaz/ocorrencia/', '/monitor-sefaz/')).toEqual(INCIDENT);
+    expect(pageFromPath('/ocorrencia/', '/')).toEqual(INCIDENT);
+    expect(ALL_PAGES).not.toContainEqual(INCIDENT);
   });
 
   it('dá a cada ambiente virtual uma página com a sigla', () => {

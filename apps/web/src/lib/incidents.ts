@@ -20,7 +20,7 @@ export interface Incident {
 }
 
 /** Intervalo dentro do qual dois trechos do mesmo autorizador são a mesma ocorrência. */
-const MERGE_MS = 15 * 60 * 1000;
+export const MERGE_MS = 15 * 60 * 1000;
 
 /**
  * Deriva as ocorrências do histórico: cada trecho seguido de leituras fora do
