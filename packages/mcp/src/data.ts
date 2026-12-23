@@ -345,17 +345,51 @@ export function normalizeSiteUrl(siteUrl: string): string {
   return siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`;
 }
 
+/** Prazo de cada leitura do site, do pedido ao fim do corpo. */
+export const FETCH_TIMEOUT_MS = 10_000;
+
+function timeoutError(file: string): Error {
+  return new Error(`o site não respondeu em ${FETCH_TIMEOUT_MS / 1000} s para ${file}`);
+}
+
+/** O erro do `fetch` em português: ele só diz "fetch failed", e o motivo vem no `cause`. */
+function readFailure(err: unknown, url: URL, file: string): unknown {
+  if (!(err instanceof Error)) return err;
+  if (err.name === 'TimeoutError' || err.name === 'AbortError') return timeoutError(file);
+  if (!(err.cause instanceof Error)) return err;
+  const code = 'code' in err.cause ? String(err.cause.code) : err.cause.message;
+  return new Error(`sem conexão com ${url.host} para ${file} (${code})`);
+}
+
 /** Baixa um JSON de `data/` do site. */
 export async function fetchSiteJson(
   siteUrl: string,
   file: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<unknown> {
-  const res = await fetchImpl(new URL(`data/${file}`, normalizeSiteUrl(siteUrl)), {
-    headers: { accept: 'application/json' },
+  const url = new URL(`data/${file}`, normalizeSiteUrl(siteUrl));
+  try {
+    const res = await fetchImpl(url, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`o site respondeu HTTP ${res.status} para ${file}`);
+    return await res.json();
+  } catch (err) {
+    throw readFailure(err, url, file);
+  }
+}
+
+/**
+ * Espera a leitura até o prazo. O sinal do `fetch` já aborta o pedido; este prazo é de
+ * quem espera: no Worker, a busca guardada pode ser de outra requisição, que acabou
+ * antes, e aí ela nunca termina.
+ */
+function withDeadline<T>(value: Promise<T>, file: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(timeoutError(file)), FETCH_TIMEOUT_MS);
+    value.then(resolve, reject).finally(() => clearTimeout(timer));
   });
-  if (!res.ok) throw new Error(`o site respondeu HTTP ${res.status} para ${file}`);
-  return res.json();
 }
 
 /**
@@ -374,12 +408,18 @@ export function siteDataSource(
   const cache = new Map<string, { at: number; value: Promise<unknown> }>();
 
   function load<T>(file: string, parse: (body: unknown) => T): Promise<T> {
-    const hit = cache.get(file);
-    if (hit && now() - hit.at < cacheMs) return hit.value as Promise<T>;
-    // Guarda a busca em andamento: chamadas juntas (um lote) usam o mesmo download.
-    const value = fetchSiteJson(base, file, fetchImpl).then(parse);
-    cache.set(file, { at: now(), value });
-    value.catch(() => cache.delete(file));
+    let entry = cache.get(file);
+    if (!entry || now() - entry.at >= cacheMs) {
+      // Guarda a busca em andamento: chamadas juntas (um lote) usam o mesmo download.
+      entry = { at: now(), value: fetchSiteJson(base, file, fetchImpl).then(parse) };
+      cache.set(file, entry);
+    }
+    const used = entry;
+    const value = withDeadline(used.value as Promise<T>, file);
+    // Falha não fica guardada; só sai do cache a busca que falhou, e não a que veio depois.
+    value.catch(() => {
+      if (cache.get(file) === used) cache.delete(file);
+    });
     return value;
   }
 

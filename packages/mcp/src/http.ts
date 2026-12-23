@@ -25,6 +25,26 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+/** O corpo em texto, ou `null` se passar de `MAX_BODY_BYTES`: para de ler no limite. */
+async function readBody(request: Request): Promise<string | null> {
+  if (Number(request.headers.get('content-length')) > MAX_BODY_BYTES) return null;
+  if (!request.body) return '';
+  const reader: ReadableStreamDefaultReader<Uint8Array> = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 export async function handleMcpHttp(request: Request, server: McpServer): Promise<Response> {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: HEADERS });
   if (request.method !== 'POST') {
@@ -42,8 +62,8 @@ export async function handleMcpHttp(request: Request, server: McpServer): Promis
       400
     );
   }
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
+  const text = await readBody(request);
+  if (text === null) {
     return json(
       { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'corpo grande demais' } },
       413

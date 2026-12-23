@@ -587,7 +587,8 @@ dados do monitor pelo servidor [MCP](https://modelcontextprotocol.io/)
 de uma UF (ou o que está fora do normal no Brasil), as quedas dos últimos dias, a
 disponibilidade num mês ou nos últimos dias, as mudanças
 previstas do BP-e com o prazo, a linha do tempo de um assunto, as notícias com busca,
-e a manutenção do SVRS.
+e a manutenção do SVRS. Quando a coleta atrasa, a resposta diz a idade dos dados, em vez de
+afirmar que não houve queda.
 
 - **Remoto**, sem instalar nada: o Worker serve o servidor em
   `https://monitor-sefaz.felipe-sauer77.workers.dev/mcp` (HTTP, sem autenticação). É o
