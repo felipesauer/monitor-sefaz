@@ -292,7 +292,7 @@ Eventos:
 | `CONTINGENCY_ENTERED` / `CONTINGENCY_EXITED` | Entrou / saiu de contingência (SVC).                       |
 | `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada, com o documento.              |
 | `OFFICIAL_PUBLICATION`                       | Novo Ajuste SINIEF ou Informe Técnico no Portal da NF-e.   |
-| `SOURCE_DEGRADED`                            | Uma fonte oficial ficou degradada (drift).                 |
+| `SOURCE_DEGRADED` / `SOURCE_RECOVERED`       | Uma fonte oficial ficou degradada (drift) / voltou.        |
 | `DAILY_DIGEST`                               | Resumo diário de saúde (opcional, por hora configurável).  |
 | `COLLECTION_STALE`                           | A coleta parou: nenhuma rodada nova há 30 min ou mais.     |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou há 30 min ou mais. |
@@ -319,7 +319,8 @@ que mudou de formato) vira um aviso só, com a contagem e os primeiros títulos;
 `TECHNICAL_NOTE`, com o mesmo resumo por documento.
 
 O aviso de fonte degradada (`SOURCE_DEGRADED`) sai uma vez, quando a fonte oficial cai abaixo
-do piso de cobertura, e se repete a cada 6 horas enquanto ela seguir assim.
+do piso de cobertura, e se repete a cada 6 horas enquanto ela seguir assim; quando
+ela volta, sai um `SOURCE_RECOVERED`.
 
 O aviso de coleta parada sai do Worker, que roda a cada 5 minutos com
 regularidade (o cron do Actions não garante isso). Quando a última rodada no KV

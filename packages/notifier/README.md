@@ -20,6 +20,7 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 | `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada               |
 | `OFFICIAL_PUBLICATION`                       | Novo Ajuste SINIEF ou Informe Técnico     |
 | `SOURCE_DEGRADED`                            | Uma fonte oficial ficou degradada (drift) |
+| `SOURCE_RECOVERED`                           | A fonte degradada voltou ao normal        |
 | `DAILY_DIGEST`                               | Resumo diário de saúde                    |
 | `COLLECTION_STALE`                           | A coleta parou há tempo demais            |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou   |

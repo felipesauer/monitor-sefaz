@@ -8,7 +8,7 @@ export const SOURCE_REMIND_EVERY_MS = 6 * 60 * 60_000;
 export type SourceAlerts = Readonly<Record<string, string>>;
 
 export interface SourceAlertPlan {
-  /** Os avisos SOURCE_DEGRADED que cabem nesta rodada. */
+  /** Os avisos que cabem nesta rodada: SOURCE_DEGRADED e, na volta, SOURCE_RECOVERED. */
   readonly events: NotificationEventDTO[];
   /** As fontes avisadas que voltaram: saem do estado, e a próxima queda avisa na hora. */
   readonly recovered: string[];
@@ -30,19 +30,24 @@ export function planSourceAlerts(
   const watched = (sources ?? []).filter(
     (s) => s.official && !KNOWN_UNREACHABLE_SOURCES.has(s.source)
   );
+  const recovered = watched.filter((s) => !s.degraded && alertedAt[s.source]);
+  const event = (type: 'SOURCE_DEGRADED' | 'SOURCE_RECOVERED', s: SourceHealthDTO) => ({
+    type,
+    source: s.source,
+    occurredAt,
+    payload: { coverage: s.coverage, collected: s.collected, expected: s.expected },
+  });
   const isDue = (source: string): boolean => {
     const last = Date.parse(alertedAt[source] ?? '');
     return Number.isNaN(last) || now - last >= SOURCE_REMIND_EVERY_MS;
   };
   return {
-    events: watched
-      .filter((s) => s.degraded && isDue(s.source))
-      .map((s) => ({
-        type: 'SOURCE_DEGRADED' as const,
-        source: s.source,
-        occurredAt,
-        payload: { coverage: s.coverage, collected: s.collected, expected: s.expected },
-      })),
-    recovered: watched.filter((s) => !s.degraded && alertedAt[s.source]).map((s) => s.source),
+    events: [
+      ...watched
+        .filter((s) => s.degraded && isDue(s.source))
+        .map((s) => event('SOURCE_DEGRADED', s)),
+      ...recovered.map((s) => event('SOURCE_RECOVERED', s)),
+    ],
+    recovered: recovered.map((s) => s.source),
   };
 }

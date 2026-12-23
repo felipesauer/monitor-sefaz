@@ -191,7 +191,8 @@ export type SummaryDTO = z.infer<typeof summarySchema>;
  * - OFFICIAL_PUBLICATION: novo Ajuste SINIEF ou Informe Técnico no Portal da NF-e,
  *   lido pelo feed de notícias. `payload.category` (`legislation` ou
  *   `technical-report`), `payload.title`, `payload.link` e `payload.documents`.
- * - SOURCE_DEGRADED: uma fonte oficial ficou degradada (sinal de drift, Fase 8).
+ * - SOURCE_DEGRADED/SOURCE_RECOVERED: uma fonte oficial ficou degradada (sinal de
+ *   drift, Fase 8) ou voltou a cobrir o esperado.
  * - DAILY_DIGEST: resumo periódico de saúde (Fase 7).
  * - COLLECTION_STALE: a coleta parou (o Worker não vê rodada nova há tempo
  *   demais). `payload.lastCollectionAt` e `payload.minutesSince` dizem desde quando.
@@ -212,6 +213,7 @@ export const notificationEventTypeSchema = z.enum([
   'TECHNICAL_NOTE',
   'OFFICIAL_PUBLICATION',
   'SOURCE_DEGRADED',
+  'SOURCE_RECOVERED',
   'DAILY_DIGEST',
   'COLLECTION_STALE',
   'BRAZIL_PROBE_STALE',

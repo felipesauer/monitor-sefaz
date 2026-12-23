@@ -6,12 +6,16 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-80 em vigor, 6 substituídas.
+84 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-90](adr-090.md) | Mais de 5 publicações novas de uma vez viram um aviso só, resumido; PDF que falha vai para o fim da fila e, depois de 5 tentativas, é tentado uma vez por hora | 2026-12-23 |
+| [ADR-89](adr-089.md) | Um registro inválido ou uma falha do site não apagam o histórico da coleta: sai só o registro ruim, e só o 404 conta como arquivo ausente na restauração | 2026-12-23 |
+| [ADR-88](adr-088.md) | Portal que muda de formato aparece como fonte degradada: leitura ERROR não conta como coletada nem vence outra fonte, e o aviso sai na entrada, a cada 6 horas e na volta | 2026-12-23 |
+| [ADR-87](adr-087.md) | A coleta compara quedas e voltas com o último estado lido, guardado em last-state.json; onde o histórico tem leitura mais nova, vale a dele | 2026-12-23 |
 | [ADR-86](adr-086.md) | A imagem do self-host não leva os JSONs congelados do repositório: a API serve do Redis os quatro que o painel lê, e o stream aceita 20 conexões por IP | 2026-12-23 |
 | [ADR-85](adr-085.md) | Com o Redis fora, a API do self-host sobe, responde 503 na hora e continua avisando quedas; o HEALTHCHECK usa a rota de prontidão, que confere o Redis | 2026-12-23 |
 | [ADR-84](adr-084.md) | No self-host, dado velho aparece como velho: rodada ruim não é gravada, generatedAt é a hora da última rodada, e sem rodada a API responde 503 | 2026-12-23 |

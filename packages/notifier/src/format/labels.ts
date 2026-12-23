@@ -16,6 +16,7 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   TECHNICAL_NOTE: { title: '📄 Nova Nota Técnica', color: 0x00_99_ff },
   OFFICIAL_PUBLICATION: { title: '📰 Nova publicação no Portal da NF-e', color: 0x00_99_ff },
   SOURCE_DEGRADED: { title: '⚠️ Fonte oficial degradada', color: 0xf1_74_25 },
+  SOURCE_RECOVERED: { title: '🟢 Fonte oficial normalizada', color: 0x2e_ca_8b },
   DAILY_DIGEST: { title: '📊 Resumo diário', color: 0x00_99_ff },
   COLLECTION_STALE: { title: '⏸️ Coleta parada', color: 0xf1_74_25 },
   BRAZIL_PROBE_STALE: { title: '📡 Medida de São Paulo parada', color: 0xf1_74_25 },
@@ -80,6 +81,9 @@ export function describeEvent(event: NotificationEventDTO): string {
   }
   if (event.type === 'SOURCE_DEGRADED' && event.source) {
     return `Fonte ${event.source} abaixo do piso de cobertura`;
+  }
+  if (event.type === 'SOURCE_RECOVERED' && event.source) {
+    return `Fonte ${event.source} voltou a cobrir o esperado`;
   }
   if (event.type === 'TECHNICAL_NOTE') {
     const title = typeof event.payload?.title === 'string' ? event.payload.title : 'Nota Técnica';

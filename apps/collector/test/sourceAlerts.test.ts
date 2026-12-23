@@ -31,6 +31,7 @@ function simulate(degraded: boolean[]): number[] {
     const next = { ...alerts };
     for (const source of plan.recovered) delete next[source];
     for (const event of plan.events) {
+      if (event.type === 'SOURCE_RECOVERED') continue;
       next[event.source!] = at(round);
       sent.push(round);
     }
@@ -46,6 +47,13 @@ describe('avisos de fonte degradada', () => {
 
   it('depois que a fonte volta, a próxima queda avisa na hora', () => {
     expect(simulate([true, true, false, true, true])).toEqual([0, 3]);
+  });
+
+  it('avisa a volta de uma fonte que tinha sido avisada, uma vez', () => {
+    const plan = planSourceAlerts([src('svrs', true, false)], { svrs: at(0) }, at(5));
+    expect(plan.events.map((e) => [e.type, e.source])).toEqual([['SOURCE_RECOVERED', 'svrs']]);
+    expect(plan.recovered).toEqual(['svrs']);
+    expect(planSourceAlerts([src('svrs', true, false)], {}, at(6)).events).toEqual([]);
   });
 
   it('só avisa fonte oficial e fora da lista das inalcançáveis', () => {
