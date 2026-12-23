@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
+import { ZodError } from 'zod';
 import { SummaryService } from './services/SummaryService.js';
 import { UptimeCalculator } from './services/UptimeCalculator.js';
 import { registerStatusRoutes } from './routes/statusRoutes.js';
@@ -30,6 +31,18 @@ export interface BuildAppDeps {
 export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: deps.logger ?? false });
   await app.register(cors, { origin: true });
+
+  // Parâmetro recusado pelos schemas é erro de quem pediu (400), não da API. Os
+  // outros erros seguem para o tratamento padrão do Fastify.
+  app.setErrorHandler((error, _request, reply) => {
+    if (!(error instanceof ZodError)) {
+      return reply.send(error);
+    }
+    return reply.code(400).send({
+      message: 'Parâmetro inválido',
+      issues: error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+    });
+  });
 
   if (deps.rateLimitMax && deps.rateLimitMax > 0) {
     await app.register(rateLimit, { max: deps.rateLimitMax, timeWindow: '1 minute' });

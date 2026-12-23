@@ -121,4 +121,36 @@ describe('statusRoutes', () => {
       .parse(res.json());
     expect(Array.isArray(body.incidents)).toBe(true);
   });
+
+  it('parâmetro fora do contrato responde 400 e diz qual é', async () => {
+    const urls = {
+      '/api/v1/status?env=xyz': 'env',
+      '/api/v1/status?document=foo': 'document',
+      '/api/v1/status/NFe/SP?env=xyz': 'env',
+      '/api/v1/summary?env=xyz': 'env',
+      '/api/v1/incidents?period=99h': 'period',
+      '/api/v1/services/NFe%3ASP/history?period=99h': 'period',
+      '/api/v1/services/NFe%3ASP/uptime?period=99h': 'period',
+    };
+    for (const [url, path] of Object.entries(urls)) {
+      const res = await app.inject({ method: 'GET', url });
+      expect(res.statusCode, url).toBe(400);
+      expect(res.json().message).toBe('Parâmetro inválido');
+      expect(res.json().issues[0].path).toBe(path);
+    }
+  });
+
+  it('id de serviço com % não derruba a rota', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/v1/services/%25/uptime' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().totalChecks).toBe(0);
+  });
+
+  it('erro que não é de parâmetro continua 500', async () => {
+    const broken = new RedisStatusStore(new RedisMock() as unknown as Redis);
+    broken.getSnapshot = () => Promise.reject(new Error('Redis fora'));
+    const failing = await buildApp({ store: broken });
+    const res = await failing.inject({ method: 'GET', url: '/api/v1/status' });
+    expect(res.statusCode).toBe(500);
+  });
 });
