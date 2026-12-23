@@ -23,6 +23,7 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 | `SOURCE_RECOVERED`                           | A fonte degradada voltou ao normal        |
 | `DAILY_DIGEST`                               | Resumo diário de saúde                    |
 | `COLLECTION_STALE`                           | A coleta parou há tempo demais            |
+| `COLLECTION_RECOVERED`                       | A coleta voltou depois de parar           |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou   |
 | `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN caiu / voltou   |
 

@@ -23,6 +23,7 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   SOURCE_RECOVERED: { title: '🟢 Fonte oficial normalizada', color: 0x2e_ca_8b },
   DAILY_DIGEST: { title: '📊 Resumo diário', color: 0x00_99_ff },
   COLLECTION_STALE: { title: '⏸️ Coleta parada', color: 0xf1_74_25 },
+  COLLECTION_RECOVERED: { title: '🟢 Coleta normalizada', color: 0x2e_ca_8b },
   BRAZIL_PROBE_STALE: { title: '📡 Medida de São Paulo parada', color: 0xf1_74_25 },
   NFSE_DOWN: { title: '🔴 NFS-e Nacional fora do ar', color: 0xe4_3f_52 },
   NFSE_RECOVERED: { title: '🟢 NFS-e Nacional normalizada', color: 0x2e_ca_8b },
@@ -202,6 +203,11 @@ export function describeEvent(event: NotificationEventDTO): string {
     const minutes = typeof p.minutesSince === 'number' ? p.minutesSince : null;
     const since = minutes === null ? 'há tempo demais' : `há ${durationText(minutes)}`;
     return `Nenhuma coleta nova ${since}: o painel e a API mostram dados antigos`;
+  }
+  if (event.type === 'COLLECTION_RECOVERED') {
+    const { minutes } = event.payload ?? {};
+    const span = typeof minutes === 'number' ? `, depois de ${durationText(minutes)} parada` : '';
+    return `A coleta voltou${span}: o painel e a API estão em dia`;
   }
   if (event.type === 'BRAZIL_PROBE_STALE') {
     const p = event.payload ?? {};

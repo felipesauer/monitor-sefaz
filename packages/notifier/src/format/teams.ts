@@ -51,6 +51,7 @@ function teamsColor(event: NotificationEventDTO): TeamsTextBlock['color'] {
     case 'CONTINGENCY_EXITED':
     case 'NFSE_RECOVERED':
     case 'SOURCE_RECOVERED':
+    case 'COLLECTION_RECOVERED':
       return 'Good';
     case 'TECHNICAL_NOTE':
     case 'OFFICIAL_PUBLICATION':

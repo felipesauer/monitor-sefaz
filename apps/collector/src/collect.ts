@@ -38,6 +38,7 @@ import {
   buildDigestEvent,
   parseDigestHour,
 } from '@monitor-sefaz/notifier';
+import { collectionRecoveredEvent } from './collectionRecovered.js';
 import { buildTransitionEvents } from './notifyEvents.js';
 import { notifyWithPending, saveNotifierState } from './notifierState.js';
 import { sendRoundAlerts } from './roundAlerts.js';
@@ -187,23 +188,36 @@ function readJsonOrNull(path: string): unknown {
  * em `KV_WRITTEN_FILE` para o passo `kv-history` não gravar de novo. Sem as
  * variáveis do KV, ou se falhar, não faz nada além do aviso: o passo seguinte
  * do collect.yml grava a rodada como antes.
+ *
+ * Se a rodada anterior era de uma coleta parada, devolve o aviso da volta.
  */
-async function writeRoundToKvNow(snapshot: StatusSnapshotDTO, summary: SummaryDTO): Promise<void> {
+async function writeRoundToKvNow(
+  snapshot: StatusSnapshotDTO,
+  summary: SummaryDTO
+): Promise<NotificationEventDTO | null> {
   const config = kvConfigFromEnv(process.env);
-  if (!config) return;
+  if (!config) return null;
   try {
-    const history = await putRound(kvRestStore(config), summary, snapshot, (reason) =>
-      console.warn(`KV: histórico gravado inválido (${reason}); recomeçando a janela.`)
+    let previousAt: string | null = null;
+    const history = await putRound(
+      kvRestStore(config),
+      summary,
+      snapshot,
+      (reason) => console.warn(`KV: histórico gravado inválido (${reason}); recomeçando a janela.`),
+      (at) => (previousAt = at)
     );
+    const recovered = collectionRecoveredEvent(previousAt, Date.now());
     const marker = process.env.KV_WRITTEN_FILE;
     if (marker) writeFileSync(marker, snapshot.generatedAt);
     console.log(
       `KV: rodada de ${snapshot.generatedAt} gravada logo após o status; ${Object.keys(history.segments).length} séries.`
     );
+    return recovered;
   } catch (err) {
     console.warn(
       `KV: gravação na coleta falhou (${err instanceof Error ? err.message : String(err)}); o passo seguinte tenta de novo.`
     );
+    return null;
   }
 }
 
@@ -629,7 +643,7 @@ async function main(): Promise<void> {
   // com o detalhe e as Notas Técnicas, e não depois deles: com o portal nacional
   // lento, esses dois levavam até 3 minutos e a rodada chegava atrasada ao site.
   // Detalhe e Notas Técnicas também rodam juntos: um não depende do outro.
-  const [, , freshNotes] = await Promise.all([
+  const [collectionRecovered, , freshNotes] = await Promise.all([
     writeRoundToKvNow(snapshot, summary),
     writeDetails(outDir, pages, catalog, generatedAt),
     // Notas Técnicas: coleta própria (não afeta o piso de status). Atualiza o
@@ -688,6 +702,7 @@ async function main(): Promise<void> {
         ...transitions,
         ...technicalNoteAlerts(freshNotes, generatedAt),
         ...nfseNotifications,
+        ...(collectionRecovered ? [collectionRecovered] : []),
       ];
       const { state, result, retried } = await notifyWithPending(
         notifier,

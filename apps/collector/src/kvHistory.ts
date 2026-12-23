@@ -59,6 +59,18 @@ export function toObservations(snapshot: StatusSnapshotDTO): HistoryObservation[
   }));
 }
 
+/** A hora de uma rodada gravada, tirada do resumo dela; `null` se não dá para ler. */
+function roundTime(summaryText: string): string | null {
+  try {
+    const { generatedAt } = JSON.parse(summaryText) as { generatedAt?: unknown };
+    return typeof generatedAt === 'string' && !Number.isNaN(Date.parse(generatedAt))
+      ? generatedAt
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Grava a rodada inteira (resumo, snapshot e histórico) numa única chave,
  * `KV_ROUND_KEY`: uma leitura e uma escrita por coleta.
@@ -67,12 +79,16 @@ export function toObservations(snapshot: StatusSnapshotDTO): HistoryObservation[
  * do free tier. O histórico anterior vem da própria rodada gravada; sem rodada
  * (um KV novo), o histórico começa vazio. `COMPACT_HISTORY_KEY` aqui é só o nome
  * que o `CompactHistoryStore` usa: a chave antiga do KV não é mais lida.
+ *
+ * `onPrevious` recebe a hora da rodada que estava gravada, se dá para lê-la: é por ela que a
+ * coleta sabe que voltou de uma parada (`collectionRecovered.ts`).
  */
 export async function putRound(
   kv: TextStore,
   summary: SummaryDTO,
   status: StatusSnapshotDTO,
-  onInvalid?: (reason: string) => void
+  onInvalid?: (reason: string) => void,
+  onPrevious?: (generatedAt: string) => void
 ): Promise<CompactHistoryDTO> {
   let historyJson: string | null = null;
   // O CompactHistoryStore lê e grava "a chave do histórico". Aqui a leitura sai
@@ -82,6 +98,8 @@ export async function putRound(
       if (key !== COMPACT_HISTORY_KEY) return kv.get(key);
       const raw = await kv.get(KV_ROUND_KEY);
       const round = raw === null ? null : decodeKvRound(raw);
+      const at = round ? roundTime(round.summary) : null;
+      if (at !== null) onPrevious?.(at);
       return round ? round.history : null;
     },
     async put(key, value) {
