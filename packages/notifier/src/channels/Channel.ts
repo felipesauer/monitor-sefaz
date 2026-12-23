@@ -38,6 +38,7 @@ export interface ChannelMessage {
  * `deadline` é o instante (epoch em ms) em que a entrega deve ter terminado.
  */
 export interface Channel {
+  /** Um por configuração: é por ele que um aviso não entregue volta ao canal certo. */
   readonly name: string;
   send(event: NotificationEventDTO, deadline?: number): Promise<void>;
   /**

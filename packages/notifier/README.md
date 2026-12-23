@@ -82,6 +82,29 @@ configure o endereço final, por exemplo com `https://` em vez de `http://`. Val
 receptor que processa o pedido e depois redireciona, como o Google Apps Script: ponha na frente
 dele algo que responda 200.
 
+## Tentar de novo na rodada seguinte
+
+O que um canal não recebeu volta em `resultado.undelivered`: o evento e os nomes dos canais que
+falharam, sem URL nem token. Guarde-o até a rodada seguinte e passe-o ao `notify`, que o manda só a
+esses canais, dentro do mesmo teto de tempo. O `pendingToRetry` tira antes o que já não vale (o
+serviço mudou de estado) e o que passou de 1 hora:
+
+```ts
+import { pendingToRetry } from '@monitor-sefaz/notifier';
+
+const { retry, dropped } = pendingToRetry(
+  pendentes,
+  (evento) => estadoDe(evento.serviceId),
+  Date.now()
+);
+for (const linha of dropped) console.warn(linha);
+const { undelivered } = await notifier.notify(events, retry);
+pendentes = undelivered ?? [];
+```
+
+O canal que redireciona fica de fora: só mudar o endereço resolve. Se o canal recebeu o aviso mas a
+resposta se perdeu, ele pode chegar duas vezes.
+
 ## Quantas mensagens saem
 
 Uma queda do SVRS são mais de 150 eventos numa rodada. Nos canais que uma pessoa lê, eles saem
@@ -96,7 +119,8 @@ envio, com o autorizador em `payload.authorizer`.
 
 Cada canal manda uma mensagem por vez (o webhook, até quatro) e, num HTTP 429, espera o que o
 canal pede no `Retry-After` antes de tentar de novo. Um `notify` leva no máximo 30 s por canal,
-com os canais em paralelo; o que não saiu até lá conta em `failed`. Para mudar o teto:
+com os canais em paralelo, e nos últimos 10% desse tempo nenhum envio começa, para não ser cortado
+no meio; o que não saiu conta em `failed`. Para mudar o teto:
 `parseNotifierConfig(process.env, { maxTotalMs: 15_000 })`.
 
 `sent` e `failed` contam eventos, e não mensagens. Um canal próprio (a interface `Channel`)

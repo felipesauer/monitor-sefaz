@@ -175,6 +175,7 @@ describe('Notifier', () => {
       sent: 1,
       failed: 1,
       failures: [{ channel: 'bad', reason: 'falha no envio', events: 1 }],
+      undelivered: [{ event: ev('SERVICE_DOWN'), channels: ['bad'] }],
     });
     expect(ok).toHaveLength(1); // o canal bom entregou apesar do outro falhar
   });

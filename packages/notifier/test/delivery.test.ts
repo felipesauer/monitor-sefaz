@@ -330,6 +330,7 @@ describe('fila e teto de tempo', () => {
       sent: 0,
       failed: 1,
       failures: [{ channel: 'meu', reason: 'tempo esgotado', events: 1 }],
+      undelivered: [{ event: note('x'), channels: ['meu'] }],
     });
   });
 });

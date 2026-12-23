@@ -17,6 +17,7 @@ import {
   nfseFile,
   nfseIncidents,
   nfseReachFromEnv,
+  nfseStates,
   parseNfseWindow,
   probeNfseUrl,
   recordNfse,
@@ -200,6 +201,17 @@ describe('quedas e avisos da NFS-e Nacional', () => {
       },
     ]);
     expect(nfseEvents(w[3]!, w[4]!, at(15))).toEqual([]);
+  });
+
+  it('o estado de agora só é queda quando ela já vale', () => {
+    const w = rounds(['o', 'x', 'x', 'o']);
+    expect(w.slice(1).map((x) => nfseStates(x)['NFSe:sefin'])).toEqual([
+      'OPERATIONAL',
+      'OPERATIONAL',
+      'DOWN',
+      'OPERATIONAL',
+    ]);
+    expect(Object.keys(nfseStates(w[1]!)).sort()).toEqual(['NFSe:adn', 'NFSe:sefin']);
   });
 
   it('avisa a volta com quanto tempo durou', () => {

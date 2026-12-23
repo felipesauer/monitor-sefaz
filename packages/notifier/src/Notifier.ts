@@ -2,6 +2,7 @@ import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
 import { DEFAULT_MAX_TOTAL_MS, type Channel, type ChannelMessage } from './channels/Channel.js';
 import { DeliveryError, toDeliveryError, type DeliveryFailure } from './channels/DeliveryError.js';
 import type { NotifierConfig } from './config.js';
+import type { PendingDelivery } from './pending.js';
 
 /** Resultado do fan-out: quantos eventos cada canal entregou ou perdeu, somados. */
 export interface NotifyResult {
@@ -9,6 +10,12 @@ export interface NotifyResult {
   readonly failed: number;
   /** Quem falhou e por quê, sem URL nem token; ausente quando nada falhou. */
   readonly failures?: readonly DeliveryFailure[];
+  /**
+   * O que não chegou e a que canais, para tentar de novo na rodada seguinte (veja
+   * `pendingToRetry`). Fica de fora o que só a configuração resolve, como o canal que
+   * redireciona; ausente quando não há nada a tentar.
+   */
+  readonly undelivered?: readonly PendingDelivery[];
 }
 
 /**
@@ -17,6 +24,11 @@ export interface NotifyResult {
  * derrubavam quem tem limite de taxa.
  */
 const SINGLE_EVENT_CONCURRENCY = 4;
+/**
+ * Parte final do teto em que nenhum envio começa. Um cortado no meio pode ter chegado, e
+ * tentá-lo de novo na rodada seguinte duplicaria o aviso.
+ */
+const NO_START_RATIO = 0.1;
 /** Folga para o canal dizer o próprio motivo antes de o teto o interromper. */
 const DEADLINE_GRACE_MS = 100;
 
@@ -43,39 +55,62 @@ export class Notifier {
     return this.config.warnings ?? [];
   }
 
-  public async notify(events: readonly NotificationEventDTO[]): Promise<NotifyResult> {
-    const { channels, eventFilter } = this.config;
-    if (channels.length === 0 || events.length === 0) {
+  /**
+   * Entrega os eventos a todos os canais e, dentro do mesmo teto de tempo, o que ficou
+   * pendente de uma rodada anterior só aos canais que falharam.
+   */
+  public async notify(
+    events: readonly NotificationEventDTO[],
+    pending: readonly PendingDelivery[] = []
+  ): Promise<NotifyResult> {
+    const { channels } = this.config;
+    if (channels.length === 0 || (events.length === 0 && pending.length === 0)) {
       return { sent: 0, failed: 0 };
     }
 
-    const selected = eventFilter ? events.filter((e) => eventFilter.has(e.type)) : events;
+    const selected = events.filter((e) => this.accepts(e));
 
-    const deadline = Date.now() + (this.config.maxTotalMs ?? DEFAULT_MAX_TOTAL_MS);
+    const maxTotalMs = this.config.maxTotalMs ?? DEFAULT_MAX_TOTAL_MS;
+    const deadline = Date.now() + maxTotalMs;
+    const lastStart = deadline - maxTotalMs * NO_START_RATIO;
     let sent = 0;
     let failed = 0;
     const failures = new Map<string, DeliveryFailure>();
-    const recordFailure = (channel: Channel, err: unknown, events: number): void => {
-      failed += events;
-      const { message: reason, status } = toDeliveryError(err, 'falha no envio');
+    const undelivered = new Map<NotificationEventDTO, string[]>();
+    const recordFailure = (
+      channel: Channel,
+      err: unknown,
+      lost: readonly NotificationEventDTO[]
+    ): void => {
+      failed += lost.length;
+      const { message: reason, status, permanent } = toDeliveryError(err, 'falha no envio');
+      for (const event of permanent ? [] : lost) {
+        undelivered.set(event, [...(undelivered.get(event) ?? []), channel.name]);
+      }
       const key = `${channel.name} ${reason}`;
       failures.set(key, {
         channel: channel.name,
         reason,
         ...(status === undefined ? {} : { status }),
-        events: (failures.get(key)?.events ?? 0) + events,
+        events: (failures.get(key)?.events ?? 0) + lost.length,
       });
     };
 
     const drain = async (channel: Channel): Promise<void> => {
-      const queue = messagesOf(channel, selected).values();
+      // O atrasado vai antes, por ser mais antigo, e em mensagens próprias: se for ele que o
+      // canal recusa, o aviso novo não cai junto.
+      const late = pending
+        .filter((p) => p.channels.includes(channel.name) && this.accepts(p.event))
+        .map((p) => p.event);
+      const queue = [...messagesOf(channel, late), ...messagesOf(channel, selected)].values();
       const worker = async (): Promise<void> => {
         for (const message of queue) {
           try {
+            if (Date.now() >= lastStart) throw new DeliveryError('tempo esgotado');
             await untilDeadline(message, deadline);
             sent += message.events.length;
           } catch (err) {
-            recordFailure(channel, err, message.events.length);
+            recordFailure(channel, err, message.events);
           }
         }
       };
@@ -84,7 +119,19 @@ export class Notifier {
     };
 
     await Promise.all(channels.map(drain));
-    return { sent, failed, ...(failed > 0 ? { failures: [...failures.values()] } : {}) };
+    return {
+      sent,
+      failed,
+      ...(failed > 0 ? { failures: [...failures.values()] } : {}),
+      ...(undelivered.size > 0
+        ? { undelivered: [...undelivered].map(([event, names]) => ({ event, channels: names })) }
+        : {}),
+    };
+  }
+
+  /** O evento passa nos filtros da configuração? */
+  private accepts(event: NotificationEventDTO): boolean {
+    return this.config.eventFilter?.has(event.type) ?? true;
   }
 }
 
@@ -102,7 +149,6 @@ function messagesOf(channel: Channel, events: readonly NotificationEventDTO[]): 
 /** Envia a mensagem, sem esperar além do prazo mesmo que o canal o ignore. */
 async function untilDeadline(message: ChannelMessage, deadline: number): Promise<void> {
   const remaining = deadline - Date.now();
-  if (remaining <= 0) throw new DeliveryError('tempo esgotado');
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(

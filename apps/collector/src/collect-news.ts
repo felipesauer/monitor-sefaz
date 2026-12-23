@@ -13,6 +13,7 @@ import {
   publicationEvents,
   technicalNotesToNews,
 } from './news.js';
+import { addPending } from './notifierState.js';
 import { NO_RETRY, nextRetryState, parseRetryState, planNewsFetch } from './newsRetry.js';
 import { CTE_PORTAL, NEWS_SOURCES, SVRS_PORTAL, fetchNewsSources } from './newsSources.js';
 import {
@@ -150,22 +151,28 @@ async function main(): Promise<void> {
   const after = JSON.stringify(file, null, 2);
   if (after !== before) writeFileSync(path, after);
   if (file !== known && file.updatedAt !== known.updatedAt) {
-    await notifyPublications(known, file);
+    await notifyPublications(known, file, join(dataDir, 'notifier-state.json'));
   }
 }
 
 /**
  * Avisa os Ajustes SINIEF e Informes Técnicos novos pelos canais do notifier
  * (as mesmas variáveis NOTIFY_* da coleta). Sem nenhum canal, é no-op. Roda
- * depois de gravar o feed: uma falha de entrega não segura nada.
+ * depois de gravar o feed: uma falha de entrega não segura nada. O que não chegou a um canal
+ * fica em `statePath`, e a próxima coleta de status tenta de novo.
  */
-async function notifyPublications(known: NewsFileDTO, file: NewsFileDTO): Promise<void> {
+async function notifyPublications(
+  known: NewsFileDTO,
+  file: NewsFileDTO,
+  statePath: string
+): Promise<void> {
   const { events, skipped } = publicationEvents(known, file);
   for (const s of skipped) console.log(`Notícias: aviso de ${s.category} pulado (${s.reason}).`);
   const notifier = new Notifier(parseNotifierConfig(process.env));
   if (!notifier.enabled || events.length === 0) return;
   try {
     const result = await notifier.notify(events);
+    addPending(statePath, result.undelivered ?? []);
     console.log(
       `Notícias: ${events.length} avisos, ${result.sent} entregues, ${result.failed} falharam`
     );

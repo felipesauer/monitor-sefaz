@@ -341,6 +341,11 @@ documentadas em
 Actions) quanto no self-host (API), inclusive o resumo diário: a
 `NOTIFY_DIGEST_HOUR` é a hora UTC, e ele sai uma vez por dia.
 
+Se um canal estiver fora do ar na hora, o aviso é tentado de novo nas rodadas seguintes, só nele,
+por até 1 hora. O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
+no log. No Actions, a fila passa de uma coleta para a outra no `notifier-state.json`, que é
+publicado: ela leva só o nome do canal e o evento. No self-host, fica em memória.
+
 O aviso de Ajuste SINIEF e Informe Técnico (`OFFICIAL_PUBLICATION`) sai do passo do feed de
 notícias, que lê o Portal da NF-e no máximo uma vez por hora: cada publicação nova vira um
 aviso com o tipo, os documentos citados no título e o título. A primeira leitura só guarda
