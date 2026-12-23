@@ -283,8 +283,8 @@ export function IntegrationsPage() {
         >
           <CodeBlock label="Comandos do CLI" code={cliSnippet(uf)} />
           <p className="text-sm leading-relaxed" style={dim}>
-            O código de saída é 0 com tudo no ar, 2 com algum serviço fora do normal e 1 quando o
-            site não responde.
+            O código de saída é 0 com tudo no ar, 2 com algum serviço fora do normal, sem leitura ou
+            com a leitura velha, e 1 quando o site não responde.
           </p>
         </Section>
 
