@@ -3,7 +3,9 @@ import { TOOLS, groupIncidents, parseDoc, parseUf, type Tool } from '../src/inde
 import {
   BPE_NEWS,
   INCIDENTS,
+  MAINTENANCE,
   MONTHLY_REPORTS,
+  OUTAGE,
   STATUS,
   SUNDAY_8AM,
   WEDNESDAY_1PM,
@@ -365,6 +367,37 @@ describe('o que o monitor não lê', () => {
   });
 });
 
+describe('get_sefaz_status e as paradas do SVRS', () => {
+  const sunday = { ...MAINTENANCE.window!, readAt: '2026-12-20T10:30:00.000Z' };
+
+  it('não fala em manutenção no domingo que o portal desmentiu', async () => {
+    const r = await call('get_sefaz_status', { uf: 'AC' }, SUNDAY_8AM, {
+      maintenance: async () => ({ ...MAINTENANCE, window: sunday }),
+    });
+    expect(r.text).not.toContain('manutenção programada');
+    expect(r.structuredContent).toMatchObject({ svrsMaintenanceNow: false });
+  });
+
+  it('fora da janela, liga a queda à parada anunciada para agora', async () => {
+    const now: typeof OUTAGE = {
+      ...OUTAGE,
+      date: '2026-12-16',
+      start: '2026-12-16T15:00:00.000Z',
+      end: '2026-12-16T18:00:00.000Z',
+    };
+    const maintenance = async () => ({ ...MAINTENANCE, outages: [now] });
+    const hit = await call('get_sefaz_status', { uf: 'AC' }, WEDNESDAY_1PM, { maintenance });
+    expect(hit.text).toContain(
+      'O portal do SVRS anunciou uma parada para agora (quarta-feira, 16/12/2026, das 12:00 às 15:00): Parada programada.'
+    );
+    const other = async () => ({ ...MAINTENANCE, outages: [{ ...now, documents: ['BPe'] }] });
+    const miss = await call('get_sefaz_status', { uf: 'AC' }, WEDNESDAY_1PM, {
+      maintenance: other,
+    });
+    expect(miss.text).not.toContain('anunciou uma parada');
+  });
+});
+
 describe('get_svrs_maintenance', () => {
   it('diz a próxima janela, as UFs do SVRS e o link do calendário', async () => {
     const r = await call('get_svrs_maintenance');
@@ -388,6 +421,50 @@ describe('get_svrs_maintenance', () => {
     });
     expect(r.text).toContain('Não consegui ler os avisos agora');
     expect(r.text).not.toContain('Nenhum aviso');
+  });
+
+  it('diz quando o portal do SVRS desmente a manutenção do domingo', async () => {
+    const r = await call('get_svrs_maintenance');
+    expect(r.text).toContain(
+      'O portal do SVRS diz que não há manutenção prevista para esse domingo (lido em 16/12/2026, 12:30).'
+    );
+    expect(r.structuredContent).toMatchObject({ portal: { status: 'clear' }, outages: [] });
+  });
+
+  it('sem leitura recente do portal, vale a janela de sempre', async () => {
+    for (const maintenance of [
+      () => Promise.reject(new Error('HTTP 404')),
+      async () => ({
+        ...MAINTENANCE,
+        window: { ...MAINTENANCE.window!, readAt: '2026-12-16T12:00:00.000Z' },
+      }),
+    ]) {
+      const r = await call('get_svrs_maintenance', {}, WEDNESDAY_1PM, { maintenance });
+      expect(r.text).toContain('Sem confirmação do portal do SVRS');
+      expect(r.text).not.toContain('não há manutenção');
+      expect(r.structuredContent).toMatchObject({ portal: { status: 'usual' } });
+    }
+  });
+
+  it('mostra as paradas anunciadas com o que o aviso diz do horário', async () => {
+    const r = await call('get_svrs_maintenance', {}, WEDNESDAY_1PM, {
+      maintenance: async () => ({
+        ...MAINTENANCE,
+        outages: [
+          { ...OUTAGE, date: '2027-01-10', start: null, end: null, link: null },
+          OUTAGE,
+          { ...OUTAGE, date: '2026-12-13', start: null, end: null },
+        ],
+      }),
+    });
+    expect(r.text).toContain(
+      '- domingo, 20/12/2026, das 07:30 às 09:00 · NF-e, CT-e: Parada programada (https://dfe-portal.svrs.rs.gov.br/Nfe/Avisos)'
+    );
+    expect(r.text).toContain('- domingo, 10/01/2027, sem horário claro no aviso');
+    expect(r.text).not.toContain('13/12/2026');
+    // A parada cai na janela: o quadro do portal não a desmente.
+    expect(r.structuredContent).toMatchObject({ portal: { status: 'usual' } });
+    expect(r.structuredContent?.outages).toHaveLength(2);
   });
 
   it('diz que agora é a janela no domingo de manhã', async () => {

@@ -1,7 +1,7 @@
 /**
  * Os dados que o servidor MCP lê: os mesmos JSONs que o site publica a cada
  * coleta (`data/status.json`, `data/incidents.json`, `data/news.json`,
- * `data/uptime-daily.json`, `data/monthly-reports.json`). Os tipos
+ * `data/uptime-daily.json`, `data/monthly-reports.json`, `data/maintenance.json`). Os tipos
  * aqui são só o pedaço que o servidor usa; o formato completo está em
  * `@monitor-sefaz/contracts`, que este pacote não importa para não ter dependências.
  */
@@ -117,6 +117,26 @@ export interface MonthlyReport {
   incidentsSince: string | null;
 }
 
+/** Uma parada que o SVRS anunciou, com data. */
+export interface PlannedOutage {
+  title: string;
+  link: string | null;
+  documents: string[];
+  /** O dia em Brasília (`AAAA-MM-DD`). */
+  date: string;
+  /** Início e fim (ISO 8601); `null` quando o aviso não diz com clareza. */
+  start: string | null;
+  end: string | null;
+}
+
+/** O que o portal do SVRS anuncia (`maintenance.json`). */
+export interface Maintenance {
+  updatedAt: string;
+  /** O quadro "Janela de Manutenção": o que ele diz do domingo `sunday`. */
+  window: { status: 'clear' | 'notice'; text: string; sunday: string; readAt: string } | null;
+  outages: PlannedOutage[];
+}
+
 /** De onde o servidor tira os dados. O Worker usa a rodada do KV; o stdio, o site. */
 export interface DataSource {
   /** Endereço do site, usado nos links das respostas. */
@@ -126,6 +146,7 @@ export interface DataSource {
   news(): Promise<NewsFile>;
   uptimeDaily(): Promise<UptimeDaily>;
   monthlyReports(): Promise<MonthlyReport[]>;
+  maintenance(): Promise<Maintenance>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -340,6 +361,41 @@ export function parseNews(body: unknown): NewsFile {
   return { updatedAt: body.updatedAt, items: items.map(checkNote) };
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (value: unknown): value is string => typeof value === 'string' && DAY.test(value);
+const isInstant = (value: unknown): value is string =>
+  typeof value === 'string' && !Number.isNaN(Date.parse(value));
+
+function readOutage(value: unknown): PlannedOutage | null {
+  if (!isRecord(value) || !isDay(value.date) || !Array.isArray(value.documents)) return null;
+  const title = text(value.title);
+  if (title === null) return null;
+  return {
+    title,
+    link: typeof value.link === 'string' ? value.link : null,
+    documents: value.documents.filter((d): d is string => typeof d === 'string'),
+    date: value.date,
+    start: isInstant(value.start) ? value.start : null,
+    end: isInstant(value.end) ? value.end : null,
+  };
+}
+
+function readWindow(value: unknown): Maintenance['window'] {
+  if (!isRecord(value) || !isDay(value.sunday) || !isInstant(value.readAt)) return null;
+  const said = text(value.text);
+  if (said === null || (value.status !== 'clear' && value.status !== 'notice')) return null;
+  return { status: value.status, text: said, sunday: value.sunday, readAt: value.readAt };
+}
+
+/** Valida o mínimo do `maintenance.json`; parada fora do formato é descartada. */
+export function parseMaintenance(body: unknown): Maintenance {
+  const outages = isRecord(body) ? listOf(body.outages, readOutage) : null;
+  if (!isRecord(body) || typeof body.updatedAt !== 'string' || !outages) {
+    throw new Error('o maintenance.json veio num formato inesperado');
+  }
+  return { updatedAt: body.updatedAt, window: readWindow(body.window), outages };
+}
+
 /** Normaliza o endereço do site para terminar em `/`. */
 export function normalizeSiteUrl(siteUrl: string): string {
   return siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`;
@@ -430,5 +486,6 @@ export function siteDataSource(
     news: () => load('news.json', parseNews),
     uptimeDaily: () => load('uptime-daily.json', parseUptimeDaily),
     monthlyReports: () => load('monthly-reports.json', parseMonthlyReports),
+    maintenance: () => load('maintenance.json', parseMaintenance),
   };
 }

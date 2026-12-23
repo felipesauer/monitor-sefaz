@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanPortalText, parseNews } from '../src/data.js';
+import { cleanPortalText, parseMaintenance, parseNews } from '../src/data.js';
 
 const item = (over: Record<string, unknown> = {}) => ({
   id: 'nt',
@@ -86,5 +86,28 @@ describe('parseNews', () => {
     expect(items).toHaveLength(1);
     expect(items[0]).not.toHaveProperty('note');
     expect(items[0]).not.toHaveProperty('rollout');
+  });
+});
+
+describe('parseMaintenance', () => {
+  const outage = {
+    title: 'Parada\u200b  geral',
+    link: null,
+    documents: ['NFe'],
+    date: '2026-12-20',
+  };
+
+  it('limpa o texto do portal e descarta o que está fora do formato', () => {
+    const file = parseMaintenance({
+      updatedAt: '2026-12-16T15:30:00.000Z',
+      window: { status: 'talvez', text: 'x', sunday: '2026-12-20', readAt: 'ontem' },
+      outages: [{ ...outage, start: 'cedo', end: null }, { ...outage, date: '20/12' }, 'x'],
+    });
+    expect(file.window).toBeNull();
+    expect(file.outages).toEqual([{ ...outage, title: 'Parada geral', start: null, end: null }]);
+  });
+
+  it('recusa outro formato', () => {
+    expect(() => parseMaintenance({ updatedAt: 'x' })).toThrow('formato inesperado');
   });
 });
