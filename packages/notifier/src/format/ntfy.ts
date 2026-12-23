@@ -2,8 +2,9 @@ import type { NotificationEventDTO, NotificationEventType } from '@monitor-sefaz
 import { isSlowdown, labelForEvent } from './labels.js';
 import { eventText, linksIn } from './link.js';
 import { fitText, type TextLimit, utf8Bytes } from './text.js';
+import { withTime } from './time.js';
 
-/** Acima de 4096 bytes o ntfy troca a mensagem por um anexo. */
+/** Acima de 4096 bytes o ntfy troca a mensagem por um anexo; a folga é da hora. */
 export const NTFY_LIMIT: TextLimit = { max: 4000, size: utf8Bytes };
 
 /** Corpo da publicação em JSON do ntfy (POST na raiz do servidor). */
@@ -26,7 +27,7 @@ export function ntfyMessage(event: NotificationEventDTO, topic: string, text: st
   return {
     topic,
     title: labelForEvent(event).title,
-    message: fitText(text, NTFY_LIMIT),
+    message: withTime(fitText(text, NTFY_LIMIT), event.occurredAt),
     priority: HIGH_PRIORITY.has(event.type) && !isSlowdown(event) ? 4 : 3,
     ...(links.length === 1 ? { click: links[0] } : {}),
   };
