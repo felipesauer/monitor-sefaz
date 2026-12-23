@@ -6,12 +6,15 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-55 em vigor, 5 substituídas, 2 aguardando aceite.
+58 em vigor, 5 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-63](adr-063.md) | O agente aceita por conta própria as decisões que registra neste projeto, com a permissão permanente do mantenedor | 2026-12-23 |
+| [ADR-62](adr-062.md) | O limite de requisições da API do self-host vale pela rota casada (request.routeOptions.url), não pela URL crua | 2026-12-23 |
+| [ADR-61](adr-061.md) | O smoke test da imagem do self-host sobe o compose numa rede interna, sem saída para a internet, e confere a API de dentro do contêiner | 2026-12-23 |
 | [ADR-60](adr-060.md) | O CI de toda PR de colaborador externo espera a aprovação do mantenedor (all_external_contributors), não só o da primeira contribuição | 2026-12-22 |
 | [ADR-59](adr-059.md) | As decisões ficam em docs/decisions/ com arquivos de nome neutro (adr-049.md; rótulo repetido leva o começo do id), gerados por mnema export --madr, com um índice em português, o script pnpm decisions e o workflow decisions.yml em Node 24; nomes de pastas e arquivos sempre em inglês | 2026-12-22 |
 | [ADR-57](adr-057.md) | O monitor-sefaz mostra o mnema de forma indireta, pelo que serve a quem contribui: decisões legíveis em docs/, seção no CONTRIBUTING, revisões citando a decisão com link e um job de mnema verify no CI; nada no site público do status | 2026-12-22 |
@@ -67,13 +70,6 @@ Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar
 | [ADR-2](adr-002-01a1c6af.md) | Medições do estudo rodam em workflow disparado à mão no Actions, nunca como processo na máquina do mantenedor | 2026-11-10 |
 | [ADR-1](adr-001-01a17a19.md) | Fase 1 de cobertura: NF3e e NFCom, mais os pré-requisitos P1 e P2 | 2026-10-26 |
 | [ADR-1](adr-001-01a1c6af.md) | Adotar react 19 e lucide-react 1.x em PRs próprias que substituem as do dependabot | 2026-11-10 |
-
-## Aguardando aceite
-
-| Decisão | Assunto | Data |
-| --- | --- | --- |
-| [ADR-62](adr-062.md) | O limite de requisições da API do self-host vale pela rota casada (request.routeOptions.url), não pela URL crua | 2026-12-23 |
-| [ADR-61](adr-061.md) | O smoke test da imagem do self-host sobe o compose numa rede interna, sem saída para a internet, e confere a API de dentro do contêiner | 2026-12-23 |
 
 ## Substituídas
 
