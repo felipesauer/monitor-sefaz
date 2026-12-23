@@ -2,6 +2,7 @@ import {
   compareNewsItems,
   isTaxReform,
   NEWS_MAX_ITEMS,
+  type CitedNoteDTO,
   type NotificationEventDTO,
   type NewsCategory,
   type NewsFileDTO,
@@ -11,6 +12,7 @@ import {
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { publishedAtFromTitle } from '@monitor-sefaz/core';
 import { burstPayload, MAX_PUBLICATIONS_PER_READ } from './burst.js';
+import { citedNotes, svrsNoticeNumber } from './dateNotices.js';
 import { normalizeLink } from './normalizeLink.js';
 import { mergeSameNews } from './sameNews.js';
 import { isLinkWithoutPlus } from './technicalNotes.js';
@@ -33,10 +35,20 @@ export interface NewsCandidate {
 /** Tamanho do resumo guardado no feed. */
 const SUMMARY_MAX = 400;
 
-/** O resumo cortado e a marca de reforma tributária, lida do texto inteiro. */
-function textFields(candidate: NewsCandidate): Pick<NewsItemDTO, 'summary' | 'taxReform'> {
+/** As NTs cujas datas o aviso muda. Só os avisos dos portais: uma notícia que cita NT não é um. */
+const noticeOf = (candidate: NewsCandidate): CitedNoteDTO[] =>
+  candidate.category === 'news' && candidate.source.startsWith('Portal')
+    ? citedNotes(candidate.title, candidate.summary)
+    : [];
+
+/** O que sai do texto inteiro: o resumo cortado, a reforma tributária e as NTs do aviso. */
+function textFields(
+  candidate: NewsCandidate
+): Pick<NewsItemDTO, 'summary' | 'taxReform' | 'dateNotice'> {
   const summary = candidate.summary?.trim();
+  const dateNotice = noticeOf(candidate);
   return {
+    ...(dateNotice.length > 0 ? { dateNotice } : {}),
     ...(summary
       ? {
           summary:
@@ -195,13 +207,31 @@ export function reconcileNews(
   // documentos diferentes também podem ter ("Nota Técnica 2026.004 v1.02" sai
   // na lista da NF3e e na da NFCom): o documento entra na chave, senão uma
   // delas sumia do feed.
-  const titleKey = (title: string, documents: readonly DocumentType[]) =>
-    `${normalizeTitle(title)}|${[...documents].sort().join(',')}`;
-  const titles = new Set(fixedItems.map((item) => titleKey(item.title, item.documents)));
+  // Os avisos de data trocada repetem o título: dois do mesmo dia são o mesmo, e o de
+  // outro dia é outro adiamento.
+  const titleKey = (title: string, documents: readonly DocumentType[], day: string | null) =>
+    `${normalizeTitle(title)}|${[...documents].sort().join(',')}|${day ?? ''}`;
+  const titles = new Set(
+    fixedItems.map((item) =>
+      titleKey(item.title, item.documents, item.dateNotice ? item.publishedAt : null)
+    )
+  );
+  // O SVRS publica o mesmo aviso na página de cada documento, com o mesmo número.
+  const byNotice = new Map<string, string>();
+  for (const item of fixedItems) {
+    const number = svrsNoticeNumber(item.link);
+    if (number) byNotice.set(number, item.id);
+  }
 
   for (const candidate of candidates) {
-    const id = newsId(candidate);
-    const documents = mergeDocuments(candidate.documents ?? [], detectDocuments(candidate.title));
+    const notice = svrsNoticeNumber(candidate.link);
+    const id = (notice && byNotice.get(notice)) ?? newsId(candidate);
+    const cited = noticeOf(candidate);
+    const documents = mergeDocuments(
+      candidate.documents ?? [],
+      detectDocuments(candidate.title),
+      cited.map((note) => note.document)
+    );
     const existing = byId.get(id);
     if (existing) {
       byId.set(id, {
@@ -212,9 +242,14 @@ export function reconcileNews(
       });
       continue;
     }
-    const title = titleKey(candidate.title, documents);
+    const title = titleKey(
+      candidate.title,
+      documents,
+      cited.length > 0 ? candidate.publishedAt : null
+    );
     if (titles.has(title)) continue;
     titles.add(title);
+    if (notice) byNotice.set(notice, id);
     byId.set(id, {
       id,
       title: candidate.title,

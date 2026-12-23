@@ -3,6 +3,7 @@ import { DocumentType } from '@monitor-sefaz/catalog';
 import { actYear, type NewsCategory } from '@monitor-sefaz/contracts';
 import { actDate } from './actContent.js';
 import { CGIBS_NEWS, parseCgibsNews } from './cgibs.js';
+import { dateNoticeSources } from './dateNotices.js';
 import { govBrMonthUrl, parseGovBrListing } from './govBrListing.js';
 import { isAboutDfe, type NewsCandidate } from './news.js';
 
@@ -138,6 +139,7 @@ const receitaNews = (name: string, monthsBack: number, now = new Date()): NewsSo
  * - Fora: o STF responde 403 a cliente automático, e o `in.gov.br` (DOU)
  *   redireciona toda busca para a página da Imprensa Nacional.
  * - Portal do BP-e no SVRS: avisos, notícias e pacotes de schemas do BP-e.
+ * - Avisos do SVRS que mudam a data de uma NT, dos outros documentos (`dateNotices.ts`).
  */
 export const NEWS_SOURCES: readonly NewsSource[] = [
   jointActs('atos-rfb-cgibs', 'tWGiMa+ohzI='),
@@ -196,6 +198,7 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
   },
   bpePortal('bpe-noticias', 'Noticias', 10),
   bpePortal('bpe-schemas', 'Documentos', 6, /schema/i),
+  ...dateNoticeSources(),
 ];
 
 /** Transporte HTTP injetável: devolve o corpo da resposta como texto. */
@@ -243,8 +246,15 @@ export async function fetchNewsSources(
   fetcher: NewsFetcher,
   sources: readonly NewsSource[] = NEWS_SOURCES
 ): Promise<NewsFetchResult> {
+  // Duas fontes podem recortar a mesma página (os avisos do CT-e): um pedido só.
+  const pages = new Map<string, Promise<string>>();
+  const page = (url: string): Promise<string> => {
+    const body = pages.get(url) ?? fetcher(url);
+    pages.set(url, body);
+    return body;
+  };
   const settled = await Promise.allSettled(
-    sources.map(async (source) => sourceCandidates(source, await fetcher(source.url)))
+    sources.map(async (source) => sourceCandidates(source, await page(source.url)))
   );
   const candidates: NewsCandidate[] = [];
   const failures: { source: string; error: string }[] = [];

@@ -7,6 +7,7 @@ import {
   loadPdfFailures,
   MAX_PDF_ATTEMPTS,
   pdfCopyFileName,
+  preferPdfCopy,
   syncPdfCopies,
   wantedPdfCopies,
   type PdfFailures,
@@ -30,6 +31,19 @@ const item = (id: string, link: string | null): NewsItemDTO => ({
 
 const feed = (...items: NewsItemDTO[]): NewsFileDTO => ({ updatedAt: AT, items });
 const limits = { maxFiles: 2, maxDownloads: 10, maxFailures: 3 };
+
+describe('preferPdfCopy', () => {
+  it('lê a cópia guardada em vez de baixar de novo, e baixa o que não tem cópia', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pdf-'));
+    writeFileSync(join(dir, pdfCopyFileName(NFE('a'))), PDF);
+    const download = vi.fn(() => Promise.resolve(null));
+    const read = preferPdfCopy(dir, download);
+    expect(await read(NFE('a'))).toEqual(PDF);
+    expect(download).not.toHaveBeenCalled();
+    expect(await read(NFE('b'))).toBeNull();
+    expect(download).toHaveBeenCalledWith(NFE('b'));
+  });
+});
 
 describe('cópias dos PDFs do Portal da NF-e', () => {
   it('o nome vem só do link e cabe no que o site aceita', () => {
