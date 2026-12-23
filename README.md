@@ -581,8 +581,9 @@ código.
 
 O Claude, o ChatGPT, o Cursor e outros assistentes respondem "a SEFAZ-MT está no ar?" com os
 dados do monitor pelo servidor [MCP](https://modelcontextprotocol.io/)
-[`@monitor-sefaz/mcp`](packages/mcp). São seis ferramentas, todas só de leitura: o status
-de uma UF (ou o que está fora do normal no Brasil), as quedas dos últimos dias, as mudanças
+[`@monitor-sefaz/mcp`](packages/mcp). São sete ferramentas, todas só de leitura: o status
+de uma UF (ou o que está fora do normal no Brasil), as quedas dos últimos dias, a
+disponibilidade num mês ou nos últimos dias, as mudanças
 previstas do BP-e com o prazo, a linha do tempo de um assunto, as notícias com busca,
 e a manutenção do SVRS.
 

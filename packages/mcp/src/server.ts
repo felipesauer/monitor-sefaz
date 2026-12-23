@@ -15,7 +15,8 @@ export const SERVER_NAME = 'monitor-sefaz';
 export const INSTRUCTIONS =
   'Dados públicos do Monitor SEFAZ (felipesauer.github.io/monitor-sefaz), atualizados a cada 5 ' +
   'minutos. Use get_sefaz_status para saber se a SEFAZ de uma UF está no ar, list_sefaz_incidents ' +
-  'para quedas recentes, list_sefaz_changes para o que vai mudar e quando (prazos, eventos, ' +
+  'para quedas recentes, get_sefaz_uptime para a disponibilidade em porcentagem num mês ou nos ' +
+  'últimos dias, list_sefaz_changes para o que vai mudar e quando (prazos, eventos, ' +
   'rejeições, imposto), get_sefaz_timeline para o que saiu sobre um assunto e quando, ' +
   'list_sefaz_news para Notas Técnicas e comunicados, e get_svrs_maintenance para manutenção ' +
   'programada. "Sem leitura" quer dizer que o monitor não tem o dado: não conclua ' +

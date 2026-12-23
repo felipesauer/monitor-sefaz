@@ -1,4 +1,11 @@
-import type { DataSource, IncidentRun, NewsItem, ServiceStatus, State } from './data.js';
+import type {
+  DataSource,
+  IncidentRun,
+  NewsItem,
+  ServiceStatus,
+  State,
+  UptimeCount,
+} from './data.js';
 import {
   DOCS,
   STATE_LABEL,
@@ -29,6 +36,14 @@ import {
 } from './changes.js';
 import { SVRS_MAINTENANCE, inSvrsMaintenance, nextSvrsMaintenance } from './maintenance.js';
 import { dateOf, hasWords, kindOf, notesIn, statedDates, timeline } from './timeline.js';
+import {
+  firstOfLastDays,
+  fromReport,
+  percent,
+  percentText,
+  sumDaily,
+  type UptimeTotals,
+} from './uptime.js';
 
 /** Leitura mais velha que isso ganha um aviso: a coleta roda a cada 5 minutos. */
 export const STALE_AFTER_MS = 20 * 60_000;
@@ -67,6 +82,7 @@ const ALIASES: Record<string, string> = {
   documento: 'document',
   estado: 'uf',
   dias: 'days',
+  mes: 'month',
   limite: 'limit',
   categoria: 'category',
   busca: 'query',
@@ -527,6 +543,195 @@ const listIncidents: Tool = {
       document: doc,
       incidents: groups.slice(0, MAX_INCIDENTS),
       total: groups.length,
+      page,
+    });
+  },
+};
+
+/** Quantos dias para trás a disponibilidade pode olhar: o arquivo diário guarda 200. */
+const MAX_UPTIME_DAYS = 180;
+
+/** "2026-12-05" → "05/12/2026". */
+const dayText = (day: string) => day.split('-').reverse().join('/');
+
+/** "2026-11" → "11/2026". */
+const monthText = (month: string) => month.split('-').reverse().join('/');
+
+function optionalMonth(args: Record<string, unknown>, current: string): string | null {
+  const raw = args.month;
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(raw)) {
+    throw new ToolInputError('"month" precisa ser um mês no formato AAAA-MM, como "2026-11".');
+  }
+  if (raw > current) {
+    throw new ToolInputError(`O mês ${monthText(raw)} ainda não começou.`);
+  }
+  return raw;
+}
+
+const getUptime: Tool = {
+  name: 'get_sefaz_uptime',
+  title: 'Disponibilidade da SEFAZ',
+  description:
+    'Disponibilidade da SEFAZ em porcentagem, medida pelo Monitor SEFAZ, num mês ou nos últimos ' +
+    'dias (até 180), com as leituras no ar e no total. Filtra por UF e documento. Sem período, vale ' +
+    'o mês corrente. Serve para "qual foi a disponibilidade da NF-e de MT em novembro?". Para o ' +
+    'horário de cada queda, use list_sefaz_incidents.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      uf: UF_PROPERTY,
+      document: DOC_PROPERTY,
+      month: {
+        type: 'string',
+        pattern: '^\\d{4}-(0[1-9]|1[0-2])$',
+        description: 'Um mês, no formato AAAA-MM, por exemplo "2026-11". Não combina com "days".',
+      },
+      days: {
+        type: 'integer',
+        minimum: 1,
+        maximum: MAX_UPTIME_DAYS,
+        description: 'Os últimos N dias, contando hoje. Não combina com "month".',
+      },
+    },
+    additionalProperties: false,
+  },
+  annotations: { title: 'Disponibilidade da SEFAZ', ...READ_ONLY },
+  async run(args, ctx) {
+    const uf = optionalUf(args);
+    const doc = optionalDoc(args);
+    const filter = { uf, document: doc };
+    const now = ctx.now();
+    const today = dayOf(now);
+    const currentMonth = today.slice(0, 7);
+    const asked = optionalMonth(args, currentMonth);
+    const days =
+      args.days === undefined || args.days === null
+        ? null
+        : optionalInt(args, 'days', 1, 1, MAX_UPTIME_DAYS);
+    if (asked && days !== null) throw new ToolInputError('Use "month" ou "days", não os dois.');
+    const month = days === null ? (asked ?? currentMonth) : null;
+
+    // Mês fechado: o relatório fixo. Ele sai nas primeiras horas do mês seguinte; até
+    // lá, ou se o arquivo não abrir, os contadores diários respondem.
+    const reports =
+      month !== null && month < currentMonth
+        ? await ctx.data.monthlyReports().then(
+            (value) => ({ value }),
+            (error: unknown) => ({ error })
+          )
+        : null;
+    const report =
+      reports && 'value' in reports ? reports.value.find((r) => r.month === month) : undefined;
+    let totals: UptimeTotals;
+    let updatedAt: string | null = null;
+    if (report) {
+      totals = fromReport(report, filter);
+    } else {
+      const daily = await ctx.data.uptimeDaily();
+      const from = month ? `${month}-01` : firstOfLastDays(now, days ?? 1);
+      totals = sumDaily(daily, from, month ? `${month}-31` : today, filter);
+      updatedAt = daily.updatedAt;
+      // Sem o relatório não dá para dizer que o mês não tem registro.
+      if (totals.uptime[1] === 0 && reports && 'error' in reports) throw reports.error;
+    }
+
+    const scope = [doc ? docLabel(doc) : null, uf ? `SEFAZ-${uf}` : null]
+      .filter(Boolean)
+      .join(' na ');
+    const where = scope || 'Todas as SEFAZ e todos os documentos';
+    const period = month
+      ? `em ${monthText(month)}${month === currentMonth ? ' (mês em andamento)' : ''}`
+      : days === 1
+        ? 'hoje'
+        : `nos últimos ${days} dias, contando hoje`;
+    const page = `${ctx.data.siteUrl}relatorios/${report ? `${report.month}/` : ''}`;
+    const [up, total] = totals.uptime;
+    const lines: string[] = [];
+
+    if (total === 0) {
+      lines.push(
+        `Sem leitura (${where}) ${period}: o monitor não tem o dado, então não dá para dizer que ` +
+          'o serviço ficou no ar nem que caiu.'
+      );
+      if (reports && 'value' in reports && !report && reports.value.length > 0) {
+        const known = reports.value.map((r) => r.month).sort();
+        lines.push(
+          `Há relatório de ${monthText(known[0]!)} a ${monthText(known[known.length - 1]!)}.`
+        );
+      }
+    } else {
+      lines.push(
+        `${where} ${period}: ${percentText(totals.uptime)} de disponibilidade ` +
+          `(${up} leituras no ar de ${total}).`
+      );
+      if (totals.firstDay && totals.lastDay) {
+        const count =
+          totals.days === null
+            ? ''
+            : `: ${totals.days} ${totals.days === 1 ? 'dia' : 'dias'} com dado`;
+        lines.push(`Leituras de ${dayText(totals.firstDay)} a ${dayText(totals.lastDay)}${count}.`);
+      }
+      if (!doc) {
+        lines.push('Por documento:');
+        for (const [document, c] of [...totals.byDocument].sort(
+          ([a], [b]) => docRank(a) - docRank(b)
+        )) {
+          lines.push(`- ${docLabel(document)}: ${percentText(c)} (${c[0]} de ${c[1]})`);
+        }
+        const unread = DOCS.filter((d) => !totals.byDocument.has(d));
+        if (unread.length > 0) lines.push(`Sem leitura: ${unread.map(docLabel).join(', ')}.`);
+      } else if (!uf) {
+        const rows = [...totals.byUf].sort(
+          ([a, x], [b, y]) => x[0] / x[1] - y[0] / y[1] || a.localeCompare(b)
+        );
+        lines.push(
+          `Por UF, da menor para a maior: ${rows.map(([u, c]) => `${u} ${percentText(c)}`).join(', ')}.`
+        );
+        const unread = UFS.filter((u) => !totals.byUf.has(u));
+        if (unread.length > 0) lines.push(`Sem leitura: ${unread.join(', ')}.`);
+      }
+    }
+
+    // O relatório conta as ocorrências por UF, somando os documentos.
+    const incidents = !report
+      ? null
+      : uf
+        ? (report.ufs.find((row) => row.uf === uf)?.incidents ?? null)
+        : report.incidentCount;
+    if (report && incidents !== null && total > 0) {
+      const since = Date.parse(report.incidentsSince ?? '');
+      lines.push(
+        `Ocorrências que começaram no mês ${uf ? `na SEFAZ-${uf}` : 'no Brasil'}, somando todos os ` +
+          `documentos: ${incidents}` +
+          (Number.isNaN(since) ? '.' : ` (o registro delas começa em ${brasilia(since)}).`)
+      );
+    }
+    lines.push(
+      'No ar inclui a contingência (SVC). Leitura sem dado não entra na conta. Dias no horário de Brasília.',
+      ...(updatedAt ? [`Contagem até ${brasilia(Date.parse(updatedAt))}.`] : []),
+      `Mais detalhes: ${page}`
+    );
+    const counts = (map: Map<string, UptimeCount>) =>
+      Object.fromEntries(
+        [...map].map(([key, c]) => [key, { percent: percent(c), up: c[0], total: c[1] }])
+      );
+    return text(lines.join('\n'), {
+      uf,
+      document: doc,
+      month,
+      days,
+      percent: percent(totals.uptime),
+      up,
+      total,
+      firstDay: totals.firstDay,
+      lastDay: totals.lastDay,
+      daysWithData: totals.days,
+      byDocument: counts(totals.byDocument),
+      byUf: counts(totals.byUf),
+      incidentsAllDocuments: incidents,
+      source: report ? 'monthly-reports' : 'uptime-daily',
+      updatedAt,
       page,
     });
   },
@@ -998,6 +1203,7 @@ const getTimeline: Tool = {
 export const TOOLS: readonly Tool[] = [
   getStatus,
   listIncidents,
+  getUptime,
   listChanges,
   getTimeline,
   listNews,

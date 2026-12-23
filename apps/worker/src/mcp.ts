@@ -13,8 +13,8 @@ import {
  * são as do pacote `@monitor-sefaz/mcp`; aqui fica só de onde vêm os dados.
  *
  * O status sai da rodada do KV, a mesma de `/status`, com um `JSON.parse` de
- * ~60 KB (bem abaixo dos 10 ms de CPU do plano Free). As ocorrências e as
- * notícias, que o Worker não guarda, vêm do site publicado, guardadas por
+ * ~60 KB (bem abaixo dos 10 ms de CPU do plano Free). As ocorrências, as
+ * notícias e a disponibilidade, que o Worker não guarda, vêm do site publicado, guardadas por
  * 1 minuto na memória do isolate. Sem rodada no KV, o status também vem do site.
  */
 export interface McpEnv {
@@ -43,6 +43,8 @@ export function workerDataSource(
     },
     incidents: () => site.incidents(),
     news: () => site.news(),
+    uptimeDaily: () => site.uptimeDaily(),
+    monthlyReports: () => site.monthlyReports(),
   };
 }
 
