@@ -80,7 +80,7 @@ describe('histórico do Redis', () => {
   });
 
   it('lê o Redis uma vez por rodada, para o histórico e os incidentes', async () => {
-    const read = vi.spyOn(store, 'getHistory');
+    const read = vi.spyOn(store, 'getStoredHistory');
     const get = () =>
       Promise.all(
         ['history', 'incidents?period=6h', 'incidents?period=72h'].map((path) =>
@@ -101,8 +101,89 @@ describe('histórico do Redis', () => {
   });
 
   it('uma falha do Redis não fica guardada até a rodada seguinte', async () => {
-    vi.spyOn(store, 'getHistory').mockRejectedValueOnce(new Error('fora'));
+    vi.spyOn(store, 'getStoredHistory').mockRejectedValueOnce(new Error('fora'));
     expect((await app.inject('/api/v1/history')).statusCode).toBe(500);
     expect((await app.inject('/api/v1/history')).statusCode).toBe(200);
+  });
+
+  describe('ocorrências e o período pedido', () => {
+    const incidents = async (period: string) =>
+      (await app.inject(`/api/v1/incidents?period=${period}`)).json().incidents;
+    const rounds = async (count: number, state: ServiceStatusDTO['state']) => {
+      for (let i = 0; i < count; i += 1) await round(state);
+    };
+    /** O começo da queda do `beforeEach`. */
+    const startedAt = new Date(START + 2 * STEP).toISOString();
+
+    it('o início não anda com o relógio, mesmo antes do período', async () => {
+      await rounds(144, 'DOWN'); // 12 h fora
+      const open = { serviceId: 'NFe:MT', startedAt, endedAt: null };
+      expect(await incidents('6h')).toMatchObject([open]);
+      await round('DOWN');
+      expect(await incidents('6h')).toMatchObject([open]);
+      expect(await incidents('72h')).toMatchObject([open]);
+    });
+
+    it('a queda que terminou dentro do período vem inteira, e a de antes dele fica fora', async () => {
+      await rounds(144, 'DOWN');
+      await round('OPERATIONAL');
+      const endedAt = new Date(at).toISOString();
+      await rounds(71, 'OPERATIONAL'); // o fim está a 5h55
+      expect(await incidents('6h')).toMatchObject([{ startedAt, endedAt }]);
+      await round('OPERATIONAL');
+      expect(await incidents('6h')).toEqual([]);
+      expect(await incidents('24h')).toMatchObject([{ startedAt, endedAt }]);
+    });
+
+    it('com a retenção maior que 72 h, o início é o da queda e o histórico segue com 72 h', async () => {
+      const redis = new RedisMock() as unknown as Redis;
+      await redis.flushall();
+      store = new RedisStatusStore(redis, () => at, 7 * 24 * 60 * 60_000);
+      app = await buildApp({ store });
+      await round('DOWN');
+      const first = at;
+      at += 80 * 60 * 60_000;
+      await round('DOWN');
+      expect(await incidents('6h')).toMatchObject([{ startedAt: new Date(first).toISOString() }]);
+      const { segments } = (await app.inject('/api/v1/history')).json();
+      expect(segments['NFe:MT']).toEqual([[at, 'DOWN', 109]]);
+    });
+
+    describe('com o serviço fora do painel', () => {
+      /** Rodadas em que a fonte só cobre SP, como o Scheduler as grava. */
+      const withoutMt = async (count: number) => {
+        for (let i = 0; i < count; i += 1) {
+          at += STEP;
+          await store.saveSnapshot('production', [
+            { ...service('OPERATIONAL', at), id: 'NFe:SP', uf: 'SP' },
+          ]);
+          await store.removeStale('production', at - 60 * 60_000);
+        }
+      };
+
+      it('a ocorrência continua no /incidents, até a última leitura sair do período', async () => {
+        await rounds(144, 'DOWN');
+        await withoutMt(14); // 70 min
+        expect((await app.inject('/api/v1/status/NFe/MT')).statusCode).toBe(404);
+        const open = { serviceId: 'NFe:MT', startedAt, endedAt: null };
+        expect(await incidents('24h')).toMatchObject([open]);
+        expect(await incidents('6h')).toMatchObject([open]);
+        await withoutMt(60);
+        expect(await incidents('6h')).toEqual([]);
+        expect(await incidents('24h')).toMatchObject([open]);
+      });
+
+      it('a série continua no /history e termina "sem dados" depois da última leitura', async () => {
+        const last = at;
+        await withoutMt(14);
+        const { segments } = (await app.inject('/api/v1/history')).json();
+        expect(segments['NFe:MT']).toEqual([
+          [START + STEP, 'OPERATIONAL', 107],
+          [START + 2 * STEP, 'DOWN', 109],
+          [last + STEP, 'ERROR', null],
+        ]);
+        expect(segments['NFe:SP']).toHaveLength(1);
+      });
+    });
   });
 });

@@ -11,6 +11,9 @@ function rootMessage(err: Error & { previousErrors?: Error[] }): string {
   return (err.previousErrors?.[0] ?? err).message;
 }
 
+/** Chaves por passo do SCAN: as séries de um ambiente (216) vêm em uma ou duas idas. */
+const SCAN_COUNT = 1_000;
+
 /**
  * Implementação de `StatusStore` sobre Redis.
  *
@@ -134,6 +137,32 @@ export class RedisStatusStore implements StatusStore {
       this.redis.zrangebyscore(this.historyKey(env, id), from, '+inf')
     );
     return raws.map((raw) => JSON.parse(raw) as HistoryPointDTO);
+  }
+
+  public async getStoredHistory(env: EnvironmentValue): Promise<Record<string, HistoryPointDTO[]>> {
+    const prefix = this.historyKey(env, '');
+    // Pelas chaves, e não por uma lista de serviços: quem saiu do snapshot só existe nelas.
+    // O SCAN pode repetir uma chave.
+    const keys = new Set<string>();
+    let cursor = '0';
+    do {
+      const [next, found] = await this.run(() =>
+        this.redis.scan(cursor, 'MATCH', `${prefix}*`, 'COUNT', SCAN_COUNT)
+      );
+      for (const key of found) keys.add(key);
+      cursor = next;
+    } while (cursor !== '0');
+    return Object.fromEntries(
+      await Promise.all(
+        [...keys].map(async (key) => {
+          const raws = await this.run(() => this.redis.zrange(key, 0, -1));
+          return [
+            key.slice(prefix.length),
+            raws.map((raw) => JSON.parse(raw) as HistoryPointDTO),
+          ] as const;
+        })
+      )
+    );
   }
 
   public async publishUpdates(env: EnvironmentValue, changed: ServiceStatusDTO[]): Promise<void> {

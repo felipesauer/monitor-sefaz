@@ -56,12 +56,24 @@ export class Notifier {
   }
 
   /**
+   * O que o `notify(events)` vai entregar: cada evento que passa nos filtros, com todos os
+   * canais. É para guardar antes do envio, que pode ser interrompido por um reinício.
+   */
+  public deliveriesFor(events: readonly NotificationEventDTO[]): PendingDelivery[] {
+    const channels = this.config.channels.map((channel) => channel.name);
+    if (channels.length === 0) return [];
+    return events.filter((e) => this.accepts(e)).map((event) => ({ event, channels }));
+  }
+
+  /**
    * Entrega os eventos a todos os canais e, dentro do mesmo teto de tempo, o que ficou
-   * pendente de uma rodada anterior só aos canais que falharam.
+   * pendente de uma rodada anterior só aos canais que falharam. `onDelivered` é chamada a
+   * cada mensagem que um canal recebe, com os mesmos objetos de evento que entraram.
    */
   public async notify(
     events: readonly NotificationEventDTO[],
-    pending: readonly PendingDelivery[] = []
+    pending: readonly PendingDelivery[] = [],
+    onDelivered: (channel: string, events: readonly NotificationEventDTO[]) => void = () => {}
   ): Promise<NotifyResult> {
     const { channels } = this.config;
     if (channels.length === 0 || (events.length === 0 && pending.length === 0)) {
@@ -108,10 +120,12 @@ export class Notifier {
           try {
             if (Date.now() >= lastStart) throw new DeliveryError('tempo esgotado');
             await untilDeadline(message, deadline);
-            sent += message.events.length;
           } catch (err) {
             recordFailure(channel, err, message.events);
+            continue;
           }
+          sent += message.events.length;
+          onDelivered(channel.name, message.events);
         }
       };
       const workers = channel.messages ? 1 : SINGLE_EVENT_CONCURRENCY;

@@ -347,7 +347,7 @@ A coleta do GitHub Actions, com o Worker, manda todos os eventos da tabela. O
 - `SERVICE_DOWN`, `SERVICE_RECOVERED`, `CONTINGENCY_ENTERED` e `CONTINGENCY_EXITED`;
 - `DAILY_DIGEST`, com a `NOTIFY_DIGEST_HOUR` definida;
 - `COLLECTION_STALE`, quando nenhuma rodada é gravada por 30 minutos (fonte bloqueada, portal
-  que mudou, Redis recusando escrita), e de novo a cada 6 horas enquanto seguir assim. Quem
+  que mudou, certificado recusado, Redis recusando escrita), e de novo a cada 6 horas enquanto seguir assim. Quem
   avisa é a própria API: se o contêiner ou o servidor parar, nada sai. Reiniciar a API recomeça
   a contagem.
 
@@ -365,7 +365,10 @@ tocar no aviso abre a página.
 Se um canal estiver fora do ar na hora, o aviso é tentado de novo nas rodadas seguintes, só nele,
 por até 1 hora. O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
 no log. No Actions, a fila passa de uma coleta para a outra no `notifier-state.json`, que é
-publicado: ela leva só o nome do canal e o evento. No self-host, fica em memória.
+publicado: ela leva só o nome do canal e o evento. No self-host, fica na memória, com uma cópia no
+Redis: o aviso que um reinício interrompeu sai na primeira rodada depois dele, só nos canais que
+faltavam. Se o contêiner parar entre o canal receber o aviso e a API anotar, ele pode chegar duas
+vezes.
 
 O aviso de Ajuste SINIEF e Informe Técnico (`OFFICIAL_PUBLICATION`) sai do passo do feed de
 notícias, que lê o Portal da NF-e no máximo uma vez por hora: cada publicação nova vira um
@@ -694,16 +697,20 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/history`              | As 72 h de todos os serviços, no formato compacto do Worker                                     |
 | GET    | `/services/:id/history` | Série histórica (`?period=6h\|24h\|72h`)                                                        |
 | GET    | `/services/:id/uptime`  | Uptime %, total de checagens com leitura, latência média                                        |
-| GET    | `/incidents`            | Quedas e instabilidades derivadas da série                                                      |
+| GET    | `/incidents`            | Quedas e instabilidades que tocam o período (`?period=6h\|24h\|72h`)                            |
 | GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
 
 O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada, também depois
-de reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia ou abaixo do
-piso de cobertura não é gravada e sai no log como erro, e um serviço sem leitura há mais de 1
-hora sai do snapshot. As rotas de dados respondem 503 com o Redis fora, e as do conjunto
+de reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia, abaixo do
+piso de cobertura ou em que nenhum serviço foi lido (o servidor sem internet ou o certificado
+recusado, no modo `soap`) não é gravada e sai no log como erro, e um serviço sem leitura há mais
+de 1 hora sai do snapshot. As rotas de dados respondem 503 com o Redis fora, e as do conjunto
 (`/status`, `/summary`, `/history` e `/incidents`) também enquanto não houver a primeira
 rodada. "Sem leitura" (`ERROR`) fica fora do uptime e dos incidentes: é falha da fonte, e não da
-SEFAZ. Um serviço que não existe responde 404, e o `:id` (`NFe:SP`) aceita maiúsculas ou
+SEFAZ. O `startedAt` do `/incidents` é o início da queda, mesmo quando ela começou antes do período
+pedido, até onde vai a `HISTORY_RETENTION_MS`. Um serviço que saiu do snapshot continua no
+`/history`, que termina "sem dados" depois da última leitura dele, e no `/incidents`, nos períodos
+que a alcançam. Um serviço que não existe responde 404, e o `:id` (`NFe:SP`) aceita maiúsculas ou
 minúsculas. O `/stream` aceita outra origem, como as outras rotas, e até 20 conexões abertas por IP
 (`TRUST_PROXY` vale aqui também).
 
@@ -841,7 +848,8 @@ Os canais de aviso (`NOTIFY_*`) saem do `.env` ao lado do `docker-compose.yml`: 
 repassa ao contêiner, porque o `.env` não entra na imagem. É o caminho para receber os avisos no Teams ou no
 Google Chat sem que a URL do canal saia do seu servidor. O Redis não tem senha, então o
 compose o publica só em `127.0.0.1`. Uma queda durante um reinício também gera aviso: a
-primeira rodada compara com o último status guardado no Redis, se ele tiver até 6 horas.
+primeira rodada compara com o último status guardado no Redis, se ele tiver até 6 horas. Ao
+encerrar, a API espera por até 5 segundos a rodada que já está gravando e avisando.
 
 ## Configuração
 

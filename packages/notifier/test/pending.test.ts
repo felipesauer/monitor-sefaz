@@ -119,6 +119,27 @@ describe('Notifier.notify com pendentes', () => {
     expect(ok.received).toEqual([]);
   });
 
+  it('deliveriesFor diz o que vai sair e para quem, e onDelivered, o que já chegou', async () => {
+    const ok = switchable('ok', true);
+    const off = switchable('off', false);
+    const notifier = new Notifier({
+      channels: [ok.channel, off.channel],
+      eventFilter: new Set(['SERVICE_DOWN']),
+    });
+    const events = [down, event('SERVICE_RECOVERED', 'OPERATIONAL')];
+    expect(notifier.deliveriesFor(events)).toEqual([{ event: down, channels: ['ok', 'off'] }]);
+
+    const late = { ...down, serviceId: 'NFe:MT' };
+    const onDelivered = vi.fn();
+    await notifier.notify(events, [{ event: late, channels: ['ok'] }], onDelivered);
+    expect(onDelivered.mock.calls).toEqual([
+      ['ok', [late]],
+      ['ok', [down]],
+    ]);
+    expect(onDelivered.mock.calls[1]![1][0]).toBe(down);
+    expect(new Notifier({ channels: [], eventFilter: null }).deliveriesFor(events)).toEqual([]);
+  });
+
   it('a fila não passa do teto de tempo, e nenhum envio é cortado no meio', async () => {
     vi.useFakeTimers();
     let started = 0;
