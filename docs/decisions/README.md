@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-66 em vigor, 6 substituídas.
+67 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-73](adr-073.md) | O endpoint-check semanal abre, atualiza e fecha uma issue endpoint-suspeito, e o corpo dela guarda quais endpoints eram suspeitos | 2026-12-23 |
 | [ADR-72](adr-072.md) | Notícia de fonte generalista entra no feed por termo de documento fiscal, ou por termo do entorno no título (dois diferentes no resumo); o que já entrou só sai pelo título | 2026-12-23 |
 | [ADR-71](adr-071.md) | TRUST_PROXY aceita só endereços de proxy (IP, CIDR ou nome de faixa como uniquelocal), desligado por padrão; true e a quantidade de proxies são recusados | 2026-12-23 |
 | [ADR-70](adr-070.md) | O agente faz sozinho o merge dos PRs e a publicação no npm: PRs do mnema, de contribuidores e o de versão dos pacotes, depois de revisar e com os testes verdes | 2026-12-23 |
