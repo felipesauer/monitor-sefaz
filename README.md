@@ -623,7 +623,8 @@ O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada
 de reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia ou abaixo do
 piso de cobertura não é gravada e sai no log como erro, e um serviço sem leitura há mais de 1
 hora sai do snapshot. As rotas de dados respondem 503 com o Redis fora, e `/status` e `/summary`
-também enquanto não houver a primeira rodada.
+também enquanto não houver a primeira rodada. O `/stream` aceita outra origem, como as
+outras rotas, e até 20 conexões abertas por IP (`TRUST_PROXY` vale aqui também).
 
 O Cloudflare Worker expõe um subconjunto (`/status`, `/summary`, `/health` e o
 histórico acumulado em `/history` e `/services/:id/history`), o selo em SVG
