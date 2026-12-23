@@ -19,7 +19,7 @@ interface HomeHeroProps {
   generatedAt?: string;
   /** No modo TV o texto de apresentação sai: a tela é de quem já conhece o painel. */
   tv?: boolean;
-  /** Histórico de 7 dias, para o contexto dos números; ausente enquanto carrega. */
+  /** Histórico de 3 dias, para o contexto dos números; ausente enquanto carrega. */
   series?: HistorySeries;
 }
 
@@ -160,7 +160,7 @@ export function HomeHero({ services, error = false, generatedAt, tv, series }: H
   const comparison = trends
     ? compareWithYesterday(trends.availabilityToday, trends.availabilityYesterday)
     : null;
-  const week = trends?.latency7d ? formatLatency(trends.latency7d) : null;
+  const recent = trends?.latency3d ? formatLatency(trends.latency3d) : null;
   // Os estados com algum serviço fora do ar ou instável agora, em ordem alfabética.
   const failingUfs = [...new Set(failing.map((s) => s.uf))].sort();
 
@@ -297,9 +297,9 @@ export function HomeHero({ services, error = false, generatedAt, tv, series }: H
                     values={trends.latencyHourly}
                     label="Tempo de acesso hora a hora nas últimas 24 horas"
                   />
-                  {week && (
+                  {recent && (
                     <span>
-                      7 dias: {week.value} {week.unit}
+                      3 dias: {recent.value} {recent.unit}
                     </span>
                   )}
                 </>

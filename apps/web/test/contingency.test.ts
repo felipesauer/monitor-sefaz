@@ -11,6 +11,7 @@ import {
   cellKey,
   contingencyModes,
   contingencySince,
+  earliestStart,
   lastContingencyStart,
   nfeSvcUfs,
   serviceMatrix,
@@ -75,7 +76,33 @@ describe('contingencySince', () => {
       point('2026-12-12T10:15:00Z', 'CONTINGENCY'),
       point('2026-12-12T10:10:00Z', 'CONTINGENCY'),
     ];
-    expect(contingencySince(points)).toBe('2026-12-12T10:10:00Z');
+    expect(contingencySince(points)).toEqual({ since: '2026-12-12T10:10:00Z', atEdge: false });
+  });
+
+  it('não encerra a sequência numa leitura sem dados', () => {
+    const points = [
+      point('2026-12-12T09:00:00Z', 'OPERATIONAL'),
+      point('2026-12-12T10:00:00Z', 'CONTINGENCY'),
+      point('2026-12-12T11:00:00Z', 'ERROR'),
+      point('2026-12-12T12:00:00Z', 'CONTINGENCY'),
+      point('2026-12-12T13:00:00Z', 'ERROR'),
+    ];
+    expect(contingencySince(points)).toEqual({ since: '2026-12-12T10:00:00Z', atEdge: false });
+  });
+
+  it('marca o começo que coincide com o do histórico, porque ela já vinha de antes', () => {
+    const points = [
+      point('2026-12-12T09:00:00Z', 'ERROR'),
+      point('2026-12-12T10:00:00Z', 'CONTINGENCY'),
+      point('2026-12-12T11:00:00Z', 'CONTINGENCY'),
+    ];
+    expect(contingencySince(points)).toEqual({ since: '2026-12-12T10:00:00Z', atEdge: true });
+  });
+
+  it('entre os documentos do estado, vale o começo mais antigo', () => {
+    const old = { since: '2026-12-12T10:00:00Z', atEdge: true };
+    expect(earliestStart([{ since: '2026-12-13T10:00:00Z', atEdge: false }, null, old])).toBe(old);
+    expect(earliestStart([null])).toBeNull();
   });
 
   it('é null quando a série não termina em contingência ou não existe', () => {
@@ -213,7 +240,39 @@ describe('lastContingencyStart', () => {
         point('2026-12-13T10:25:00Z', 'OPERATIONAL'),
       ],
     };
-    expect(lastContingencyStart(series)).toEqual({ id: 'NFE:BA', since: '2026-12-13T10:10:00Z' });
+    expect(lastContingencyStart(series)).toEqual({
+      id: 'NFE:BA',
+      since: '2026-12-13T10:10:00Z',
+      atEdge: false,
+    });
+  });
+
+  it('a que já vinha do começo do histórico não conta como entrada, só vale se for a única', () => {
+    const ongoing = [
+      point('2026-12-12T10:00:00Z', 'CONTINGENCY'),
+      point('2026-12-14T10:00:00Z', 'CONTINGENCY'),
+    ];
+    const entered = [
+      point('2026-12-11T10:00:00Z', 'OPERATIONAL'),
+      point('2026-12-11T11:00:00Z', 'CONTINGENCY'),
+      point('2026-12-11T12:00:00Z', 'ERROR'),
+      point('2026-12-11T13:00:00Z', 'CONTINGENCY'),
+    ];
+    expect(lastContingencyStart({ 'NFe:PE': ongoing })).toEqual({
+      id: 'NFe:PE',
+      since: '2026-12-12T10:00:00Z',
+      atEdge: true,
+    });
+    for (const series of [
+      { 'NFe:PE': ongoing, 'NFe:SP': entered },
+      { 'NFe:SP': entered, 'NFe:PE': ongoing },
+    ]) {
+      expect(lastContingencyStart(series)).toEqual({
+        id: 'NFe:SP',
+        since: '2026-12-11T11:00:00Z',
+        atEdge: false,
+      });
+    }
   });
 
   it('é null sem série ou sem contingência no período', () => {

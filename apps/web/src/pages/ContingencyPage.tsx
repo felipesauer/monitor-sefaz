@@ -30,13 +30,15 @@ import {
 } from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
 import { DOCUMENTS, svcAlwaysActive, svcOf } from '../lib/ufFacts.js';
-import { formatDuration, formatTime } from '../lib/time.js';
+import { formatAge, formatDuration, formatTimeFrom } from '../lib/time.js';
 import {
   CONTINGENCY_MODES,
   cellKey,
   contingencyModes,
   contingencySince,
+  earliestStart,
   lastContingencyStart,
+  type ContingencyStart,
   nfeSvcUfs,
   serviceMatrix,
   servicesInContingency,
@@ -98,9 +100,10 @@ function ContingencyCard({
 }: {
   uf: string;
   services: ServiceStatusDTO[];
-  since: string | null;
+  since: ContingencyStart | null;
 }) {
-  const sinceMs = since ? Date.parse(since) : NaN;
+  const sinceMs = since ? Date.parse(since.since) : NaN;
+  const now = Date.now();
   const docs = services.map((s) => DOC_LABEL[s.document] ?? s.document);
   // Na contingência quem autoriza é o SVC, e não a SEFAZ que caiu.
   const svcs = services.map((s) => svcOf(s.document as DocumentType, uf as UF));
@@ -134,15 +137,17 @@ function ContingencyCard({
           </span>
           <span className="text-[13px]" style={dim}>
             {via.length > 0 ? <>Autorizando pela {join(via)}</> : 'Em contingência'}
-            {!Number.isNaN(sinceMs) && <> desde {formatTime(sinceMs)}</>}.
+            {since && !since.atEdge && <> desde {formatTimeFrom(sinceMs, now)}</>}.
           </span>
         </span>
-        {!Number.isNaN(sinceMs) && (
+        {since && (
           <span
             className="shrink-0 font-mono text-[13px] font-bold"
             style={{ color: stateTextColor('var(--contingency)') }}
           >
-            há {formatDuration(Date.now() - sinceMs)}
+            {since.atEdge
+              ? `há mais de ${formatAge(now - sinceMs)}`
+              : `há ${formatDuration(now - sinceMs)}`}
           </span>
         )}
       </a>
@@ -224,7 +229,7 @@ export function ContingencyPage() {
       (status.data?.services ?? []).filter((s) => s.state === 'CONTINGENCY').map((s) => s.uf)
     ),
   ].sort();
-  // Quantos serviços passaram por contingência nos últimos 7 dias (o histórico guarda 7).
+  // Quantos serviços passaram por contingência no histórico do site, que guarda 3 dias.
   const recentContingency = useMemo(
     () =>
       series.data
@@ -275,8 +280,8 @@ export function ContingencyPage() {
                     : recentContingency === null
                       ? 'Todos no modo normal'
                       : recentContingency === 0
-                        ? 'Nenhum nos últimos 7 dias'
-                        : `${recentContingency} ${recentContingency === 1 ? 'entrou' : 'entraram'} nos últimos 7 dias`}
+                        ? 'Nenhum nos últimos 3 dias'
+                        : `${recentContingency} ${recentContingency === 1 ? 'esteve' : 'estiveram'} nos últimos 3 dias`}
                 </span>
               )
             }
@@ -313,15 +318,17 @@ export function ContingencyPage() {
                 {lastStart
                   ? lastService
                     ? `${DOC_LABEL[lastService.document] ?? lastService.document} em ${lastService.uf}`
-                    : 'Nos últimos 7 dias'
+                    : 'Nos últimos 3 dias'
                   : series.data
-                    ? 'Nenhuma nos últimos 7 dias'
+                    ? 'Nenhuma nos últimos 3 dias'
                     : 'O histórico não carregou'}
               </span>
             }
           >
             {lastStart
-              ? weekdayTime.format(new Date(lastStart.since))
+              ? lastStart.atEdge
+                ? `Há mais de ${formatAge(Date.now() - Date.parse(lastStart.since))}`
+                : weekdayTime.format(new Date(lastStart.since))
               : series.data
                 ? 'Nenhuma'
                 : NO_DATA}
@@ -392,11 +399,10 @@ export function ContingencyPage() {
               <ul className="flex flex-wrap gap-3">
                 {activeByUf.map(([uf, list]) => {
                   // O começo mais antigo entre os documentos do estado.
-                  const since = list
-                    .map((s) => contingencySince(series.data?.[s.id]))
-                    .filter((v): v is string => v != null)
-                    .sort()[0];
-                  return <ContingencyCard key={uf} uf={uf} services={list} since={since ?? null} />;
+                  const since = earliestStart(
+                    list.map((s) => contingencySince(series.data?.[s.id]))
+                  );
+                  return <ContingencyCard key={uf} uf={uf} services={list} since={since} />;
                 })}
               </ul>
             ) : (

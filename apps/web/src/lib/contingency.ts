@@ -170,21 +170,46 @@ export function serviceMatrix(
   return new Map(services.map((s) => [cellKey(s.document, s.uf), s]));
 }
 
+/** O começo de uma contingência na série do histórico. */
+export interface ContingencyStart {
+  since: string;
+  /**
+   * A contingência já vinha no primeiro ponto da série, que só guarda 3 dias: ela começou
+   * antes, e `since` é só até onde se sabe.
+   */
+  atEdge: boolean;
+}
+
+/** Os pontos em ordem, sem os que ficaram sem leitura: eles não dizem o estado da SEFAZ. */
+function readPoints(points: readonly HistoryPointDTO[]): HistoryPointDTO[] {
+  return points
+    .filter((p) => p.state !== 'ERROR')
+    .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+}
+
 /**
- * Desde quando o serviço está em contingência, pela série do histórico: o
- * primeiro ponto da sequência de contingência que chega até o fim. `null`
- * quando a série não termina em contingência (ou nem existe).
+ * Desde quando o serviço está em contingência, pela série do histórico: o primeiro ponto
+ * da sequência de contingência que chega até o fim. `null` quando a série não termina em
+ * contingência (ou nem existe).
  */
-export function contingencySince(points: readonly HistoryPointDTO[] | undefined): string | null {
-  if (!points || points.length === 0) return null;
-  const sorted = [...points].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
-  let since: string | null = null;
-  for (let i = sorted.length - 1; i >= 0; i--) {
-    const point = sorted[i];
-    if (!point || point.state !== 'CONTINGENCY') break;
-    since = point.timestamp;
-  }
-  return since;
+export function contingencySince(
+  points: readonly HistoryPointDTO[] | undefined
+): ContingencyStart | null {
+  const sorted = readPoints(points ?? []);
+  let first = sorted.length;
+  while (first > 0 && sorted[first - 1]!.state === 'CONTINGENCY') first--;
+  const start = sorted[first];
+  return start ? { since: start.timestamp, atEdge: first === 0 } : null;
+}
+
+/** O mais antigo dos começos: o do estado, quando mais de um documento está em contingência. */
+export function earliestStart(
+  starts: readonly (ContingencyStart | null)[]
+): ContingencyStart | null {
+  return starts.reduce(
+    (best, s) => (s && (!best || Date.parse(s.since) < Date.parse(best.since)) ? s : best),
+    null
+  );
 }
 
 /** Os documentos que usam SVC, na ordem em que a aba os mostra. */
@@ -246,24 +271,25 @@ export function svcState(
 }
 
 /**
- * A entrada em contingência mais recente da série (7 dias): o serviço e o
- * primeiro ponto daquela sequência. `null` quando nenhum serviço passou por
- * contingência no período.
+ * A entrada em contingência mais recente da série: o serviço e o primeiro ponto daquela
+ * sequência. Uma contingência que já vinha do começo da série só vale quando não houve
+ * nenhuma entrada depois dele. `null` quando nenhum serviço passou por contingência.
  */
 export function lastContingencyStart(
   series: Readonly<Record<string, readonly HistoryPointDTO[]>> | undefined
-): { id: string; since: string } | null {
-  if (!series) return null;
-  let best: { id: string; since: string } | null = null;
-  for (const [id, points] of Object.entries(series)) {
-    const sorted = [...points].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+): (ContingencyStart & { id: string }) | null {
+  let best: (ContingencyStart & { id: string }) | null = null;
+  for (const [id, points] of Object.entries(series ?? {})) {
     let previous: string | undefined;
-    for (const point of sorted) {
-      const starts = point.state === 'CONTINGENCY' && previous !== 'CONTINGENCY';
-      if (starts && (!best || Date.parse(point.timestamp) > Date.parse(best.since))) {
-        best = { id, since: point.timestamp };
+    for (const { state, timestamp } of readPoints(points)) {
+      if (state === 'CONTINGENCY' && previous !== 'CONTINGENCY') {
+        const atEdge = previous === undefined;
+        const newer = !best || Date.parse(timestamp) > Date.parse(best.since);
+        if (!best || (best.atEdge && !atEdge) || (best.atEdge === atEdge && newer)) {
+          best = { id, since: timestamp, atEdge };
+        }
       }
-      previous = point.state;
+      previous = state;
     }
   }
   return best;
