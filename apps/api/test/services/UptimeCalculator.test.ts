@@ -27,10 +27,27 @@ describe('UptimeCalculator', () => {
       expect(stats.avgLatencyMs).toBe(200);
     });
 
-    it('retorna uptime 0 e latência nula para série vazia', () => {
-      const stats = calc.computeUptime([]);
-      expect(stats.uptime).toBe(0);
-      expect(stats.avgLatencyMs).toBeNull();
+    it('"sem dados" fica fora da conta: quatro no ar e duas falhas de leitura dão 100%', () => {
+      const up = Array.from({ length: 4 }, () => point('OPERATIONAL'));
+      const stats = calc.computeUptime([...up, point('ERROR', 15_000), point('ERROR', 15_000)]);
+      expect(stats).toEqual({
+        uptime: 100,
+        totalChecks: 4,
+        operationalChecks: 4,
+        avgLatencyMs: 100,
+      });
+    });
+
+    it.each([
+      ['vazia', []],
+      ['só com falha de leitura', [point('ERROR')]],
+    ])('série %s: nenhuma checagem, e latência nula', (_name, points) => {
+      expect(calc.computeUptime(points)).toEqual({
+        uptime: 0,
+        totalChecks: 0,
+        operationalChecks: 0,
+        avgLatencyMs: null,
+      });
     });
   });
 
@@ -45,7 +62,40 @@ describe('UptimeCalculator', () => {
       expect(incidents).toHaveLength(1);
       expect(incidents[0]?.startedAt).toBe('2026-06-02T11:05:00.000Z');
       expect(incidents[0]?.endedAt).toBe('2026-06-02T11:15:00.000Z');
-      expect(incidents[0]?.worstState).toBe('DOWN'); // pior que ERROR
+      expect(incidents[0]?.worstState).toBe('DOWN');
+    });
+
+    it('falha de leitura sozinha não é incidente', () => {
+      expect(
+        calc.deriveIncidents('NFe:SP', [
+          point('OPERATIONAL'),
+          point('ERROR'),
+          point('ERROR'),
+          point('OPERATIONAL'),
+        ])
+      ).toEqual([]);
+    });
+
+    it('falha de leitura no meio de uma instabilidade não a parte em duas nem vira o pior estado', () => {
+      const at = (minute: string) => `2026-06-02T11:${minute}:00.000Z`;
+      expect(
+        calc.deriveIncidents('NFe:SP', [
+          point('ERROR', 0, at('00')),
+          point('SLOWDOWN', 1, at('05')),
+          point('ERROR', 0, at('10')),
+          point('SLOWDOWN', 1, at('15')),
+          point('ERROR', 0, at('20')),
+          point('CONTINGENCY', 1, at('25')),
+        ])
+      ).toEqual([
+        {
+          serviceId: 'NFe:SP',
+          startedAt: at('05'),
+          endedAt: at('25'),
+          worstState: 'SLOWDOWN',
+          lastMotivo: null,
+        },
+      ]);
     });
 
     it('mantém incidente aberto (endedAt nulo) quando ainda não recuperou', () => {

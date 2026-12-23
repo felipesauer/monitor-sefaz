@@ -8,6 +8,8 @@ import {
   deliverPush,
   MAX_PUSH_SUBSCRIPTIONS,
   ensureVapidKeys,
+  KV_BULK_GET_MAX,
+  kvPushStore,
   messagesByUf,
   ntMessage,
   pushableEvents,
@@ -51,6 +53,10 @@ function memoryStore(entries: Record<string, string>): PushStore & { deleted: st
       Object.keys(entries).filter((k) => k.startsWith(prefix))
     ),
     get: vi.fn(async (key: string) => entries[key] ?? null),
+    getMany: vi.fn(
+      async (keys: readonly string[]) =>
+        new Map(keys.flatMap((k) => (k in entries ? [[k, entries[k]!] as const] : [])))
+    ),
     put: vi.fn(async (key: string, value: string) => void (entries[key] = value)),
     delete: vi.fn(async (key: string) => void deleted.push(key)),
   };
@@ -214,7 +220,7 @@ describe('deliverPush', () => {
     const result = await deliverPush([event({})], store, send);
     expect(send).toHaveBeenCalledTimes(2);
     expect(JSON.parse(send.mock.calls[0]![1] as string).title).toBe('SEFAZ-MT: NF-e fora do ar');
-    expect(result).toEqual({ subscriptions: 3, sent: 1, failed: 0, removed: 1 });
+    expect(result).toEqual({ subscriptions: 3, sent: 1, failed: 0, removed: 1, unread: 0 });
     expect(store.deleted).toEqual([`${PUSH_KEY_PREFIX}c`]);
   });
 });
@@ -233,7 +239,7 @@ describe('deliverPush com assinaturas que não servem', () => {
     const send = vi.fn(async () => 201);
     const result = await deliverPush([event({})], store, send);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(result).toEqual({ subscriptions: 1, sent: 1, failed: 0, removed: 3 });
+    expect(result).toEqual({ subscriptions: 1, sent: 1, failed: 0, removed: 3, unread: 0 });
     expect(store.deleted.sort()).toEqual(['a', 'b', 'c'].map((k) => PUSH_KEY_PREFIX + k));
   });
 
@@ -243,7 +249,7 @@ describe('deliverPush com assinaturas que não servem', () => {
       [`${PUSH_KEY_PREFIX}b`]: '{quebrado',
     });
     const result = await deliverPush([event({})], store, vi.fn());
-    expect(result).toEqual({ subscriptions: 0, sent: 0, failed: 0, removed: 0 });
+    expect(result).toEqual({ subscriptions: 0, sent: 0, failed: 0, removed: 0, unread: 0 });
     expect(store.deleted).toEqual([]);
   });
 
@@ -279,6 +285,98 @@ describe('deliverPush com assinaturas que não servem', () => {
     }
     const result = await deliverPush([event({})], memoryStore(entries), vi.fn());
     expect(result.subscriptions).toBe(MAX_PUSH_SUBSCRIPTIONS);
+  });
+});
+
+describe('deliverPush quando o KV falha ao ler', () => {
+  const endpoint = (i: number) => `https://fcm.googleapis.com/fcm/send/${i}`;
+  const many = (n: number) =>
+    Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [`${PUSH_KEY_PREFIX}${i}`, record(endpoint(i), ['MT'])])
+    );
+  const noWait = async () => {};
+
+  it('lê em lotes, dentro do limite da API, e não uma por uma', async () => {
+    const store = memoryStore(many(250));
+    const result = await deliverPush([event({})], store, async () => 201);
+    expect(result).toMatchObject({ subscriptions: 250, sent: 250, unread: 0 });
+    const sizes = vi.mocked(store.getMany).mock.calls.map(([keys]) => keys.length);
+    expect(sizes).toEqual([KV_BULK_GET_MAX, KV_BULK_GET_MAX, 50]);
+    expect(store.get).not.toHaveBeenCalled();
+  });
+
+  it('uma falha pontual é tentada de novo, e ninguém fica de fora', async () => {
+    const store = memoryStore(many(3));
+    vi.mocked(store.getMany).mockRejectedValueOnce(new Error('KV bulk get: HTTP 503'));
+    const log = vi.fn();
+    const result = await deliverPush([event({})], store, async () => 201, log, noWait);
+    expect(result).toMatchObject({ sent: 3, unread: 0 });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('3.000 assinaturas e limite de taxa no meio: conta e registra quem ficou sem aviso', async () => {
+    const store = memoryStore(many(3000));
+    const readAll = store.getMany;
+    let reads = 0;
+    store.getMany = vi.fn(async (keys) => {
+      if (++reads > 12) throw new Error('KV bulk get: HTTP 429');
+      return readAll(keys);
+    });
+    const log = vi.fn();
+    const sleep = vi.fn(noWait);
+    const result = await deliverPush([event({})], store, async () => 201, log, sleep);
+    expect(result).toMatchObject({ subscriptions: 1200, sent: 1200, failed: 0, unread: 1800 });
+    // Insiste no primeiro lote que falha, e não espera por cada um dos outros.
+    expect(sleep).toHaveBeenCalledTimes(2);
+    const lines = log.mock.calls.map(([line]) => String(line));
+    expect(lines).toHaveLength(18);
+    expect(lines[0]).toBe(
+      'push: 100 assinaturas não lidas, sem aviso nesta coleta (KV bulk get: HTTP 429)'
+    );
+    expect(lines.join('\n')).not.toMatch(/push:sub|fcm|BIVLv/);
+  });
+
+  it('assinatura apagada entre a lista e a leitura não conta como falha', async () => {
+    const store = memoryStore(many(2));
+    store.listKeys = vi.fn(async () => [0, 1, 2].map((i) => `${PUSH_KEY_PREFIX}${i}`));
+    const result = await deliverPush([event({})], store, async () => 201);
+    expect(result).toMatchObject({ subscriptions: 2, unread: 0 });
+  });
+});
+
+describe('kvPushStore.getMany', () => {
+  const config = { accountId: 'conta', namespaceId: 'ns', token: 'segredo' };
+  const storeWith = (respond: () => Response) => {
+    const fetchImpl = vi.fn(async () => respond());
+    return { fetchImpl, store: kvPushStore(config, fetchImpl as unknown as typeof fetch) };
+  };
+
+  it('segue o contrato do bulk get: POST com as chaves, valores por chave', async () => {
+    const { fetchImpl, store } = storeWith(() =>
+      Response.json({ success: true, errors: [], result: { values: { a: '{"v":1}', b: null } } })
+    );
+    expect([...(await store.getMany(['a', 'b', 'c']))]).toEqual([['a', '{"v":1}']]);
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(
+      'https://api.cloudflare.com/client/v4/accounts/conta/storage/kv/namespaces/ns/bulk/get'
+    );
+    expect(init.method).toBe('POST');
+    expect(init.headers).toMatchObject({
+      Authorization: 'Bearer segredo',
+      'Content-Type': 'application/json',
+    });
+    expect(JSON.parse(init.body as string)).toEqual({ keys: ['a', 'b', 'c'], type: 'text' });
+  });
+
+  it('falha ou resposta estranha rejeita, em vez de parecer que não há assinatura', async () => {
+    const failed = storeWith(() => new Response('limite', { status: 429 }));
+    await expect(failed.store.getMany(['a'])).rejects.toThrow('KV bulk get: HTTP 429');
+    for (const body of ['{"result":null}', '{"result":{}}', '{"endpoint":"https://fcm']) {
+      const odd = storeWith(() => new Response(body));
+      await expect(odd.store.getMany(['a'])).rejects.toThrow(
+        /^KV bulk get: resposta fora do formato$/
+      );
+    }
   });
 });
 

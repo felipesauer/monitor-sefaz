@@ -2,6 +2,7 @@ import type { ServiceStateValue, StatusSnapshotDTO } from '@monitor-sefaz/contra
 import { ALL_UFS } from '@monitor-sefaz/catalog';
 import { STATE_SEVERITY } from '../components/serviceState.js';
 import { DOC_LABEL } from './labels.js';
+import { isStale } from './time.js';
 
 /**
  * Selo de status no formato "endpoint" do shields.io: o site publica um JSON
@@ -18,15 +19,18 @@ export interface ShieldsEndpoint {
   cacheSeconds: number;
 }
 
-const BADGE_MESSAGE: Record<ServiceStateValue, { message: string; color: string }> = {
+type BadgeState = ServiceStateValue | 'STALE';
+
+const BADGE_MESSAGE: Record<BadgeState, { message: string; color: string }> = {
   OPERATIONAL: { message: 'no ar', color: 'brightgreen' },
   CONTINGENCY: { message: 'em contingência', color: 'orange' },
   SLOWDOWN: { message: 'instável', color: 'yellow' },
   DOWN: { message: 'fora do ar', color: 'red' },
   ERROR: { message: 'sem dados', color: 'lightgrey' },
+  STALE: { message: 'desatualizado', color: 'lightgrey' },
 };
 
-function badge(label: string, state: ServiceStateValue): ShieldsEndpoint {
+function badge(label: string, state: BadgeState): ShieldsEndpoint {
   return { schemaVersion: 1, label, ...BADGE_MESSAGE[state], cacheSeconds: 300 };
 }
 
@@ -41,8 +45,19 @@ function worstState(states: readonly ServiceStateValue[]): ServiceStateValue {
  * Os JSONs dos selos, com o caminho relativo à raiz do site:
  * `badges/sp.json` (pior estado entre os documentos da UF) e
  * `badges/nfe-sp.json` (um serviço). Nomes em minúsculas, como as páginas.
+ *
+ * Um arquivo não sabe a própria idade: com a coleta parada ninguém o regrava, e o selo
+ * segue com o último estado até o deploy seguinte. Aqui só se evita publicar como
+ * atual uma leitura que já nasce velha (um deploy com a coleta parada, a imagem do
+ * self-host). Para um selo que percebe sozinho, há o SVG do Worker.
  */
-export function renderBadges(status: StatusSnapshotDTO): { path: string; content: string }[] {
+export function renderBadges(
+  status: StatusSnapshotDTO,
+  now: number = Date.now()
+): { path: string; content: string }[] {
+  const stale = isStale(Date.parse(status.generatedAt), now);
+  const shown = (state: ServiceStateValue): BadgeState =>
+    stale && state !== 'ERROR' ? 'STALE' : state;
   const files: { path: string; content: string }[] = [];
   for (const uf of ALL_UFS) {
     const services = status.services.filter((s) => s.uf === uf);
@@ -50,14 +65,14 @@ export function renderBadges(status: StatusSnapshotDTO): { path: string; content
     const state = worstState(services.map((s) => s.state));
     files.push({
       path: `badges/${uf.toLowerCase()}.json`,
-      content: JSON.stringify(badge(`SEFAZ-${uf}`, state)),
+      content: JSON.stringify(badge(`SEFAZ-${uf}`, shown(state))),
     });
   }
   for (const s of status.services) {
     const doc = DOC_LABEL[s.document] ?? s.document;
     files.push({
       path: `badges/${s.document.toLowerCase()}-${s.uf.toLowerCase()}.json`,
-      content: JSON.stringify(badge(`${doc} ${s.uf}`, s.state)),
+      content: JSON.stringify(badge(`${doc} ${s.uf}`, shown(s.state))),
     });
   }
   return files;

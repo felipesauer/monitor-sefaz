@@ -13,6 +13,10 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "@monitor-sefaz/worker#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/lib/openapi.ts"]
+    },
     "dev": {
       "cache": false,
       "persistent": true

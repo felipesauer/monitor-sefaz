@@ -156,10 +156,34 @@ describe('statusRoutes', () => {
     }
   });
 
-  it('id de serviço com % não derruba a rota', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/v1/services/%25/uptime' });
+  it('série e disponibilidade aceitam o id em qualquer caixa e respondem com o canônico', async () => {
+    for (const route of ['history', 'uptime']) {
+      const res = await app.inject(`/api/v1/services/nfe:sp/${route}`);
+      expect(res.statusCode, route).toBe(200);
+      expect(res.json().id).toBe('NFe:SP');
+    }
+  });
+
+  it('serviço que não existe responde 404, e não 0% de disponibilidade', async () => {
+    for (const id of ['NFe:ZZ', 'XYZ:SP', 'NFe', '%25']) {
+      for (const route of ['history', 'uptime']) {
+        const res = await app.inject(`/api/v1/services/${id}/${route}`);
+        expect(res.statusCode, `${id} ${route}`).toBe(404);
+        expect(res.json()).toEqual({ message: 'Serviço não encontrado' });
+      }
+    }
+  });
+
+  it('serviço conhecido sem leitura no período tem a série vazia, e não 404', async () => {
+    let now = 1_000_000;
+    const redis = new RedisMock() as unknown as Redis;
+    const store = new RedisStatusStore(redis, () => now);
+    await store.saveSnapshot('production', services);
+    now += 7 * 60 * 60_000;
+    const later = await buildApp({ store });
+    const res = await later.inject('/api/v1/services/NFe:SP/history?period=6h');
     expect(res.statusCode).toBe(200);
-    expect(res.json().totalChecks).toBe(0);
+    expect(res.json()).toEqual({ id: 'NFe:SP', period: '6h', points: [] });
   });
 
   it('erro que não é de parâmetro continua 500', async () => {

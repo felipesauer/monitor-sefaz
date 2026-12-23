@@ -1,8 +1,7 @@
 import {
-  COMPACT_HISTORY_STEP_MS,
-  emptyCompactHistory,
   expandCompactHistory,
   historyPeriodSchema,
+  normalizeServiceId,
   PERIOD_MS,
   type CompactHistoryDTO,
   type HistoryResponseDTO,
@@ -84,6 +83,9 @@ function noKv(): Response {
   return error('KV indisponível: binding HISTORY não configurado', 501);
 }
 
+/** Enquanto a coleta não gravou nenhuma rodada. */
+const NO_ROUND = 'ainda não há rodada gravada no KV';
+
 /** Uma parte da rodada gravada, ou `null` enquanto a coleta não gravou nenhuma. */
 async function readPart(
   kv: KVNamespace,
@@ -94,46 +96,43 @@ async function readPart(
 }
 
 /**
- * `/status` e `/summary`: a última rodada que a coleta do Actions gravou.
+ * `/status`, `/summary` e `/history`: a última rodada que a coleta do Actions gravou,
+ * como está no KV. O histórico vai no formato compacto, e a SPA o valida e expande.
  *
  * O Worker não coleta: uma rodada gasta ~160 ms de CPU, e o plano Free dá
  * 10 ms por requisição. Sem rodada gravada ainda, responde 503 e a SPA cai no
  * JSON estático do Pages.
  */
-async function handleLatest(part: 'status' | 'summary', env: Env): Promise<Response> {
+async function handleLatest(part: 'status' | 'summary' | 'history', env: Env): Promise<Response> {
   if (!env.HISTORY) return noKv();
   const body = await readPart(env.HISTORY, part);
-  if (body === null) return error('ainda não há rodada gravada no KV', 503);
+  if (body === null) return error(NO_ROUND, 503);
   return jsonText(body);
-}
-
-/** `/history`: o blob compacto como está no KV; a SPA valida e expande. */
-async function handleHistoryBlob(env: Env): Promise<Response> {
-  if (!env.HISTORY) return noKv();
-  const raw = await readPart(env.HISTORY, 'history');
-  if (raw !== null) return jsonText(raw);
-  const empty = emptyCompactHistory(new Date().toISOString(), COMPACT_HISTORY_STEP_MS);
-  return jsonText(JSON.stringify(empty));
 }
 
 /**
  * `/services/:id/history`: a série de um serviço. É a única rota que ainda faz
  * parse do blob (~260 KB), o que no plano Free pode passar dos 10 ms de CPU. A
  * SPA não a usa mais: expande a série do painel a partir de `/history`, no
- * navegador. Fica para quem consome a API pública. Sem a validação Zod (o blob
- * vem da nossa própria coleta), o custo cai para o do `JSON.parse`. Se o blob
- * estiver ilegível, responde 502.
+ * navegador. Fica para quem consome a API pública, e segue o que o `openapi.json`
+ * diz. Sem a validação Zod (o blob vem da nossa própria coleta), o custo cai para o do
+ * `JSON.parse`. Se o blob estiver ilegível, responde 502.
  */
-async function handleServiceHistory(id: string, url: URL, env: Env): Promise<Response> {
+async function handleServiceHistory(rawId: string, url: URL, env: Env): Promise<Response> {
   if (!env.HISTORY) return noKv();
-  const period = historyPeriodSchema.catch('24h').parse(url.searchParams.get('period'));
-  const raw = await readPart(env.HISTORY, 'history');
-  if (raw === null) {
-    const body: HistoryResponseDTO = { id, period, points: [] };
-    return jsonText(JSON.stringify(body));
+  const id = normalizeServiceId(rawId);
+  const asked = historyPeriodSchema
+    .default('24h')
+    .safeParse(url.searchParams.get('period') ?? undefined);
+  if (!asked.success) {
+    return error(`period inválido: use ${historyPeriodSchema.options.join(', ')}`, 400);
   }
+  const period = asked.data;
+  const raw = await readPart(env.HISTORY, 'history');
+  if (raw === null) return error(NO_ROUND, 503);
   try {
     const history = JSON.parse(raw) as CompactHistoryDTO;
+    if (!Object.hasOwn(history.segments, id)) return error(`serviço sem histórico: ${id}`, 404);
     const toMs = Date.parse(history.updatedAt);
     const points = expandCompactHistory(history, id, {
       fromMs: toMs - PERIOD_MS[period],
@@ -227,7 +226,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (id === null) return error('identificador de serviço inválido', 400);
     return handleServiceHistory(id, url, env);
   }
-  if (pathname.endsWith('/history')) return handleHistoryBlob(env);
+  if (pathname.endsWith('/history')) return handleLatest('history', env);
 
   // Antes, qualquer outro caminho (raiz, favicon, robôs) caía numa coleta
   // completa. Agora responde 404 sem custo.
@@ -263,13 +262,13 @@ export default {
    * `scheduled` o runtime só garante vida ao Worker enquanto a promise
    * RETORNADA pelo handler não resolve.
    */
-  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+  async scheduled(event: ScheduledController, env: Env): Promise<void> {
     const result = await dispatchCollect(env);
     if (result.ok) {
       console.log('Coleta despachada para o GitHub Actions.');
     } else {
       console.error(`Despacho da coleta falhou (${result.status ?? 'sem HTTP'}): ${result.detail}`);
     }
-    await checkFreshness(env);
+    await checkFreshness(env, event.scheduledTime);
   },
 };

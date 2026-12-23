@@ -160,7 +160,7 @@ describe('quedas da NFS-e Nacional no RSS', () => {
 });
 
 describe('renderBadges', () => {
-  const files = renderBadges(status);
+  const files = renderBadges(status, Date.parse(NOW));
   const json = (path: string) => {
     const found = files.find((f) => f.path === path);
     if (!found) throw new Error(`sem ${path}`);
@@ -185,6 +185,18 @@ describe('renderBadges', () => {
   it('um selo por serviço, com o documento no rótulo', () => {
     expect(json('badges/nfe-sp.json')).toMatchObject({ label: 'NF-e SP', message: 'no ar' });
     expect(json('badges/cte-sp.json')).toMatchObject({ label: 'CT-e SP', message: 'fora do ar' });
+  });
+
+  it('publicado com a coleta parada, diz que está desatualizado em vez do último estado', () => {
+    const late = renderBadges(status, Date.parse(NOW) + 30 * 60_000);
+    const messages = Object.fromEntries(
+      late.map((f) => [f.path, (JSON.parse(f.content) as { message: string }).message])
+    );
+    expect(messages).toMatchObject({
+      'badges/sp.json': 'desatualizado',
+      'badges/nfe-sp.json': 'desatualizado',
+      'badges/al.json': 'sem dados',
+    });
   });
 
   it('UF sem nenhum serviço na coleta fica sem selo', () => {

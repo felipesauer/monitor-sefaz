@@ -1,5 +1,6 @@
 import {
   averageLatency,
+  countsAsIncident,
   isUp,
   type HistoryPointDTO,
   type IncidentDTO,
@@ -13,35 +14,28 @@ export interface UptimeStats {
   avgLatencyMs: number | null;
 }
 
-/** "Pior" estado, para rotular um incidente. DOWN > ERROR > SLOWDOWN > CONTINGENCY. */
-const STATE_SEVERITY: Record<ServiceStateValue, number> = {
-  OPERATIONAL: 0,
-  CONTINGENCY: 1,
-  SLOWDOWN: 2,
-  ERROR: 3,
-  DOWN: 4,
-};
-
 /**
  * Deriva métricas de disponibilidade e incidentes a partir da série temporal
  * de checagens. Lógica pura (sem I/O): fácil de testar e reutilizar.
  */
 export class UptimeCalculator {
+  /** Disponibilidade entre as checagens com leitura: sem dados é falha da fonte, não da SEFAZ. */
   public computeUptime(points: readonly HistoryPointDTO[]): UptimeStats {
-    const totalChecks = points.length;
-    const operationalChecks = points.filter((p) => isUp(p.state)).length;
+    const up = points.filter((p) => isUp(p.state));
+    const operationalChecks = up.length;
+    const totalChecks = operationalChecks + points.filter((p) => countsAsIncident(p.state)).length;
     const uptime =
       totalChecks === 0 ? 0 : Number(((operationalChecks / totalChecks) * 100).toFixed(2));
 
-    const latencies = points.filter((p) => isUp(p.state)).map((p) => p.latencyMs);
-    const avgLatencyMs = averageLatency(latencies);
+    const avgLatencyMs = averageLatency(up.map((p) => p.latencyMs));
 
     return { uptime, totalChecks, operationalChecks, avgLatencyMs };
   }
 
   /**
    * Deriva incidentes a partir das transições da série: um incidente começa
-   * quando o serviço deixa de estar operacional e termina quando volta.
+   * quando o serviço cai ou fica instável (`countsAsIncident`) e termina quando
+   * volta. "Sem dados" não abre nem encerra nada, nem no meio de uma queda.
    */
   public deriveIncidents(serviceId: string, points: readonly HistoryPointDTO[]): IncidentDTO[] {
     const incidents: IncidentDTO[] = [];
@@ -51,17 +45,12 @@ export class UptimeCalculator {
       worstState: ServiceStateValue;
     } | null = null;
 
-    const severityOf = (state: ServiceStateValue): number => STATE_SEVERITY[state] ?? 0;
-
     for (const point of points) {
-      const isDown = !isUp(point.state);
-      if (isDown) {
-        if (!open) {
-          open = { startedAt: point.timestamp, worstState: point.state };
-        } else if (severityOf(point.state) > severityOf(open.worstState)) {
-          open.worstState = point.state;
-        }
-      } else if (open) {
+      if (countsAsIncident(point.state)) {
+        open ??= { startedAt: point.timestamp, worstState: point.state };
+        // Só há dois estados aqui, e fora do ar é pior que instável.
+        if (point.state === 'DOWN') open.worstState = 'DOWN';
+      } else if (open && isUp(point.state)) {
         incidents.push({
           serviceId,
           startedAt: open.startedAt,

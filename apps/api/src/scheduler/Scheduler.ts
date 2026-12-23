@@ -10,6 +10,7 @@ import {
 } from '@monitor-sefaz/notifier';
 import type { StatusStore } from '../store/StatusStore.js';
 import type { StatusSource } from '../sources/StatusSource.js';
+import { CollectionWatchdog } from '../services/CollectionWatchdog.js';
 import type { DailyDigest } from '../services/DailyDigest.js';
 
 export interface SchedulerOptions {
@@ -62,6 +63,8 @@ export class Scheduler {
   private readonly restored = new Map<EnvironmentValue, Promise<void>>();
   /** Início da rodada em andamento, ou `null` quando não há nenhuma. */
   private runningSince: number | null = null;
+  /** Vigia da coleta parada; sem notificador, não há a quem avisar. */
+  private readonly watchdog?: CollectionWatchdog;
 
   constructor(
     private readonly source: StatusSource,
@@ -74,7 +77,11 @@ export class Scheduler {
     private readonly now: () => number = () => Date.now(),
     /** Resumo diário opcional, conferido ao fim de cada rodada. */
     private readonly digest?: DailyDigest
-  ) {}
+  ) {
+    if (notifier) {
+      this.watchdog = new CollectionWatchdog(notifier, now, (message) => logger.error(message));
+    }
+  }
 
   /** Inicia o cron e dispara uma rodada imediata. */
   public start(): void {
@@ -103,6 +110,7 @@ export class Scheduler {
     if (this.runningSince !== null) {
       const seconds = Math.round((this.now() - this.runningSince) / 1000);
       this.logger.info(`Rodada pulada: a anterior ainda está em andamento, há ${seconds} s`);
+      await this.checkStale();
       return;
     }
     this.runningSince = this.now();
@@ -112,6 +120,16 @@ export class Scheduler {
       }
     } finally {
       this.runningSince = null;
+    }
+    await this.checkStale();
+  }
+
+  /** Depois da rodada, e não antes: com um cron mais lento que 30 min, seria alarme falso. */
+  private async checkStale(): Promise<void> {
+    try {
+      for (const env of this.options.environments) await this.watchdog?.check(env);
+    } catch (err) {
+      this.logger.error(`Vigia da coleta falhou: ${err instanceof Error ? err.message : err}`);
     }
   }
 
@@ -168,6 +186,7 @@ export class Scheduler {
       // veio faria a coleta parecer em dia.
       const expected = this.source.expectedServices(env);
       if (expected === 0 && services.length === 0) {
+        this.watchdog?.roundSaved(env);
         return;
       }
       const minimum = Math.max(1, Math.floor(expected * DEFAULT_MIN_COVERAGE_RATIO));
@@ -211,6 +230,7 @@ export class Scheduler {
       let saved = true;
       try {
         await this.store.saveSnapshot(env, services);
+        this.watchdog?.roundSaved(env);
         await this.store.publishUpdates(env, changed);
         const stale = await this.store.removeStale(env, this.now() - STALE_SERVICE_MS);
         if (stale.length > 0) {

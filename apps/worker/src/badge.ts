@@ -1,5 +1,6 @@
 import { ALL_UFS, DocumentType } from '@monitor-sefaz/catalog';
 import type { KvRoundText, ServiceStateValue } from '@monitor-sefaz/contracts';
+import { STALE_AFTER_MS } from '@monitor-sefaz/mcp';
 import { safeDecode } from './decode.js';
 
 /**
@@ -26,13 +27,17 @@ interface BadgeLook {
   readonly color: string;
 }
 
+/** O que o selo mostra: o estado do serviço, ou que a leitura está velha demais para dizê-lo. */
+export type BadgeState = ServiceStateValue | 'STALE';
+
 /** Os mesmos textos dos selos do site (`apps/web/src/lib/badges.ts`). */
-const LOOK: Record<ServiceStateValue, BadgeLook> = {
+const LOOK: Record<BadgeState, BadgeLook> = {
   OPERATIONAL: { message: 'no ar', color: '#4c1' },
   CONTINGENCY: { message: 'em contingência', color: '#fe7d37' },
   SLOWDOWN: { message: 'instável', color: '#dfb317' },
   DOWN: { message: 'fora do ar', color: '#e05d44' },
   ERROR: { message: 'sem dados', color: '#9f9f9f' },
+  STALE: { message: 'desatualizado', color: '#9f9f9f' },
 };
 
 /** Ordem de gravidade para escolher o pior estado da UF. */
@@ -87,19 +92,25 @@ export function parseBadgePath(pathname: string): BadgeRequest | string | null {
 }
 
 /** O snapshot da rodada; ilegível → `null`, e o selo sai "sem dados". */
-function parseSnapshot(text: string): { services?: unknown } | null {
+function parseSnapshot(text: string): { generatedAt?: unknown; services?: unknown } | null {
   try {
-    return JSON.parse(text) as { services?: unknown } | null;
+    return JSON.parse(text) as { generatedAt?: unknown; services?: unknown } | null;
   } catch {
     return null;
   }
 }
 
-/** Serviços do snapshot, separados uma vez por rodada (o parse é o custo). */
-const servicesCache = new WeakMap<KvRoundText, readonly BadgeService[]>();
+/** O que o selo usa da rodada. `at`: hora dela em ms, `NaN` se não der para ler. */
+interface BadgeRound {
+  readonly at: number;
+  readonly services: readonly BadgeService[];
+}
 
-function servicesOf(round: KvRoundText): readonly BadgeService[] {
-  const cached = servicesCache.get(round);
+/** A rodada já lida, uma vez por rodada (o parse é o custo). */
+const roundCache = new WeakMap<KvRoundText, BadgeRound>();
+
+function readBadgeRound(round: KvRoundText): BadgeRound {
+  const cached = roundCache.get(round);
   if (cached) return cached;
   // Sem validação Zod: o snapshot vem da nossa própria coleta. Serviço com
   // estado estranho fica de fora em vez de derrubar o selo.
@@ -110,26 +121,34 @@ function servicesOf(round: KvRoundText): readonly BadgeService[] {
       !!s &&
       typeof (s as BadgeService).document === 'string' &&
       typeof (s as BadgeService).uf === 'string' &&
-      (s as BadgeService).state in LOOK
+      (s as BadgeService).state in SEVERITY
   );
-  servicesCache.set(round, services);
-  return services;
+  const read = { at: Date.parse(String(parsed?.generatedAt)), services };
+  roundCache.set(round, read);
+  return read;
 }
 
-/** Rótulo e estado do selo pedido. Sem leitura para o pedido → "sem dados". */
+/**
+ * Rótulo e estado do selo pedido. Sem leitura para o pedido → "sem dados". Rodada com
+ * mais de 20 minutos, ou sem hora legível → "desatualizado", o mesmo limite da CLI e
+ * do MCP: com a coleta parada, o último estado não diz como a SEFAZ está agora.
+ */
 export function badgeFor(
   request: BadgeRequest,
-  round: KvRoundText | null
-): { label: string; state: ServiceStateValue } {
+  round: KvRoundText | null,
+  now: number = Date.now()
+): { label: string; state: BadgeState } {
   const label = request.document
     ? `SEFAZ-${request.uf} ${DOC_LABEL[request.document]}`
     : `SEFAZ-${request.uf}`;
   if (!round) return { label, state: 'ERROR' };
-  const scope = servicesOf(round).filter(
+  const { at, services } = readBadgeRound(round);
+  const scope = services.filter(
     (s) => s.uf === request.uf && (!request.document || s.document === request.document)
   );
   const known = scope.filter((s) => s.state !== 'ERROR');
   if (known.length === 0) return { label, state: 'ERROR' };
+  if (!(now - at <= STALE_AFTER_MS)) return { label, state: 'STALE' };
   const state = known.reduce(
     (worst, s) => (SEVERITY[s.state] > SEVERITY[worst] ? s.state : worst),
     'OPERATIONAL' as ServiceStateValue
@@ -165,7 +184,7 @@ function escapeXml(text: string): string {
 }
 
 /** O SVG no estilo "flat" do shields.io: rótulo cinza à esquerda, estado colorido à direita. */
-export function renderBadgeSvg(label: string, state: ServiceStateValue): string {
+export function renderBadgeSvg(label: string, state: BadgeState): string {
   const { message, color } = LOOK[state];
   const pad = 10;
   const lw = Math.round(textWidth(label) + pad);

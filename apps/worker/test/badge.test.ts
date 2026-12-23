@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { DocumentType } from '@monitor-sefaz/catalog';
 import {
   encodeKvRound,
@@ -13,6 +13,7 @@ import {
   renderBadgeSvg,
   textWidth,
 } from '../src/badge.js';
+import { STALE_AFTER_MS } from '@monitor-sefaz/mcp';
 import worker, { type Env } from '../src/index.js';
 
 const summary = summarySchema.parse({
@@ -65,6 +66,9 @@ function envWithRound(text: string | null): Env {
 const call = (path: string, env: Env) =>
   worker.fetch(new Request(`https://worker.example${path}`), env);
 
+/** Dois minutos depois da rodada das fixtures. */
+const NOW = Date.parse('2026-12-16T00:02:00.000Z');
+
 describe('parseBadgePath', () => {
   it('lê o selo da UF e o de um documento, em qualquer caixa e com hífen', () => {
     expect(parseBadgePath('/api/v1/badge/mt.svg')).toEqual({ uf: 'MT' });
@@ -93,28 +97,43 @@ describe('badgeFor', () => {
   const round = { summary: '', status: JSON.stringify(status), history: '' };
 
   it('a UF leva o pior estado entre os documentos com leitura', () => {
-    expect(badgeFor({ uf: 'MT' }, round)).toEqual({ label: 'SEFAZ-MT', state: 'DOWN' });
+    expect(badgeFor({ uf: 'MT' }, round, NOW)).toEqual({ label: 'SEFAZ-MT', state: 'DOWN' });
   });
 
   it('"sem dados" só pesa quando não há outra leitura', () => {
-    expect(badgeFor({ uf: 'SP' }, round).state).toBe('OPERATIONAL');
-    expect(badgeFor({ uf: 'SP', document: DocumentType.NFCe }, round)).toEqual({
+    expect(badgeFor({ uf: 'SP' }, round, NOW).state).toBe('OPERATIONAL');
+    expect(badgeFor({ uf: 'SP', document: DocumentType.NFCe }, round, NOW)).toEqual({
       label: 'SEFAZ-SP NFC-e',
       state: 'ERROR',
     });
   });
 
   it('um documento da UF tem o próprio estado', () => {
-    expect(badgeFor({ uf: 'MT', document: DocumentType.NFe }, round)).toEqual({
+    expect(badgeFor({ uf: 'MT', document: DocumentType.NFe }, round, NOW)).toEqual({
       label: 'SEFAZ-MT NF-e',
       state: 'OPERATIONAL',
     });
-    expect(badgeFor({ uf: 'MT', document: DocumentType.CTe }, round).state).toBe('DOWN');
+    expect(badgeFor({ uf: 'MT', document: DocumentType.CTe }, round, NOW).state).toBe('DOWN');
   });
 
   it('sem rodada gravada, ou sem leitura do pedido, fica "sem dados"', () => {
     expect(badgeFor({ uf: 'MT' }, null).state).toBe('ERROR');
-    expect(badgeFor({ uf: 'AC' }, round).state).toBe('ERROR');
+    expect(badgeFor({ uf: 'AC' }, round, NOW).state).toBe('ERROR');
+  });
+
+  it('com a rodada velha, diz que está desatualizado, qualquer que fosse o estado', () => {
+    const at = Date.parse(status.generatedAt);
+    const after = (ms: number) => badgeFor({ uf: 'MT' }, round, at + ms).state;
+    expect(after(STALE_AFTER_MS)).toBe('DOWN');
+    expect(after(STALE_AFTER_MS + 1)).toBe('STALE');
+    expect(after(23 * 60 * 60_000)).toBe('STALE');
+  });
+
+  it('rodada sem hora legível também é velha; sem leitura do pedido, segue "sem dados"', () => {
+    const undated = { ...round, status: JSON.stringify({ ...status, generatedAt: 'ontem' }) };
+    expect(badgeFor({ uf: 'MT' }, undated, NOW).state).toBe('STALE');
+    const later = NOW + 24 * 60 * 60_000;
+    expect(badgeFor({ uf: 'AC' }, round, later).state).toBe('ERROR');
   });
 });
 
@@ -126,6 +145,13 @@ describe('renderBadgeSvg', () => {
     expect(svg).toContain('<title>SEFAZ-MT NF-e: fora do ar</title>');
     expect(svg).toContain('fill="#e05d44"');
     expect(svg).toContain('>fora do ar<');
+  });
+
+  it('desatualizado sai cinza, com o texto acessível dizendo o mesmo', () => {
+    const svg = renderBadgeSvg('SEFAZ-SP', 'STALE');
+    expect(svg).toContain('aria-label="SEFAZ-SP: desatualizado"');
+    expect(svg).toContain('fill="#9f9f9f"');
+    expect(svg).toContain('>desatualizado<');
   });
 
   it('a largura acompanha o tamanho dos textos', () => {
@@ -142,6 +168,16 @@ describe('renderBadgeSvg', () => {
 });
 
 describe('Worker /badge', () => {
+  beforeEach(() => void vi.useFakeTimers({ now: NOW }));
+  afterEach(() => void vi.useRealTimers());
+
+  it('com a coleta parada desde ontem, o selo não segue dizendo o último estado', async () => {
+    vi.setSystemTime(NOW + 23 * 60 * 60_000);
+    const res = await call('/api/v1/badge/NFe/SP.svg', envWithRound(roundText));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('aria-label="SEFAZ-SP NF-e: desatualizado"');
+  });
+
   it('serve o SVG da rodada com cache de 5 minutos e CORS', async () => {
     const res = await call('/api/v1/badge/CTe/MT.svg', envWithRound(roundText));
     expect(res.status).toBe(200);

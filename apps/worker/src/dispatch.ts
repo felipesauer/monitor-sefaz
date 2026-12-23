@@ -25,6 +25,11 @@ export interface DispatchResult {
   readonly detail: string;
 }
 
+/** Há token e repositório para pedir uma execução ao GitHub? */
+export function canDispatch(env: DispatchEnv): boolean {
+  return Boolean(env.GITHUB_DISPATCH_TOKEN && env.GITHUB_REPOSITORY);
+}
+
 /** Pede ao GitHub uma execução do `collect.yml` no `main`. Nunca lança. */
 export function dispatchCollect(
   env: DispatchEnv,
@@ -44,7 +49,7 @@ export async function dispatchWorkflow(
   inputs?: Readonly<Record<string, string>>,
   fetchImpl: typeof fetch = fetch
 ): Promise<DispatchResult> {
-  if (!env.GITHUB_DISPATCH_TOKEN || !env.GITHUB_REPOSITORY) {
+  if (!canDispatch(env)) {
     return {
       ok: false,
       status: null,

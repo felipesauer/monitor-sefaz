@@ -1,11 +1,13 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
-  DocumentType,
   expandAllSeries,
   historyQuerySchema,
   LATENCY_BUCKET_MS,
+  normalizeServiceId,
   statusQuerySchema,
   type EnvironmentValue,
+  type HistoryPeriod,
+  type HistoryPointDTO,
 } from '@monitor-sefaz/contracts';
 import type { StatusStore } from '../store/StatusStore.js';
 import { lastRound } from './lastRound.js';
@@ -13,15 +15,7 @@ import { RoundHistoryService } from '../services/RoundHistoryService.js';
 import { SummaryService } from '../services/SummaryService.js';
 import { UptimeCalculator } from '../services/UptimeCalculator.js';
 
-/**
- * Resolve o parâmetro de documento da rota para o valor canônico do enum
- * (case-insensitive): "nfe"/"NFE" → `DocumentType.NFe`. Retorna `undefined` se
- * não corresponder a nenhum documento conhecido.
- */
-function normalizeDocument(raw: string): DocumentType | undefined {
-  const lower = raw.toLowerCase();
-  return Object.values(DocumentType).find((d) => d.toLowerCase() === lower);
-}
+const UNKNOWN_SERVICE = { message: 'Serviço não encontrado' };
 
 export interface StatusRoutesDeps {
   readonly store: StatusStore;
@@ -65,14 +59,10 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
     '/api/v1/status/:document/:uf',
     async (request, reply) => {
       const env = statusQuerySchema.parse(request.query).env;
-      // Normaliza o document para o enum canônico do catálogo (case-sensitive,
-      // ex.: "NFe"), o cliente pode passar "nfe"; a uf idem. Sem isso o id não
-      // casaria com o armazenado (`NFe:SP`) e a rota devolveria 404 espúrio.
-      const document = normalizeDocument(request.params.document);
-      const id = `${document ?? request.params.document}:${request.params.uf.toUpperCase()}`;
+      const id = normalizeServiceId(`${request.params.document}:${request.params.uf}`);
       const service = await store.getService(env, id);
       if (!service) {
-        return reply.code(404).send({ message: 'Serviço não encontrado' });
+        return reply.code(404).send(UNKNOWN_SERVICE);
       }
       return service;
     }
@@ -107,16 +97,30 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
     };
   });
 
-  app.get<{ Params: { id: string } }>('/api/v1/services/:id/history', async (request) => {
+  /**
+   * A série de um serviço no período pedido, ou `null` se ele não tem nenhuma leitura
+   * guardada: sem isso, um id errado parecia um serviço com 0% de disponibilidade.
+   */
+  const readSeries = async (
+    request: FastifyRequest<{ Params: { id: string } }>
+  ): Promise<{ id: string; period: HistoryPeriod; points: HistoryPointDTO[] } | null> => {
     const { env, period } = historyQuerySchema.parse(request.query);
-    const points = await store.getHistory(env, request.params.id, period);
-    return { id: request.params.id, period, points };
+    const id = normalizeServiceId(request.params.id);
+    await lastRound(store, env);
+    const points = await store.getHistory(env, id, period);
+    // Conhecido, mas sem leitura no período: a série é vazia, e não um 404.
+    const known = points.length > 0 || (await store.getHistory(env, id, '72h')).length > 0;
+    return known ? { id, period, points } : null;
+  };
+
+  app.get<{ Params: { id: string } }>('/api/v1/services/:id/history', async (request, reply) => {
+    return (await readSeries(request)) ?? reply.code(404).send(UNKNOWN_SERVICE);
   });
 
-  app.get<{ Params: { id: string } }>('/api/v1/services/:id/uptime', async (request) => {
-    const { env, period } = historyQuerySchema.parse(request.query);
-    const { id } = request.params;
-    const points = await store.getHistory(env, id, period);
+  app.get<{ Params: { id: string } }>('/api/v1/services/:id/uptime', async (request, reply) => {
+    const series = await readSeries(request);
+    if (!series) return reply.code(404).send(UNKNOWN_SERVICE);
+    const { id, period, points } = series;
     return { id, period, ...uptimeCalculator.computeUptime(points) };
   });
 
