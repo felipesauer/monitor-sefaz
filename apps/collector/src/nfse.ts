@@ -515,6 +515,24 @@ export function nfseEvents(
   return events;
 }
 
+/**
+ * O estado de agora de cada API, pelo `serviceId` dos avisos: `DOWN` só com uma queda que já
+ * vale. Serve para saber se um aviso que não foi entregue ainda diz a verdade.
+ */
+export function nfseStates(
+  window: NfseWindowFile,
+  apis: readonly NfseApi[] = NFSE_APIS
+): Record<string, 'DOWN' | 'OPERATIONAL'> {
+  const out = new Set(
+    nfseIncidents(window, apis)
+      .filter((x) => x.end === null)
+      .map((x) => x.id)
+  );
+  return Object.fromEntries(
+    productionApis(apis).map((a) => [`NFSe:${a.id}`, out.has(a.id) ? 'DOWN' : 'OPERATIONAL'])
+  );
+}
+
 /** O arquivo publicado: a rodada de agora e o resumo das últimas 24 h e 7 dias. */
 export function nfseFile(
   window: NfseWindowFile,

@@ -33,13 +33,18 @@ import type { SourceHealth } from '@monitor-sefaz/core';
 import {
   describeFailures,
   Notifier,
+  type NotifyResult,
   parseNotifierConfig,
   buildDigestEvent,
   parseDigestHour,
   utcDate,
 } from '@monitor-sefaz/notifier';
 import { buildTransitionEvents } from './notifyEvents.js';
-import { loadNotifierState, type CollectorNotifierState } from './notifierState.js';
+import {
+  notifyWithPending,
+  saveNotifierState,
+  type CollectorNotifierState,
+} from './notifierState.js';
 import { planSourceAlerts } from './sourceAlerts.js';
 import { loadHistory } from './historyFile.js';
 import { loadLastState, recordLastState } from './lastState.js';
@@ -85,6 +90,7 @@ import {
   nfseEvents,
   nfseFile,
   nfseReachFromEnv,
+  nfseStates,
   parseNfseWindow,
   recordNfse,
 } from './nfse.js';
@@ -488,6 +494,7 @@ async function main(): Promise<void> {
   // Quedas que passaram a valer ou terminaram nesta rodada viram aviso, com os
   // outros, lá embaixo (push e canais do notifier).
   let nfseNotifications: NotificationEventDTO[] = [];
+  let nfseNow: ReturnType<typeof nfseStates> = {};
   // Por dia, para o relatório mensal: a janela acima só guarda 7 dias.
   const nfseDailyPath = join(outDir, 'nfse-daily.json');
   let nfseDaily = parseNfseDaily(readJsonOrNull(nfseDailyPath));
@@ -501,6 +508,7 @@ async function main(): Promise<void> {
     const previousNfse = parseNfseWindow(readJsonOrNull(nfseWindowPath));
     const nfseWindow = recordNfse(previousNfse, generatedAt, samples);
     nfseNotifications = nfseEvents(previousNfse, nfseWindow, generatedAt);
+    nfseNow = nfseStates(nfseWindow);
     for (const e of nfseNotifications) console.log(`NFS-e Nacional: ${e.type} ${e.serviceId}`);
     writeFileSync(nfseWindowPath, JSON.stringify(nfseWindow));
     nfseDaily = recordNfseDaily(
@@ -553,7 +561,8 @@ async function main(): Promise<void> {
   writeFileSync(join(outDir, 'status.json'), JSON.stringify(snapshot, null, 2));
   writeFileSync(join(outDir, 'summary.json'), JSON.stringify(summary, null, 2));
   writeFileSync(join(outDir, 'history.json'), JSON.stringify(history));
-  writeFileSync(lastStatePath, JSON.stringify(recordLastState(lastState, services, generatedAt)));
+  const currentState = recordLastState(lastState, services, generatedAt);
+  writeFileSync(lastStatePath, JSON.stringify(currentState));
   // O site baixa esta versão compacta para os minigráficos e a disponibilidade:
   // o estado só muda de linha quando muda e a latência vem por hora, nas 72h
   // que a tela usa. O history.json inteiro (7 dias, ponto a ponto) segue para o
@@ -653,9 +662,12 @@ async function main(): Promise<void> {
   // DEPOIS de publicar os JSONs, uma falha de entrega não deve impedir a coleta.
   const notifier = new Notifier(parseNotifierConfig(process.env));
   for (const w of notifier.warnings) console.warn(`Configuração das notificações: ${w}`);
+  const logFailures = (result: NotifyResult): void => {
+    for (const f of describeFailures(result)) console.warn(`Notificação não entregue: ${f}`);
+  };
   const notify = async (list: readonly NotificationEventDTO[]) => {
     const result = await notifier.notify(list);
-    for (const f of describeFailures(result)) console.warn(`Notificação não entregue: ${f}`);
+    logFailures(result);
     return result;
   };
   if (notifier.enabled) {
@@ -664,16 +676,27 @@ async function main(): Promise<void> {
     // impedir a coleta, apenas registra o aviso.
     try {
       const statePath = join(outDir, 'notifier-state.json');
-      const state = loadNotifierState(statePath);
-      let nextState: CollectorNotifierState = state;
       const now = new Date(generatedAt);
       const events = [
         ...transitions,
         ...technicalNoteAlerts(freshNotes, generatedAt),
         ...nfseNotifications,
       ];
-      const { sent, failed } = await notify(events);
-      console.log(`Notificações: ${events.length} eventos, ${sent} entregues, ${failed} falharam`);
+      const { state, result, retried } = await notifyWithPending(
+        notifier,
+        statePath,
+        events,
+        ({ serviceId = '' }) => currentState.services[serviceId]?.state ?? nfseNow[serviceId],
+        now.getTime(),
+        (line) => console.warn(`Notificações: ${line}`)
+      );
+      logFailures(result);
+      console.log(
+        `Notificações: ${events.length} eventos` +
+          (retried > 0 ? ` e ${retried} da coleta anterior` : '') +
+          `, ${result.sent} entregues, ${result.failed} falharam`
+      );
+      let nextState: CollectorNotifierState = state;
 
       // Digest enviado SEPARADAMENTE para saber se ELE foi de fato entregue: só
       // então marcamos o dia como concluído. Isso evita "perder" o digest quando
@@ -728,7 +751,7 @@ async function main(): Promise<void> {
         nextState = { ...nextState, sourceDegradedAlertedAt: alertedAt };
       }
 
-      if (nextState !== state) writeFileSync(statePath, JSON.stringify(nextState, null, 2));
+      if (nextState !== state) saveNotifierState(statePath, nextState);
     } catch (err) {
       console.warn(
         `Notificação falhou (coleta preservada): ${err instanceof Error ? err.message : err}`

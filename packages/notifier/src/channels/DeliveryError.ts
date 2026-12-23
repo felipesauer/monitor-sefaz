@@ -8,7 +8,9 @@ export class DeliveryError extends Error {
   constructor(
     reason: string,
     /** Código HTTP, quando o canal chegou a responder. */
-    public readonly status?: number
+    public readonly status?: number,
+    /** Tentar de novo daria no mesmo: só mudar a configuração resolve. */
+    public readonly permanent = false
   ) {
     super(reason);
     this.name = 'DeliveryError';

@@ -5,6 +5,7 @@ import {
   UFS,
   docKey,
   fetchStatus,
+  isSiteUrl,
   isStale,
   lacksReading,
   servicesOf,
@@ -176,6 +177,12 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
       return EXIT_ERROR;
     }
     doc = key;
+  }
+  if (!isSiteUrl(args.url)) {
+    io.stderr(
+      `Endereço inválido em --url: ${args.url}. Use o endereço completo, com http:// ou https://.`
+    );
+    return EXIT_ERROR;
   }
 
   if (args.command === 'watch') {

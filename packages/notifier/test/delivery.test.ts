@@ -127,7 +127,7 @@ describe('queda grande', () => {
     ).toEqual([
       '🔴 Serviço fora do ar\nCT-e fora do ar em SP, MT\nSVRS: CT-e fora do ar em AC',
       '🟡 Serviço instável\nCT-e instável em PR, MS',
-      '🟢 Serviço normalizado\nCTe:RS: DOWN → OPERATIONAL',
+      '🟢 Serviço normalizado\nCT-e voltou ao normal em RS',
     ]);
   });
 
@@ -330,6 +330,7 @@ describe('fila e teto de tempo', () => {
       sent: 0,
       failed: 1,
       failures: [{ channel: 'meu', reason: 'tempo esgotado', events: 1 }],
+      undelivered: [{ event: note('x'), channels: ['meu'] }],
     });
   });
 });

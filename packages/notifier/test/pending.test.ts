@@ -1,0 +1,206 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DocumentType, type NotificationEventDTO } from '@monitor-sefaz/contracts';
+import { parseNotifierConfig } from '../src/config.js';
+import type { Channel, FetchLike } from '../src/channels/Channel.js';
+import { Notifier } from '../src/Notifier.js';
+import { pendingToRetry, PENDING_MAX_AGE_MS, type StateOf } from '../src/pending.js';
+
+const AT = '2026-12-23T12:00:00.000Z';
+const NOW = Date.parse(AT) + 5 * 60_000;
+type State = NonNullable<NotificationEventDTO['currentState']>;
+
+const event = (
+  type: NotificationEventDTO['type'],
+  currentState: State,
+  previousState: State = 'OPERATIONAL'
+): NotificationEventDTO => ({
+  type,
+  serviceId: 'NFe:SP',
+  uf: 'SP',
+  document: DocumentType.NFe,
+  previousState,
+  currentState,
+  cStat: 109,
+  occurredAt: AT,
+});
+const down = event('SERVICE_DOWN', 'DOWN');
+const at =
+  (state?: State): StateOf =>
+  () =>
+    state;
+
+/** Canal falso que falha enquanto `up` for falso e guarda o que recebeu. */
+function switchable(name: string, up: boolean) {
+  const received: NotificationEventDTO[] = [];
+  const channel: Channel = {
+    name,
+    send: async (e) => {
+      if (!state.up) throw new Error('fora');
+      received.push(e);
+    },
+  };
+  const state = { up, received, channel };
+  return state;
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('Notifier.notify com pendentes', () => {
+  it('devolve o que não chegou, com os canais que falharam, e tenta de novo só neles', async () => {
+    const ok = switchable('ok', true);
+    const a = switchable('a', false);
+    const b = switchable('b', false);
+    const notifier = new Notifier({
+      channels: [ok.channel, a.channel, b.channel],
+      eventFilter: null,
+    });
+    const first = await notifier.notify([down]);
+    expect(first).toMatchObject({ sent: 1, failed: 2 });
+    expect(first.undelivered).toEqual([{ event: down, channels: ['a', 'b'] }]);
+
+    a.up = true;
+    const second = await notifier.notify([], first.undelivered);
+    expect(second).toMatchObject({ sent: 1, failed: 1 });
+    expect(second.undelivered).toEqual([{ event: down, channels: ['b'] }]);
+
+    b.up = true;
+    const third = await notifier.notify([], second.undelivered);
+    expect(third).toEqual({ sent: 1, failed: 0 });
+    expect([ok, a, b].map((c) => c.received.length)).toEqual([1, 1, 1]);
+  });
+
+  it('o pendente vai antes e em mensagem própria: se o canal o recusa, o novo ainda sai', async () => {
+    const bodies: string[] = [];
+    const fetchImpl: FetchLike = async (_url, init) => {
+      bodies.push(init.body);
+      return init.body.includes('em SP') ? { ok: false, status: 400 } : { ok: true, status: 204 };
+    };
+    const notifier = new Notifier(
+      parseNotifierConfig(
+        { NOTIFY_DISCORD_WEBHOOK_URL: 'https://discord/x' },
+        { fetchImpl, sleep: async () => {} }
+      )
+    );
+    const fresh = { ...down, serviceId: 'NFe:MT', uf: 'MT' };
+    const result = await notifier.notify([fresh], [{ event: down, channels: ['discord'] }]);
+    expect(bodies[0]).toContain('em SP');
+    expect(result).toMatchObject({ sent: 1, failed: 1 });
+    expect(result.undelivered).toEqual([{ event: down, channels: ['discord'] }]);
+  });
+
+  it('o canal que redireciona não volta para a fila: tentar de novo daria no mesmo', async () => {
+    const notifier = new Notifier(
+      parseNotifierConfig(
+        { NOTIFY_WEBHOOK_URL: 'http://meu/hook' },
+        { fetchImpl: async () => ({ ok: false, status: 301 }) }
+      )
+    );
+    const result = await notifier.notify([down]);
+    expect(result.failed).toBe(1);
+    expect(result.undelivered).toBeUndefined();
+  });
+
+  it('ignora o pendente de canal que saiu da configuração ou de tipo filtrado', async () => {
+    const ok = switchable('ok', true);
+    const notifier = new Notifier({
+      channels: [ok.channel],
+      eventFilter: new Set(['SERVICE_RECOVERED']),
+    });
+    const result = await notifier.notify(
+      [],
+      [
+        { event: down, channels: ['ok'] },
+        { event: event('SERVICE_RECOVERED', 'OPERATIONAL'), channels: ['saiu'] },
+      ]
+    );
+    expect(result).toEqual({ sent: 0, failed: 0 });
+    expect(ok.received).toEqual([]);
+  });
+
+  it('a fila não passa do teto de tempo, e nenhum envio é cortado no meio', async () => {
+    vi.useFakeTimers();
+    let started = 0;
+    let finished = 0;
+    const slow: Channel = {
+      name: 'webhook',
+      send: async () => {
+        started += 1;
+        await new Promise((done) => setTimeout(done, 1000));
+        finished += 1;
+      },
+    };
+    const notifier = new Notifier({ channels: [slow], eventFilter: null, maxTotalMs: 30_000 });
+    const pending = Array.from({ length: 200 }, (_, i) => ({
+      event: { ...down, serviceId: `NFe:${i}` },
+      channels: ['webhook'],
+    }));
+    const begin = Date.now();
+    let settled = 0;
+    const running = notifier.notify([down], pending).finally(() => (settled = Date.now()));
+    await vi.advanceTimersByTimeAsync(120_000);
+    const result = await running;
+    expect(settled - begin).toBeLessThan(31_000);
+    expect(result.sent).toBeGreaterThanOrEqual(100);
+    expect([started, finished]).toEqual([result.sent, result.sent]);
+    expect(result.sent + result.failed).toBe(201);
+    expect(result.undelivered).toHaveLength(result.failed);
+  });
+});
+
+describe('pendingToRetry', () => {
+  const kept = (e: NotificationEventDTO, state?: State) =>
+    pendingToRetry([{ event: e, channels: ['discord'] }], at(state), NOW).retry[0]?.event ?? null;
+
+  it.each<[string, NotificationEventDTO, State | undefined, boolean]>([
+    ['queda, ainda fora', down, 'DOWN', true],
+    ['queda, sem leitura agora', down, undefined, true],
+    ['queda, voltou', down, 'OPERATIONAL', false],
+    ['queda, em contingência', down, 'CONTINGENCY', false],
+    ['lentidão que virou queda', event('SERVICE_DOWN', 'SLOWDOWN'), 'DOWN', false],
+    ['volta, segue no ar', event('SERVICE_RECOVERED', 'OPERATIONAL'), 'OPERATIONAL', true],
+    ['volta, em contingência', event('SERVICE_RECOVERED', 'OPERATIONAL'), 'CONTINGENCY', true],
+    ['volta, caiu de novo', event('SERVICE_RECOVERED', 'OPERATIONAL'), 'DOWN', false],
+    ['contingência, ainda nela', event('CONTINGENCY_ENTERED', 'CONTINGENCY'), 'CONTINGENCY', true],
+    ['contingência, saiu', event('CONTINGENCY_ENTERED', 'CONTINGENCY'), 'OPERATIONAL', false],
+    ['saída, voltou a ela', event('CONTINGENCY_EXITED', 'OPERATIONAL'), 'CONTINGENCY', false],
+    ['NFS-e, ainda fora', { type: 'NFSE_DOWN', occurredAt: AT }, 'DOWN', true],
+    ['NFS-e, voltou', { type: 'NFSE_DOWN', occurredAt: AT }, 'OPERATIONAL', false],
+    ['Nota Técnica', { type: 'TECHNICAL_NOTE', occurredAt: AT }, undefined, true],
+  ])('%s', (_name, e, state, holds) => {
+    expect(kept(e, state) !== null).toBe(holds);
+  });
+
+  it('o que ainda vale sai com o estado de agora', () => {
+    expect(kept(down, 'DOWN')).toEqual(down);
+    expect(kept(down, 'SLOWDOWN')).toMatchObject({ currentState: 'SLOWDOWN', cStat: null });
+    expect(kept(event('CONTINGENCY_EXITED', 'OPERATIONAL'), 'DOWN')).toMatchObject({
+      currentState: 'DOWN',
+    });
+  });
+
+  it('descarta o que passou de 1 h ou não tem data, com uma linha por canal e motivo', () => {
+    const channels = ['discord', 'slack'];
+    const limit = Date.parse(AT) + PENDING_MAX_AGE_MS;
+    expect(pendingToRetry([{ event: down, channels }], at('DOWN'), limit).retry).toHaveLength(1);
+    const late = pendingToRetry(
+      [
+        { event: down, channels },
+        { event: { ...down, occurredAt: 'ontem' }, channels: ['slack'] },
+      ],
+      at('DOWN'),
+      limit + 1
+    );
+    expect(late).toEqual({
+      retry: [],
+      dropped: [
+        'discord: aviso não entregue descartado, tem mais de 1 h (1)',
+        'slack: aviso não entregue descartado, tem mais de 1 h (2)',
+      ],
+    });
+    expect(
+      pendingToRetry([{ event: down, channels }], at('OPERATIONAL'), NOW).dropped[0]
+    ).toContain('o serviço já mudou de estado');
+  });
+});

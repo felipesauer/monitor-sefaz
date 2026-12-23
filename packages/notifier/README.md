@@ -54,15 +54,18 @@ Variáveis reconhecidas: `NOTIFY_DISCORD_WEBHOOK_URL`, `NOTIFY_SLACK_WEBHOOK_URL
 `NOTIFY_TELEGRAM_BOT_TOKEN` + `NOTIFY_TELEGRAM_CHAT_ID`, `NOTIFY_TEAMS_WEBHOOK_URL`,
 `NOTIFY_GOOGLE_CHAT_WEBHOOK_URL`, `NOTIFY_NTFY_URL` + `NOTIFY_NTFY_TOKEN` (tópico protegido),
 `NOTIFY_WEBHOOK_URL` + `NOTIFY_WEBHOOK_SECRET` (assinatura),
-`NOTIFY_EVENTS` (filtro) e
+`NOTIFY_EVENTS`, `NOTIFY_UFS` e `NOTIFY_DOCUMENTS` (filtros) e
 `NOTIFY_DIGEST_HOUR`.
 
-Os tipos em `NOTIFY_EVENTS` valem em qualquer caixa.
+Os filtros são listas separadas por vírgula, em qualquer caixa. `NOTIFY_UFS` (`MT,MS`) e
+`NOTIFY_DOCUMENTS` (`NFe,CTe`) só valem para o evento que tem `uf` e `document`, o de um serviço; os
+outros passam sempre. O webhook genérico também segue os filtros.
 
 ## Erro de configuração e falha de entrega
 
 O que está configurado errado e deixaria os avisos calados (um tipo que não existe em
-`NOTIFY_EVENTS`, o token do Telegram sem o chat, o segredo do webhook sem a URL) vem em
+`NOTIFY_EVENTS`, uma UF que não existe em `NOTIFY_UFS`, o token do Telegram sem o chat, o segredo do
+webhook sem a URL, uma `NOTIFY_DIGEST_HOUR` que não é um número de 0 a 23) vem em
 `notifier.warnings`. O `notify` devolve quantos avisos saíram (`sent`) e quantos se perderam
 (`failed`) e, quando algo falhou, `failures`: o canal, o motivo e o código HTTP.
 
@@ -75,6 +78,40 @@ for (const linha of describeFailures(resultado)) console.warn(linha); // "discor
 ```
 
 Nenhuma dessas linhas traz a URL do webhook nem o token: dá para pôr no log.
+
+Um endereço que redireciona (HTTP 301, 302, 303, 307 ou 308) conta como falha e não é seguido:
+configure o endereço final, por exemplo com `https://` em vez de `http://`. A exceção é o Google Apps
+Script, que processa o aviso e só depois redireciona para a página da resposta: esse conta como
+entregue. Se o script não aceita qualquer pessoa, o Google redireciona para o login, e é falha.
+
+## Link da publicação
+
+O `TECHNICAL_NOTE` e o `OFFICIAL_PUBLICATION` com `payload.link` levam o link em todos os canais, na
+marcação de cada um; no ntfy, ele vai no texto e no `click`, que abre a página ao tocar no aviso.
+Só entra endereço `http` ou `https`.
+
+## Tentar de novo na rodada seguinte
+
+O que um canal não recebeu volta em `resultado.undelivered`: o evento e os nomes dos canais que
+falharam, sem URL nem token. Guarde-o até a rodada seguinte e passe-o ao `notify`, que o manda só a
+esses canais, dentro do mesmo teto de tempo. O `pendingToRetry` tira antes o que já não vale (o
+serviço mudou de estado) e o que passou de 1 hora:
+
+```ts
+import { pendingToRetry } from '@monitor-sefaz/notifier';
+
+const { retry, dropped } = pendingToRetry(
+  pendentes,
+  (evento) => estadoDe(evento.serviceId),
+  Date.now()
+);
+for (const linha of dropped) console.warn(linha);
+const { undelivered } = await notifier.notify(events, retry);
+pendentes = undelivered ?? [];
+```
+
+O canal que redireciona fica de fora: só mudar o endereço resolve. Se o canal recebeu o aviso mas a
+resposta se perdeu, ele pode chegar duas vezes.
 
 ## Quantas mensagens saem
 
@@ -90,7 +127,8 @@ envio, com o autorizador em `payload.authorizer`.
 
 Cada canal manda uma mensagem por vez (o webhook, até quatro) e, num HTTP 429, espera o que o
 canal pede no `Retry-After` antes de tentar de novo. Um `notify` leva no máximo 30 s por canal,
-com os canais em paralelo; o que não saiu até lá conta em `failed`. Para mudar o teto:
+com os canais em paralelo, e nos últimos 10% desse tempo nenhum envio começa, para não ser cortado
+no meio; o que não saiu conta em `failed`. Para mudar o teto:
 `parseNotifierConfig(process.env, { maxTotalMs: 15_000 })`.
 
 `sent` e `failed` contam eventos, e não mensagens. Um canal próprio (a interface `Channel`)

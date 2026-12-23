@@ -266,6 +266,9 @@ importers:
 
   packages/notifier:
     dependencies:
+      '@monitor-sefaz/catalog':
+        specifier: workspace:*
+        version: link:../catalog
       '@monitor-sefaz/contracts':
         specifier: workspace:*
         version: link:../contracts

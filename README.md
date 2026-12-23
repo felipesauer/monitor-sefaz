@@ -335,11 +335,25 @@ leva uma assinatura HMAC-SHA256 que o receptor confere, veja o
 [README do notifier](packages/notifier/README.md#assinatura-do-webhook)). As variáveis
 (`NOTIFY_DISCORD_WEBHOOK_URL`, `NOTIFY_SLACK_WEBHOOK_URL`, `NOTIFY_TELEGRAM_BOT_TOKEN` +
 `NOTIFY_TELEGRAM_CHAT_ID`, `NOTIFY_TEAMS_WEBHOOK_URL`, `NOTIFY_GOOGLE_CHAT_WEBHOOK_URL`,
-`NOTIFY_NTFY_URL`, `NOTIFY_NTFY_TOKEN`, `NOTIFY_WEBHOOK_URL`, `NOTIFY_WEBHOOK_SECRET`, `NOTIFY_EVENTS`, `NOTIFY_DIGEST_HOUR`) estão
+`NOTIFY_NTFY_URL`, `NOTIFY_NTFY_TOKEN`, `NOTIFY_WEBHOOK_URL`, `NOTIFY_WEBHOOK_SECRET`, `NOTIFY_EVENTS`, `NOTIFY_UFS`,
+`NOTIFY_DOCUMENTS`, `NOTIFY_DIGEST_HOUR`) estão
 documentadas em
 [`.env.example`](.env.example). Funciona tanto no caminho estático (via GitHub
 Actions) quanto no self-host (API), inclusive o resumo diário: a
 `NOTIFY_DIGEST_HOUR` é a hora UTC, e ele sai uma vez por dia.
+
+Para receber só o que interessa, `NOTIFY_EVENTS` escolhe os tipos de aviso, `NOTIFY_UFS` as UFs
+(`MT,MS`) e `NOTIFY_DOCUMENTS` os documentos (`NFe,CTe`), em listas separadas por vírgula. As duas
+últimas valem para os avisos de um serviço: queda, volta e contingência. O resumo diário (que segue
+com os números do país todo), as Notas Técnicas e publicações, a coleta parada, a fonte degradada e
+a NFS-e Nacional saem sempre; para esses, use `NOTIFY_EVENTS`. Um valor que não existe é ignorado,
+com um aviso no log. Os avisos de Nota Técnica e de publicação levam o link do documento; no ntfy,
+tocar no aviso abre a página.
+
+Se um canal estiver fora do ar na hora, o aviso é tentado de novo nas rodadas seguintes, só nele,
+por até 1 hora. O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
+no log. No Actions, a fila passa de uma coleta para a outra no `notifier-state.json`, que é
+publicado: ela leva só o nome do canal e o evento. No self-host, fica em memória.
 
 O aviso de Ajuste SINIEF e Informe Técnico (`OFFICIAL_PUBLICATION`) sai do passo do feed de
 notícias, que lê o Portal da NF-e no máximo uma vez por hora: cada publicação nova vira um
@@ -401,7 +415,8 @@ público no Telegram alimentado pela coleta:
        pnpm --filter @monitor-sefaz/worker exec wrangler secret put NOTIFY_TELEGRAM_CHAT_ID
 
 6. Opcional: limite o que vai para o canal com a variável do repositório `NOTIFY_EVENTS` (por exemplo
-   `SERVICE_DOWN,SERVICE_RECOVERED,CONTINGENCY_ENTERED,CONTINGENCY_EXITED,COLLECTION_STALE`)
+   `SERVICE_DOWN,SERVICE_RECOVERED,CONTINGENCY_ENTERED,CONTINGENCY_EXITED,COLLECTION_STALE`),
+   `NOTIFY_UFS` e `NOTIFY_DOCUMENTS`,
    e ligue o resumo diário com `NOTIFY_DIGEST_HOUR`.
 
 O mesmo vale para um canal no Discord: crie um webhook no canal (Configurações do canal →

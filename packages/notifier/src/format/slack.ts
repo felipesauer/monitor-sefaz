@@ -1,9 +1,14 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { describeEvent, labelForEvent } from './labels.js';
-import { characters, fitText, type TextLimit } from './text.js';
+import { labelForEvent } from './labels.js';
+import { angleLink, eventText, renderText } from './link.js';
+import { characters, escapeMarkup, fitText, type TextLimit } from './text.js';
 
-/** O Slack recomenda até 4000 caracteres de texto. */
-export const SLACK_LIMIT: TextLimit = { max: 4000, size: characters };
+/** No Slack, `&`, `<` e `>` são da marcação e vão escapados, inclusive dentro da URL. */
+const render = (text: string): string =>
+  renderText(text, (url) => angleLink(escapeMarkup(url)), escapeMarkup);
+
+/** O Slack recomenda até 4000 caracteres de texto. Conta o texto já escapado. */
+export const SLACK_LIMIT: TextLimit = { max: 4000, size: (text) => characters(render(text)) };
 
 /** Payload de Incoming Webhook do Slack (attachment com barra colorida). */
 export interface SlackPayload {
@@ -28,7 +33,7 @@ export function slackMessage(event: NotificationEventDTO, text: string): SlackPa
       {
         color: toHex(label.color),
         title: label.title,
-        text: fitText(text, SLACK_LIMIT),
+        text: render(fitText(text, SLACK_LIMIT)),
         // Slack usa epoch em segundos; occurredAt é ISO. Guarda contra data
         // inválida (Date.parse → NaN viraria "ts":null no JSON): cai em 0.
         ts: Number.isNaN(Date.parse(event.occurredAt))
@@ -41,5 +46,5 @@ export function slackMessage(event: NotificationEventDTO, text: string): SlackPa
 
 /** Formata um evento como attachment do Slack (função pura). */
 export function toSlackPayload(event: NotificationEventDTO): SlackPayload {
-  return slackMessage(event, describeEvent(event));
+  return slackMessage(event, eventText(event));
 }

@@ -149,6 +149,15 @@ export function lacksReading(
   return unreadIn(scope, uf, doc).some((gap) => READ_IN_ALL_UFS.includes(gap.document));
 }
 
+/** Dá para ler o status deste endereço? `localhost:3333`, sem o `http://`, não serve. */
+export function isSiteUrl(url: string): boolean {
+  try {
+    return /^https?:$/.test(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+}
+
 /** Prazo de cada leitura do site, do pedido ao fim do corpo. */
 export const FETCH_TIMEOUT_MS = 15_000;
 

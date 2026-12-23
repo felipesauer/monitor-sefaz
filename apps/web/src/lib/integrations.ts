@@ -84,6 +84,9 @@ export const SELF_HOST_ALERTS = [
   'NOTIFY_NTFY_URL=https://ntfy.sh/meu-topico',
   '# Opcional: só estes tipos de aviso',
   'NOTIFY_EVENTS=SERVICE_DOWN,SERVICE_RECOVERED,TECHNICAL_NOTE',
+  '# Opcional: só as quedas e voltas destas UFs e destes documentos',
+  'NOTIFY_UFS=MT,MS',
+  'NOTIFY_DOCUMENTS=NFe,CTe',
   '',
   'docker compose up -d',
 ].join('\n');

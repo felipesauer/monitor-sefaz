@@ -1,7 +1,13 @@
 import cron, { type ScheduledTask } from 'node-cron';
 import { DEFAULT_MIN_COVERAGE_RATIO } from '@monitor-sefaz/catalog';
 import { type EnvironmentValue, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { describeFailures, detectTransitions, type Notifier } from '@monitor-sefaz/notifier';
+import {
+  describeFailures,
+  detectTransitions,
+  pendingToRetry,
+  type Notifier,
+  type PendingDelivery,
+} from '@monitor-sefaz/notifier';
 import type { StatusStore } from '../store/StatusStore.js';
 import type { StatusSource } from '../sources/StatusSource.js';
 import type { DailyDigest } from '../services/DailyDigest.js';
@@ -47,6 +53,11 @@ export class Scheduler {
    * ERROR, OPERATIONAL, a volta é comparada com a queda, e não com a falha de leitura.
    */
   private readonly lastRead = new Map<string, string>();
+  /**
+   * Avisos que algum canal não recebeu, por ambiente, para a rodada seguinte. Fica em memória
+   * de propósito: vale por 1 h no máximo, e tem de funcionar também com o Redis fora.
+   */
+  private readonly undelivered = new Map<EnvironmentValue, readonly PendingDelivery[]>();
   /** Restauração do `lastState` por ambiente, feita uma vez e esperada por todas as rodadas. */
   private readonly restored = new Map<EnvironmentValue, Promise<void>>();
   /** Início da rodada em andamento, ou `null` quando não há nenhuma. */
@@ -136,6 +147,19 @@ export class Scheduler {
     }
   }
 
+  /** Tira da fila o que a rodada anterior não entregou e ainda vale; o resto vai para o log. */
+  private takeUndelivered(env: EnvironmentValue): PendingDelivery[] {
+    const { retry, dropped } = pendingToRetry(
+      this.undelivered.get(env) ?? [],
+      (event) =>
+        this.lastRead.get(`${env}:${event.serviceId}`) as ServiceStatusDTO['state'] | undefined,
+      this.now()
+    );
+    this.undelivered.delete(env);
+    for (const line of dropped) this.logger.info(`Notificações ${env}: ${line}`);
+    return retry;
+  }
+
   /** Executa uma única rodada para um ambiente. */
   public async runOnce(env: EnvironmentValue): Promise<void> {
     try {
@@ -202,11 +226,15 @@ export class Scheduler {
       // Notificação externa (opcional): reusa a MESMA detecção de transições do
       // caminho do collector, mantendo uma só semântica de eventos. No-op se o
       // Notifier não tiver canais configurados.
-      if (this.notifier?.enabled && changed.length > 0) {
-        const events = detectTransitions(prev, services, new Date().toISOString());
-        const result = await this.notifier.notify(events);
+      const retry = this.takeUndelivered(env);
+      if (this.notifier?.enabled && (changed.length > 0 || retry.length > 0)) {
+        const events = detectTransitions(prev, services, new Date(this.now()).toISOString());
+        const result = await this.notifier.notify(events, retry);
+        this.undelivered.set(env, result.undelivered ?? []);
         this.logger.info(
-          `Notificações ${env}: ${events.length} eventos, ${result.sent} ok, ${result.failed} falha`
+          `Notificações ${env}: ${events.length} eventos` +
+            (retry.length > 0 ? ` e ${retry.length} da rodada anterior` : '') +
+            `, ${result.sent} ok, ${result.failed} falha`
         );
         for (const failure of describeFailures(result)) {
           this.logger.error(`Notificações ${env}: ${failure}`);

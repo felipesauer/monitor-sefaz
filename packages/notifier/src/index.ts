@@ -45,3 +45,11 @@ export {
 // Config + orquestrador
 export { parseNotifierConfig, type Env, type NotifierConfig } from './config.js';
 export { Notifier, type NotifyResult } from './Notifier.js';
+
+// O que uma rodada não entregou, para a seguinte tentar de novo
+export {
+  pendingToRetry,
+  PENDING_MAX_AGE_MS,
+  type PendingDelivery,
+  type StateOf,
+} from './pending.js';

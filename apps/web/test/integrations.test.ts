@@ -71,6 +71,8 @@ describe('trechos da aba de integrações', () => {
       'NOTIFY_GOOGLE_CHAT_WEBHOOK_URL',
       'NOTIFY_NTFY_URL',
       'NOTIFY_EVENTS',
+      'NOTIFY_UFS',
+      'NOTIFY_DOCUMENTS',
     ]);
     for (const name of vars) {
       expect(compose).toContain(`${name}: \${${name}:-}`);

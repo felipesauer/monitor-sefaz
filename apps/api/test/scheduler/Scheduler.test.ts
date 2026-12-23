@@ -184,6 +184,88 @@ describe('Scheduler', () => {
     expect(lines.join('\n')).not.toContain('SEGREDO');
   });
 
+  describe('aviso que não chegou a um canal', () => {
+    /** Discord que falha enquanto `up` for falso, e um webhook que sempre recebe. */
+    function setup(states: ServiceStatusDTO['state'][]) {
+      const t = {
+        up: false,
+        at: Date.parse('2026-12-23T12:00:00.000Z'),
+        delivered: [] as string[],
+        lines: [] as string[],
+      };
+      const notifier = new Notifier(
+        parseNotifierConfig(
+          {
+            NOTIFY_DISCORD_WEBHOOK_URL: 'https://discord.example/h',
+            NOTIFY_WEBHOOK_URL: 'https://meu.example/hook',
+          },
+          {
+            sleep: async () => {},
+            fetchImpl: async (url, init) => {
+              if (url.includes('discord') && !t.up) return { ok: false, status: 503 };
+              const body = JSON.parse(init.body);
+              t.delivered.push(body.embeds ? `discord ${body.embeds[0].title}` : body.type);
+              return { ok: true, status: 200 };
+            },
+          }
+        )
+      );
+      const log = (line: string) => void t.lines.push(line);
+      const scheduler = new Scheduler(
+        makeSource(states),
+        makeStore(),
+        opts,
+        { info: log, error: log },
+        notifier,
+        () => t.at
+      );
+      const round = async (minutes = 5) => {
+        t.at += minutes * 60_000;
+        await scheduler.runOnce('production');
+      };
+      return { t, round };
+    }
+
+    it('sai na rodada seguinte, só no canal que falhou e uma vez', async () => {
+      const { t, round } = setup(['OPERATIONAL', 'DOWN']);
+      await round();
+      await round(); // cai, com o Discord fora
+      expect(t.delivered).toEqual(['SERVICE_DOWN']);
+      t.up = true;
+      await round();
+      await round();
+      expect(t.delivered).toEqual(['SERVICE_DOWN', 'discord 🔴 Serviço fora do ar']);
+      expect(t.lines.join('\n')).toContain('0 eventos e 1 da rodada anterior, 1 ok, 0 falha');
+    });
+
+    it('é descartado com registro no log quando o serviço já voltou', async () => {
+      const { t, round } = setup(['OPERATIONAL', 'DOWN', 'OPERATIONAL']);
+      await round();
+      await round();
+      t.up = true;
+      await round();
+      expect(t.delivered).toEqual([
+        'SERVICE_DOWN',
+        'discord 🟢 Serviço normalizado',
+        'SERVICE_RECOVERED',
+      ]);
+      expect(t.lines.join('\n')).toContain(
+        'discord: aviso não entregue descartado, o serviço já mudou de estado (1)'
+      );
+    });
+
+    it('é descartado depois de 1 h, mesmo com o serviço ainda fora', async () => {
+      const { t, round } = setup(['OPERATIONAL', 'DOWN']);
+      await round();
+      await round();
+      for (let i = 0; i < 12; i += 1) await round();
+      t.up = true;
+      await round();
+      expect(t.delivered).toEqual(['SERVICE_DOWN']);
+      expect(t.lines.join('\n')).toContain('tem mais de 1 h');
+    });
+  });
+
   it('avisa a queda mesmo sem conseguir gravar a rodada, uma vez só, e registra o erro', async () => {
     const store = makeStore();
     const notify = vi.fn(async (_events: NotificationEventDTO[]) => ({ sent: 1, failed: 0 }));

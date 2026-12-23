@@ -1,20 +1,24 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { describeEvent, labelForEvent } from './labels.js';
-import { fitText, type TextLimit } from './text.js';
+import { labelForEvent } from './labels.js';
+import { eventText, LINK_TEXT, renderText } from './link.js';
+import { escapeMarkup, fitText, type TextLimit } from './text.js';
+
+/** O modo HTML só exige escapar `&`, `<` e `>`; `_`, `*` e `[` passam como texto. */
+const render = (text: string): string =>
+  renderText(
+    text,
+    (url) => `<a href="${escapeMarkup(url).replace(/"/g, '&quot;')}">${LINK_TEXT}</a>`,
+    escapeMarkup
+  );
 
 /** A mensagem aceita 4096 caracteres; a folga é do título. Conta o texto já escapado. */
-export const TELEGRAM_LIMIT: TextLimit = { max: 4000, size: (text) => escapeHtml(text).length };
+export const TELEGRAM_LIMIT: TextLimit = { max: 4000, size: (text) => render(text).length };
 
 /** Payload do método sendMessage da Bot API do Telegram. */
 export interface TelegramPayload {
   chat_id: string;
   text: string;
   parse_mode: 'HTML';
-}
-
-/** O modo HTML só exige escapar estes três; `_`, `*` e `[` passam como texto. */
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 /** A mensagem com o título de `event` e o corpo `text`, que pode juntar vários eventos. */
@@ -26,7 +30,7 @@ export function telegramMessage(
   const label = labelForEvent(event);
   return {
     chat_id: chatId,
-    text: `<b>${escapeHtml(label.title)}</b>\n${escapeHtml(fitText(text, TELEGRAM_LIMIT))}`,
+    text: `<b>${escapeMarkup(label.title)}</b>\n${render(fitText(text, TELEGRAM_LIMIT))}`,
     parse_mode: 'HTML',
   };
 }
@@ -36,5 +40,5 @@ export function telegramMessage(
  * Markdown, um `_` solto no título de uma Nota Técnica fazia a API responder 400.
  */
 export function toTelegramPayload(event: NotificationEventDTO, chatId: string): TelegramPayload {
-  return telegramMessage(event, chatId, describeEvent(event));
+  return telegramMessage(event, chatId, eventText(event));
 }

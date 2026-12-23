@@ -65,6 +65,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@monitor-sefaz/catalog": "workspace:*",
     "@monitor-sefaz/contracts": "workspace:*"
   },
   "devDependencies": {

@@ -1,4 +1,9 @@
-import { notificationEventTypeSchema, type NotificationEventType } from '@monitor-sefaz/contracts';
+import { UF_INFO, type UF } from '@monitor-sefaz/catalog';
+import {
+  DocumentType,
+  notificationEventTypeSchema,
+  type NotificationEventType,
+} from '@monitor-sefaz/contracts';
 import type { Channel, DeliveryOptions } from './channels/Channel.js';
 import { DiscordChannel } from './channels/DiscordChannel.js';
 import { GoogleChatChannel } from './channels/GoogleChatChannel.js';
@@ -7,6 +12,7 @@ import { SlackChannel } from './channels/SlackChannel.js';
 import { TeamsChannel } from './channels/TeamsChannel.js';
 import { TelegramChannel } from './channels/TelegramChannel.js';
 import { WebhookChannel } from './channels/WebhookChannel.js';
+import { parseDigestHour } from './digest.js';
 
 /** Fonte de variáveis de ambiente (process.env ou um objeto nos testes). */
 export type Env = Record<string, string | undefined>;
@@ -17,6 +23,10 @@ export interface NotifierConfig {
   readonly channels: Channel[];
   /** Filtro de tipos de evento; `null` = todos. */
   readonly eventFilter: Set<NotificationEventType> | null;
+  /** UFs dos avisos de serviço (NOTIFY_UFS); `null` ou ausente = todas. */
+  readonly ufFilter?: ReadonlySet<string> | null;
+  /** Documentos dos avisos de serviço (NOTIFY_DOCUMENTS); `null` ou ausente = todos. */
+  readonly documentFilter?: ReadonlySet<string> | null;
   /**
    * Erros de configuração que desligam avisos sem mais nenhum sinal, em linhas
    * prontas para o log. Nunca trazem o valor de uma variável secreta.
@@ -36,31 +46,91 @@ const DEPENDS_ON: readonly (readonly [set: string, missing: string])[] = [
   ['NOTIFY_WEBHOOK_SECRET', 'NOTIFY_WEBHOOK_URL'],
 ];
 
-/** Lê o NOTIFY_EVENTS, em qualquer caixa; o que não é tipo de evento vira aviso. */
-function parseEventFilter(
+/** O que um filtro em lista aceita e como o log fala dele. */
+interface ListFilter<T extends string> {
+  /** O valor canônico do que a pessoa escreveu, ou `undefined` se não existe. */
+  readonly resolve: (value: string) => T | undefined;
+  /** "não é um tipo de evento". */
+  readonly unknown: string;
+  /** "nenhum tipo válido: nenhum aviso vai sair". */
+  readonly empty: string;
+}
+
+const EVENTS: ListFilter<NotificationEventType> = {
+  resolve: (value) => {
+    const type = value.toUpperCase();
+    return EVENT_TYPES.has(type) ? (type as NotificationEventType) : undefined;
+  },
+  unknown: 'não é um tipo de evento',
+  empty: 'nenhum tipo válido: nenhum aviso vai sair',
+};
+
+const UFS: ListFilter<UF> = {
+  resolve: (value) => {
+    const uf = value.toUpperCase();
+    return Object.hasOwn(UF_INFO, uf) ? (uf as UF) : undefined;
+  },
+  unknown: 'não é a sigla de uma UF',
+  empty: 'nenhuma UF válida: nenhum aviso de serviço vai sair',
+};
+
+const DOCUMENTS: ListFilter<DocumentType> = {
+  // "NF-e", como se lê no site, também vale.
+  resolve: (value) => {
+    const wanted = value.replace(/-/g, '').toLowerCase();
+    return Object.values(DocumentType).find((document) => document.toLowerCase() === wanted);
+  },
+  unknown: 'não é um documento monitorado',
+  empty: 'nenhum documento válido: nenhum aviso de serviço vai sair',
+};
+
+/** Lê um filtro em lista (csv), em qualquer caixa; o que não existe vira aviso. */
+function parseFilter<T extends string>(
+  name: string,
   raw: string | undefined,
+  { resolve, unknown, empty }: ListFilter<T>,
   warnings: string[]
-): Set<NotificationEventType> | null {
+): Set<T> | null {
   if (!raw?.trim()) return null;
-  const names = raw
+  const values = raw
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  const filter = new Set<NotificationEventType>();
-  for (const name of names) {
-    const type = name.toUpperCase();
-    if (EVENT_TYPES.has(type)) {
-      filter.add(type as NotificationEventType);
+  const filter = new Set<T>();
+  for (const value of values) {
+    const known = resolve(value);
+    if (known !== undefined) {
+      filter.add(known);
     } else {
-      // Só repete o que parece nome de evento: alguém pode ter colado uma URL aqui.
-      const shown = /^[\w -]{1,40}$/.test(name) ? `"${name}"` : 'um dos valores';
-      warnings.push(`NOTIFY_EVENTS: ${shown} não é um tipo de evento e foi ignorado`);
+      // Só repete o que parece um nome: alguém pode ter colado uma URL aqui.
+      const shown = /^[\w -]{1,40}$/.test(value) ? `"${value}"` : 'um dos valores';
+      warnings.push(`${name}: ${shown} ${unknown} e foi ignorado`);
     }
   }
-  if (filter.size === 0) {
-    warnings.push('NOTIFY_EVENTS não tem nenhum tipo válido: nenhum aviso vai sair');
-  }
+  if (filter.size === 0) warnings.push(`${name} não tem ${empty}`);
   return filter;
+}
+
+/** O que está em NOTIFY_DIGEST_HOUR, mas não faz o resumo diário sair. */
+function digestWarnings(
+  raw: string | undefined,
+  eventFilter: Set<NotificationEventType> | null
+): string[] {
+  if (!raw?.trim()) return [];
+  if (parseDigestHour(raw) === null) {
+    return [
+      'NOTIFY_DIGEST_HOUR precisa ser só a hora em UTC, um número de 0 a 23 (ex.: 12): ' +
+        'o resumo diário está desligado',
+    ];
+  }
+  // O filtro sem nenhum tipo válido já tem o próprio aviso.
+  if (eventFilter && eventFilter.size > 0 && !eventFilter.has('DAILY_DIGEST')) {
+    return [
+      'NOTIFY_DIGEST_HOUR está definida, mas NOTIFY_EVENTS não tem DAILY_DIGEST: ' +
+        'o resumo diário não vai sair',
+    ];
+  }
+  return [];
 }
 
 /**
@@ -79,6 +149,8 @@ function parseEventFilter(
  * - NOTIFY_NTFY_URL (tópico do ntfy; + NOTIFY_NTFY_TOKEN opcional, para tópico protegido)
  * - NOTIFY_WEBHOOK_URL (+ NOTIFY_WEBHOOK_SECRET opcional, para assinar com HMAC-SHA256)
  * - NOTIFY_EVENTS (ex.: "SERVICE_DOWN,SERVICE_RECOVERED")
+ * - NOTIFY_UFS (ex.: "MT,MS") e NOTIFY_DOCUMENTS (ex.: "NFe,CTe"): só nos avisos de serviço
+ * - NOTIFY_DIGEST_HOUR: quem agenda o resumo a lê com `parseDigestHour`; aqui, só os avisos
  */
 export function parseNotifierConfig(env: Env, opts: DeliveryOptions = {}): NotifierConfig {
   const channels: Channel[] = [];
@@ -110,7 +182,17 @@ export function parseNotifierConfig(env: Env, opts: DeliveryOptions = {}): Notif
   const warnings = DEPENDS_ON.filter(([set, missing]) => env[set]?.trim() && !env[missing]).map(
     ([set, missing]) => `${set} está definida, mas falta ${missing}: ${set} foi ignorada`
   );
-  const eventFilter = parseEventFilter(env.NOTIFY_EVENTS, warnings);
+  const eventFilter = parseFilter('NOTIFY_EVENTS', env.NOTIFY_EVENTS, EVENTS, warnings);
+  const ufFilter = parseFilter('NOTIFY_UFS', env.NOTIFY_UFS, UFS, warnings);
+  const documentFilter = parseFilter('NOTIFY_DOCUMENTS', env.NOTIFY_DOCUMENTS, DOCUMENTS, warnings);
+  warnings.push(...digestWarnings(env.NOTIFY_DIGEST_HOUR, eventFilter));
 
-  return { channels, eventFilter, warnings, maxTotalMs: opts.maxTotalMs };
+  return {
+    channels,
+    eventFilter,
+    ufFilter,
+    documentFilter,
+    warnings,
+    maxTotalMs: opts.maxTotalMs,
+  };
 }

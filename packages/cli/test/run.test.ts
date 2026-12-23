@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EXIT_ERROR, EXIT_OK, EXIT_PROBLEM, formatUf, parseArgs, run } from '../src/index.js';
 import { ALL_OK, NOW, SNAPSHOT, fakeFetch, makeIO, withService } from './helpers.js';
 
@@ -162,6 +162,29 @@ describe('run, erros e ajuda', () => {
     expect(out.pop()).toBe('9.9.9');
     expect(await run(['ping'], io)).toBe(EXIT_ERROR);
     expect(err.pop()).toContain('comando desconhecido: ping');
+  });
+});
+
+describe('run com --url inválida', () => {
+  it.each(['localhost:3333', 'meu-monitor.exemplo.dev', 'ftp://exemplo.dev/'])(
+    'recusa %s antes de ler, no status e no watch',
+    async (url) => {
+      const fetchImpl = vi.fn(fakeFetch(ALL_OK));
+      for (const command of ['status', 'watch']) {
+        const { io, out, err } = makeIO(fetchImpl);
+        expect(await run([command, 'SP', '--url', url], io)).toBe(EXIT_ERROR);
+        expect(err).toEqual([
+          `Endereço inválido em --url: ${url}. Use o endereço completo, com http:// ou https://.`,
+        ]);
+        expect(out).toEqual([]);
+      }
+      expect(fetchImpl).not.toHaveBeenCalled();
+    }
+  );
+
+  it('aceita http://localhost:3333', async () => {
+    const { io } = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', 'SP', '--url', 'http://localhost:3333'], io)).toBe(EXIT_OK);
   });
 });
 
