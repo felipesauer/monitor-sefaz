@@ -1,0 +1,82 @@
+name: Imagem do self-host
+
+# Builda a imagem do Dockerfile e sobe o docker-compose.yml, para um self-host
+# quebrado aparecer no PR e não no servidor de quem usa (foi assim na #300).
+#
+# Os contêineres sobem numa rede sem saída para a internet: a API precisa subir e
+# servir o dashboard sem baixar nada, e o teste não toca na SEFAZ. Por isso as
+# conferências rodam de dentro do contêiner.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'docker-compose.yml'
+      - 'apps/api/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/docker-smoke.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: docker-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Dá à imagem o nome que o compose espera para o serviço `app`.
+  COMPOSE_PROJECT_NAME: monitor-sefaz
+  COMPOSE_FILE: docker-compose.yml:docker-compose.smoke.yml
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build da imagem
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: monitor-sefaz-app
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Rede sem saída para a internet
+        run: |
+          printf 'networks:\n  default:\n    internal: true\n' > docker-compose.smoke.yml
+
+      - name: Subir o compose
+        run: docker compose up -d --no-build
+
+      - name: A API responde o health
+        run: |
+          for _ in $(seq 60); do
+            if docker compose exec -T app wget -qO- http://127.0.0.1:3333/api/v1/health | grep -qF '{"status":"ok"}'; then
+              echo "API no ar."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::A API não respondeu {\"status\":\"ok\"} em 60 s."
+          exit 1
+
+      - name: O dashboard e a leitura do Redis respondem
+        run: |
+          docker compose exec -T app wget -qO- http://127.0.0.1:3333/ | grep -qi '<!doctype html>'
+          docker compose exec -T app wget -qO- http://127.0.0.1:3333/api/v1/summary | grep -qF '"environment":"production"'
+
+      - name: Logs dos contêineres
+        if: failure()
+        run: docker compose logs --no-color --tail 100
+
+      - name: Derrubar tudo
+        if: always()
+        run: docker compose down -v
