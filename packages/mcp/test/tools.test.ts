@@ -236,6 +236,63 @@ describe('list_sefaz_changes', () => {
     expect(r.text).not.toContain('01/12/2026');
   });
 
+  describe('com os outros documentos', () => {
+    const nfe = {
+      ...BPE_NEWS.items[0]!,
+      title: 'Nota Técnica 2026.008 v1.02',
+      category: 'technical-note',
+      documents: ['NFe'],
+      note: undefined,
+      publishedAt: '2026-11-01',
+      rollout: [
+        { version: '1.00', scope: 'Regra antiga', homologation: null, production: '05/10/2025' },
+        { version: '1.00', scope: 'NB01-30', homologation: '01/02/2027', production: '01/03/2027' },
+        { version: '1.02', scope: null, homologation: null, production: '10/01/2027' },
+      ],
+    };
+    const notice = {
+      ...BPE_NEWS.items[0]!,
+      title: 'AVISO: Alteração em datas',
+      category: 'news',
+      documents: ['NFe'],
+      note: undefined,
+      rollout: undefined,
+      link: 'https://dfe-portal.svrs.rs.gov.br/Nfe/Avisos/3022',
+      source: 'Portal DF-e do SVRS',
+      publishedAt: '2026-11-12',
+      dateNotice: [{ document: 'NFe', number: '2026.008' }],
+    };
+    const ask = (name: string, args: Record<string, unknown>) =>
+      call(name, args, WEDNESDAY_1PM, {
+        news: async () => ({ ...BPE_NEWS, items: [...BPE_NEWS.items, nfe, notice] }),
+      });
+
+    it('traz as datas de todos, filtra por documento e avisa do adiamento posterior', async () => {
+      const all = await ask('list_sefaz_changes', { days: 60 });
+      expect(all.structuredContent).toMatchObject({
+        inPeriod: [{ note: '2026.008', document: 'NFe' }, { note: '2026.006' }],
+      });
+      const one = await ask('list_sefaz_changes', { days: 60, document: 'NFCe' });
+      expect(one.structuredContent).toMatchObject({
+        inPeriod: [{ note: '2026.008', laterNotice: { publishedAt: '2026-11-12' } }],
+        obligations: [],
+      });
+      expect(one.text).not.toContain('2026.006');
+      expect(one.text).toContain('Também na NT: v1.00 NB01-30');
+      expect(one.text).not.toContain('Regra antiga');
+      expect(one.text).toContain('Aviso posterior do portal sobre as datas desta NT (2026-11-12)');
+      expect(one.text).toContain('/agenda/');
+    });
+
+    it('a linha do tempo de outro documento traz as datas e o aviso junto', async () => {
+      const r = await ask('get_sefaz_timeline', { document: 'NFe', note: '2026.008' });
+      expect(r.text).toContain('produção: 10/01/2027, pela tabela da NT 2026.008 v1.02');
+      expect(r.text).toContain('Aviso posterior do portal sobre as datas desta NT');
+      expect(r.text).toContain('aviso do portal');
+      expect(r.structuredContent).toMatchObject({ total: 2 });
+    });
+  });
+
   it('sem nenhum prazo lido, não afirma que não há mudança', async () => {
     const r = await call('list_sefaz_changes');
     expect(r.text).toContain('não dá para afirmar que não há mudança prevista');
@@ -327,6 +384,21 @@ describe('get_sefaz_timeline', () => {
     const many = await timeline({}, [10, 11, 12, 13, 14, 15, 16, 17, 18].map(note));
     expect(many.text).toContain('NT 2026.117 v1.00 e mais 1. Veja');
     expect((await timeline({}, [unread('Leiaute do BP-e')])).text).toContain('"Leiaute do BP-e"');
+  });
+
+  it('fora do BP-e, não conta como falta a versão que já foi trocada', async () => {
+    const unread = (title: string) => ({
+      title,
+      documents: ['CTe'],
+      category: 'technical-note' as const,
+      rollout: undefined,
+      publishedAt: '2026-12-10',
+    });
+    const r = await timeline({ document: 'CTe' }, [
+      unread('Nota Técnica CT-e 2026.004 v1.01'),
+      unread('Nota Técnica CT-e 2026.004 v1.02'),
+    ]);
+    expect(r.structuredContent).toMatchObject({ notesWithoutDates: ['NT 2026.004 v1.02'] });
   });
 
   it('sem nada, diz que é nas fontes lidas', async () => {

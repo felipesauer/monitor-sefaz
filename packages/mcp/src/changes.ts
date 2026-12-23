@@ -1,5 +1,5 @@
 import type { NewsItem, RolloutRow } from './data.js';
-import { docLabel } from './labels.js';
+import { docLabel, portalText } from './labels.js';
 
 /** As mudanças previstas: as Notas Técnicas com o prazo e o que cada uma mexe. */
 
@@ -52,15 +52,50 @@ export interface Change {
   readonly current: RolloutRow;
   /** As outras linhas da tabela: partes da mesma NT com outra data. */
   readonly others: readonly RolloutRow[];
+  /** O aviso posterior que mexe nas datas desta NT. */
+  readonly notice: NewsItem | null;
 }
 
-const noteNumber = (title: string): string | null => {
-  const m = /(20\d{2})[._](\d{3})/.exec(title);
+export const noteNumber = (title: string): string | null => {
+  const m = /(?<!\d)(20\d{2})[._](\d{3})(?!\d)/.exec(title);
   return m ? `${m[1]}.${m[2]}` : null;
 };
 
-export const noteVersion = (title: string): string =>
-  /v\.?\s?(\d+\.\d{2}\s?[a-z]?)\b/i.exec(title)?.[1]?.replace(/\s/g, '') ?? '';
+/** "_v1.14a -" → "1.14a"; "v.1.4" → "1.40"; sem versão no título, "". */
+export const noteVersion = (title: string): string => {
+  const m = /v(?:ers[ãa]o)?\.?\s?(\d+)\.(\d{1,2})(?!\d)\s?([a-z]?)(?![\p{L}\d])/iu.exec(title);
+  return m ? `${m[1]}.${m[2]!.padEnd(2, '0')}${m[3]}` : '';
+};
+
+/**
+ * A publicação é do documento. As Notas Técnicas da NFC-e saem na lista da NF-e, com o
+ * documento NFe, e valem para as duas.
+ */
+export const noteFor = (item: NewsItem, document: string): boolean =>
+  item.documents.includes(document) || (document === 'NFCe' && item.documents.includes('NFe'));
+
+/**
+ * O aviso mais novo do portal que muda as datas de uma NT e saiu depois dela: o portal
+ * adia por aviso, sem publicar o PDF de novo, e a data da tabela pode não valer mais.
+ */
+export function laterNotice(item: NewsItem, items: readonly NewsItem[]): NewsItem | null {
+  const number = noteNumber(item.title);
+  const day = (n: NewsItem) => n.publishedAt ?? n.firstSeenAt.slice(0, 10);
+  return (
+    items
+      .filter(
+        (n) =>
+          day(n) >= day(item) &&
+          n.dateNotice?.some((c) => c.number === number && item.documents.includes(c.document))
+      )
+      .sort((a, b) => day(b).localeCompare(day(a)))[0] ?? null
+  );
+}
+
+/** O aviso posterior em texto, para vir junto das datas da NT. */
+export const noticeLine = (notice: NewsItem): string =>
+  `Aviso posterior do portal sobre as datas desta NT (${notice.publishedAt ?? notice.firstSeenAt.slice(0, 10)}): ` +
+  `${portalText(notice.title, 200)}${notice.link ? ` (${notice.link})` : ''}. Confira antes de usar a data.`;
 
 /** Cada Nota Técnica com prazo lido, só na versão mais nova: a antiga teve a data trocada. */
 export function latestChanges(items: readonly NewsItem[]): Change[] {
@@ -75,9 +110,17 @@ export function latestChanges(items: readonly NewsItem[]): Change[] {
     const version = noteVersion(item.title);
     const known = latest.get(key);
     if (known && known.version.localeCompare(version, 'en', { numeric: true }) >= 0) continue;
-    latest.set(key, { item, document, number, version, current, others: rows.slice(0, -1) });
+    latest.set(key, {
+      item,
+      document,
+      number,
+      version,
+      current,
+      others: rows.slice(0, -1),
+      notice: null,
+    });
   }
-  return [...latest.values()];
+  return [...latest.values()].map((c) => ({ ...c, notice: laterNotice(c.item, items) }));
 }
 
 export interface Obligation {
@@ -105,11 +148,22 @@ export const rowDates = (row: RolloutRow): string =>
 const MAX_CHANGES = 6;
 const MAX_RULES = 5;
 
-/** Uma NT em texto. `full` traz todas as mudanças, rejeições e datas; sem ele, o resumo. */
-export function describeChange(change: Change, full: boolean): string[] {
+/** A linha tem alguma data de `from` em diante, ou nenhuma data ("Implementação futura"). */
+const stillMatters = (row: RolloutRow, from: string): boolean => {
+  const dates = [row.homologation, row.production].flatMap((d) => rolloutDate(d) ?? []);
+  return dates.length === 0 || dates.some((d) => d >= from.slice(0, d.length));
+};
+
+/**
+ * Uma NT em texto. `full` traz todas as mudanças, rejeições e datas; sem ele, o resumo, só
+ * com as partes que têm data de `from` em diante (a NT 2025.002 da NF-e tem 27 linhas).
+ */
+export function describeChange(change: Change, full: boolean, from: string): string[] {
   const { item, document, number, version, current, others } = change;
   const note = item.note;
-  const lines = [`- NT ${number} v${version} (${docLabel(document)}), ${rowDates(current)}`];
+  const lines = [
+    `- NT ${number}${version ? ` v${version}` : ''} (${docLabel(document)}), ${rowDates(current)}`,
+  ];
   if (note) {
     if (note.impact.length > 0) {
       lines.push(`  Mexe em: ${note.impact.map((i) => IMPACT_LABEL[i] ?? i).join(', ')}`);
@@ -131,12 +185,13 @@ export function describeChange(change: Change, full: boolean): string[] {
     }
   }
   // Partes com outra data mudam a resposta de "quando": saem sempre que têm escopo.
-  const parts = full ? others : others.filter((row) => row.scope);
+  const parts = full ? others : others.filter((row) => row.scope && stillMatters(row, from));
   for (const row of parts) {
     lines.push(
       `  Também na NT: v${row.version}${row.scope ? ` ${row.scope}` : ''}, ${rowDates(row)}`
     );
   }
+  if (change.notice) lines.push(`  ${noticeLine(change.notice)}`);
   lines.push(
     `  Publicada em ${item.publishedAt ?? item.firstSeenAt.slice(0, 10)}${item.link ? `: ${item.link}` : ''}`
   );
@@ -153,5 +208,10 @@ export function changeData(change: Change): Record<string, unknown> {
     production: change.current.production,
     impact: change.item.note?.impact ?? [],
     link: change.item.link,
+    laterNotice: change.notice && {
+      title: change.notice.title,
+      publishedAt: change.notice.publishedAt,
+      link: change.notice.link,
+    },
   };
 }

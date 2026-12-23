@@ -21,6 +21,7 @@ import {
   isUp,
   parseDoc,
   parseUf,
+  portalText,
   type Doc,
   type Uf,
 } from './labels.js';
@@ -31,6 +32,7 @@ import {
   describeChange,
   latestChanges,
   latestObligations,
+  noteFor,
   rolloutDate,
   within,
   type Change,
@@ -45,6 +47,7 @@ import {
   windowStatus,
 } from './maintenance.js';
 import {
+  citedIn,
   dateOf,
   hasWords,
   kindOf,
@@ -218,12 +221,6 @@ function optionalText(args: Record<string, unknown>, key: string): string | null
     throw new ToolInputError(`"${key}" precisa ser um texto de até ${MAX_QUERY} caracteres.`);
   }
   return raw;
-}
-
-/** Texto de portal numa linha só, sem caracteres de controle e com tamanho limitado. */
-function portalText(value: string, max: number): string {
-  const clean = value.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
-  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
 }
 
 /**
@@ -1003,9 +1000,10 @@ const listChanges: Tool = {
     'O que vai mudar e quando: as Notas Técnicas que entram em homologação ou em produção nos ' +
     'próximos dias, com o que cada uma muda, os eventos, as rejeições e em que ela mexe. Serve para ' +
     '"o que entra em produção nos próximos 2 meses?", "tem mudança que pode quebrar a minha ' +
-    'integração do BP-e?" e "o que mexe em imposto?". Traz também as sem data marcada e as que ' +
-    'entraram há pouco, e as datas em que a emissão do BP-e passa a ser obrigatória. Os prazos são ' +
-    'lidos só para o BP-e.',
+    'integração do BP-e?" e "o que muda na NF-e?". Traz também as sem data marcada e as que ' +
+    'entraram há pouco, e as datas em que a emissão do BP-e passa a ser obrigatória. As datas são ' +
+    'lidas para todos os documentos; o que cada NT muda, os eventos e as rejeições, só para o ' +
+    'BP-e. Quando um aviso posterior do portal mexe nas datas de uma NT, a resposta avisa.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -1016,11 +1014,12 @@ const listChanges: Tool = {
         default: 60,
         description: 'Quantos dias para a frente olhar. Padrão: 60.',
       },
+      document: { ...DOC_PROPERTY, description: `${DOC_PROPERTY.description} Padrão: todos.` },
       impact: {
         type: 'string',
         enum: Object.keys(IMPACT_LABEL),
         description:
-          'Só o que mexe em: event (eventos), layout (campos do XML), validation (regras que rejeitam) ou tax (imposto ou valor).',
+          'Só o que mexe em: event (eventos), layout (campos do XML), validation (regras que rejeitam) ou tax (imposto ou valor). Só o BP-e tem essa leitura.',
       },
       note: {
         type: 'string',
@@ -1034,24 +1033,25 @@ const listChanges: Tool = {
   async run(args, ctx) {
     const days = optionalInt(args, 'days', 60, 1, 730);
     const impact = optionalChoice<Impact>(args, 'impact', IMPACT_LABEL);
+    const document = optionalDoc(args);
     const wanted = optionalText(args, 'note')?.replace('_', '.').trim() ?? null;
     const file = await ctx.data.news();
     const now = ctx.now();
     const today = dayOf(now);
     const until = dayOf(now + days * 86_400_000);
     const recent = dayOf(now - RECENT_DAYS * 86_400_000);
-    const all = latestChanges(file.items);
-    const page = `${ctx.data.siteUrl}bpe/`;
+    const all = latestChanges(file.items).filter((c) => !document || noteFor(c.item, document));
+    const page = `${ctx.data.siteUrl}${document === 'BPe' ? 'bpe' : 'agenda'}/`;
     const staleNote = newsFreshnessNote(file.updatedAt, now);
 
     if (wanted) {
       const found = all.filter((c) => c.number === wanted);
       if (found.length === 0) {
         throw new ToolInputError(
-          `Nota Técnica "${wanted}" sem prazo lido. As que têm: ${all.map((c) => c.number).join(', ') || 'nenhuma'}.`
+          `Nota Técnica "${wanted}" sem prazo lido. As que têm: ${[...new Set(all.map((c) => c.number))].join(', ') || 'nenhuma'}.`
         );
       }
-      const lines = found.flatMap((c) => describeChange(c, true));
+      const lines = found.flatMap((c) => describeChange(c, true, recent));
       if (staleNote) lines.push(staleNote);
       return text([...lines, HOW_TO_READ].join('\n'), {
         updatedAt: file.updatedAt,
@@ -1078,22 +1078,24 @@ const listChanges: Tool = {
       .sort(byDate);
     const settled = rest.filter((c) => !later.includes(c));
     const undated = settled.filter(
-      (c) => !production(c) && !/implantad/i.test(c.current.production ?? '')
+      (c) => !production(c) && !/implantad|n[ãa]o se aplica/i.test(c.current.production ?? '')
     );
     const entered = settled.filter((c) => within(production(c), recent, today)).sort(byDate);
 
     const br = (day: string) => day.split('-').reverse().join('/');
     const filter = impact ? ` que mexem em ${IMPACT_LABEL[impact]}` : '';
+    // Em que a NT mexe só é lido no BP-e: o filtro não pode falar pelos outros documentos.
+    const covered = impact ? 'BPe' : document;
     const lines: string[] = [];
     const section = (title: string, list: readonly Change[]) => {
       if (list.length === 0) return;
-      lines.push(title, ...list.flatMap((c) => describeChange(c, false)));
+      lines.push(title, ...list.flatMap((c) => describeChange(c, false, recent)));
     };
     if (all.length === 0) {
       lines.push('Nenhum prazo lido ainda: não dá para afirmar que não há mudança prevista.');
     } else if (inPeriod.length === 0) {
       lines.push(
-        `Nenhuma data marcada até ${br(until)} (${days} dias)${filter}, nas Notas Técnicas do BP-e.`
+        `Nenhuma data marcada até ${br(until)} (${days} dias)${filter}, nas Notas Técnicas lidas${covered ? ` (${docLabel(covered)})` : ''}.`
       );
     }
     section(`Com data até ${br(until)} (${days} dias)${filter}:`, inPeriod);
@@ -1101,7 +1103,10 @@ const listChanges: Tool = {
     section('Sem data de produção marcada:', undated);
     section(`Com data de produção nos últimos ${RECENT_DAYS} dias:`, entered);
     // Quem filtra por impacto quer as NTs; a obrigatoriedade é de emissão.
-    const obligations = impact ? [] : latestObligations(file.items).filter((o) => o.date >= recent);
+    const obligations =
+      impact || (document && document !== 'BPe')
+        ? []
+        : latestObligations(file.items).filter((o) => o.date >= recent);
     if (obligations.length > 0) {
       lines.push('Emissão obrigatória do BP-e (data em vigor, pelo ato mais novo):');
       for (const o of obligations) {
@@ -1280,7 +1285,8 @@ const getTimeline: Tool = {
     'O que saiu sobre um assunto e quando: as publicações de um documento fiscal e as da reforma ' +
     'tributária que não citam documento, agrupadas pela Nota Técnica do título e em ordem de data, ' +
     'cada uma com a fonte, o tipo (ato, Nota Técnica, Informe Técnico, aviso do portal ou notícia) ' +
-    'e o link. As datas de homologação e produção vêm com a NT de onde foram lidas (só do BP-e). ' +
+    'e o link. As datas de homologação e produção vêm com a NT de onde foram lidas, e o ' +
+    'aviso posterior do portal que mexe nelas, quando há. ' +
     'Serve para "o que saiu sobre a NT 2026.004 do BP-e?" e "o que foi publicado sobre o adiamento ' +
     'da reforma?". Não diz o que está em vigor: ao responder, cite as publicações e as datas.',
   inputSchema: {
@@ -1326,8 +1332,8 @@ const getTimeline: Tool = {
     const from = dayOf(now - days * 86_400_000);
     const matching = file.items.filter(
       (n) =>
-        (n.documents.includes(document) || (n.documents.length === 0 && n.taxReform === true)) &&
-        (!note || notesIn(`${n.title} ${n.summary ?? ''}`).includes(note)) &&
+        (noteFor(n, document) || (n.documents.length === 0 && n.taxReform === true)) &&
+        (!note || citedIn(n, document).includes(note)) &&
         hasWords(n, words)
     );
     const found = matching.filter((n) => dateOf(n) >= from);
@@ -1349,11 +1355,11 @@ const getTimeline: Tool = {
       for (const n of t.items) {
         lines.push(
           `- ${n.publishedAt ?? `sem data, vista em ${dateOf(n)}`} · ${kindOf(n)} · ${n.source}: ${portalText(n.title, 200)}${n.link ? ` (${n.link})` : ''}`,
-          ...statedDates(n).map((d) => `  ${portalText(d, 300)}`)
+          ...statedDates(n, file.items).map((d) => `  ${portalText(d, 600)}`)
         );
       }
     }
-    const unreadNotes = notesWithoutDates(found);
+    const unreadNotes = notesWithoutDates(found, file.items);
     if (unreadNotes.length > 0) {
       const more = unreadNotes.length - MAX_UNREAD_NOTES;
       lines.push(
@@ -1385,7 +1391,7 @@ const getTimeline: Tool = {
           kind: kindOf(n),
           source: n.source,
           link: n.link,
-          dates: statedDates(n).map((d) => portalText(d, 300)),
+          dates: statedDates(n, file.items).map((d) => portalText(d, 600)),
         })),
       })),
       page,

@@ -11,7 +11,7 @@ ar?" com os dados do monitor, atualizados a cada 5 minutos. Sem chave e sem cada
 | `get_sefaz_status`     | O estado de cada documento numa UF, ou, sem UF, o que está fora do normal no Brasil                                                                      |
 | `list_sefaz_incidents` | Quedas e instabilidades dos últimos dias (até 90), com início, fim e duração                                                                             |
 | `get_sefaz_uptime`     | A disponibilidade em porcentagem num mês (`AAAA-MM`) ou nos últimos dias (até 180), por UF e documento, com as leituras no ar e no total                 |
-| `list_sefaz_changes`   | O que vai mudar e quando: prazo de homologação e produção, eventos, rejeições e em que a Nota Técnica mexe (só BP-e)                                     |
+| `list_sefaz_changes`   | O que vai mudar e quando: prazo de homologação e produção de todos os documentos e, só no BP-e, eventos, rejeições e em que a Nota Técnica mexe          |
 | `get_sefaz_timeline`   | O que saiu sobre um documento, uma Nota Técnica ou um termo, e quando: as publicações agrupadas pela NT citada, em ordem de data, com fonte, tipo e link |
 | `list_sefaz_news`      | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias, com busca por palavra, período e reforma tributária                                        |
 | `get_svrs_maintenance` | A janela de manutenção do SVRS (domingos, 7h às 9h), o que o portal diz da próxima, as paradas anunciadas e o link do calendário                         |
@@ -20,6 +20,7 @@ Exemplos do que perguntar:
 
 - "Qual foi a disponibilidade da NF-e de MT em novembro?"
 - "O que entra em produção no BP-e nos próximos 2 meses?"
+- "Quando a NT 2025.002 da NF-e entra em produção?"
 - "Tem mudança que pode quebrar a minha integração do BP-e? E o que mexe em imposto?"
 - "Mostra tudo da NT 2026.006."
 - "O que saiu sobre a NT 2026.004 do BP-e, e quando?"
