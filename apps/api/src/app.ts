@@ -23,9 +23,12 @@ export interface BuildAppDeps {
   readonly logger?: boolean;
 }
 
-function isApiRequest(url: string): boolean {
-  const pathname = url.split('?', 1)[0] ?? '';
-  return pathname === '/api' || pathname.startsWith('/api/');
+/**
+ * Recebe a rota que o Fastify casou, e não a URL crua: `/%61pi/v1/status` também
+ * chega em `/api/v1/status`, e pela URL crua passaria sem limite.
+ */
+function isApiRoute(routeUrl: string | undefined): boolean {
+  return routeUrl?.startsWith('/api/') ?? false;
 }
 
 /**
