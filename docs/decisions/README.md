@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-132 em vigor, 6 substituídas, 1 aguardando aceite.
+133 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-139](adr-139.md) | No arquivo de ocorrências, o serviço que passa 24 horas sem leitura tem a queda aberta encerrada na última leitura que a viu | 2026-12-23 |
 | [ADR-138](adr-138.md) | As ocorrências da home e do RSS saem do incidents.json; a home soma a ele a leitura ao vivo mais nova, e sem o arquivo valem as séries do histórico | 2026-12-23 |
 | [ADR-137](adr-137.md) | Nos gráficos de um ponto por hora, o pior estado da hora vai num campo à parte (worstState), e "sem dados" só aparece na hora sem nenhuma leitura boa | 2026-12-23 |
 | [ADR-136](adr-136.md) | No self-host, um intervalo entre leituras maior que 3 vezes o normal (e que 15 minutos) é tempo sem dados, e a queda que o serviço já não tinha na volta termina na última leitura que a viu | 2026-12-23 |
@@ -144,12 +145,6 @@ Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar
 | [ADR-2](adr-002-01a1c6af.md) | Medições do estudo rodam em workflow disparado à mão no Actions, nunca como processo na máquina do mantenedor | 2026-11-10 |
 | [ADR-1](adr-001-01a17a19.md) | Fase 1 de cobertura: NF3e e NFCom, mais os pré-requisitos P1 e P2 | 2026-10-26 |
 | [ADR-1](adr-001-01a1c6af.md) | Adotar react 19 e lucide-react 1.x em PRs próprias que substituem as do dependabot | 2026-11-10 |
-
-## Aguardando aceite
-
-| Decisão | Assunto | Data |
-| --- | --- | --- |
-| [ADR-139](adr-139.md) | No arquivo de ocorrências, o serviço que passa 24 horas sem leitura tem a queda aberta encerrada na última leitura que a viu | 2026-12-23 |
 
 ## Substituídas
 
