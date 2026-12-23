@@ -108,11 +108,10 @@ export function isStale(generatedAt: string, now: number): boolean {
 }
 
 /**
- * Os documentos que têm fonte pública nas 27 UFs: quando um deles não vem, foi a
- * leitura que falhou. O BP-e, a NFCom e a NF3e não têm em todas, e a falta deles
- * numa UF pode ser só isso.
+ * Os serviços que nenhuma fonte pública traz: a falta deles não quer dizer que a leitura
+ * falhou. Todos os outros têm fonte.
  */
-export const READ_IN_ALL_UFS: readonly string[] = ['NFe', 'NFCe', 'CTe', 'MDFe', 'DCe'];
+const WITHOUT_SOURCE: ReadonlySet<string> = new Set(['NF3e:MT']);
 
 /** Um documento sem leitura, e em quais UFs. */
 export interface UnreadGap {
@@ -137,7 +136,7 @@ export function unreadIn(
 
 /**
  * Falta leitura para dizer que o pedido está normal? Vale quando nada foi lido, ou
- * quando não veio um documento que tem fonte em todas as UFs.
+ * quando não veio um serviço que tem fonte.
  */
 export function lacksReading(
   services: readonly ServiceStatus[],
@@ -146,7 +145,9 @@ export function lacksReading(
 ): boolean {
   const scope = services.filter((s) => (!uf || s.uf === uf) && (!doc || s.document === doc));
   if (scope.length === 0) return true;
-  return unreadIn(scope, uf, doc).some((gap) => READ_IN_ALL_UFS.includes(gap.document));
+  return unreadIn(scope, uf, doc).some((gap) =>
+    gap.ufs.some((u) => !WITHOUT_SOURCE.has(`${gap.document}:${u}`))
+  );
 }
 
 /** Dá para ler o status deste endereço? `localhost:3333`, sem o `http://`, não serve. */
@@ -156,6 +157,19 @@ export function isSiteUrl(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * O endereço sem o usuário e a senha, e o cabeçalho que os leva: o `fetch` recusa um
+ * endereço com senha e a repete no erro.
+ */
+export function splitCredentials(siteUrl: string): { url: string; authorization?: string } {
+  const url = new URL(siteUrl);
+  if (!url.username && !url.password) return { url: siteUrl };
+  const pair = `${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`;
+  url.username = '';
+  url.password = '';
+  return { url: url.href, authorization: `Basic ${Buffer.from(pair).toString('base64')}` };
 }
 
 /** Prazo de cada leitura do site, do pedido ao fim do corpo. */
@@ -180,12 +194,13 @@ export async function fetchStatus(
   fetchImpl: typeof fetch = fetch,
   timeoutMs: number = FETCH_TIMEOUT_MS
 ): Promise<StatusSnapshot> {
-  const base = siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`;
+  const { url: site, authorization } = splitCredentials(siteUrl);
+  const base = site.endsWith('/') ? site : `${site}/`;
   const url = new URL('data/status.json', base);
   let text: string;
   try {
     const res = await fetchImpl(url, {
-      headers: { accept: 'application/json' },
+      headers: { accept: 'application/json', ...(authorization ? { authorization } : {}) },
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) throw new Error(`o site respondeu HTTP ${res.status}`);

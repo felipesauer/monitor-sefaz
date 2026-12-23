@@ -941,7 +941,7 @@ const listNews: Tool = {
     const file = await ctx.data.news();
     const staleNote = newsFreshnessNote(file.updatedAt, now);
     const found = file.items.filter((n) => {
-      if (doc && !n.documents.includes(doc)) return false;
+      if (doc && !noteFor(n, doc)) return false;
       if (category && n.category !== category) return false;
       if (taxReform !== null && (n.taxReform ?? false) !== taxReform) return false;
       if (from && dateOf(n) < from) return false;
@@ -1034,7 +1034,8 @@ const listChanges: Tool = {
     const days = optionalInt(args, 'days', 60, 1, 730);
     const impact = optionalChoice<Impact>(args, 'impact', IMPACT_LABEL);
     const document = optionalDoc(args);
-    const wanted = optionalText(args, 'note')?.replace('_', '.').trim() ?? null;
+    const asked = optionalText(args, 'note');
+    const wanted = asked === null ? null : (notesIn(asked)[0] ?? asked.trim());
     const file = await ctx.data.news();
     const now = ctx.now();
     const today = dayOf(now);
@@ -1193,7 +1194,8 @@ const getMaintenance: Tool = {
       );
     }
 
-    let notices: NewsItem[] = [];
+    // `null`: não deu para ler, o que é diferente de não haver aviso.
+    let notices: NewsItem[] | null = null;
     let staleNote: string | null = null;
     try {
       const from = dayOf(now - NOTICE_DAYS * 86_400_000);
@@ -1261,12 +1263,13 @@ const getMaintenance: Tool = {
         link: o.link,
       })),
       svrs: byDoc,
-      stale: staleNote !== null,
-      notices: notices.map((n) => ({
-        title: portalText(n.title, 200),
-        date: n.publishedAt ?? n.firstSeenAt.slice(0, 10),
-        link: n.link,
-      })),
+      stale: notices === null ? null : staleNote !== null,
+      notices:
+        notices?.map((n) => ({
+          title: portalText(n.title, 200),
+          date: n.publishedAt ?? n.firstSeenAt.slice(0, 10),
+          link: n.link,
+        })) ?? null,
       calendar,
     });
   },
@@ -1274,6 +1277,9 @@ const getMaintenance: Tool = {
 
 /** Até quantos dias atrás a linha do tempo olha, sem o parâmetro. */
 const TIMELINE_DAYS = 90;
+
+/** Quantas publicações a linha do tempo traz: o feed guarda 200, e a resposta passaria de 100 KB. */
+const MAX_TIMELINE_ITEMS = 60;
 
 /** Quantas NTs sem tabela de datas são citadas pelo nome. */
 const MAX_UNREAD_NOTES = 8;
@@ -1292,7 +1298,10 @@ const getTimeline: Tool = {
   inputSchema: {
     type: 'object',
     properties: {
-      document: { ...DOC_PROPERTY, description: `${DOC_PROPERTY.description} Padrão: BPe.` },
+      document: {
+        ...DOC_PROPERTY,
+        description: `${DOC_PROPERTY.description} Padrão: BPe, ou todos quando há "note".`,
+      },
       note: {
         type: 'string',
         maxLength: MAX_QUERY,
@@ -1315,13 +1324,16 @@ const getTimeline: Tool = {
   },
   annotations: { title: 'Linha do tempo de um assunto', ...READ_ONLY },
   async run(args, ctx) {
-    const document = optionalDoc(args) ?? 'BPe';
+    const askedDoc = optionalDoc(args);
     const days = optionalInt(args, 'days', TIMELINE_DAYS, 1, 730);
     const rawNote = optionalText(args, 'note');
     const note = rawNote === null ? null : notesIn(rawNote)[0];
     if (note === undefined) {
       throw new ToolInputError('"note" precisa ser o número de uma Nota Técnica, como "2026.004".');
     }
+    // O número da NT já diz o assunto: sem o documento, vale o que a cita em qualquer um.
+    const document = askedDoc ?? (note === null ? 'BPe' : null);
+    const about = document === null ? DOCS : [document];
     const query = optionalText(args, 'query');
     const words = fold(query ?? '')
       .split(/\s+/)
@@ -1332,16 +1344,19 @@ const getTimeline: Tool = {
     const from = dayOf(now - days * 86_400_000);
     const matching = file.items.filter(
       (n) =>
-        (noteFor(n, document) || (n.documents.length === 0 && n.taxReform === true)) &&
-        (!note || citedIn(n, document).includes(note)) &&
+        (about.some((d) => noteFor(n, d)) || (n.documents.length === 0 && n.taxReform === true)) &&
+        (!note || about.some((d) => citedIn(n, d).includes(note))) &&
         hasWords(n, words)
     );
     const found = matching.filter((n) => dateOf(n) >= from);
     const older = matching.length - found.length;
-    const topics = timeline(found, note);
+    const shown = [...found]
+      .sort((a, b) => dateOf(b).localeCompare(dateOf(a)))
+      .slice(0, MAX_TIMELINE_ITEMS);
+    const topics = timeline(shown, note);
     const page = `${ctx.data.siteUrl}noticias/`;
     const subject = [
-      docLabel(document),
+      document === null ? 'Todos os documentos' : docLabel(document),
       ...(note ? [`NT ${note}`] : []),
       ...(query ? [`"${portalText(query, MAX_QUERY)}"`] : []),
     ].join(', ');
@@ -1350,16 +1365,26 @@ const getTimeline: Tool = {
         ? `${subject}: nenhuma publicação nos últimos ${days} dias, nas fontes que o monitor lê.`
         : `${subject}: ${found.length} ${found.length === 1 ? 'publicação' : 'publicações'} nos últimos ${days} dias, da mais antiga para a mais recente em cada assunto.`,
     ];
+    if (shown.length < found.length) {
+      lines.push(
+        `Só as ${shown.length} mais recentes estão aqui. Filtre por "note" ou "query", ou diminua "days".`
+      );
+    }
+    // O número se repete entre os documentos: há uma NT 2026.004 do BP-e e outra do CT-e.
+    const docsOf = (n: NewsItem) =>
+      document === null && n.documents.length > 0
+        ? ` · ${n.documents.map(docLabel).join(', ')}`
+        : '';
     for (const t of topics) {
       lines.push(t.note ? `NT ${t.note}:` : 'Sem NT no título:');
       for (const n of t.items) {
         lines.push(
-          `- ${n.publishedAt ?? `sem data, vista em ${dateOf(n)}`} · ${kindOf(n)} · ${n.source}: ${portalText(n.title, 200)}${n.link ? ` (${n.link})` : ''}`,
+          `- ${n.publishedAt ?? `sem data, vista em ${dateOf(n)}`} · ${kindOf(n)}${docsOf(n)} · ${n.source}: ${portalText(n.title, 200)}${n.link ? ` (${n.link})` : ''}`,
           ...statedDates(n, file.items).map((d) => `  ${portalText(d, 600)}`)
         );
       }
     }
-    const unreadNotes = notesWithoutDates(found, file.items);
+    const unreadNotes = notesWithoutDates(shown, file.items);
     if (unreadNotes.length > 0) {
       const more = unreadNotes.length - MAX_UNREAD_NOTES;
       lines.push(
@@ -1380,6 +1405,7 @@ const getTimeline: Tool = {
       note,
       from,
       total: found.length,
+      shown: shown.length,
       older,
       notesWithoutDates: unreadNotes,
       topics: topics.map((t) => ({
@@ -1389,6 +1415,7 @@ const getTimeline: Tool = {
           publishedAt: n.publishedAt,
           firstSeenAt: n.firstSeenAt,
           kind: kindOf(n),
+          documents: n.documents,
           source: n.source,
           link: n.link,
           dates: statedDates(n, file.items).map((d) => portalText(d, 600)),

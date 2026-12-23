@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EXIT_ERROR, EXIT_OK, EXIT_PROBLEM, formatUf, parseArgs, run } from '../src/index.js';
-import { ALL_OK, NOW, SNAPSHOT, fakeFetch, makeIO, withService } from './helpers.js';
+import { ALL_OK, NO_BPE, NOW, SNAPSHOT, fakeFetch, makeIO, withService } from './helpers.js';
 
 describe('run status UF', () => {
   it('mostra um documento por linha e sai com 2 quando algo está fora', async () => {
@@ -28,16 +28,16 @@ describe('run status UF', () => {
   it('sai com 2 e diz qual documento sumiu da leitura', async () => {
     const { io, out } = makeIO(fakeFetch(withService('NFe:SP', null)));
     expect(await run(['status', 'SP'], io)).toBe(EXIT_PROBLEM);
-    expect(out.join('\n')).toContain('Sem leitura: NF-e, BP-e, NFCom, NF3e.');
+    expect(out.join('\n')).toContain('Sem leitura: NF-e.');
   });
 
   it('o documento sem fonte pública na UF aparece como sem leitura, mas não muda o código', async () => {
     const { io, out } = makeIO(fakeFetch(ALL_OK));
     expect(await run(['status', 'MT'], io)).toBe(EXIT_OK);
-    expect(out.join('\n')).toContain('Sem leitura: BP-e, NFCom, NF3e.');
+    expect(out.join('\n')).toContain('Sem leitura: NF3e.');
     const asked = makeIO(fakeFetch(ALL_OK));
-    expect(await run(['status', 'MT', '--doc', 'bpe'], asked.io)).toBe(EXIT_PROBLEM);
-    expect(asked.out.join('\n')).toContain('Sem leitura de BP-e nesta UF.');
+    expect(await run(['status', 'MT', '--doc', 'nf3e'], asked.io)).toBe(EXIT_PROBLEM);
+    expect(asked.out.join('\n')).toContain('Sem leitura de NF3e nesta UF.');
   });
 
   it('recusa UF inválida', async () => {
@@ -66,7 +66,7 @@ describe('run status sem UF', () => {
   });
 
   it('sem nenhuma leitura do documento, não diz que está tudo normal e sai com 2', async () => {
-    const { io, out } = makeIO(fakeFetch(ALL_OK));
+    const { io, out } = makeIO(fakeFetch(NO_BPE));
     expect(await run(['status', '--doc', 'bpe'], io)).toBe(EXIT_PROBLEM);
     const text = out.join('\n');
     expect(text).not.toContain('normalmente');
@@ -82,15 +82,20 @@ describe('run status sem UF', () => {
     expect(text).not.toContain('Todas as 27 UFs');
   });
 
-  it('lista as UFs sem fonte do BP-e, e as lidas no ar mantêm o 0', async () => {
-    const bpe = ALL_OK.services
-      .filter((s) => s.document === 'NFe' && !['MG', 'SP'].includes(s.uf))
-      .map((s) => ({ ...s, document: 'BPe' }));
-    const { io, out } = makeIO(fakeFetch({ ...ALL_OK, services: bpe }));
-    expect(await run(['status', '--doc', 'bpe'], io)).toBe(EXIT_OK);
+  it('lista a UF sem fonte da NF3e, e as lidas no ar mantêm o 0', async () => {
+    const nf3e = ALL_OK.services
+      .filter((s) => s.document === 'NFe' && s.uf !== 'MT')
+      .map((s) => ({ ...s, document: 'NF3e' }));
+    const { io, out } = makeIO(fakeFetch({ ...ALL_OK, services: nf3e }));
+    expect(await run(['status', '--doc', 'nf3e'], io)).toBe(EXIT_OK);
     const text = out.join('\n');
-    expect(text).toContain('Tudo o que foi lido opera normalmente, em 25 UFs.');
-    expect(text).toContain('Sem leitura: BP-e em MG, SP.');
+    expect(text).toContain('Tudo o que foi lido opera normalmente, em 26 UFs.');
+    expect(text).toContain('Sem leitura: NF3e em MT.');
+  });
+
+  it('sem o BP-e em nenhuma UF, a leitura falhou e sai com 2', async () => {
+    const { io } = makeIO(fakeFetch(NO_BPE));
+    expect(await run(['status'], io)).toBe(EXIT_PROBLEM);
   });
 
   it('com o status vazio, sai com 2', async () => {
@@ -135,7 +140,7 @@ describe('run --json', () => {
   });
 
   it('traz o que ficou sem leitura', async () => {
-    const { io, out } = makeIO(fakeFetch(ALL_OK));
+    const { io, out } = makeIO(fakeFetch(NO_BPE));
     expect(await run(['status', 'SP', '--doc', 'bpe', '--json'], io)).toBe(EXIT_PROBLEM);
     expect(JSON.parse(out.join(''))).toMatchObject({
       services: [],

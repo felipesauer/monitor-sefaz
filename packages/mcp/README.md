@@ -77,7 +77,8 @@ Para clientes que abrem o servidor como um processo no computador. Requer Node 2
 
 O servidor local lê os JSONs que o site publica (`data/status.json`, `data/incidents.json`,
 `data/news.json`) e guarda cada um por 1 minuto. Para ler de outra instância do Monitor
-SEFAZ, passe `--url <site>` ou defina `MONITOR_SEFAZ_URL`.
+SEFAZ, passe `--url <site>` ou defina `MONITOR_SEFAZ_URL`; com usuário e senha no endereço
+(`https://usuario:senha@endereco`), eles vão só no cabeçalho da requisição.
 
 Cada leitura tem 10 segundos para responder. Um lote JSON-RPC aceita até 20 mensagens e, por HTTP, o
 corpo vai até 64 KB.

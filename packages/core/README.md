@@ -17,7 +17,9 @@ em vários autorizadores, um certificado A1 (mTLS).
 
 ## Instalação
 
-    npm i @monitor-sefaz/core
+    npm i @monitor-sefaz/core @monitor-sefaz/catalog
+
+O `catalog` traz os enums e os autorizadores que os exemplos abaixo importam.
 
 ## Consenso multi-fonte
 

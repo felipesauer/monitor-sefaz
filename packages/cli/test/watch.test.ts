@@ -105,6 +105,8 @@ describe('watch', () => {
     const { io, err } = watchIO(sequenceFetch([snap(0, 'OPERATIONAL')]).fetchImpl);
     expect(await run(['watch', 'MT', '--interval', '10'], io)).toBe(EXIT_ERROR);
     expect(err.pop()).toContain('--interval mínimo é 30 s');
+    expect(await run(['watch', 'MT', '--interval', '2592000'], io)).toBe(EXIT_ERROR);
+    expect(err.pop()).toContain('--interval máximo é 86400 s');
     expect(await run(['watch', 'MT', '--json'], io)).toBe(EXIT_ERROR);
   });
 });
@@ -123,7 +125,7 @@ describe('watch sem leitura ou com leitura velha', () => {
     expect(out[2]).toContain('SEFAZ-MT CT-e: Sem dados → Operacional');
   });
 
-  it('--until-ok também espera de volta o documento que nem toda UF tem', async () => {
+  it('--until-ok também espera de volta o documento que sumiu da leitura', async () => {
     const bpe = (minutes: number, read: boolean): StatusSnapshot => {
       const all = snap(minutes, 'OPERATIONAL');
       const service = {
@@ -133,7 +135,8 @@ describe('watch sem leitura ou com leitura velha', () => {
         cStat: 109,
         xMotivo: null,
       };
-      return { ...all, services: read ? [...all.services, service] : all.services };
+      const others = all.services.filter((s) => s.document !== 'BPe' || s.uf !== 'RJ');
+      return { ...all, services: read ? [...others, service] : others };
     };
     const { io } = watchIO(sequenceFetch([bpe(0, true), bpe(5, false)]).fetchImpl);
     expect(await run(['watch', 'RJ', '--until-ok', '--max-wait', '3'], io)).toBe(EXIT_PROBLEM);
@@ -160,8 +163,8 @@ describe('watch sem leitura ou com leitura velha', () => {
     );
     expect(await run(['watch', 'MT', '--doc', 'cte'], gone.io)).toBe(EXIT_PROBLEM);
     const never = watchIO(sequenceFetch([snap(0, 'OPERATIONAL')]).fetchImpl);
-    expect(await run(['watch', 'MT', '--doc', 'bpe'], never.io)).toBe(EXIT_PROBLEM);
-    expect(never.out.join('\n')).toContain('Sem leitura de BP-e nesta UF.');
+    expect(await run(['watch', 'MT', '--doc', 'nf3e'], never.io)).toBe(EXIT_PROBLEM);
+    expect(never.out.join('\n')).toContain('Sem leitura de NF3e nesta UF.');
   });
 });
 
