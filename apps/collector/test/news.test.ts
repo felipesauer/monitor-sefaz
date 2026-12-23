@@ -46,11 +46,48 @@ describe('detectDocuments', () => {
   });
 });
 
+// Os casos da issue #305, com um resumo que cita a reforma de passagem.
+const OFF_TOPIC = [
+  'Cidadania Fiscal da Receita Federal participa de painel em evento do Grupo de Trabalho 66 (GT66)',
+  'CGIBS participa do Congresso de Direito Tributário do CODECON/SP',
+  'Comitê Gestor do IBS e União assinam contrato de operação de crédito para financiar a implantação do órgão',
+  'Sped',
+  'Receita Federal informa parada programada do Sistema de Leilão Eletrônico',
+];
+
+// Títulos publicados pela Receita, pela Fazenda e pelo CGIBS em 2026.
+const ON_TOPIC = [
+  'Nota fiscal de serviço nacional ganha novo modelo em dezembro com regras da reforma tributária',
+  'Reforma Tributária: Receita Federal e Comitê Gestor do IBS consolidam regras sobre documentos fiscais eletrônicos',
+  'CBS: o que muda no seu dia a dia em 2027',
+  'Regulamento do Imposto Sobre Bens e Serviços é publicado pelo CGIBS e marca avanço da Reforma Tributária',
+  'Reforma tributária: Comitê Gestor inicia série de lives para orientar empresas que participam do projeto piloto do IBS',
+  'Liberadas novas APIs para Apuração de CBS',
+  'Mudança na emissão de notas fiscais',
+];
+
 describe('isAboutDfe', () => {
-  it('aceita documento fiscal e reforma tributária, recusa o resto', () => {
-    expect(isAboutDfe('Liberadas novas APIs para Apuração de CBS')).toBe(true);
-    expect(isAboutDfe('Mudança na emissão de notas fiscais')).toBe(true);
-    expect(isAboutDfe('Receita apreende carga em ônibus de turismo')).toBe(false);
+  it.each(OFF_TOPIC)('recusa a notícia sobre o próprio órgão: %s', (title) => {
+    const summary = 'O encontro tratou da reforma tributária, do IBS e da CBS.';
+    expect(isAboutDfe({ title, summary })).toBe(false);
+  });
+
+  it.each(ON_TOPIC)('aceita: %s', (title) => {
+    expect(isAboutDfe({ title })).toBe(true);
+  });
+
+  it('no resumo, exige um termo de documento fiscal ou dois do entorno', () => {
+    const title = 'Prazo para adesão termina nesta semana';
+    expect(isAboutDfe({ title, summary: 'Quem emite NF-e precisa se adaptar.' })).toBe(true);
+    expect(isAboutDfe({ title, summary: 'Vale para o IBS e para a CBS.' })).toBe(true);
+    expect(isAboutDfe({ title, summary: 'O IBS foi citado no encontro. IBS de novo.' })).toBe(
+      false
+    );
+    expect(isAboutDfe({ title: 'Receita apreende carga em ônibus de turismo' })).toBe(false);
+  });
+
+  it('um termo de documento fiscal no título vale mais que o de evento', () => {
+    expect(isAboutDfe({ title: 'Receita participa de testes da nova NF-e' })).toBe(true);
   });
 });
 
@@ -133,6 +170,26 @@ describe('reconcileNews', () => {
       AT
     );
     expect(file.items.map((i) => i.title).sort()).toEqual(['A', 'Ajuste SINIEF 10/26']);
+  });
+
+  it('tira do feed o que já tinha entrado fora do assunto, só das fontes generalistas', () => {
+    const [title] = OFF_TOPIC as [string];
+    const known = reconcileNews(
+      EMPTY,
+      [
+        candidate({ title, source: 'Receita Federal', category: 'news' }),
+        candidate({
+          title: 'Prazo final para adesão',
+          source: 'Receita Federal',
+          category: 'news',
+        }),
+        candidate({ title: 'Schemas', source: 'Portal do BP-e (SVRS)', category: 'news' }),
+      ],
+      AT
+    );
+    expect(known.items).toHaveLength(3);
+    const { items } = reconcileNews(known, [], LATER);
+    expect(items.map((i) => i.title).sort()).toEqual(['Prazo final para adesão', 'Schemas']);
   });
 
   it('NTs de documentos diferentes com o mesmo título entram as duas', () => {

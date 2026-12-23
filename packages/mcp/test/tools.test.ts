@@ -302,6 +302,23 @@ describe('get_sefaz_timeline', () => {
     expect(r.text).toContain('- sem data, vista em 2026-12-15 · notícia · Comitê Gestor do IBS');
   });
 
+  it('cita pelo nome as NTs sem a tabela de datas, até oito', async () => {
+    const unread = (title: string) => ({
+      title,
+      category: 'technical-note' as const,
+      rollout: [],
+      publishedAt: '2026-12-10',
+    });
+    const note = (n: number) => unread(`Nota Técnica BP-e 2026.1${n} v1.00`);
+    expect((await timeline({})).text).not.toContain('Sem a tabela de datas');
+    expect((await timeline({}, [note(10), note(11), note(11)])).text).toContain(
+      'Sem a tabela de datas lida: NT 2026.110 v1.00, NT 2026.111 v1.00. Veja no link de cada uma.'
+    );
+    const many = await timeline({}, [10, 11, 12, 13, 14, 15, 16, 17, 18].map(note));
+    expect(many.text).toContain('NT 2026.117 v1.00 e mais 1. Veja');
+    expect((await timeline({}, [unread('Leiaute do BP-e')])).text).toContain('"Leiaute do BP-e"');
+  });
+
   it('sem nada, diz que é nas fontes lidas', async () => {
     const r = await timeline({ document: 'NFCom' });
     expect(r.text).toContain('nenhuma publicação nos últimos 90 dias, nas fontes que o monitor lê');

@@ -50,6 +50,21 @@ export function statedDates(item: NewsItem): string[] {
   ];
 }
 
+/**
+ * As Notas Técnicas sem a tabela de datas lida: "NT 2026.004 v1.02", ou o título quando
+ * ele não traz o número.
+ */
+export function notesWithoutDates(items: readonly NewsItem[]): string[] {
+  const names = items
+    .filter((n) => n.category === 'technical-note' && !n.rollout?.length)
+    .map((n) => {
+      const number = notesIn(n.title)[0];
+      const version = noteVersion(n.title);
+      return number ? `NT ${number}${version ? ` v${version}` : ''}` : `"${n.title.slice(0, 80)}"`;
+    });
+  return [...new Set(names)];
+}
+
 export interface Topic {
   /** "2026.004", ou `null` para o que não cita uma NT no título. */
   readonly note: string | null;
