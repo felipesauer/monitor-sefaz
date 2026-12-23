@@ -76,6 +76,30 @@ describe('buildApp (rate limit)', () => {
     }
   });
 
+  it('arquivo que não existe responde 404, e não o index.html', async () => {
+    app = await buildApp({ store: createEmptyStore(), webDistDir });
+    const urls = ['/feed.xml', '/sefaz-sp/feed.xml', '/feed%2Exml', '/badges/sp.json'];
+    for (const url of [...urls, '/assets/antigo.js', '/feed.xml?x=1']) {
+      const res = await app.inject(url);
+      expect(res.statusCode, url).toBe(404);
+      expect(res.json(), url).toEqual({ message: 'Not found' });
+    }
+  });
+
+  it('só GET e HEAD abrem o site; as páginas seguem abrindo', async () => {
+    app = await buildApp({ store: createEmptyStore(), webDistDir });
+    for (const url of ['/mcp', '/', '/sefaz-sp']) {
+      expect((await app.inject({ method: 'POST', url })).statusCode, url).toBe(404);
+    }
+    for (const method of ['GET', 'HEAD'] as const) {
+      for (const url of ['/', '/sefaz-sp', '/status/sp', '/sefaz-sp?versao=1.2']) {
+        const res = await app.inject({ method, url });
+        expect(res.statusCode, `${method} ${url}`).toBe(200);
+        expect(res.headers['content-type']).toContain('text/html');
+      }
+    }
+  });
+
   it('os dados do Redis em /data/ contam na cota, como as rotas da API', async () => {
     app = await buildApp({ store: createEmptyStore(), rateLimitMax: 2, webDistDir });
     const urls = ['/data/status.json', '/api/v1/status', '/data/status.json'];

@@ -152,10 +152,12 @@ export const test = base.extend<{ pageErrors: Error[] }>({
     async ({ page }, use) => {
       const errors: Error[] = [];
       page.on('pageerror', (err) => errors.push(err));
-      await page.route('**/data/status.json', (route) => route.fulfill({ json: statusFixture() }));
-      await page.route('**/data/incidents.json', (route) =>
-        route.fulfill({ json: incidentsFixture() })
-      );
+      // A mesma hora nos dois, como numa coleta: com o status mais novo que o arquivo, o site
+      // soma a leitura dele, e o CT-e de MT apareceria caindo de novo.
+      const now = new Date();
+      const [status, incidents] = [statusFixture(now), incidentsFixture(now)];
+      await page.route('**/data/status.json', (route) => route.fulfill({ json: status }));
+      await page.route('**/data/incidents.json', (route) => route.fulfill({ json: incidents }));
       await page.route('**/data/nfse.json', (route) => route.fulfill({ json: nfseFixture() }));
       await page.route('**/data/nfse-municipalities.json', (route) =>
         route.fulfill({ json: municipalitiesFixture() })

@@ -13,6 +13,7 @@ import {
   type VirtualAuthorizer,
 } from './pages.js';
 import { monthName } from './reports.js';
+import { PUBLIC_SITE_URL } from './selfHost.js';
 
 /**
  * Metadados de cada página: title, description, canonical, Open Graph e
@@ -21,7 +22,7 @@ import { monthName } from './reports.js';
  */
 
 /** URL pública do deploy oficial. Um fork sobrescreve com SITE_URL no build. */
-export const DEFAULT_SITE_URL = 'https://felipesauer.github.io/monitor-sefaz/';
+export const DEFAULT_SITE_URL = PUBLIC_SITE_URL;
 
 /**
  * URL pública absoluta do site, sempre com barra final. Open Graph e canonical

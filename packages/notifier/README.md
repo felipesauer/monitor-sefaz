@@ -95,7 +95,8 @@ Só entra endereço `http` ou `https`.
 O que um canal não recebeu volta em `resultado.undelivered`: o evento e os nomes dos canais que
 falharam, sem URL nem token. Guarde-o até a rodada seguinte e passe-o ao `notify`, que o manda só a
 esses canais, dentro do mesmo teto de tempo. O `pendingToRetry` tira antes o que já não vale (o
-serviço mudou de estado) e o que passou de 1 hora:
+serviço mudou de estado) e o que passou de 1 hora (3 dias, para as
+Notas Técnicas e publicações):
 
 ```ts
 import { pendingToRetry } from '@monitor-sefaz/notifier';

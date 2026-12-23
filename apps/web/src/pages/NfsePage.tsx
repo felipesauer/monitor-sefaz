@@ -10,7 +10,7 @@ import { PushToggle } from '../components/PushToggle.js';
 import { Kpi, KpiStrip } from '../components/Kpi.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { SkeletonLines } from '../components/Skeleton.js';
-import { missingFileText } from '../lib/selfHost.js';
+import { collectedFileHref, missingFileText } from '../lib/selfHost.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { NfseMonth } from '../components/NfseMonth.js';
 import { NfseMunicipalitySearch } from '../components/NfseMunicipalitySearch.js';
@@ -241,7 +241,7 @@ function Incidents({ file, now }: { file: NfseFileDTO; now: number }) {
         medição sozinha costuma ser a rede de quem mede. Para saber quando cair ou voltar, assine o{' '}
         <a
           className="inline-flex items-center gap-1 font-semibold hover:underline"
-          href={`${import.meta.env.BASE_URL}${NFSE_FEED_PATH}`}
+          href={collectedFileHref(NFSE_FEED_PATH)}
           type="application/rss+xml"
           style={{ color: 'var(--link)' }}
         >

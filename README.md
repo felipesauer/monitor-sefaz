@@ -365,7 +365,7 @@ com um aviso no log. Os avisos de Nota Técnica e de publicação levam o link d
 tocar no aviso abre a página.
 
 Se um canal estiver fora do ar na hora, o aviso é tentado de novo nas rodadas seguintes, só nele,
-por até 1 hora. O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
+por até 1 hora (3 dias, para as Notas Técnicas e publicações). O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
 no log. No Actions, a fila passa de uma coleta para a outra no `notifier-state.json`, que é
 publicado: ela leva só o nome do canal e o evento. No self-host, fica na memória, com uma cópia no
 Redis: o aviso que um reinício interrompeu sai na primeira rodada depois dele, só nos canais que
@@ -874,13 +874,15 @@ variáveis:
   serve: o build grava o arquivo na raiz do site. No deploy oficial, vêm de um
   secret, de uma variável do repositório ou da environment `github-pages`.
 
-A API self-host lê as variáveis de um `.env` na raiz (veja [`.env.example`](.env.example)):
+A API self-host lê as variáveis de um `.env` na raiz (veja [`.env.example`](.env.example)). Com um
+valor inválido, ela não sobe, e o erro diz qual variável corrigir:
 
 - `STATUS_SOURCE`: `hybrid` (consenso multi-fonte, padrão), `availability` (só a
   página oficial) ou `soap` (consulta SOAP direta)
 - `REDIS_URL`: conexão com o Redis
 - `SEFAZ_CERT_PATH` / `SEFAZ_CERT_PASSPHRASE`: certificado A1 (.pfx) para o modo `soap`
-- `CRON_EXPRESSION`, `SEFAZ_TIMEOUT_MS`, `SEFAZ_CONCURRENCY`, `HISTORY_RETENTION_MS`, `RATE_LIMIT_MAX`
+- `CRON_EXPRESSION`, `SEFAZ_TIMEOUT_MS`, `SEFAZ_CONCURRENCY`, `HISTORY_RETENTION_MS`, `RATE_LIMIT_MAX`.
+  Os que terminam em `_MS` são em milissegundos, só o número
 - `TRUST_PROXY`: IPs ou CIDRs do proxy reverso na frente da API (`uniquelocal` para as redes
   privadas, como as do Docker), para o limite valer por visitante e não por proxy. Só ligue se
   a API não for alcançada sem passar por ele
