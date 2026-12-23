@@ -6,12 +6,15 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-109 em vigor, 6 substituídas.
+112 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-118](adr-118.md) | Quem sai da contingência já fora do ar ou lento continua recebendo o aviso de saída, com título e cor de alerta | 2026-12-23 |
+| [ADR-117](adr-117.md) | NOTIFY_UFS e NOTIFY_DOCUMENTS filtram só os avisos de um serviço; resumo diário, publicações, Notas Técnicas, coleta parada, fonte degradada e NFS-e Nacional passam sempre | 2026-12-23 |
+| [ADR-116](adr-116.md) | O canal de aviso que redireciona conta como falha e não entra na fila; o aviso que um canal não recebeu é tentado de novo na rodada seguinte, só nele, por até 1 hora | 2026-12-23 |
 | [ADR-115](adr-115.md) | A leitura do portal do SVRS com mais de 15 minutos fica de fora do consenso, pela conferência mais nova da página; sem horário na página, a leitura é aceita | 2026-12-23 |
 | [ADR-114](adr-114.md) | No MCP, list_sefaz_changes sem filtro responde por todos os documentos, com o parâmetro document opcional | 2026-12-23 |
 | [ADR-113](adr-113.md) | A Agenda tem aba própria no menu, junta a NFC-e com a NF-e, mostra as linhas antigas da tabela que ainda têm data adiante e não entra no seletor Receber alertas | 2026-12-23 |
