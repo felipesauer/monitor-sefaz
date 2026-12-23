@@ -64,6 +64,21 @@ describe('computeTrends', () => {
     expect(t.latency3d).toBe(600);
   });
 
+  it('conta o pior estado da hora sem mudar a disponibilidade', () => {
+    const t = computeTrends(
+      {
+        'NFe:SP': [{ ...p(5, 'OPERATIONAL'), worstState: 'DOWN' }, p(1, 'OPERATIONAL')],
+        // A hora teve leitura boa, mas não neste instante: continua fora da disponibilidade.
+        'NFe:MT': [{ ...p(3, 'ERROR'), worstState: 'OPERATIONAL' }, p(1, 'ERROR')],
+      } as never,
+      END
+    );
+    expect(t.failed24h).toBe(1);
+    expect(t.hourly[19]).toBe('DOWN');
+    expect(t.hourly[21]).toBe('OPERATIONAL');
+    expect(t.availabilityToday).toBe(100);
+  });
+
   it('sem leitura fica sem número', () => {
     const t = computeTrends({}, END);
     expect(t.availabilityToday).toBeNull();

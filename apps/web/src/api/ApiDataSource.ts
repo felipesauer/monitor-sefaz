@@ -125,7 +125,7 @@ export class ApiDataSource implements DataSource {
    */
   public async getHistorySeries(): Promise<HistorySeries> {
     const history = await this.compactHistory();
-    return expandAllSeries(history, { stepMs: LATENCY_BUCKET_MS });
+    return expandAllSeries(history, { stepMs: LATENCY_BUCKET_MS, worstState: true });
   }
 
   /**

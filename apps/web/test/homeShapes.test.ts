@@ -1,4 +1,5 @@
 import {
+  incidentArchiveSchema,
   maintenanceFileSchema,
   resilientStatusSnapshotSchema,
   statusSnapshotSchema,
@@ -6,6 +7,7 @@ import {
 } from '@monitor-sefaz/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  asIncidentArchive,
   asMaintenance,
   asStatusSnapshot,
   asTechnicalNotes,
@@ -69,6 +71,21 @@ const maintenance = {
   },
   outages: [outage],
   notices: [notice],
+};
+
+const run = {
+  id: 'NFe:MT',
+  authorizer: 'MT',
+  state: 'DOWN',
+  start: '2026-12-20T13:10:00.000Z',
+  end: '2026-12-20T13:35:00.000Z',
+};
+const archive = {
+  v: 1,
+  since: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-24T12:00:00.000Z',
+  runs: [run, { ...run, end: null }],
+  readSince: { 'BPe:SP': '2026-12-10T00:00:00.000Z' },
 };
 
 /** Valores que quebram cada tipo de campo. */
@@ -157,6 +174,22 @@ describe('conferência da home sem Zod', () => {
         accepts(() => asMaintenance(variant)),
         JSON.stringify(variant)
       ).toBe(maintenanceFileSchema.safeParse(variant).success);
+    }
+  });
+
+  it('aceita o arquivo de ocorrências como o schema', () => {
+    const variants = [
+      archive,
+      ...mutations(archive),
+      ...mutations(run).map((r) => ({ ...archive, runs: [r] })),
+      ...mutations({ ...run, lastReadAt: run.start }).map((r) => ({ ...archive, runs: [r] })),
+      ...mutations({ a: 'x' }).map((readSince) => ({ ...archive, readSince })),
+    ];
+    for (const variant of variants) {
+      expect(
+        accepts(() => asIncidentArchive(variant)),
+        JSON.stringify(variant)
+      ).toBe(incidentArchiveSchema.safeParse(variant).success);
     }
   });
 });

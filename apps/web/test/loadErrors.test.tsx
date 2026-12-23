@@ -192,6 +192,64 @@ describe('painel com o status falhando', () => {
   });
 });
 
+describe('ocorrências recentes do painel', () => {
+  const point = (hoursAgo: number, state: string) => ({
+    timestamp: new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString(),
+    state,
+    cStat: null,
+    latencyMs: 200,
+  });
+  /** A série que não pegou a queda do arquivo: ela coube entre dois pontos. */
+  const upAllDay = {
+    updatedAt: NOW.toISOString(),
+    series: { 'NFe:MT': [point(3, 'OPERATIONAL'), point(2, 'OPERATIONAL')] },
+  };
+  const NONE = 'Nenhuma queda ou instabilidade nas últimas 72 horas.';
+  const FAILED = 'Não foi possível carregar as ocorrências das últimas 72 horas.';
+
+  it('saem do incidents.json, e não da série de um ponto por hora', async () => {
+    serve({ 'status.json': status, 'history.json': upAllDay, 'incidents.json': archive });
+    await open(<DashboardPage />);
+    expect(await screen.findByText('NF-e fora do ar · SEFAZ-MT')).toBeInTheDocument();
+    expect(screen.queryByText(NONE)).toBeNull();
+  });
+
+  it('com o arquivo falhando, diz que não carregou em vez de "nenhuma queda"', async () => {
+    serve({ 'status.json': status, 'history.json': upAllDay });
+    await open(<DashboardPage />);
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
+    expect(screen.queryByText(NONE)).toBeNull();
+  });
+
+  it('com o arquivo em formato inesperado, também', async () => {
+    serve({ 'status.json': status, 'history.json': upAllDay, 'incidents.json': { v: 1 } });
+    await open(<DashboardPage />);
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
+    expect(screen.queryByText(NONE)).toBeNull();
+  });
+
+  it('sem o arquivo (404, o self-host), a série continua servindo', async () => {
+    const series = { 'NFe:MT': [point(3, 'DOWN'), point(2, 'OPERATIONAL')] };
+    serve({ 'status.json': status, 'history.json': { ...upAllDay, series } }, 404);
+    await open(<DashboardPage />);
+    expect(await screen.findByText('NF-e fora do ar · SEFAZ-MT')).toBeInTheDocument();
+  });
+
+  it('sem o arquivo e com a série falhando, não diz que nada caiu', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('status.json')) return new Response(JSON.stringify(status));
+        return new Response('', { status: url.includes('incidents.json') ? 404 : 503 });
+      })
+    );
+    await open(<DashboardPage />);
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
+    expect(screen.queryByText(NONE)).toBeNull();
+  });
+});
+
 describe('fonte ao vivo que aceita a conexão e não responde', () => {
   afterEach(() => vi.useRealTimers());
 

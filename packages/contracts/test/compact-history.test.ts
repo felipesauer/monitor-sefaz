@@ -151,6 +151,48 @@ describe('expandCompactHistory', () => {
     expect(grosso.length).toBeLessThan(5);
   });
 
+  describe('worstState', () => {
+    const states = (rounds: string[]) =>
+      expandCompactHistory(runRounds(rounds), 'NFe:SP', {
+        stepMs: LATENCY_BUCKET_MS,
+        worstState: true,
+      });
+    const up = (n: number) => Array(n).fill('OPERATIONAL') as string[];
+
+    it('uma queda entre dois pontos fica no ponto que abre o intervalo', () => {
+      const points = states([...up(14), 'DOWN', 'DOWN', ...up(20)]);
+      expect(points.map((p) => p.state)).toEqual(up(3));
+      expect(points.map((p) => p.worstState)).toEqual(['OPERATIONAL', 'DOWN', 'OPERATIONAL']);
+    });
+
+    it('a queda que começou depois do último ponto entra nele', () => {
+      const points = states([...up(15), 'SLOWDOWN']);
+      expect(points.map((p) => p.worstState)).toEqual(['OPERATIONAL', 'SLOWDOWN']);
+    });
+
+    it('a mudança no instante do ponto seguinte é dele, e não do anterior', () => {
+      const points = states([...up(12), 'DOWN']);
+      expect(points.map((p) => p.worstState)).toEqual(['OPERATIONAL', 'DOWN']);
+    });
+
+    it('"sem dados" só fica no intervalo sem nenhuma leitura', () => {
+      const error = (n: number) => Array(n).fill('ERROR') as string[];
+      const points = states(['CONTINGENCY', ...error(12), ...up(1), ...error(22)]);
+      expect(points.map((p) => p.worstState)).toEqual(['CONTINGENCY', 'OPERATIONAL', 'ERROR']);
+    });
+
+    it('sem a opção, os pontos não mudam', () => {
+      const h = runRounds([...up(14), 'DOWN', ...up(10)]);
+      const plain = expandCompactHistory(h, 'NFe:SP', { stepMs: LATENCY_BUCKET_MS });
+      const worst = expandCompactHistory(h, 'NFe:SP', {
+        stepMs: LATENCY_BUCKET_MS,
+        worstState: true,
+      });
+      expect(plain.every((p) => !('worstState' in p))).toBe(true);
+      expect(worst.map(({ worstState: _, ...p }) => p)).toEqual(plain);
+    });
+  });
+
   it('recorta pela janela pedida', () => {
     const h = runRounds(Array(12).fill('OPERATIONAL'));
     const to = Date.parse(h.updatedAt);
@@ -226,6 +268,29 @@ describe('compactFromSeries', () => {
     );
     const points = expandCompactHistory(file, 'NFe:SP', { stepMs: 30 * 60_000 });
     expect(points.map((p) => p.state)).toEqual(['OPERATIONAL', 'OPERATIONAL', 'DOWN']);
+  });
+
+  it('com `maxGapMs`, o intervalo que ninguém mediu fica sem dados', () => {
+    const series = {
+      'NFe:SP': [
+        point(0, 'OPERATIONAL', 100),
+        point(5, 'DOWN', 0, null),
+        point(605, 'DOWN', 0, null),
+        point(615, 'OPERATIONAL', 100),
+      ],
+    };
+    const file = compactFromSeries(series, at(615), STEP, 15 * 60_000);
+    expect(file.segments['NFe:SP']).toEqual([
+      [T0, 'OPERATIONAL', 107],
+      [T0 + 5 * 60_000, 'DOWN', null],
+      [T0 + 5 * 60_000 + STEP, 'ERROR', null],
+      [T0 + 605 * 60_000, 'DOWN', null],
+      [T0 + 615 * 60_000, 'OPERATIONAL', 107],
+    ]);
+    // Só o estado muda: ninguém inventa latência no buraco.
+    expect(file.latency['NFe:SP']).toEqual(
+      compactFromSeries(series, at(615), STEP).latency['NFe:SP']
+    );
   });
 
   it('ignora séries vazias e começa no instante da coleta quando não há pontos', () => {

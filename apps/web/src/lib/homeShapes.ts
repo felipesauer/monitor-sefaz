@@ -1,4 +1,5 @@
 import type {
+  IncidentArchiveDTO,
   MaintenanceFileDTO,
   ServiceStatusDTO,
   StatusSnapshotDTO,
@@ -8,7 +9,7 @@ import { DocumentType, STATUS_SOURCES } from '@monitor-sefaz/contracts/lite';
 
 /**
  * Conferência do formato dos dados que a home lê (status, resumo, Notas
- * Técnicas e paradas anunciadas), sem o Zod. A home carregava a biblioteca de validação inteira
+ * Técnicas, paradas anunciadas e ocorrências), sem o Zod. A home carregava a biblioteca de validação inteira
  * (~137 KB) só para isso, antes de poder desenhar qualquer número. As regras
  * aqui são as mesmas dos schemas de `@monitor-sefaz/contracts`, campo a campo;
  * o teste `homeShapes.test.ts` confere as duas contra os mesmos casos. As
@@ -166,4 +167,27 @@ const isMaintenanceFile = shape({
 export function asMaintenance(raw: unknown): MaintenanceFileDTO {
   if (!isMaintenanceFile(raw)) throw new Error('paradas anunciadas em formato inesperado');
   return raw as MaintenanceFileDTO;
+}
+
+const isIncidentArchive = shape({
+  v: (v) => v === 1,
+  since: isString,
+  updatedAt: isString,
+  runs: arrayOf(
+    shape({
+      id: isString,
+      authorizer: isString,
+      state: oneOf(STATES),
+      start: isString,
+      end: nullable(isString),
+      lastReadAt: optional(isString),
+    })
+  ),
+  readSince: optional((v) => isObject(v) && Object.values(v).every(isString)),
+});
+
+/** Arquivo de ocorrências; formato errado lança, para a tela não dizer que nada caiu. */
+export function asIncidentArchive(raw: unknown): IncidentArchiveDTO {
+  if (!isIncidentArchive(raw)) throw new Error('arquivo de ocorrências em formato inesperado');
+  return raw as IncidentArchiveDTO;
 }

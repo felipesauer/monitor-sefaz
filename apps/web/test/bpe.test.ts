@@ -87,24 +87,12 @@ describe('bpeSchedule', () => {
 
 describe('renderTopicFeeds', () => {
   const NOW = '2026-12-18T12:00:00.000Z';
-  const service = (document: 'BPe' | 'NFe', uf: string) => ({
-    id: `${document}:${uf}`,
-    document: document as DocumentType,
-    uf,
-    authorizer: uf,
-    environment: 'production' as const,
+  const run = (document: string) => ({
+    id: `${document}:SP`,
+    authorizer: 'SP',
     state: 'DOWN' as const,
-    cStat: 109,
-    xMotivo: null,
-    latencyMs: 0,
-    error: null,
-    checkedAt: NOW,
-  });
-  const down = (hour: string, state: 'OPERATIONAL' | 'DOWN') => ({
-    timestamp: `2026-12-18T${hour}:00:00.000Z`,
-    state,
-    cStat: null,
-    latencyMs: 0,
+    start: '2026-12-18T10:00:00.000Z',
+    end: null,
   });
   const table: NewsItemDTO = {
     id: 'cclasstrib|2026-12-18T11:00:00.000Z',
@@ -117,17 +105,10 @@ describe('renderTopicFeeds', () => {
     firstSeenAt: '2026-12-18T11:00:00.000Z',
     summary: 'Entrou 200099: código novo.',
   };
-  const series = [down('09', 'OPERATIONAL'), down('10', 'DOWN')];
   const files = new Map(
     renderTopicFeeds(
-      {
-        status: {
-          environment: 'production',
-          generatedAt: NOW,
-          services: [service('BPe', 'SP'), service('NFe', 'SP')],
-        },
-        history: { updatedAt: NOW, series: { 'BPe:SP': series, 'NFe:SP': series } },
-      },
+      { v: 1, since: '2026-12-01T00:00:00.000Z', updatedAt: NOW, runs: [run('BPe'), run('NFe')] },
+      Date.parse(NOW),
       [...ITEMS, table],
       'https://exemplo.com.br/'
     ).map((f) => [f.path, f.content])

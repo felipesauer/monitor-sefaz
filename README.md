@@ -303,7 +303,9 @@ opcional e desativada por padrão.
 - **Histórico.** O histórico de 72h vem do KV do Worker, com cada mudança de estado e a
   latência agregada por hora. Se o Worker cair, o painel usa o `history.json` estático: 7 dias, com um ponto por hora
   (o pior estado da hora) nas horas que já passaram inteiras da última hora. Os minigráficos leem a versão
-  compacta dele, `history-compact.json`, com as mesmas 72h e o mesmo formato do Worker.
+  compacta dele, `history-compact.json`, com as mesmas 72h e o mesmo formato do Worker. Nos
+  gráficos de um ponto por hora, cada ponto leva o pior estado da hora; a disponibilidade sai
+  da leitura de cada instante.
 - **Homologação só da Receita.** O detalhe de homologação existe para NF-e e CT-e, lido
   das páginas `hom.*` da Receita; o monitor não lê homologação no SVRS.
 - **NFS-e sem status oficial.** O padrão nacional da NFS-e não tem consulta de status nem
@@ -477,7 +479,8 @@ antes das do KV. Trocar de par invalida as assinaturas que já existem.
 Cada coleta publica, junto com o site:
 
 - **`feed.xml`**: RSS das ocorrências dos últimos 7 dias (quedas, instabilidades e
-  normalizações), uma entrada por autorizador e documento. Serve para acompanhar num leitor
+  normalizações), uma entrada por autorizador e documento, tiradas do `incidents.json`: o
+  identificador de cada uma é o começo dela e não muda até ela sair do feed. Serve para acompanhar num leitor
   de RSS ou ligar a um canal do Slack ou do Teams. Endereço:
   [felipesauer.github.io/monitor-sefaz/feed.xml](https://felipesauer.github.io/monitor-sefaz/feed.xml).
   Cada UF tem também o seu, só com as ocorrências que a atingiram, no caminho da página
@@ -639,9 +642,9 @@ código.
   (ou, com um estado sob o mouse, cada documento dele).
 - **Por documento**, ao lado do mapa: as últimas 24 horas de cada documento em blocos de 1 hora,
   na cor do pior estado entre as UFs, e a disponibilidade do dia.
-- **Ocorrências recentes**: as três mais recentes das últimas 72 horas, tiradas do histórico
-  (serviços do mesmo autorizador que caíram juntos viram uma ocorrência só), com o link para a
-  aba Ocorrências. Ao lado, **Serviços com problema**: quantos ao mesmo tempo nas 72 horas.
+- **Ocorrências recentes**: as três mais recentes das últimas 72 horas, tiradas do
+  `incidents.json`, o mesmo arquivo da aba Ocorrências (no self-host, que não o tem, do
+  histórico, com a precisão de uma hora), com o link para a aba. Ao lado, **Serviços com problema**: quantos ao mesmo tempo nas 72 horas.
 - **Todos os estados** em uma grade de cartões, um por UF, com a bandeira, o pior estado, um chip
   por documento, o autorizador da NF-e e o tempo médio de acesso; cada cartão abre a página do
   estado, e "Só com problema" deixa só os que precisam de atenção. Dá para trocar para os
@@ -700,19 +703,21 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/incidents`            | Quedas e instabilidades que tocam o período (`?period=6h\|24h\|72h`)                            |
 | GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
 
-O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada, também depois
-de reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia, abaixo do
-piso de cobertura ou em que nenhum serviço foi lido (o servidor sem internet ou o certificado
-recusado, no modo `soap`) não é gravada e sai no log como erro, e um serviço sem leitura há mais
-de 1 hora sai do snapshot. As rotas de dados respondem 503 com o Redis fora, e as do conjunto
-(`/status`, `/summary`, `/history` e `/incidents`) também enquanto não houver a primeira
-rodada. "Sem leitura" (`ERROR`) fica fora do uptime e dos incidentes: é falha da fonte, e não da
-SEFAZ. O `startedAt` do `/incidents` é o início da queda, mesmo quando ela começou antes do período
-pedido, até onde vai a `HISTORY_RETENTION_MS`. Um serviço que saiu do snapshot continua no
-`/history`, que termina "sem dados" depois da última leitura dele, e no `/incidents`, nos períodos
-que a alcançam. Um serviço que não existe responde 404, e o `:id` (`NFe:SP`) aceita maiúsculas ou
-minúsculas. O `/stream` aceita outra origem, como as outras rotas, e até 20 conexões abertas por IP
-(`TRUST_PROXY` vale aqui também).
+O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada, também depois de
+reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia, abaixo do piso de
+cobertura ou em que nenhum serviço foi lido (o servidor sem internet ou o certificado recusado, no
+modo `soap`) não é gravada e sai no log como erro, e um serviço sem leitura há mais de 1 hora sai do
+snapshot. As rotas de dados respondem 503 com o Redis fora, e as do conjunto (`/status`, `/summary`,
+`/history` e `/incidents`) também enquanto não houver a primeira rodada. "Sem leitura" (`ERROR`)
+fica fora do uptime e dos incidentes: é falha da fonte, e não da SEFAZ. O `startedAt` do
+`/incidents` é o início da queda, mesmo quando ela começou antes do período pedido, até onde vai a
+`HISTORY_RETENTION_MS`. O tempo em que ninguém mediu (o servidor desligado, por exemplo) fica sem
+dados: vale para o intervalo maior que 3 vezes o normal entre as rodadas, com piso de 15 minutos, e
+a queda que já tinha acabado na volta termina na última leitura que a viu. Um serviço que saiu do
+snapshot continua no `/history`, que termina "sem dados" depois da última leitura dele, e no
+`/incidents`, nos períodos que a alcançam. Um serviço que não existe responde 404, e o `:id`
+(`NFe:SP`) aceita maiúsculas ou minúsculas. O `/stream` aceita outra origem, como as outras rotas, e
+até 20 conexões abertas por IP (`TRUST_PROXY` vale aqui também).
 
 Os JSONs que o site oficial publica não vão na imagem. A API serve no mesmo endereço os que
 saem do Redis (`/data/status.json`, `/data/summary.json`, `/data/history.json` e

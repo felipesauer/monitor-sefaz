@@ -22,6 +22,7 @@ describe('entrada lite', () => {
       'compact-history-expand.ts',
       'uptime-day.ts',
       'incident-archive-empty.ts',
+      'incident-round.ts',
     ]) {
       const source = readFileSync(SRC(file), 'utf8');
       // Só `import type` pode apontar para módulos com schemas.

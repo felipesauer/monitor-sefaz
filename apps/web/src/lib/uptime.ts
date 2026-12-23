@@ -1,5 +1,5 @@
 import type { HistoryPeriod, HistoryPointDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
-import { isUp, PERIOD_MS } from '@monitor-sefaz/contracts/lite';
+import { isUp, PERIOD_MS, type ExpandedHistoryPoint } from '@monitor-sefaz/contracts/lite';
 import { STATE_SEVERITY } from '../components/serviceState.js';
 
 /**
@@ -100,7 +100,7 @@ export interface TimelineBucket {
  * esticar a leitura vizinha.
  */
 export function bucketTimeline(
-  points: readonly HistoryPointDTO[],
+  points: readonly ExpandedHistoryPoint[],
   end: number,
   periodMs: number,
   count = 48
@@ -118,8 +118,9 @@ export function bucketTimeline(
     if (Number.isNaN(t) || t < start || t > end) continue;
     const bucket = buckets[Math.min(count - 1, Math.floor((t - start) / size))]!;
     bucket.points += 1;
-    if (!bucket.state || STATE_SEVERITY[p.state] > STATE_SEVERITY[bucket.state]) {
-      bucket.state = p.state;
+    const state = p.worstState ?? p.state;
+    if (!bucket.state || STATE_SEVERITY[state] > STATE_SEVERITY[bucket.state]) {
+      bucket.state = state;
     }
   }
   return buckets;

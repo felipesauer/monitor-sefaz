@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DocumentType, type NewsItemDTO, type RolloutRowDTO } from '@monitor-sefaz/contracts';
+import {
+  DocumentType,
+  emptyIncidentArchive,
+  type NewsItemDTO,
+  type RolloutRowDTO,
+} from '@monitor-sefaz/contracts';
 import {
   agendaDateLabel,
   buildAgenda,
@@ -173,14 +178,9 @@ describe('daysUntilLabel', () => {
 
 describe('RSS da agenda', () => {
   const render = (items: NewsItemDTO[], now = '2026-12-18T12:00:00.000Z') =>
-    renderTopicFeeds(
-      {
-        status: { environment: 'production', generatedAt: now, services: [] },
-        history: { updatedAt: now, series: {} },
-      },
-      items,
-      SITE
-    ).find((f) => f.path === TOPIC_FEEDS.agenda.path)!.content;
+    renderTopicFeeds(emptyIncidentArchive(), Date.parse(now), items, SITE).find(
+      (f) => f.path === TOPIC_FEEDS.agenda.path
+    )!.content;
   const field = (xml: string, tag: string) =>
     [...xml.matchAll(new RegExp(`<item>[\\s\\S]*?<${tag}[^>]*>([^<]+)<`, 'g'))].map((m) => m[1]!);
 

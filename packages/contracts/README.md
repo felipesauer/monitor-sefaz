@@ -60,6 +60,17 @@ const grosso = expandCompactHistory(history, 'NFe:SP', { stepMs: LATENCY_BUCKET_
 Como a grade de saída é regular, "operacionais / total de pontos" já é a fração
 de **tempo** no ar, o uptime sai correto por construção.
 
+Numa grade grossa, uma queda curta pode cair entre dois pontos. Com `worstState: true`, cada
+ponto traz também o `worstState`, o pior estado até o ponto seguinte, para um gráfico não a
+esconder. A disponibilidade continua saindo do `state`:
+
+```ts
+const grafico = expandCompactHistory(history, 'NFe:SP', {
+  stepMs: LATENCY_BUCKET_MS,
+  worstState: true,
+});
+```
+
 Para acumular rodadas, `CompactHistoryStore` lê, acrescenta, poda a janela de 72h
 e grava o blob numa chave só (`COMPACT_HISTORY_KEY`), sobre qualquer armazenamento
 chave → texto. No monitor, o histórico vai junto com o resumo e o snapshot numa chave
@@ -94,8 +105,8 @@ import { isUp, PERIOD_MS, expandAllSeries, uptimeDay } from '@monitor-sefaz/cont
 
 Ela traz `isUp`, `averageLatency`, `compareTechnicalNotes`, `technicalNoteSortKey`,
 `PERIOD_MS`, `LATENCY_BUCKET_MS`, `expandCompactHistory`, `expandAllSeries`, `uptimeDay`,
-`UPTIME_DAILY_TIME_ZONE`, `emptyUptimeDaily`, `monthlyUptime`, `emptyIncidentArchive` e os enums
-`DocumentType` e `Environment`. Os schemas e os tipos continuam na entrada
+`UPTIME_DAILY_TIME_ZONE`, `emptyUptimeDaily`, `monthlyUptime`, `emptyIncidentArchive`,
+`recordIncidentRound` e os enums `DocumentType` e `Environment`. Os schemas e os tipos continuam na entrada
 principal.
 
 ## Licença

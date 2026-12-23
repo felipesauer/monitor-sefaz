@@ -95,6 +95,20 @@ describe('DocTimelineCard ("Por documento")', () => {
     expect(screen.getByRole('row', { name: /CT-e/ })).toHaveTextContent('100%');
   });
 
+  it('pinta a hora pelo pior estado dela, sem mudar a disponibilidade', () => {
+    render(
+      <DocTimelineCard
+        end={end}
+        documents={[DocumentType.NFe]}
+        series={{
+          'NFe:SP': [{ ...at(90, 'OPERATIONAL'), worstState: 'DOWN' }, at(30, 'OPERATIONAL')],
+        }}
+      />
+    );
+    expect(screen.getByRole('img', { name: 'NF-e: 1 hora com problema' })).toBeVisible();
+    expect(screen.getByRole('row', { name: /NF-e/ })).toHaveTextContent('100%');
+  });
+
   it('reserva as linhas enquanto o histórico carrega, com esqueleto no lugar do número', () => {
     render(<DocTimelineCard documents={[DocumentType.NFe]} />);
     const row = screen.getByRole('row', { name: /NF-e/ });
@@ -120,6 +134,16 @@ describe('ProblemsCard ("Serviços com problema")', () => {
     expect(screen.getByText(/O pico foi de 2 serviços/)).toBeInTheDocument();
     expect(screen.getByText('agora')).toBeInTheDocument();
     expect(screen.getByText(formatWeekdayHour(end - 72 * 3_600_000))).toBeInTheDocument();
+  });
+
+  it('conta a queda que coube entre dois pontos', () => {
+    render(
+      <ProblemsCard
+        end={end}
+        series={{ 'NFe:SP': [{ ...at(90, 'OPERATIONAL'), worstState: 'DOWN' }] }}
+      />
+    );
+    expect(screen.getByText(/O pico foi de 1 serviço\./)).toBeInTheDocument();
   });
 
   it('diz quando não houve problema', () => {
