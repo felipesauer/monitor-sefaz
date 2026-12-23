@@ -2,7 +2,7 @@
 
 Detecção de transições de estado e entrega de notificações para o
 [Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz), Discord, Slack,
-Telegram, Microsoft Teams, Google Chat ou webhook genérico.
+Telegram, Microsoft Teams, Google Chat, ntfy ou webhook genérico.
 
 Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 `fetch` injetável, então dá para testar sem rede e rodar em qualquer runtime.
@@ -45,7 +45,8 @@ await notifier.notify(events);
 
 Variáveis reconhecidas: `NOTIFY_DISCORD_WEBHOOK_URL`, `NOTIFY_SLACK_WEBHOOK_URL`,
 `NOTIFY_TELEGRAM_BOT_TOKEN` + `NOTIFY_TELEGRAM_CHAT_ID`, `NOTIFY_TEAMS_WEBHOOK_URL`,
-`NOTIFY_GOOGLE_CHAT_WEBHOOK_URL`, `NOTIFY_WEBHOOK_URL` + `NOTIFY_WEBHOOK_SECRET` (assinatura),
+`NOTIFY_GOOGLE_CHAT_WEBHOOK_URL`, `NOTIFY_NTFY_URL` + `NOTIFY_NTFY_TOKEN` (tópico protegido),
+`NOTIFY_WEBHOOK_URL` + `NOTIFY_WEBHOOK_SECRET` (assinatura),
 `NOTIFY_EVENTS` (filtro) e
 `NOTIFY_DIGEST_HOUR`.
 
@@ -62,6 +63,15 @@ Variáveis reconhecidas: `NOTIFY_DISCORD_WEBHOOK_URL`, `NOTIFY_SLACK_WEBHOOK_URL
 
 As duas URLs dão acesso de escrita ao canal: guarde-as como segredo (secret do
 repositório ou `wrangler secret put`), nunca no código.
+
+## ntfy (push no celular)
+
+O [ntfy](https://ntfy.sh) entrega notificação push sem conta. Escolha um tópico, assine-o no
+aplicativo do celular e ponha o endereço dele em `NOTIFY_NTFY_URL`: `https://ntfy.sh/meu-topico`
+ou o de um servidor próprio. A queda chega com prioridade alta; o resto, com a normal.
+
+No ntfy.sh, quem souber o nome do tópico lê os avisos e pode publicar nele: use um nome longo e
+aleatório, ou um tópico protegido com `NOTIFY_NTFY_TOKEN` (enviado como `Authorization: Bearer`).
 
 ## Assinatura do webhook
 
@@ -103,6 +113,7 @@ você queira montar a entrega por conta própria:
 import {
   toDiscordPayload,
   toGoogleChatPayload,
+  toNtfyPayload,
   toSlackPayload,
   toTeamsPayload,
   toTelegramPayload,

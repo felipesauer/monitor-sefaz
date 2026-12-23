@@ -233,7 +233,7 @@ export function IntegrationsPage() {
 
         <Section
           id="avisos"
-          title="Avisos no Teams, no Google Chat e em outros canais"
+          title="Avisos no Teams, no Google Chat, no celular e em outros canais"
           intro="Para receber as quedas, as voltas e as publicações oficiais num canal de chat, rode o monitor no seu servidor. O envio sai de lá, e a URL do canal fica só com você: o monitor público não guarda endereço de webhook de ninguém."
         >
           <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm leading-relaxed">
@@ -241,14 +241,15 @@ export function IntegrationsPage() {
               Crie a URL de entrada do canal. No <strong>Teams</strong>, em <em>Workflows</em>, use
               o modelo “Postar em um canal quando uma solicitação de webhook for recebida”. No{' '}
               <strong>Google Chat</strong>, abra <em>Apps e integrações</em> e depois{' '}
-              <em>Webhooks</em>.
+              <em>Webhooks</em>. Para receber no celular, assine um tópico de nome aleatório no
+              aplicativo do <strong>ntfy</strong>, que não pede conta.
             </li>
             <li>
               Ponha a URL no <code className="font-mono text-[13px]">.env</code> e suba o monitor
               com o Docker. A coleta roda a cada 5 minutos e avisa a cada mudança.
             </li>
           </ol>
-          <CodeBlock label="Avisos no Teams e no Google Chat" code={SELF_HOST_ALERTS} />
+          <CodeBlock label="Avisos no Teams, no Google Chat e no celular" code={SELF_HOST_ALERTS} />
           <p className="text-sm leading-relaxed" style={dim}>
             O mesmo vale para Discord, Slack, Telegram e um webhook assinado com HMAC.{' '}
             <a

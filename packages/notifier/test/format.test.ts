@@ -5,6 +5,7 @@ import { toSlackPayload } from '../src/format/slack.js';
 import { toTelegramPayload } from '../src/format/telegram.js';
 import { toTeamsPayload } from '../src/format/teams.js';
 import { toGoogleChatPayload } from '../src/format/googleChat.js';
+import { toNtfyPayload } from '../src/format/ntfy.js';
 import { describeEvent } from '../src/format/labels.js';
 
 const AT = '2026-07-10T00:00:00.000Z';
@@ -80,6 +81,19 @@ describe('formatters', () => {
     it('sem data válida, deixa a linha da hora de fora', () => {
       const p = toTeamsPayload({ ...down, occurredAt: 'ontem' });
       expect(p.attachments[0]!.content.body).toHaveLength(2);
+    });
+  });
+
+  describe('ntfy', () => {
+    it('queda vai com prioridade alta; volta e o resto, com a normal', () => {
+      expect(toNtfyPayload(down, 'meu-topico')).toEqual({
+        topic: 'meu-topico',
+        title: '🔴 Serviço fora do ar',
+        message: 'NFe:SP: OPERATIONAL → DOWN',
+        priority: 4,
+      });
+      expect(toNtfyPayload({ ...down, type: 'SERVICE_RECOVERED' }, 't').priority).toBe(3);
+      expect(toNtfyPayload(degraded, 't').priority).toBe(3);
     });
   });
 

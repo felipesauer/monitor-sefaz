@@ -34,6 +34,12 @@ describe('parseNotifierConfig', () => {
     expect(cfg.channels.map((c) => c.name)).toEqual(['teams', 'google-chat']);
   });
 
+  it('ativa o ntfy pela URL; o token sozinho não ativa', () => {
+    expect(parseNotifierConfig({ NOTIFY_NTFY_TOKEN: 'tk' }).channels).toHaveLength(0);
+    const cfg = parseNotifierConfig({ NOTIFY_NTFY_URL: 'https://ntfy.sh/meu-topico' });
+    expect(cfg.channels.map((c) => c.name)).toEqual(['ntfy']);
+  });
+
   it('Telegram exige token E chat_id (só um não ativa)', () => {
     expect(parseNotifierConfig({ NOTIFY_TELEGRAM_BOT_TOKEN: 'T' }).channels).toHaveLength(0);
     const cfg = parseNotifierConfig({
