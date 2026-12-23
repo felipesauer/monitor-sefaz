@@ -110,6 +110,17 @@ export function useNfse() {
   });
 }
 
+/** A lista de municípios da NFS-e. Só baixa com `enabled`: quem não busca não a carrega. */
+export function useNfseMunicipalities(enabled: boolean) {
+  return useQuery({
+    queryKey: ['nfse-municipalities'],
+    queryFn: () => dataSource.getNfseMunicipalities(),
+    enabled,
+    // Muda uma vez por semana, no máximo: sem polling.
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
 export function useUptimeDaily() {
   return useQuery({
     queryKey: ['uptime-daily'],

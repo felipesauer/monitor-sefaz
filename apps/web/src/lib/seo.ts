@@ -248,7 +248,7 @@ export function nfseMeta(siteUrl: string, lastmod: string): PageMeta {
   const meta = tabMeta({ kind: 'nfse' }, siteUrl, lastmod, {
     title: 'NFS-e Nacional fora do ar? Status da Sefin e do ADN',
     description:
-      'Se a emissão (Sefin Nacional) e a consulta (ADN) da NFS-e Nacional estão no ar agora, com o tempo de resposta, as últimas 24 horas e 7 dias.',
+      'Se a emissão (Sefin Nacional) e a consulta (ADN) da NFS-e Nacional estão no ar agora, e se o seu município já aderiu e já opera por ela.',
     ogTitle: 'NFS-e Nacional | Monitor SEFAZ',
     crumb: 'NFS-e Nacional',
   });

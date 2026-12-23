@@ -11,6 +11,7 @@ import type {
   MaintenanceFileDTO,
   BrazilLatencyDTO,
   NfseFileDTO,
+  NfseMunicipalitiesFileDTO,
   MonthlyReportsFileDTO,
 } from '@monitor-sefaz/contracts';
 import type { HistoryPointDTO } from '@monitor-sefaz/contracts';
@@ -154,6 +155,11 @@ export class HybridDataSource implements DataSource {
   public getMaintenance(): Promise<MaintenanceFileDTO | null> {
     // As paradas anunciadas também só saem do Actions.
     return this.history.getMaintenance();
+  }
+
+  public getNfseMunicipalities(): Promise<NfseMunicipalitiesFileDTO | null> {
+    // A lista de municípios também só sai do Actions.
+    return this.history.getNfseMunicipalities();
   }
 
   public getMonthlyReports(): Promise<MonthlyReportsFileDTO | null> {

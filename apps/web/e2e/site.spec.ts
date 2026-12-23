@@ -205,6 +205,35 @@ test.describe('NFS-e Nacional', () => {
     );
     expect(overflow).toBe(0);
   });
+
+  test('a busca de municípios funciona só pelo teclado e só baixa a lista quando usada', async ({
+    page,
+  }) => {
+    const asked: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('nfse-municipalities.json')) asked.push(req.url());
+    });
+    await page.goto('nfse-nacional/');
+    await expect(page.getByText('Sefin Nacional não respondeu na última medição.')).toBeVisible();
+    expect(asked).toHaveLength(0);
+
+    const section = page.getByRole('region', { name: 'O seu município já usa a NFS-e Nacional?' });
+    await section.getByRole('searchbox', { name: 'Município' }).focus();
+    await page.keyboard.type('bom jesus');
+    await expect(section.getByRole('status')).toHaveText('2 municípios encontrados.');
+    await expect(section.getByText(/^Fonte: lista oficial .* de 24\/11\/2026/)).toBeVisible();
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('piau');
+    await page.keyboard.press('Enter');
+    await expect(section.getByRole('status')).toHaveText('1 município encontrado.');
+    await expect(section.getByText('Sim, desde 01/01/2026')).toBeVisible();
+    await page.setViewportSize({ width: 360, height: 740 });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(0);
+    expect(asked).toHaveLength(1);
+  });
 });
 
 test.describe('Relatórios mensais', () => {

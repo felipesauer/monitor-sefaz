@@ -35,8 +35,8 @@ optional=(
   last-state.json notifier-state.json status.json summary.json history-compact.json news.json
   news-retry.json pdf-failures.json uptime-daily.json latency-window.json incidents.json
   brazil-latency.json brazil-latency-window.json nfse.json nfse-window.json
-  nfse-daily.json globalping-memory.json sefapr-breaker.json details.json cclasstrib.json
-  maintenance.json maintenance-state.json
+  nfse-daily.json nfse-municipalities.json nfse-municipalities-state.json globalping-memory.json
+  sefapr-breaker.json details.json cclasstrib.json maintenance.json maintenance-state.json
 )
 
 # Baixa $1 (caminho no site) para $tmp e deixa em $result: "ok" ou "404". Conferir
