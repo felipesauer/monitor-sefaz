@@ -64,6 +64,7 @@ import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
 import { loadIncidentArchive, updateIncidentArchive } from './incidentArchive.js';
 import { loadMonthlyReports, updateMonthlyReports } from './monthlyReports.js';
 import { parseNfseDaily, recordNfseDaily, seedNfseDaily } from './nfseDaily.js';
+import { repairNfse } from './nfseRepair.js';
 import {
   BRAZIL_STALE_AFTER_MS,
   brazilLatencyFile,
@@ -508,14 +509,21 @@ async function main(): Promise<void> {
     const { samples, note } = await confirmNfse(await checkNfse(), nfseReachFromEnv(process.env));
     if (note) console.log(note);
     console.log(describeNfse(samples));
-    const previousNfse = parseNfseWindow(readJsonOrNull(nfseWindowPath));
+    const repair = repairNfse(parseNfseWindow(readJsonOrNull(nfseWindowPath)), nfseDaily);
+    if (repair.rounds) {
+      console.log(
+        `NFS-e Nacional: ${repair.rounds} rodadas antigas sem rota passaram a "sem leitura" ` +
+          `(${repair.incidents} quedas a menos)`
+      );
+    }
+    const previousNfse = repair.window;
     const nfseWindow = recordNfse(previousNfse, generatedAt, samples);
     nfseNotifications = nfseEvents(previousNfse, nfseWindow, generatedAt);
     nfseNow = nfseStates(nfseWindow);
     for (const e of nfseNotifications) console.log(`NFS-e Nacional: ${e.type} ${e.serviceId}`);
     writeFileSync(nfseWindowPath, JSON.stringify(nfseWindow));
     nfseDaily = recordNfseDaily(
-      seedNfseDaily(nfseDaily, previousNfse, uptimeDay(generatedAt)),
+      seedNfseDaily(repair.daily, previousNfse, uptimeDay(generatedAt)),
       samples,
       nfseNotifications,
       generatedAt
