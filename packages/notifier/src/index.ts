@@ -20,6 +20,7 @@ export {
   type DeliveryOptions,
   type BodyHeaders,
 } from './channels/Channel.js';
+export { DeliveryError, describeFailures, type DeliveryFailure } from './channels/DeliveryError.js';
 export { DiscordChannel } from './channels/DiscordChannel.js';
 export { SlackChannel } from './channels/SlackChannel.js';
 export { TelegramChannel } from './channels/TelegramChannel.js';

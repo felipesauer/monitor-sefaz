@@ -36,6 +36,7 @@ import {
 } from '@monitor-sefaz/contracts';
 import type { SourceHealth } from '@monitor-sefaz/core';
 import {
+  describeFailures,
   Notifier,
   parseNotifierConfig,
   buildDigestEvent,
@@ -688,6 +689,12 @@ async function main(): Promise<void> {
   // os eventos aos canais configurados. Sem nenhuma var NOTIFY_*, é no-op. Roda
   // DEPOIS de publicar os JSONs, uma falha de entrega não deve impedir a coleta.
   const notifier = new Notifier(parseNotifierConfig(process.env));
+  for (const w of notifier.warnings) console.warn(`Configuração das notificações: ${w}`);
+  const notify = async (list: readonly NotificationEventDTO[]) => {
+    const result = await notifier.notify(list);
+    for (const f of describeFailures(result)) console.warn(`Notificação não entregue: ${f}`);
+    return result;
+  };
   if (notifier.enabled) {
     // Envolto em try/catch: os JSONs já foram publicados acima. Uma falha aqui
     // (montagem de evento, entrega) NÃO deve marcar o job como vermelho nem
@@ -702,7 +709,7 @@ async function main(): Promise<void> {
         ...technicalNoteEvents(freshNotes, generatedAt),
         ...nfseNotifications,
       ];
-      const { sent, failed } = await notifier.notify(events);
+      const { sent, failed } = await notify(events);
       console.log(`Notificações: ${events.length} eventos, ${sent} entregues, ${failed} falharam`);
 
       // Digest enviado SEPARADAMENTE para saber se ELE foi de fato entregue: só
@@ -717,7 +724,7 @@ async function main(): Promise<void> {
         state.lastDigestDate
       );
       if (digest) {
-        const { sent: digestSent } = await notifier.notify([digest]);
+        const { sent: digestSent } = await notify([digest]);
         if (digestSent > 0) {
           nextState = { ...nextState, lastDigestDate: utcDate(now) };
         } else {
@@ -738,7 +745,7 @@ async function main(): Promise<void> {
           )
         : null;
       if (brazilStale) {
-        const { sent: staleSent } = await notifier.notify([brazilStale]);
+        const { sent: staleSent } = await notify([brazilStale]);
         if (staleSent > 0) nextState = { ...nextState, brazilProbeAlertedAt: generatedAt };
       }
 

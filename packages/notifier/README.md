@@ -56,6 +56,25 @@ Variáveis reconhecidas: `NOTIFY_DISCORD_WEBHOOK_URL`, `NOTIFY_SLACK_WEBHOOK_URL
 `NOTIFY_EVENTS` (filtro) e
 `NOTIFY_DIGEST_HOUR`.
 
+Os tipos em `NOTIFY_EVENTS` valem em qualquer caixa.
+
+## Erro de configuração e falha de entrega
+
+O que está configurado errado e deixaria os avisos calados (um tipo que não existe em
+`NOTIFY_EVENTS`, o token do Telegram sem o chat, o segredo do webhook sem a URL) vem em
+`notifier.warnings`. O `notify` devolve quantos avisos saíram (`sent`) e quantos se perderam
+(`failed`) e, quando algo falhou, `failures`: o canal, o motivo e o código HTTP.
+
+```ts
+import { describeFailures } from '@monitor-sefaz/notifier';
+
+for (const linha of notifier.warnings) console.warn(linha);
+const resultado = await notifier.notify(events);
+for (const linha of describeFailures(resultado)) console.warn(linha); // "discord: HTTP 404 (3 avisos)"
+```
+
+Nenhuma dessas linhas traz a URL do webhook nem o token: dá para pôr no log.
+
 ## Teams e Google Chat
 
 - **Microsoft Teams**: no canal, abra _Workflows_ e crie um fluxo a partir do modelo

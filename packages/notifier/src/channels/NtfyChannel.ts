@@ -1,6 +1,7 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
 import { toNtfyPayload } from '../format/ntfy.js';
 import { postJson, type Channel, type DeliveryOptions } from './Channel.js';
+import { DeliveryError } from './DeliveryError.js';
 
 /** O servidor e o tópico de uma URL do ntfy, como `https://ntfy.sh/meu-topico`. */
 function parseTopicUrl(raw: string): { server: string; topic: string } {
@@ -9,15 +10,15 @@ function parseTopicUrl(raw: string): { server: string; topic: string } {
   try {
     url = new URL(raw.trim());
   } catch {
-    throw new Error('NOTIFY_NTFY_URL não é uma URL válida');
+    throw new DeliveryError('NOTIFY_NTFY_URL não é uma URL válida');
   }
   if (url.username || url.password) {
-    throw new Error('NOTIFY_NTFY_URL não aceita usuário e senha: use NOTIFY_NTFY_TOKEN');
+    throw new DeliveryError('NOTIFY_NTFY_URL não aceita usuário e senha: use NOTIFY_NTFY_TOKEN');
   }
   const path = url.pathname.split('/').filter(Boolean);
   const topic = path.pop();
   if (!topic)
-    throw new Error('NOTIFY_NTFY_URL precisa terminar no tópico (https://ntfy.sh/topico)');
+    throw new DeliveryError('NOTIFY_NTFY_URL precisa terminar no tópico (https://ntfy.sh/topico)');
   return { server: `${url.origin}/${path.map((part) => `${part}/`).join('')}`, topic };
 }
 
@@ -42,7 +43,7 @@ export class NtfyChannel implements Channel {
     const { token } = this;
     // O erro do fetch para um header inválido traz o valor inteiro; este não.
     if (token && !/^[\x21-\x7e]+$/.test(token)) {
-      throw new Error('NOTIFY_NTFY_TOKEN tem espaço ou caractere inválido');
+      throw new DeliveryError('NOTIFY_NTFY_TOKEN tem espaço ou caractere inválido');
     }
     await postJson(
       server,

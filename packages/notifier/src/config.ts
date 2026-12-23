@@ -1,4 +1,4 @@
-import type { NotificationEventType } from '@monitor-sefaz/contracts';
+import { notificationEventTypeSchema, type NotificationEventType } from '@monitor-sefaz/contracts';
 import type { Channel, DeliveryOptions } from './channels/Channel.js';
 import { DiscordChannel } from './channels/DiscordChannel.js';
 import { GoogleChatChannel } from './channels/GoogleChatChannel.js';
@@ -17,13 +17,56 @@ export interface NotifierConfig {
   readonly channels: Channel[];
   /** Filtro de tipos de evento; `null` = todos. */
   readonly eventFilter: Set<NotificationEventType> | null;
+  /**
+   * Erros de configuração que desligam avisos sem mais nenhum sinal, em linhas
+   * prontas para o log. Nunca trazem o valor de uma variável secreta.
+   */
+  readonly warnings?: readonly string[];
+}
+
+const EVENT_TYPES: ReadonlySet<string> = new Set(notificationEventTypeSchema.options);
+
+/** Variáveis que não fazem nada sozinhas, e a que falta a cada uma. */
+const DEPENDS_ON: readonly (readonly [set: string, missing: string])[] = [
+  ['NOTIFY_TELEGRAM_BOT_TOKEN', 'NOTIFY_TELEGRAM_CHAT_ID'],
+  ['NOTIFY_TELEGRAM_CHAT_ID', 'NOTIFY_TELEGRAM_BOT_TOKEN'],
+  ['NOTIFY_NTFY_TOKEN', 'NOTIFY_NTFY_URL'],
+  ['NOTIFY_WEBHOOK_SECRET', 'NOTIFY_WEBHOOK_URL'],
+];
+
+/** Lê o NOTIFY_EVENTS, em qualquer caixa; o que não é tipo de evento vira aviso. */
+function parseEventFilter(
+  raw: string | undefined,
+  warnings: string[]
+): Set<NotificationEventType> | null {
+  if (!raw?.trim()) return null;
+  const names = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const filter = new Set<NotificationEventType>();
+  for (const name of names) {
+    const type = name.toUpperCase();
+    if (EVENT_TYPES.has(type)) {
+      filter.add(type as NotificationEventType);
+    } else {
+      // Só repete o que parece nome de evento: alguém pode ter colado uma URL aqui.
+      const shown = /^[\w -]{1,40}$/.test(name) ? `"${name}"` : 'um dos valores';
+      warnings.push(`NOTIFY_EVENTS: ${shown} não é um tipo de evento e foi ignorado`);
+    }
+  }
+  if (filter.size === 0) {
+    warnings.push('NOTIFY_EVENTS não tem nenhum tipo válido: nenhum aviso vai sair');
+  }
+  return filter;
 }
 
 /**
  * Monta a configuração do notifier a partir do ambiente. Cada canal só é ativado
  * quando SUAS variáveis existem: sem nenhuma var, `channels` fica vazio e o
  * Notifier vira no-op (zero efeito no pipeline atual). NOTIFY_EVENTS (csv) filtra
- * os tipos; ausente = todos.
+ * os tipos, em qualquer caixa; ausente = todos. O que está configurado errado e
+ * desligaria avisos em silêncio volta em `warnings`, para quem chama pôr no log.
  *
  * Vars:
  * - NOTIFY_DISCORD_WEBHOOK_URL
@@ -62,16 +105,10 @@ export function parseNotifierConfig(env: Env, opts: DeliveryOptions = {}): Notif
   const webhookSecret = env.NOTIFY_WEBHOOK_SECRET?.trim() || undefined;
   if (webhook) channels.push(new WebhookChannel(webhook, opts, webhookSecret));
 
-  const rawFilter = env.NOTIFY_EVENTS?.trim();
-  const eventFilter =
-    rawFilter && rawFilter.length > 0
-      ? new Set(
-          rawFilter
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean) as NotificationEventType[]
-        )
-      : null;
+  const warnings = DEPENDS_ON.filter(([set, missing]) => env[set]?.trim() && !env[missing]).map(
+    ([set, missing]) => `${set} está definida, mas falta ${missing}: ${set} foi ignorada`
+  );
+  const eventFilter = parseEventFilter(env.NOTIFY_EVENTS, warnings);
 
-  return { channels, eventFilter };
+  return { channels, eventFilter, warnings };
 }

@@ -1,5 +1,10 @@
 import { KV_ROUND_KEY, type NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { Notifier, parseNotifierConfig, type FetchLike } from '@monitor-sefaz/notifier';
+import {
+  describeFailures,
+  Notifier,
+  parseNotifierConfig,
+  type FetchLike,
+} from '@monitor-sefaz/notifier';
 import { dispatchWorkflow, STALE_ISSUE_WORKFLOW, type DispatchEnv } from './dispatch.js';
 
 /**
@@ -124,7 +129,10 @@ export async function checkFreshness(
         fetchImpl ? { fetchImpl } : {}
       )
     );
-    await notifier.notify([event]);
+    for (const w of notifier.warnings) console.warn(`Configuração das notificações: ${w}`);
+    for (const f of describeFailures(await notifier.notify([event]))) {
+      console.error(`Aviso de coleta parada não entregue: ${f}`);
+    }
     const issue = await dispatchWorkflow(
       env,
       STALE_ISSUE_WORKFLOW,

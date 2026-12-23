@@ -1,4 +1,5 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
+import { DeliveryError, toDeliveryError } from './DeliveryError.js';
 
 /** Transporte HTTP injetável (fetch nativo em prod; fake nos testes). */
 export type FetchLike = (
@@ -38,8 +39,8 @@ const defaultFetch: FetchLike = async (url, init) => {
 /**
  * POST JSON com timeout e UMA retentativa. Robustez que falta a scrapers ingênuos:
  * uma falha transitória de rede não perde a notificação, mas também não trava (o
- * timeout aborta) nem repete infinitamente. Lança se ambas as tentativas falharem,
- * quem orquestra (Notifier) isola cada canal com allSettled. `bodyHeaders`, se
+ * timeout aborta) nem repete infinitamente. Lança `DeliveryError` (sem a URL)
+ * se ambas as tentativas falharem; quem orquestra (Notifier) isola cada entrega. `bodyHeaders`, se
  * vier, é chamado uma vez com o corpo serializado e seus headers vão nas duas
  * tentativas (o webhook genérico usa isso para assinar).
  */
@@ -49,6 +50,7 @@ export async function postJson(
   opts: DeliveryOptions = {},
   bodyHeaders?: BodyHeaders
 ): Promise<void> {
+  if (!isHttpUrl(url)) throw new DeliveryError('URL inválida');
   const doFetch = opts.fetchImpl ?? defaultFetch;
   const sleep = opts.sleep ?? defaultSleep;
   const timeoutMs = opts.timeoutMs ?? 10_000;
@@ -58,28 +60,36 @@ export async function postJson(
     ...(bodyHeaders ? await bodyHeaders(body) : {}),
   };
 
-  let lastError: unknown;
+  let lastError = new DeliveryError('erro de rede');
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
       const res = await withTimeout(doFetch(url, { method: 'POST', headers, body }), timeoutMs);
       if (res.ok) {
         return;
       }
-      lastError = new Error(`HTTP ${res.status}`);
+      lastError = new DeliveryError(`HTTP ${res.status}`, res.status);
     } catch (err) {
-      lastError = err;
+      lastError = toDeliveryError(err, 'erro de rede');
     }
     if (attempt === 1) {
       await sleep(500); // backoff curto antes da única retentativa
     }
   }
-  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+  throw lastError;
+}
+
+function isHttpUrl(url: string): boolean {
+  try {
+    return /^https?:$/.test(new URL(url).protocol);
+  } catch {
+    return false;
+  }
 }
 
 /** Rejeita se a promessa não resolver dentro de `ms`. */
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`timeout após ${ms}ms`)), ms);
+    const timer = setTimeout(() => reject(new DeliveryError(`timeout após ${ms}ms`)), ms);
     promise.then(
       (v) => {
         clearTimeout(timer);
@@ -87,7 +97,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
       },
       (e) => {
         clearTimeout(timer);
-        reject(e instanceof Error ? e : new Error(String(e)));
+        reject(e);
       }
     );
   });

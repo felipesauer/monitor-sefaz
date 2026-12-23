@@ -1,6 +1,6 @@
 import cron, { type ScheduledTask } from 'node-cron';
 import { type EnvironmentValue, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { detectTransitions, type Notifier } from '@monitor-sefaz/notifier';
+import { describeFailures, detectTransitions, type Notifier } from '@monitor-sefaz/notifier';
 import type { StatusStore } from '../store/StatusStore.js';
 import type { StatusSource } from '../sources/StatusSource.js';
 import type { DailyDigest } from '../services/DailyDigest.js';
@@ -50,6 +50,9 @@ export class Scheduler {
 
   /** Inicia o cron e dispara uma rodada imediata. */
   public start(): void {
+    for (const warning of this.notifier?.warnings ?? []) {
+      this.logger.error(`Configuração das notificações: ${warning}`);
+    }
     void this.runAll();
     this.task = cron.schedule(this.options.cronExpression, () => {
       void this.runAll();
@@ -135,10 +138,13 @@ export class Scheduler {
       // Notifier não tiver canais configurados.
       if (this.notifier?.enabled && changed.length > 0) {
         const events = detectTransitions(prev, services, new Date().toISOString());
-        const { sent, failed } = await this.notifier.notify(events);
+        const result = await this.notifier.notify(events);
         this.logger.info(
-          `Notificações ${env}: ${events.length} eventos, ${sent} ok, ${failed} falha`
+          `Notificações ${env}: ${events.length} eventos, ${result.sent} ok, ${result.failed} falha`
         );
+        for (const failure of describeFailures(result)) {
+          this.logger.error(`Notificações ${env}: ${failure}`);
+        }
       }
 
       this.logger.info(
