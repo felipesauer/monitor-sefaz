@@ -45,6 +45,8 @@ interface UfHeroProps {
   now: number;
   /** SVC para onde vai a NF-e da UF em contingência (código do catálogo). */
   nfeContingency: string | null;
+  /** O SVC da NF-e fica ativo por tempo indeterminado na UF. */
+  nfeContingencyAlwaysActive?: boolean;
   /** Botões ao lado da hora da leitura (copiar o link, ir para o que fazer). */
   actions?: ReactNode;
 }
@@ -87,6 +89,7 @@ export function UfHero({
   series,
   now,
   nfeContingency,
+  nfeContingencyAlwaysActive = false,
   actions,
 }: UfHeroProps) {
   const end = generatedAt ? Date.parse(generatedAt) : NaN;
@@ -274,9 +277,11 @@ export function UfHero({
                   ? 'Para onde a NF-e vai'
                   : nfeInContingency
                     ? 'Em uso agora'
-                    : nfeContingency
-                      ? 'Fora de uso agora'
-                      : 'O estado não usa SVC'}
+                    : nfeContingencyAlwaysActive
+                      ? 'Ativo por tempo indeterminado'
+                      : nfeContingency
+                        ? 'Fora de uso agora'
+                        : 'O estado não usa SVC'}
               </span>
             }
           >

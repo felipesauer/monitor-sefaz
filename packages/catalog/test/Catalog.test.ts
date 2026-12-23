@@ -153,6 +153,21 @@ describe('Catalog', () => {
     }
   });
 
+  it('veda o EPEC da NF-e só no PR e na PB, e não mexe no CT-e', () => {
+    const blocked = (document: DocumentType) =>
+      ALL_UFS.filter((uf) => catalog.isEpecBlocked(document, uf)).sort();
+    expect(blocked(DocumentType.NFe)).toEqual(['PB', 'PR']);
+    expect(blocked(DocumentType.CTe)).toEqual([]);
+  });
+
+  it('marca só a SVC-RS da NF-e do PR como sempre ativa', () => {
+    const always = (document: DocumentType) =>
+      ALL_UFS.filter((uf) => catalog.isContingencyAlwaysActive(document, uf));
+    expect(always(DocumentType.NFe)).toEqual(['PR']);
+    expect(always(DocumentType.CTe)).toEqual([]);
+    expect(catalog.resolveContingency(DocumentType.NFe, 'PR')).toBe('SVCRS');
+  });
+
   it('não inventa SVC para documento sem contingência mapeada', () => {
     expect(catalog.resolveContingency(DocumentType.NFCe, 'SP')).toBeNull();
     expect(catalog.resolveContingency(DocumentType.MDFe, 'SP')).toBeNull();

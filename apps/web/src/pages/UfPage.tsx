@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ALL_UFS, DocumentType, type UF } from '@monitor-sefaz/catalog';
+import { ALL_UFS, DocumentType, type AuthorizerCode, type UF } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import {
   POLL_INTERVAL_MS,
@@ -48,8 +48,10 @@ import {
 import {
   cteContingency,
   DOCUMENTS,
+  epecBlocked,
   nfeContingency,
   SVC_TP_EMIS,
+  svcAlwaysActive,
   ufAuthorizations,
   ufsSharingAuthorizer,
 } from '../lib/ufFacts.js';
@@ -83,6 +85,37 @@ function NfeSharing({ uf }: { uf: UF }) {
       A NF-e {ofUf(uf)} é autorizada pelo {label}, que atende também outros {others.length}{' '}
       {others.length > 1 ? 'estados' : 'estado'}. Quando o {label} cai, todos eles ficam sem NF-e ao
       mesmo tempo.
+    </>
+  );
+}
+
+/**
+ * O que fazer na NF-e quando a SEFAZ da UF cai. No PR e na PB o EPEC é
+ * rejeitado, e no PR o SVC já fica ativo: o conselho comum estaria errado ali.
+ */
+function NfeFallback({ uf, svc }: { uf: UF; svc: AuthorizerCode }) {
+  const label = authorizerLabel(svc);
+  const tpEmis = SVC_TP_EMIS[DocumentType.NFe]?.[svc];
+  const fsda = <span className="whitespace-nowrap">FS-DA</span>;
+  const blocked = epecBlocked(DocumentType.NFe, uf);
+  if (svcAlwaysActive(DocumentType.NFe, uf)) {
+    return (
+      <>
+        O {label} fica ativo por tempo indeterminado: se a SEFAZ-{uf} não autorizar, emita por ele
+        (tpEmis {tpEmis}), sem esperar um aviso.{' '}
+        {blocked ? 'O EPEC não é aceito no estado: a' : 'A'} outra saída é o {fsda}.
+      </>
+    );
+  }
+  return (
+    <>
+      Numa paralisação longa, a SEFAZ ativa a emissão pelo {label} (tpEmis {tpEmis}): acompanhe o
+      aviso e ajuste o emissor. Sem SVC ativa,{' '}
+      {blocked ? (
+        <>a saída é o {fsda}: o EPEC não é aceito no estado.</>
+      ) : (
+        <>dá para emitir em EPEC ou {fsda}.</>
+      )}
     </>
   );
 }
@@ -202,6 +235,7 @@ export function UfPage({ uf }: { uf: UF }) {
         series={series.data}
         now={archiveNow}
         nfeContingency={svc}
+        nfeContingencyAlwaysActive={svcAlwaysActive(DocumentType.NFe, uf)}
         actions={
           <>
             <CopyLinkButton label="Copiar link do estado" />
@@ -295,10 +329,7 @@ export function UfPage({ uf }: { uf: UF }) {
                   <strong>
                     Na NF-e, a contingência {ofUf(uf)} é o {authorizerLabel(svc)}.
                   </strong>{' '}
-                  Numa paralisação longa, a SEFAZ ativa a emissão pelo {authorizerLabel(svc)}{' '}
-                  (tpEmis {SVC_TP_EMIS[DocumentType.NFe]?.[svc]}): acompanhe o aviso e ajuste o
-                  emissor. Sem SVC ativa, dá para emitir em EPEC ou{' '}
-                  <span className="whitespace-nowrap">FS-DA</span>.
+                  <NfeFallback uf={uf} svc={svc} />
                 </li>
               )}
               <li>

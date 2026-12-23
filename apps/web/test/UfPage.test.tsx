@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { DOCUMENTS } from '../src/lib/ufFacts.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ServiceStatusDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
@@ -86,5 +87,38 @@ describe('UfPage', () => {
     const am = within(outros).getByRole('link', { name: /AM/ });
     expect(am).toHaveAttribute('href', '/sefaz-am/');
     expect(am).toHaveAttribute('title', 'Status da SEFAZ-AM (Amazonas): Indisponível');
+  });
+
+  /** O item da NF-e em "O que fazer", que não depende do status. */
+  const nfeAdvice = (uf: UF): string => {
+    const client = new QueryClient();
+    const { container, unmount } = render(
+      <QueryClientProvider client={client}>
+        <UfPage uf={uf} />
+      </QueryClientProvider>
+    );
+    const item = [...container.querySelectorAll('#o-que-fazer li')].find((li) =>
+      li.textContent?.includes('Na NF-e')
+    );
+    const text = item?.textContent?.replace(/\s+/g, ' ') ?? '';
+    unmount();
+    return text;
+  };
+
+  it('não recomenda EPEC na NF-e do PR nem da PB, e diz o que usar', () => {
+    const pr = nfeAdvice('PR');
+    expect(pr).toContain('O SVC-RS fica ativo por tempo indeterminado');
+    expect(pr).toContain('emita por ele (tpEmis 7)');
+    expect(pr).toContain('O EPEC não é aceito no estado: a outra saída é o FS-DA.');
+    const pb = nfeAdvice('PB');
+    expect(pb).toContain('a SEFAZ ativa a emissão pelo SVC-AN (tpEmis 6)');
+    expect(pb).toContain('a saída é o FS-DA: o EPEC não é aceito no estado.');
+    for (const text of [pr, pb]) expect(text).not.toContain('dá para emitir em EPEC');
+  });
+
+  it('nos outros estados o conselho não muda', () => {
+    for (const uf of ALL_UFS.filter((u) => u !== 'PR' && u !== 'PB')) {
+      expect(nfeAdvice(uf), uf).toContain('Sem SVC ativa, dá para emitir em EPEC ou FS-DA.');
+    }
   });
 });

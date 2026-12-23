@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DocumentType } from '@monitor-sefaz/catalog';
+import { ALL_UFS, DocumentType, type UF } from '@monitor-sefaz/catalog';
 import type {
   DetailSnapshotDTO,
   HistoryPointDTO,
@@ -9,6 +9,7 @@ import type {
 import {
   CONTINGENCY_MODES,
   cellKey,
+  contingencyModes,
   contingencySince,
   lastContingencyStart,
   nfeSvcUfs,
@@ -220,5 +221,28 @@ describe('lastContingencyStart', () => {
     expect(
       lastContingencyStart({ 'NFE:SP': [point('2026-12-12T10:00:00Z', 'OPERATIONAL')] })
     ).toBeNull();
+  });
+});
+
+describe('contingencyModes', () => {
+  const names = (document: DocumentType, uf?: UF) =>
+    contingencyModes(document, uf).map((m) => m.name);
+
+  it('tira o EPEC da NF-e no PR e na PB, e só ali', () => {
+    for (const uf of ALL_UFS) {
+      const hasEpec = names(DocumentType.NFe, uf).includes('EPEC');
+      expect(hasEpec, uf).toBe(uf !== 'PR' && uf !== 'PB');
+      expect(names(DocumentType.NFe, uf), uf).toContain('FS-DA');
+    }
+  });
+
+  it('sem estado escolhido, avisa onde o EPEC da NF-e não é aceito', () => {
+    const epec = contingencyModes(DocumentType.NFe).find((m) => m.name === 'EPEC');
+    expect(epec?.description).toContain('Não é aceito em: PB, PR.');
+  });
+
+  it('não mexe no EPEC do CT-e', () => {
+    expect(names(DocumentType.CTe, 'PR')).toContain('EPEC');
+    expect(contingencyModes(DocumentType.CTe)).toEqual(CONTINGENCY_MODES.CTe.modes);
   });
 });

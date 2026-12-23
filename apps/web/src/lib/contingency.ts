@@ -7,7 +7,7 @@ import type {
   ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
 import { sourceRank } from './sources.js';
-import { DOCUMENTS, svcOf } from './ufFacts.js';
+import { DOCUMENTS, epecBlocked, svcOf } from './ufFacts.js';
 
 /**
  * O que a aba de contingência calcula. Tudo sai do que o painel já carrega
@@ -131,6 +131,22 @@ export const CONTINGENCY_MODES: Record<DocumentType, DocumentContingency> = {
     ],
   },
 };
+
+/**
+ * As modalidades do documento, com a ressalva das UFs em que o EPEC é rejeitado.
+ * Com `uf`, só as que valem naquele estado: o EPEC da NF-e some no PR e na PB.
+ */
+export function contingencyModes(document: DocumentType, uf?: UF): ContingencyMode[] {
+  const { modes } = CONTINGENCY_MODES[document];
+  const blocked = ALL_UFS.filter((u) => epecBlocked(document, u)).sort();
+  if (blocked.length === 0) return modes;
+  if (uf) return blocked.includes(uf) ? modes.filter((m) => m.name !== 'EPEC') : modes;
+  return modes.map((m) =>
+    m.name === 'EPEC'
+      ? { ...m, description: `${m.description} Não é aceito em: ${blocked.join(', ')}.` }
+      : m
+  );
+}
 
 const docRank = (document: string): number => {
   const i = DOCUMENTS.indexOf(document as DocumentType);

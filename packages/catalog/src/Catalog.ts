@@ -10,6 +10,8 @@ import { ENDPOINTS } from './endpoints.js';
 import {
   UF_AUTHORIZERS,
   UF_CONTINGENCY_AUTHORIZERS,
+  UFS_WITH_SVC_ALWAYS_ACTIVE,
+  UFS_WITHOUT_EPEC,
   DEFAULT_AUTHORIZER,
   VIRTUAL_AUTHORIZER_CUF,
 } from './authorizers.js';
@@ -55,6 +57,22 @@ export class Catalog {
    */
   public resolveContingency(document: DocumentType, uf: UF): AuthorizerCode | null {
     return UF_CONTINGENCY_AUTHORIZERS[document]?.[uf] ?? null;
+  }
+
+  /**
+   * O EPEC está vedado para o documento na UF? `false` não quer dizer que o
+   * documento tenha EPEC: só NF-e e CT-e (e a NFC-e, em algumas UFs) o preveem.
+   */
+  public isEpecBlocked(document: DocumentType, uf: UF): boolean {
+    return UFS_WITHOUT_EPEC[document]?.includes(uf) ?? false;
+  }
+
+  /**
+   * O SVC da UF fica ativo por tempo indeterminado no documento, sem depender de
+   * uma ativação da SEFAZ a cada queda?
+   */
+  public isContingencyAlwaysActive(document: DocumentType, uf: UF): boolean {
+    return UFS_WITH_SVC_ALWAYS_ACTIVE[document]?.includes(uf) ?? false;
   }
 
   /**

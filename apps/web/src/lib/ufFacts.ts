@@ -71,6 +71,16 @@ export function cteContingency(uf: UF): AuthorizerCode | null {
   return svcOf(DocumentType.CTe, uf);
 }
 
+/** O EPEC é rejeitado para o documento na UF (hoje, a NF-e do PR e da PB). */
+export function epecBlocked(document: DocumentType, uf: UF): boolean {
+  return catalog.isEpecBlocked(document, uf);
+}
+
+/** O SVC da UF fica ativo por tempo indeterminado, sem esperar a SEFAZ ativar. */
+export function svcAlwaysActive(document: DocumentType, uf: UF): boolean {
+  return catalog.isContingencyAlwaysActive(document, uf);
+}
+
 /** Valor do tpEmis de cada SVC, por documento, segundo os manuais. */
 export const SVC_TP_EMIS: Partial<Record<DocumentType, Partial<Record<string, number>>>> = {
   [DocumentType.NFe]: { SVCAN: 6, SVCRS: 7 },

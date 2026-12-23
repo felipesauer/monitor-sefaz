@@ -29,7 +29,7 @@ import {
 } from '../lib/labels.js';
 import { computeUptime, maxGapMs } from '../lib/uptime.js';
 import { SOURCE_LABEL } from '../lib/sources.js';
-import { svcOf, ufsSharingAuthorizer } from '../lib/ufFacts.js';
+import { svcAlwaysActive, svcOf, ufsSharingAuthorizer } from '../lib/ufFacts.js';
 import { pageHref } from '../lib/pages.js';
 
 interface ServiceDetailPanelProps {
@@ -367,7 +367,10 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
               <div className="min-w-0 text-sm">
                 <strong>Contingência {authorizerLabel(svc)}</strong>
                 <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-                  Para onde vai {docWithArticle} {ofUf(uf)} quando a SEFAZ ativa a contingência.
+                  Para onde vai {docWithArticle} {ofUf(uf)}{' '}
+                  {svcAlwaysActive(service.document, uf)
+                    ? 'quando a SEFAZ cai: fica ativo por tempo indeterminado.'
+                    : 'quando a SEFAZ ativa a contingência.'}
                 </p>
               </div>
               {svcState && (

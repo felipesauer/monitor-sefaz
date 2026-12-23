@@ -18,13 +18,21 @@ import { UpdateInfo } from '../components/UpdateInfo.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
 import { STATE_META, stateTextColor } from '../components/serviceState.js';
-import { AUTHORIZER_NAME, DOC_LABEL, UF_NAME, authorizerLabel, NO_DATA } from '../lib/labels.js';
+import {
+  AUTHORIZER_NAME,
+  DOC_LABEL,
+  UF_NAME,
+  authorizerLabel,
+  inUf,
+  NO_DATA,
+} from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
-import { DOCUMENTS } from '../lib/ufFacts.js';
+import { DOCUMENTS, svcAlwaysActive } from '../lib/ufFacts.js';
 import { formatDuration, formatTime } from '../lib/time.js';
 import {
   CONTINGENCY_MODES,
   cellKey,
+  contingencyModes,
   contingencySince,
   lastContingencyStart,
   nfeSvcUfs,
@@ -412,6 +420,17 @@ export function ContingencyPage() {
                         autorização passa para um destes ambientes virtuais. O estado de cada um vem
                         da última coleta.
                       </p>
+                      {svcs.map(({ svc, ufs: list }) => {
+                        const always = list.filter((u) => svcAlwaysActive(document, u));
+                        return (
+                          always.length > 0 && (
+                            <p key={svc} className="mt-1 text-sm leading-relaxed" style={dim}>
+                              O {authorizerLabel(svc)} fica ativo por tempo indeterminado{' '}
+                              {always.map(inUf).join(' e ')}.
+                            </p>
+                          )
+                        );
+                      })}
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       {svcs
@@ -553,7 +572,8 @@ export function ContingencyPage() {
           </div>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {documents.map((d) => {
-              const { modes, note } = CONTINGENCY_MODES[d];
+              const { note } = CONTINGENCY_MODES[d];
+              const modes = contingencyModes(d, ufFilter === 'ALL' ? undefined : (ufFilter as UF));
               return (
                 <li
                   key={d}
