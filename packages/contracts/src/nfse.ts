@@ -8,6 +8,7 @@ import { z } from 'zod';
  * produção e em produção restrita, e cronometra a conexão com TLS e a resposta.
  * Não emite nota: as chamadas da API exigem certificado A1. Uma resposta abaixo
  * de HTTP 500 conta como no ar; erro 5xx, recusa ou tempo esgotado, como fora.
+ * Uma falha só da rede da coleta deixa a API sem leitura na rodada (`unread`).
  *
  * `strip` resume as últimas 24 h, um caractere por intervalo de `stepMinutes`
  * (do mais antigo ao mais novo): `o` no ar, `s` lento, `x` fora, `-` sem medida.
@@ -25,6 +26,13 @@ export const nfseServiceSchema = z.object({
   /** A página pública que a coleta abre (a documentação da API). */
   url: z.string(),
   status: nfseStatusSchema,
+  /**
+   * `true` quando a rodada ficou sem leitura desta API: a coleta não conseguiu
+   * nem abrir a conexão, mas uma sonda no Brasil alcançou o servidor, então a
+   * falha é da rede de quem mede. `status` repete a última leitura (`offline`, se
+   * nunca houve uma), e `since`, desde quando ela vale; mostre "sem leitura".
+   */
+  unread: z.boolean().optional(),
   /** Código HTTP da resposta; `null` sem resposta. */
   httpStatus: z.number().int().nullable(),
   /** Da conexão aberta ao fim do handshake TLS, em ms. */
@@ -48,7 +56,8 @@ export type NfseServiceDTO = z.infer<typeof nfseServiceSchema>;
 /**
  * Uma queda de uma API de produção nos últimos 7 dias: duas rodadas seguidas ou
  * mais fora do ar (uma só costuma ser a rede de quem mede). `end` é a primeira
- * rodada de volta; `null`, ainda fora.
+ * rodada de volta; `null`, ainda fora. Uma rodada sem leitura não abre nem encerra
+ * uma queda.
  */
 export const nfseIncidentSchema = z.object({
   /** `sefin` ou `adn`. */

@@ -3,10 +3,12 @@ import { STATE_META, stateTextColor } from './serviceState.js';
 
 interface StatusBadgeProps {
   state: ServiceStateValue;
+  /** Texto no lugar do rótulo do estado. */
+  label?: string;
 }
 
 /** Selo (pill) colorido representando o estado de um serviço. */
-export function StatusBadge({ state }: StatusBadgeProps) {
+export function StatusBadge({ state, label }: StatusBadgeProps) {
   const meta = STATE_META[state];
   return (
     <span
@@ -18,7 +20,7 @@ export function StatusBadge({ state }: StatusBadgeProps) {
       role="status"
     >
       <span className="inline-block h-2 w-2 rounded-full" style={{ background: meta.color }} />
-      {meta.label}
+      {label ?? meta.label}
     </span>
   );
 }

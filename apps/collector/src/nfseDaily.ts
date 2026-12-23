@@ -52,12 +52,12 @@ export function parseNfseDaily(raw: unknown): NfseDailyFile {
 /**
  * Soma a rodada ao dia dela: só as APIs de produção (as de testes não contam
  * para o relatório). Lenta conta como no ar, como nas 24 h e nos 7 dias da
- * página da NFS-e. Cada aviso de queda (NFSE_DOWN) da rodada soma uma queda ao
+ * página da NFS-e, e a API sem leitura na rodada não conta. Cada aviso de queda (NFSE_DOWN) da rodada soma uma queda ao
  * dia em que a queda começou. Tira os dias além da retenção.
  */
 export function recordNfseDaily(
   daily: NfseDailyFile,
-  samples: readonly Pick<NfseSample, 'id' | 'status'>[],
+  samples: readonly Pick<NfseSample, 'id' | 'status' | 'unread'>[],
   events: readonly NotificationEventDTO[],
   at: string,
   apis: readonly NfseApi[] = NFSE_APIS,
@@ -74,7 +74,7 @@ export function recordNfseDaily(
   const counter = (day: string, id: string): [number, number, number] =>
     ((days[day] ??= {})[id] ??= [0, 0, 0]);
   for (const s of samples) {
-    if (!production.has(s.id)) continue;
+    if (s.unread || !production.has(s.id)) continue;
     const c = counter(today, s.id);
     c[0] += s.status === 'offline' ? 0 : 1;
     c[1] += 1;

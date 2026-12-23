@@ -91,7 +91,11 @@ e do ADN (consulta e distribuição), em produção e em produção restrita, e 
 TLS e a resposta. Resposta abaixo de HTTP 500 conta como no ar, acima de 5 s como lenta, e
 erro 5xx, recusa ou 15 s sem resposta como fora do ar. O ADN pede certificado digital já
 no handshake: a recusa por falta de certificado mostra que o servidor respondeu e conta como
-no ar. Nenhuma nota é emitida (a API pede certificado A1). O resultado vai para `nfse.json`, com as últimas 24 horas em faixas de 15
+no ar. Quando a coleta não consegue nem abrir a conexão, uma sonda da
+[Globalping](https://globalping.io) no Brasil confere com um ping TCP: se ela alcança o servidor, a
+falha é da rede da coleta, e a API fica "sem leitura" na rodada (`unread` no `nfse.json`), fora do
+uptime, das quedas e dos avisos. Se a sonda também falha, ou não está disponível, vale a queda.
+Nenhuma nota é emitida (a API pede certificado A1). O resultado vai para `nfse.json`, com as últimas 24 horas em faixas de 15
 minutos e o uptime de 24 horas e 7 dias, e aparece na página
 [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/). Por dia, a
 coleta guarda também as medições e as quedas da Sefin e do ADN de produção em
@@ -254,7 +258,8 @@ opcional e desativada por padrão.
   estimativa, a coleta pede esses servidores (os que recusam a Cloudflare) a uma sonda da
   rede aberta [Globalping](https://globalping.io) no Brasil: um HEAD em HTTPS, da conexão
   ao fim do handshake TLS, no máximo 12 servidores por rodada, dentro do limite gratuito
-  sem conta (`GLOBALPING_TOKEN` é opcional e sobe o limite; `GLOBALPING=off` desliga).
+  sem conta (`GLOBALPING_TOKEN` é opcional e sobe o limite; `GLOBALPING=off` desliga, aqui e
+  na conferência da NFS-e Nacional, que gasta no máximo mais 4 testes por rodada).
   Quando faltam mais de 12, a sonda mede em rodízio, começando pelos medidos há mais
   tempo, e cada medida vale por 30 minutos (`globalping-memory.json`).
   Esses aparecem marcados como Globalping (`globalping` no `brazil-latency.json`). Os
@@ -347,7 +352,8 @@ Sem nenhum `NOTIFY_*` no Worker, o aviso fica no log dele e na issue.
 Os avisos da NFS-e Nacional (`NFSE_DOWN` e `NFSE_RECOVERED`) valem para as duas APIs de
 produção, a Sefin Nacional e o ADN; a produção restrita é de testes e fica de fora. A queda
 só conta depois de duas rodadas seguidas fora do ar (uns 10 minutos), porque uma rodada
-sozinha costuma ser a rede de quem mede. O aviso diz desde quando está fora, e a volta diz
+sozinha costuma ser a rede de quem mede; uma rodada sem leitura não abre nem encerra uma
+queda. O aviso diz desde quando está fora, e a volta diz
 quanto tempo durou. As mesmas quedas entram no RSS de ocorrências (`feed.xml`) e num RSS só
 delas (`nfse-nacional/feed.xml`), e a página da NFS-e Nacional tem o botão de aviso no
 navegador.

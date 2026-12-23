@@ -7,6 +7,8 @@ import type {
   NfseStatus,
   NotificationEventDTO,
 } from '@monitor-sefaz/contracts';
+import { measureFromBrazil, type GlobalpingOptions, type GlobalpingResult } from './globalping.js';
+import { hostKey } from './latencyProbe.js';
 
 /**
  * As APIs do Sistema Nacional da NFS-e. A coleta não emite nota (a API pede
@@ -70,6 +72,13 @@ export interface NfseSample {
   readonly handshakeMs: number | null;
   readonly responseMs: number | null;
   readonly detail?: string;
+  /** Falhou sem nem abrir a conexão TCP: pode ser a rede da coleta (`confirmNfse`). */
+  readonly noConnection?: true;
+  /**
+   * Sem leitura na rodada: a coleta não conectou, mas uma sonda no Brasil
+   * alcançou o servidor. Não entra na janela, nem no dia, nem nas quedas.
+   */
+  readonly unread?: true;
 }
 
 /** O resultado cru de uma requisição: o que a sonda viu, antes de dar o estado. */
@@ -83,6 +92,8 @@ export interface NfseProbeResult {
    * certificado digital do cliente (mTLS), como o ADN. Está no ar.
    */
   readonly tlsAlert?: boolean;
+  /** Se a conexão TCP abriu (o evento `connect` do socket); ausente, não se sabe. */
+  readonly connected?: boolean;
 }
 
 /** O que a página diz de uma API que pede certificado digital. */
@@ -117,7 +128,12 @@ export function classifyNfse(id: string, r: NfseProbeResult): NfseSample {
     return { ...base, status: 'online', detail: NFSE_MTLS_DETAIL };
   }
   if (r.httpStatus === null) {
-    return { ...base, status: 'offline', detail: r.error ?? 'sem resposta' };
+    return {
+      ...base,
+      status: 'offline',
+      detail: r.error ?? 'sem resposta',
+      ...(r.connected === false ? { noConnection: true } : {}),
+    };
   }
   if (r.httpStatus >= 500) {
     return { ...base, status: 'offline', detail: `o servidor respondeu HTTP ${r.httpStatus}` };
@@ -145,12 +161,12 @@ export function probeNfseUrl(url: string, timeoutMs = NFSE_TIMEOUT_MS): Promise<
     let handshakeMs: number | null = null;
     const elapsed = (): number | null =>
       start === null ? null : Math.max(0, Math.round(performance.now() - start));
-    const done = (r: NfseProbeResult): void => {
+    const done = (r: Omit<NfseProbeResult, 'connected'>): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       req.destroy();
-      resolve(r);
+      resolve({ ...r, connected: start !== null });
     };
     const req = https.get(
       url,
@@ -215,6 +231,70 @@ export async function checkNfse(
   );
 }
 
+/** O que o site diz de uma API sem leitura na rodada. */
+export const NFSE_UNREAD_DETAIL =
+  'a coleta não conseguiu conectar, mas uma sonda no Brasil alcançou o servidor';
+/** Prazo da confirmação: a rodada só vai para o site ao vivo depois dela. */
+const CONFIRM_TIMEOUT_MS = 20_000;
+
+/** Pergunta à Globalping se uma sonda no Brasil abre a conexão com cada servidor. */
+export type NfseReach = (hostKeys: readonly string[]) => Promise<GlobalpingResult>;
+
+/**
+ * A sonda da confirmação, ou `null` com `GLOBALPING=off`. Vai direto ao ping TCP:
+ * a dúvida é só se o servidor aceita conexão, e o HTTPS gastaria dois testes nas
+ * APIs que pedem certificado (o ADN).
+ */
+export function nfseReachFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+  options: GlobalpingOptions = {}
+): NfseReach | null {
+  if (env.GLOBALPING === 'off') return null;
+  return (hosts) =>
+    measureFromBrazil(hosts, {
+      token: env.GLOBALPING_TOKEN,
+      timeoutMs: CONFIRM_TIMEOUT_MS,
+      ...options,
+      tcpHosts: new Set(hosts),
+    });
+}
+
+/**
+ * Confere, por uma sonda no Brasil, as APIs que falharam sem abrir a conexão: às
+ * vezes a máquina do Actions não tem rota para a rede federal, e as quatro saem
+ * "fora" sem estarem. Se a sonda alcança o servidor, a API fica sem leitura na
+ * rodada; se também falha, ou não está disponível, vale a queda. Sem falha de
+ * conexão, a sonda não é chamada. `note` é a linha de log da conferência.
+ */
+export async function confirmNfse(
+  samples: readonly NfseSample[],
+  reach: NfseReach | null,
+  apis: readonly NfseApi[] = NFSE_APIS
+): Promise<{ samples: NfseSample[]; note: string | null }> {
+  const hosts = new Map<string, string>();
+  for (const s of samples) {
+    const api = s.noConnection ? apis.find((a) => a.id === s.id) : undefined;
+    if (api) hosts.set(s.id, hostKey(api.url));
+  }
+  if (!reach || !hosts.size) return { samples: [...samples], note: null };
+  const result = await reach([...new Set(hosts.values())]).catch((err): GlobalpingResult => ({
+    measures: [],
+    reason: describe(err),
+  }));
+  const reached = new Set(result.measures.filter((m) => m.outcome === 'ok').map((m) => m.host));
+  const isUnread = (id: string): boolean => reached.has(hosts.get(id) ?? '');
+  const ids = [...hosts.keys()];
+  return {
+    samples: samples.map((s) =>
+      isUnread(s.id) ? { ...s, unread: true, detail: NFSE_UNREAD_DETAIL } : s
+    ),
+    note:
+      `NFS-e Nacional: sem conexão com ${ids.join(', ')}; a sonda no Brasil ` +
+      (reached.size ? `alcançou ${ids.filter(isUnread).join(', ')}` : 'não alcançou nenhuma') +
+      (result.reason ? ` (${result.reason})` : ''),
+  };
+}
+
 /**
  * A janela de 7 dias guardada no cache do Actions (`nfse-window.json`): por
  * rodada, a hora e, por API, o estado (`o`, `s`, `x`) e o tempo de resposta.
@@ -232,6 +312,7 @@ export interface NfseWindowFile {
 }
 
 const CODE: Record<NfseStatus, string> = { online: 'o', slow: 's', offline: 'x' };
+const STATUS: Record<string, NfseStatus> = { o: 'online', s: 'slow', x: 'offline' };
 
 export function parseNfseWindow(raw: unknown): NfseWindowFile {
   const empty: NfseWindowFile = { v: 2, rounds: [] };
@@ -251,7 +332,10 @@ export function parseNfseWindow(raw: unknown): NfseWindowFile {
   return { v: 2, rounds };
 }
 
-/** Acrescenta a rodada e descarta o que passou de 7 dias. */
+/**
+ * Acrescenta a rodada e descarta o que passou de 7 dias. A API sem leitura não
+ * entra na rodada.
+ */
 export function recordNfse(
   file: NfseWindowFile,
   at: string,
@@ -260,13 +344,12 @@ export function recordNfse(
 ): NfseWindowFile {
   const cutoff = Date.parse(at) - windowMs;
   const rounds = file.rounds.filter((r) => Date.parse(r.at) >= cutoff && r.at !== at);
-  const down = samples.filter((x) => x.status === 'offline' && x.detail);
+  const read = samples.filter((x) => !x.unread);
+  const down = read.filter((x) => x.status === 'offline' && x.detail);
   rounds.push({
     at,
-    s: Object.fromEntries(samples.map((x) => [x.id, CODE[x.status]])),
-    ms: Object.fromEntries(
-      samples.map((x) => [x.id, x.status === 'offline' ? null : x.responseMs])
-    ),
+    s: Object.fromEntries(read.map((x) => [x.id, CODE[x.status]])),
+    ms: Object.fromEntries(read.map((x) => [x.id, x.status === 'offline' ? null : x.responseMs])),
     ...(down.length ? { d: Object.fromEntries(down.map((x) => [x.id, x.detail!])) } : {}),
   });
   rounds.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
@@ -308,6 +391,18 @@ function since(rounds: NfseWindowFile['rounds'], id: string): string | null {
 }
 
 /**
+ * O estado da última leitura, para a API sem leitura na rodada: o site de antes do
+ * campo `unread`, ainda aberto num navegador, segue mostrando esse estado.
+ */
+function lastStatus(rounds: NfseWindowFile['rounds'], id: string): NfseStatus {
+  for (let i = rounds.length - 1; i >= 0; i -= 1) {
+    const status = STATUS[rounds[i]!.s[id] ?? ''];
+    if (status) return status;
+  }
+  return 'offline';
+}
+
+/**
  * Quantas rodadas seguidas fora do ar fazem uma queda. Uma rodada só costuma ser
  * a rede de quem mede (já vimos as quatro APIs "fora" juntas numa rodada e no ar
  * na seguinte); duas, com a coleta a cada 5 min, são uns 10 minutos fora.
@@ -322,7 +417,9 @@ function productionApis(apis: readonly NfseApi[]): NfseApi[] {
 /**
  * As quedas das APIs de produção na janela: trechos de `confirmRounds` rodadas
  * seguidas ou mais fora do ar. O fim é a primeira rodada de volta; `null`, se
- * a última rodada ainda está fora. Da mais nova à mais antiga.
+ * a última rodada ainda está fora. Uma rodada sem leitura não encerra a queda que
+ * já vale, mas interrompe a contagem de uma que ainda não vale: nela a sonda
+ * alcançou o servidor. Da mais nova à mais antiga.
  */
 export function nfseIncidents(
   window: NfseWindowFile,
@@ -331,27 +428,32 @@ export function nfseIncidents(
 ): NfseIncidentDTO[] {
   const out: NfseIncidentDTO[] = [];
   for (const api of productionApis(apis)) {
-    const own = window.rounds.filter((r) => r.s[api.id]);
-    let i = 0;
-    while (i < own.length) {
-      if (own[i]!.s[api.id] !== 'x') {
-        i += 1;
-        continue;
-      }
-      let j = i;
-      while (j < own.length && own[j]!.s[api.id] === 'x') j += 1;
-      if (j - i >= confirmRounds) {
-        const detail = own[i]!.d?.[api.id];
+    let first: NfseWindowFile['rounds'][number] | null = null;
+    let count = 0;
+    const close = (end: string | null): void => {
+      if (first && count >= confirmRounds) {
+        const detail = first.d?.[api.id];
         out.push({
           id: api.id,
           name: api.name,
-          start: own[i]!.at,
-          end: j < own.length ? own[j]!.at : null,
+          start: first.at,
+          end,
           ...(detail ? { detail } : {}),
         });
       }
-      i = j;
+      first = null;
+      count = 0;
+    };
+    for (const r of window.rounds) {
+      const code = r.s[api.id];
+      if (code === 'x') {
+        first ??= r;
+        count += 1;
+      } else if (code || count < confirmRounds) {
+        close(r.at);
+      }
     }
+    close(null);
   }
   return out.sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
 }
@@ -449,7 +551,8 @@ export function nfseFile(
       role: api.role,
       environment: api.environment,
       url: api.url,
-      status: sample.status,
+      status: sample.unread ? lastStatus(window.rounds, api.id) : sample.status,
+      ...(sample.unread ? { unread: true } : {}),
       httpStatus: sample.httpStatus,
       handshakeMs: sample.handshakeMs,
       responseMs: sample.responseMs,
@@ -481,10 +584,10 @@ export function describeNfse(samples: readonly NfseSample[]): string {
     samples
       .map(
         (s) =>
-          `${s.id} ${s.status}` +
+          `${s.id} ${s.unread ? 'sem leitura' : s.status}` +
           (s.httpStatus !== null ? ` HTTP ${s.httpStatus}` : '') +
           (s.responseMs !== null ? ` ${s.responseMs} ms` : '') +
-          (s.detail && s.status === 'offline' ? ` (${s.detail})` : '')
+          (s.detail && s.status === 'offline' && !s.unread ? ` (${s.detail})` : '')
       )
       .join(' · ')
   );

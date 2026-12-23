@@ -25,6 +25,7 @@ import {
   isNfseStale,
   nfseGroups,
   nfseHeadline,
+  nfseLabel,
   nfseStrip,
   shortName,
 } from '../lib/nfse.js';
@@ -100,11 +101,15 @@ function ServiceCard({
             {service.role}
           </p>
         </div>
-        <StatusBadge state={NFSE_STATE[service.status]} />
+        {service.unread ? (
+          <StatusBadge state="ERROR" label={nfseLabel(service)} />
+        ) : (
+          <StatusBadge state={NFSE_STATE[service.status]} />
+        )}
       </div>
       {service.detail && (
         <p className="text-sm">
-          {NFSE_LABEL[service.status]}: {service.detail}.
+          {nfseLabel(service)}: {service.detail}.
         </p>
       )}
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -122,9 +127,13 @@ function ServiceCard({
       <Strip file={file} service={service} />
       <p className="flex flex-wrap items-center justify-between gap-2 text-xs" style={dim}>
         <span>
-          {Number.isFinite(since)
-            ? `${service.status === 'offline' ? 'Fora' : 'No ar'} desde ${formatTimeFrom(since, now)} (há ${formatDuration(now - since)})`
-            : 'Primeira medição'}
+          {service.unread
+            ? Number.isFinite(since)
+              ? `Última leitura: ${NFSE_LABEL[service.status].toLowerCase()} desde ${formatTimeFrom(since, now)}`
+              : 'Ainda sem nenhuma leitura'
+            : Number.isFinite(since)
+              ? `${service.status === 'offline' ? 'Fora' : 'No ar'} desde ${formatTimeFrom(since, now)} (há ${formatDuration(now - since)})`
+              : 'Primeira medição'}
           {service.httpStatus !== null ? ` · HTTP ${service.httpStatus}` : ''}
         </span>
         <a
@@ -249,7 +258,7 @@ export function NfsePage() {
               text
               loading={loading}
               tone={
-                s
+                s && !s.unread
                   ? s.status === 'online'
                     ? 'ok'
                     : s.status === 'slow'
@@ -259,11 +268,17 @@ export function NfsePage() {
               }
               context={
                 s && (
-                  <span>{s.responseMs !== null ? `resposta em ${s.responseMs} ms` : s.detail}</span>
+                  <span>
+                    {s.unread
+                      ? 'falha na rede da coleta'
+                      : s.responseMs !== null
+                        ? `resposta em ${s.responseMs} ms`
+                        : s.detail}
+                  </span>
                 )
               }
             >
-              {s ? NFSE_LABEL[s.status] : NO_DATA}
+              {s ? nfseLabel(s) : NO_DATA}
             </Kpi>
           ))}
           {[sefin, adn].map((s, i) => (
@@ -374,9 +389,11 @@ export function NfsePage() {
               TLS e a resposta. Resposta abaixo de HTTP 500 conta como no ar; acima de 5 segundos,
               como lenta; erro 5xx, recusa ou 15 segundos sem resposta, como fora do ar. O ADN pede
               certificado digital já na conexão: quando ele responde ao handshake recusando a
-              conexão sem certificado, o servidor está de pé e conta como no ar. Nenhuma nota é
-              emitida: as chamadas da API exigem certificado digital, então uma falha só na emissão
-              com certificado não aparece aqui.
+              conexão sem certificado, o servidor está de pé e conta como no ar. Quando a coleta não
+              consegue nem abrir a conexão, uma sonda da Globalping no Brasil confere: se ela
+              alcança o servidor, a falha é da nossa rede, e a API fica sem leitura naquela medição,
+              sem contar como queda. Nenhuma nota é emitida: as chamadas da API exigem certificado
+              digital, então uma falha só na emissão com certificado não aparece aqui.
             </p>
             <p style={dim}>
               Os emissores dos municípios que não aderiram ao padrão nacional não estão nesta

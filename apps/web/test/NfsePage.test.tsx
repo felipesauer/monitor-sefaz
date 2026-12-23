@@ -125,6 +125,34 @@ describe('NfsePage', () => {
     expect(within(sefin).getByText('Resposta').nextElementSibling).toHaveTextContent('n/d');
   });
 
+  it('sem leitura na rodada, diz isso em vez de fora do ar ou no ar', () => {
+    const unread = {
+      unread: true,
+      httpStatus: null,
+      handshakeMs: null,
+      responseMs: null,
+      detail: 'a coleta não conseguiu conectar, mas uma sonda no Brasil alcançou o servidor',
+    };
+    renderPage(
+      file([
+        api('sefin', 'Sefin Nacional', { ...unread, status: 'offline' }),
+        api('adn', 'ADN (Ambiente de Dados Nacional)', { ...unread, since: null }),
+      ])
+    );
+    expect(kpi('Emissão (Sefin)')).toHaveTextContent('Sem leitura');
+    expect(kpi('Emissão (Sefin)')).not.toHaveTextContent('Fora do ar');
+    expect(kpi('Consulta (ADN)')).toHaveTextContent('Sem leitura');
+    expect(headline()).toHaveTextContent('Sem leitura da NFS-e Nacional na última medição');
+    const sefin = screen.getByRole('article', { name: 'Sefin Nacional' });
+    expect(within(sefin).getByRole('status')).toHaveTextContent(/^Sem leitura$/);
+    expect(sefin).toHaveTextContent('Sem leitura: a coleta não conseguiu conectar');
+    expect(sefin).toHaveTextContent('Última leitura: fora do ar desde');
+    expect(sefin).not.toHaveTextContent('Fora desde');
+    const adn = screen.getByRole('article', { name: /^ADN/ });
+    expect(adn).toHaveTextContent('Ainda sem nenhuma leitura');
+    expect(adn).not.toHaveTextContent('No ar desde');
+  });
+
   it('a API lenta aparece na frase do topo e a de testes fica numa seção à parte', () => {
     renderPage(
       file([
