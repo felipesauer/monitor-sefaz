@@ -1,5 +1,10 @@
 import type { EnvironmentValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { buildDigestEvent, utcDate, type Notifier } from '@monitor-sefaz/notifier';
+import {
+  buildDigestEvent,
+  describeFailures,
+  utcDate,
+  type Notifier,
+} from '@monitor-sefaz/notifier';
 import type { DigestState } from '../store/DigestState.js';
 import type { SummaryService } from './SummaryService.js';
 
@@ -19,7 +24,9 @@ export class DailyDigest {
     private readonly hour: number | null,
     private readonly notifier: Notifier,
     private readonly state: DigestState,
-    private readonly summaryService: SummaryService
+    private readonly summaryService: SummaryService,
+    /** Recebe cada canal que não entregou, com o motivo (sem URL nem token). */
+    private readonly onFailure: (failure: string) => void = () => {}
   ) {}
 
   /** Manda o resumo se for a hora. Devolve se algum canal o entregou. */
@@ -38,8 +45,9 @@ export class DailyDigest {
         this.lastDate === utcDate(now) ? this.lastDate : await this.state.getLastDate()
       );
       if (!event) return false;
-      const { sent } = await this.notifier.notify([event]);
-      if (sent === 0) return false;
+      const result = await this.notifier.notify([event]);
+      for (const failure of describeFailures(result)) this.onFailure(failure);
+      if (result.sent === 0) return false;
       this.lastDate = utcDate(now);
       await this.state.setLastDate(this.lastDate);
       return true;

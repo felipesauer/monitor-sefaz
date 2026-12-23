@@ -75,6 +75,6 @@ describe('trechos da aba de integrações', () => {
     for (const name of vars) {
       expect(compose).toContain(`${name}: \${${name}:-}`);
     }
-    expect(SELF_HOST_ALERTS).toContain('docker compose up --build');
+    expect(SELF_HOST_ALERTS).toContain('docker compose up -d');
   });
 });
