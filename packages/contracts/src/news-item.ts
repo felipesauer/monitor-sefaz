@@ -1,0 +1,106 @@
+import type { NewsItemDTO } from './news.js';
+import { technicalNoteSortKey } from './technical-notes.js';
+
+/**
+ * O que se deriva de uma publicação do `news.json` sem os schemas: a data, a ordem no feed
+ * e de quem é o arquivo.
+ */
+
+/**
+ * Ano de um ato numerado como "número/ano": "Ajuste SINIEF 01/20" → 2020,
+ * "Convênio ICMS 12/2019" → 2019. Sem esse número no título, o ano no caminho
+ * do link ("/ajustes/2020/…"). Sem nenhum dos dois, `null`.
+ */
+export function actYear(item: { title: string; link?: string | null }): number | null {
+  const fromTitle = /(?<![\d/])\d{1,3}\/(\d{4}|\d{2})\b(?!\/)/.exec(item.title)?.[1];
+  if (fromTitle) {
+    const n = Number(fromTitle);
+    return fromTitle.length === 4 ? n : n >= 70 ? 1900 + n : 2000 + n;
+  }
+  const fromLink = item.link ? /\/((?:19|20)\d{2})\//.exec(item.link)?.[1] : undefined;
+  return fromLink ? Number(fromLink) : null;
+}
+
+/**
+ * Chave para ordenar o feed (ordem decrescente de string). A data de
+ * publicação; sem ela, o ano do número da NT ("Nota Técnica 2018.001" → 2018);
+ * sem ele, o ano do ato ("Ajuste SINIEF 01/20" → até o fim de 2020, ou o dia
+ * em que a coleta o viu, se for antes); e só sem nada disso, o dia em que a
+ * coleta viu a publicação. Sem o ano, um ato antigo visto pela primeira vez
+ * hoje iria para o topo do feed como se fosse novo.
+ */
+export function newsSortKey(
+  item: Pick<NewsItemDTO, 'title' | 'publishedAt' | 'firstSeenAt'> & { link?: string | null }
+): string {
+  const key = technicalNoteSortKey(item);
+  if (item.publishedAt || key !== item.firstSeenAt.slice(0, 10)) return key;
+  const year = actYear(item);
+  if (year === null) return key;
+  const endOfYear = `${year}-12-31`;
+  return endOfYear < key ? endOfYear : key;
+}
+
+/**
+ * Se a publicação tem uma data que dá para mostrar: a de publicação, ou ao
+ * menos o ano (do número da NT ou do ato). Sem isso, só sabemos quando a coleta
+ * a viu, o que não diz se ela é nova.
+ */
+export function newsYear(
+  item: Pick<NewsItemDTO, 'title' | 'publishedAt'> & { link?: string | null }
+): number | null {
+  if (item.publishedAt) return Number(item.publishedAt.slice(0, 4));
+  const nt = /\b((?:19|20)\d{2})\.\d{3}\b/.exec(item.title)?.[1];
+  return nt ? Number(nt) : actYear(item);
+}
+
+/** Compara duas publicações para `sort`: a mais recente primeiro. */
+export function compareNewsItems(
+  a: Pick<NewsItemDTO, 'publishedAt' | 'firstSeenAt' | 'title'> & { link?: string | null },
+  b: Pick<NewsItemDTO, 'publishedAt' | 'firstSeenAt' | 'title'> & { link?: string | null }
+): number {
+  return newsSortKey(b).localeCompare(newsSortKey(a)) || a.title.localeCompare(b.title, 'pt-BR');
+}
+
+/**
+ * Portais de onde vêm os arquivos das Notas Técnicas e Informes. O Worker só
+ * repassa PDFs desses endereços (`GET /pdf`), e o site só oferece o
+ * visualizador para links deles.
+ */
+export const PORTAL_FILE_HOSTS: readonly string[] = [
+  'www.nfe.fazenda.gov.br',
+  'www.cte.fazenda.gov.br',
+  'dfe-portal.svrs.rs.gov.br',
+];
+
+/**
+ * Portais cujos PDFs a coleta copia para o Pages (`data/pdf/`). O Worker não
+ * alcança o Portal da NF-e: o certificado dele vem de uma raiz (ISRG Root YR)
+ * que o `fetch` do Cloudflare ainda não reconhece, e lá não dá para acrescentar
+ * uma. A coleta, em Node, confia nessa raiz e guarda os arquivos.
+ */
+export const PDF_COPY_HOSTS: readonly string[] = ['www.nfe.fazenda.gov.br'];
+
+/** Host de um link http(s), em minúsculas, sem depender de `URL`. */
+function linkHost(link: string | null | undefined): string | null {
+  const match = link ? /^https?:\/\/([^/?#:@]+)/i.exec(link) : null;
+  return match ? match[1]!.toLowerCase() : null;
+}
+
+/** Se a coleta guarda uma cópia do PDF deste link (arquivo de um dos `PDF_COPY_HOSTS`). */
+export function wantsPdfCopy(link: string | null | undefined): boolean {
+  const host = linkHost(link);
+  return host !== null && PDF_COPY_HOSTS.includes(host) && isPortalFileLink(link);
+}
+
+/**
+ * Se o link é um arquivo de um dos portais (o "exibirArquivo" do Portal da
+ * NF-e e do CT-e, o download do Portal DF-e do SVRS, ou um `.pdf`), e não uma
+ * página. São esses que abrem no visualizador.
+ */
+export function isPortalFileLink(link: string | null | undefined): boolean {
+  // Sem `URL`: o pacote não depende das tipagens do DOM nem do Node.
+  const match = link ? /^https?:\/\/([^/?#:@]+)(\/[^?#]*)?/i.exec(link) : null;
+  if (!match) return false;
+  if (!PORTAL_FILE_HOSTS.includes(match[1]!.toLowerCase())) return false;
+  return /exibirArquivo\.aspx|Download|\.pdf$/i.test(match[2] ?? '');
+}

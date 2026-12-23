@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CalendarClock, ChevronRight, FileText } from 'lucide-react';
-import { isUp, type NoteImpact, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import type { NoteImpact, ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import { isUp } from '@monitor-sefaz/contracts/lite';
 import {
   POLL_INTERVAL_MS,
   useIncidentArchive,

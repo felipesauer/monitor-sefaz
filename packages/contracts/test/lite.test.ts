@@ -13,30 +13,21 @@ describe('entrada lite', () => {
     }
   });
 
-  it('não importa o Zod em nenhum dos módulos que reúne', () => {
-    for (const file of [
-      'lite.ts',
-      'availability.ts',
-      'service-summary.ts',
-      'technical-notes.ts',
-      'compact-history-expand.ts',
-      'uptime-day.ts',
-      'incident-archive-empty.ts',
-      'incident-round.ts',
-    ]) {
+  it('não chega ao Zod por nenhum dos módulos que importa', () => {
+    const seen = new Set<string>();
+    const visit = (file: string): void => {
+      if (seen.has(file)) return;
+      seen.add(file);
       const source = readFileSync(SRC(file), 'utf8');
-      // Só `import type` pode apontar para módulos com schemas.
-      const runtime = source
-        .split('\n')
-        .filter(
-          (line) => /^\s*(import|export)\s.*from\s/.test(line) && !/^\s*import type\s/.test(line)
-        );
-      expect(source, file).not.toMatch(/from 'zod'/);
-      for (const line of runtime) {
-        expect(line, `${file}: ${line}`).not.toMatch(
-          /schemas|compact-history\.js|uptime-daily\.js|incident-archive\.js/
-        );
+      // O `import type` some na compilação, então pode apontar para módulos com schemas.
+      const imports = source.matchAll(/^(?:import|export)\s(?!type\s)[^;]*?from '([^']+)'/gm);
+      for (const [, target] of imports) {
+        expect(target, file).not.toBe('zod');
+        if (target!.startsWith('./')) visit(target!.slice(2).replace(/\.js$/, '.ts'));
       }
-    }
+    };
+    visit('lite.ts');
+    expect([...seen]).toContain('news-item.ts');
+    expect(seen.size).toBeGreaterThan(10);
   });
 });

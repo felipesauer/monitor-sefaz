@@ -1,4 +1,5 @@
-import { newsYear, type NewsCategory, type NewsItemDTO } from '@monitor-sefaz/contracts';
+import type { NewsCategory, NewsItemDTO } from '@monitor-sefaz/contracts';
+import { newsYear } from '@monitor-sefaz/contracts/lite';
 import { dayKey } from './time.js';
 import { NO_DATA } from './labels.js';
 

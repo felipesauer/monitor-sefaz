@@ -1,4 +1,4 @@
-import { isPortalFileLink } from '@monitor-sefaz/contracts';
+import { isPortalFileLink } from '@monitor-sefaz/contracts/lite';
 
 /**
  * Endereço para ler o PDF de uma publicação no navegador: a rota `/pdf` do

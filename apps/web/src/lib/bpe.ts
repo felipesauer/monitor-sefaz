@@ -1,4 +1,5 @@
-import { DocumentType, type NewsItemDTO, type RolloutRowDTO } from '@monitor-sefaz/contracts';
+import type { NewsItemDTO, RolloutRowDTO } from '@monitor-sefaz/contracts';
+import { DocumentType } from '@monitor-sefaz/contracts/lite';
 
 /** O que é do BP-e: as publicações dele no feed e o cronograma das Notas Técnicas. */
 

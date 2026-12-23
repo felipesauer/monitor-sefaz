@@ -7,12 +7,7 @@ import { z } from 'zod';
  * tabela oficial: isto é uma leitura automática dela.
  */
 
-/** A página oficial da tabela, sem login. */
-export const CLASS_TRIB_PAGE_URL =
-  'https://dfe-portal.svrs.rs.gov.br/DFE/TabelaClassificacaoTributaria';
-
-/** Começo do `id` das publicações do `news.json` que vêm desta tabela, uma por leitura. */
-export const CLASS_TRIB_NEWS_PREFIX = 'cclasstrib|';
+export { CLASS_TRIB_NEWS_PREFIX, CLASS_TRIB_PAGE_URL } from './class-trib-source.js';
 
 /**
  * Uma linha da tabela: um CST (`code` de 3 dígitos) ou um cClassTrib (6 dígitos). Um campo

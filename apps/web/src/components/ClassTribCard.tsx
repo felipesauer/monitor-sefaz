@@ -1,10 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, ChevronRight, Rss } from 'lucide-react';
-import {
-  CLASS_TRIB_PAGE_URL,
-  type ClassTribChangeDTO,
-  type ClassTribFileDTO,
-} from '@monitor-sefaz/contracts';
+import type { ClassTribChangeDTO, ClassTribFileDTO } from '@monitor-sefaz/contracts';
+import { CLASS_TRIB_PAGE_URL } from '@monitor-sefaz/contracts/lite';
 import { useClassTrib } from '../hooks/useStatus.js';
 import { TOPIC_FEEDS } from '../lib/feedPaths.js';
 import { formatDateTime, formatFullDate } from '../lib/time.js';
