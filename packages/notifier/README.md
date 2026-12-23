@@ -63,11 +63,12 @@ outros passam sempre. O webhook genérico também segue os filtros.
 
 ## Erro de configuração e falha de entrega
 
-O que está configurado errado e deixaria os avisos calados (um tipo que não existe em
-`NOTIFY_EVENTS`, uma UF que não existe em `NOTIFY_UFS`, o token do Telegram sem o chat, o segredo do
-webhook sem a URL, uma `NOTIFY_DIGEST_HOUR` que não é um número de 0 a 23) vem em
-`notifier.warnings`. O `notify` devolve quantos avisos saíram (`sent`) e quantos se perderam
-(`failed`) e, quando algo falhou, `failures`: o canal, o motivo e o código HTTP.
+O que está configurado errado e deixaria os avisos calados (um endereço sem o `https://` ou entre
+aspas, o ntfy sem o tópico, um tipo que não existe em `NOTIFY_EVENTS`, uma UF que não existe em
+`NOTIFY_UFS`, o token do Telegram sem o chat, o segredo do webhook sem a URL, uma
+`NOTIFY_DIGEST_HOUR` que não é um número de 0 a 23) vem em `notifier.warnings`. O `notify` devolve
+quantos avisos saíram (`sent`) e quantos se perderam (`failed`) e, quando algo falhou, `failures`: o
+canal, o motivo e o código HTTP.
 
 ```ts
 import { describeFailures } from '@monitor-sefaz/notifier';
