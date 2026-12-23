@@ -65,16 +65,48 @@ export function detectDocuments(text: string): DocumentType[] {
 }
 
 /**
- * Se um texto de uma fonte generalista (as notícias da Receita) trata de
- * documento fiscal eletrônico. Termos do assunto, e não só as siglas: a reforma
- * tributária muda os leiautes de todos os DF-e.
+ * Termos que só aparecem quando o assunto é documento fiscal eletrônico: um basta,
+ * no título ou no resumo.
  */
 const DFE_TERMS =
-  /\b(?:NF-?e|NFC-?e|CT-?e|MDF-?e|BP-?e|DC-?e|NF3-?e|NFCom|DF-?e|nota fiscal|notas fiscais|documentos? fisca(?:l|is)|SEFAZ|ENCAT|CONFAZ|SINIEF|SPED|EFD|CBS|IBS|reforma tributária|split payment|CNPJ alfanumérico)\b/i;
+  /\b(?:NF-?e|NFC-?e|CT-?e|MDF-?e|BP-?e|DC-?e|NF3-?e|NFS-?e|NFCom|DF-?e|nota fiscal|notas fiscais|documentos? fisca(?:l|is)|ENCAT|SINIEF|split payment|CNPJ alfanumérico)\b/i;
 
-export function isAboutDfe(text: string): boolean {
-  return DFE_TERMS.test(text);
+/**
+ * Termos do entorno (a reforma muda os leiautes de todos os DF-e): valem no título. No
+ * resumo, um só é menção de passagem, então são precisos dois diferentes.
+ */
+const CONTEXT_TERMS = /\b(?:SEFAZ|CONFAZ|SPED|EFD|CBS|IBS|reforma tributária)\b/gi;
+
+/**
+ * Notícia sobre o órgão, e não sobre o que muda para quem emite: participação em
+ * evento, financiamento do próprio órgão, leilão.
+ */
+const INSTITUTIONAL =
+  /\bparticip\S+ (?:de|do|da|em|no|na) (?:\S+ ){0,2}(?:painel|evento|congresso|fórum|encontro|debate)\b|\b(?:seminário|operação de crédito|leil(?:ão|ões))\b/i;
+
+/**
+ * Título que não é de notícia do assunto, sem precisar do texto: curto demais para ser
+ * notícia ("Sped", uma página institucional) ou sobre o próprio órgão. Um termo de
+ * documento fiscal no título vale mais que isso.
+ */
+export function isOffTopicTitle(title: string): boolean {
+  if (DFE_TERMS.test(title)) return false;
+  return title.trim().split(/\s+/).length < 3 || INSTITUTIONAL.test(title);
 }
+
+/** Se uma notícia de fonte generalista (Receita, Fazenda, CGIBS) é do assunto do monitor. */
+export function isAboutDfe({ title, summary = '' }: { title: string; summary?: string }): boolean {
+  if (isOffTopicTitle(title)) return false;
+  if (DFE_TERMS.test(`${title} ${summary}`) || title.match(CONTEXT_TERMS)) return true;
+  return new Set((summary.match(CONTEXT_TERMS) ?? []).map((term) => term.toLowerCase())).size >= 2;
+}
+
+/** As fontes generalistas, que publicam também o que não é do assunto. */
+export const GENERAL_SOURCES: readonly string[] = [
+  'Receita Federal',
+  'Ministério da Fazenda',
+  'Comitê Gestor do IBS',
+];
 
 /**
  * Link sem o que muda de uma visita para outra: o `AspxAutoDetectCookieSupport`
@@ -145,6 +177,9 @@ function mergeDocuments(...lists: readonly (readonly DocumentType[])[]): Documen
  *   por semelhança do título (`mergeSameNews`), inclusive as que já estavam no feed.
  * - Quem já estava no feed guarda o `firstSeenAt`; a data de publicação é
  *   preenchida se a fonte passou a informá-la.
+ * - O que entrou de uma fonte generalista e tem título fora do assunto sai do feed. Só
+ *   pelo título: o resumo guardado é cortado, e julgar por ele tiraria uma notícia que
+ *   a fonte devolveria como nova na busca seguinte.
  * - O feed sai ordenado da publicação mais recente para a mais antiga e
  *   limitado a `maxItems`: as mais antigas saem primeiro, mas cada categoria
  *   guarda as suas mais recentes (`capFeed`).
@@ -157,7 +192,10 @@ export function reconcileNews(
 ): NewsFileDTO {
   // Uma NT salva com o link sem o "+" (ver `isLinkWithoutPlus`) passa a usar o
   // link certo, guardando quando apareceu no feed: não volta como novidade.
-  const fixedItems = known.items.map((item) => {
+  const onTopic = known.items.filter(
+    (item) => !(GENERAL_SOURCES.includes(item.source) && isOffTopicTitle(item.title))
+  );
+  const fixedItems = onTopic.map((item) => {
     const fixed = candidates.find(
       (c) => c.title === item.title && isLinkWithoutPlus(item.link, c.link)
     );

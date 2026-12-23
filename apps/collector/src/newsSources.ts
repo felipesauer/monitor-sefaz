@@ -119,7 +119,7 @@ const receitaNews = (name: string, monthsBack: number, now = new Date()): NewsSo
   url: govBrMonthUrl(RECEITA_NEWS, now, monthsBack),
   parse: parseGovBrListing,
   take: 30,
-  relevant: (entry) => isAboutDfe(`${entry.title} ${entry.summary ?? ''}`),
+  relevant: isAboutDfe,
 });
 
 /**
@@ -170,7 +170,7 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     url: 'https://www.gov.br/fazenda/pt-br/assuntos/noticias',
     parse: parseGovBrListing,
     take: 30,
-    relevant: (entry) => isAboutDfe(`${entry.title} ${entry.summary ?? ''}`),
+    relevant: isAboutDfe,
   },
   {
     name: 'cgibs-noticias',
@@ -179,7 +179,7 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     url: CGIBS_NEWS,
     parse: parseCgibsNews,
     take: 20,
-    relevant: (entry) => isAboutDfe(`${entry.title} ${entry.summary ?? ''}`),
+    relevant: isAboutDfe,
   },
   bpePortal('bpe-avisos', 'Avisos', 10),
   {

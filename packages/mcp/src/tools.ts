@@ -35,7 +35,15 @@ import {
   type Impact,
 } from './changes.js';
 import { SVRS_MAINTENANCE, inSvrsMaintenance, nextSvrsMaintenance } from './maintenance.js';
-import { dateOf, hasWords, kindOf, notesIn, statedDates, timeline } from './timeline.js';
+import {
+  dateOf,
+  hasWords,
+  kindOf,
+  notesIn,
+  notesWithoutDates,
+  statedDates,
+  timeline,
+} from './timeline.js';
 import {
   firstOfLastDays,
   fromReport,
@@ -1090,6 +1098,9 @@ const getMaintenance: Tool = {
 /** Até quantos dias atrás a linha do tempo olha, sem o parâmetro. */
 const TIMELINE_DAYS = 90;
 
+/** Quantas NTs sem tabela de datas são citadas pelo nome. */
+const MAX_UNREAD_NOTES = 8;
+
 const getTimeline: Tool = {
   name: 'get_sefaz_timeline',
   title: 'Linha do tempo de um assunto',
@@ -1168,8 +1179,13 @@ const getTimeline: Tool = {
         );
       }
     }
-    if (found.some((n) => n.category === 'technical-note' && !n.rollout?.length)) {
-      lines.push('Nota Técnica sem datas acima: o monitor não leu a tabela dela. Veja no link.');
+    const unreadNotes = notesWithoutDates(found);
+    if (unreadNotes.length > 0) {
+      const more = unreadNotes.length - MAX_UNREAD_NOTES;
+      lines.push(
+        `Sem a tabela de datas lida: ${unreadNotes.slice(0, MAX_UNREAD_NOTES).join(', ')}` +
+          `${more > 0 ? ` e mais ${more}` : ''}. Veja no link de cada uma.`
+      );
     }
     if (older > 0) lines.push(`E mais ${older} antes disso; aumente "days".`);
     lines.push(
@@ -1183,6 +1199,7 @@ const getTimeline: Tool = {
       from,
       total: found.length,
       older,
+      notesWithoutDates: unreadNotes,
       topics: topics.map((t) => ({
         note: t.note,
         items: t.items.map((n) => ({

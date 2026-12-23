@@ -38,7 +38,7 @@ const receita: NewsSource = {
   url: 'https://receita/rss',
   parse: parseFeed,
   take: 30,
-  relevant: (entry) => isAboutDfe(entry.title),
+  relevant: (entry) => isAboutDfe({ title: entry.title }),
 };
 
 describe('sourceCandidates', () => {
