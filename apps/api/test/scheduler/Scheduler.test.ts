@@ -181,6 +181,38 @@ describe('Scheduler', () => {
     );
   });
 
+  it('com a fonte lenta, pula as rodadas do cron em vez de correr duas juntas', async () => {
+    const releases: (() => void)[] = [];
+    let running = 0;
+    let most = 0;
+    const source: StatusSource = {
+      name: 'lenta',
+      collect: async () => {
+        most = Math.max(most, ++running);
+        await new Promise<void>((resolve) => releases.push(resolve));
+        running--;
+        return [service('OPERATIONAL')];
+      },
+    };
+    const info = vi.fn();
+    const store = makeStore();
+    const scheduler = new Scheduler(source, store, opts, { info, error: () => {} });
+
+    const first = scheduler.runAll();
+    await Promise.all([scheduler.runAll(), scheduler.runAll()]);
+    expect(releases).toHaveLength(1);
+    expect(info.mock.calls.filter(([m]) => m.startsWith('Rodada pulada'))).toHaveLength(2);
+
+    releases[0]!();
+    await first;
+    const next = scheduler.runAll();
+    expect(releases).toHaveLength(2);
+    releases[1]!();
+    await next;
+    expect(most).toBe(1);
+    expect(store.saveSnapshot).toHaveBeenCalledTimes(2);
+  });
+
   describe('depois de um reinício', () => {
     const checkedAt = Date.parse(service('OPERATIONAL').checkedAt);
 

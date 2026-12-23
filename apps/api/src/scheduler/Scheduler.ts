@@ -34,6 +34,8 @@ export class Scheduler {
   private readonly lastState = new Map<string, string>();
   /** Restauração do `lastState` por ambiente, feita uma vez e esperada por todas as rodadas. */
   private readonly restored = new Map<EnvironmentValue, Promise<void>>();
+  /** Início da rodada em andamento, ou `null` quando não há nenhuma. */
+  private runningSince: number | null = null;
 
   constructor(
     private readonly source: StatusSource,
@@ -65,17 +67,31 @@ export class Scheduler {
     this.task = null;
   }
 
-  /** Executa uma rodada para todos os ambientes configurados. */
+  /**
+   * Executa uma rodada para todos os ambientes configurados. Se a anterior ainda não
+   * terminou (com a SEFAZ lenta, o modo SOAP passa do intervalo do cron), pula esta:
+   * a mais antiga terminaria por último, gravaria um estado velho por cima do novo e
+   * geraria avisos de queda e volta que não aconteceram.
+   */
   public async runAll(): Promise<void> {
-    for (const env of this.options.environments) {
-      await this.runOnce(env);
+    if (this.runningSince !== null) {
+      const seconds = Math.round((this.now() - this.runningSince) / 1000);
+      this.logger.info(`Rodada pulada: a anterior ainda está em andamento, há ${seconds} s`);
+      return;
+    }
+    this.runningSince = this.now();
+    try {
+      for (const env of this.options.environments) {
+        await this.runOnce(env);
+      }
+    } finally {
+      this.runningSince = null;
     }
   }
 
   /**
    * Carrega do snapshot o estado que os serviços tinham antes do reinício, para a
-   * primeira rodada já acusar o que mudou com a API fora do ar. Duas rodadas
-   * simultâneas no boot (a imediata e a do cron) esperam a mesma leitura.
+   * primeira rodada já acusar o que mudou com a API fora do ar. É lido uma vez só.
    */
   private restoreLastState(env: EnvironmentValue): Promise<void> {
     const pending = this.restored.get(env) ?? this.readLastState(env);
