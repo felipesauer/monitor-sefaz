@@ -1,6 +1,6 @@
 import type { ServiceStatusDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
 import { averageLatency } from '@monitor-sefaz/contracts/lite';
-import { DocumentType, UF_INFO, type UF } from '@monitor-sefaz/catalog';
+import { ALL_UFS, DocumentType, UF_INFO, type UF } from '@monitor-sefaz/catalog';
 import { DOC_LABEL, authorizerLabel, formatLatency, NO_DATA } from '../lib/labels.js';
 import { pageHref } from '../lib/pages.js';
 import { ufAuthorizations } from '../lib/ufFacts.js';
@@ -62,7 +62,9 @@ export function UfGrid({ services, documents, ufs, loading, onlyProblems }: UfGr
   if (shown.length === 0) {
     return (
       <p className="rounded-2xl border p-5 text-sm" style={{ color: 'var(--text-dim)' }}>
-        Nenhum estado com problema agora.
+        {ufs.length < ALL_UFS.length
+          ? 'Nenhum dos estados escolhidos com problema agora.'
+          : 'Nenhum estado com problema agora.'}
       </p>
     );
   }

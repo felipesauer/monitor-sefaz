@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
-import { DocumentType } from '@monitor-sefaz/catalog';
+import { ALL_UFS, DocumentType } from '@monitor-sefaz/catalog';
 import { UfGrid } from '../src/components/UfGrid.js';
 
 const svc = (
@@ -61,7 +61,7 @@ describe('UfGrid', () => {
   });
 
   it('avisa quando nenhum estado tem problema', () => {
-    render(<UfGrid services={[svc('SP', 'NFe')]} documents={DOCS} ufs={['SP']} onlyProblems />);
+    render(<UfGrid services={[svc('SP', 'NFe')]} documents={DOCS} ufs={ALL_UFS} onlyProblems />);
     expect(screen.getByText('Nenhum estado com problema agora.')).toBeInTheDocument();
   });
 
