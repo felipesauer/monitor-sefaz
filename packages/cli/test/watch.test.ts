@@ -255,3 +255,35 @@ describe('--doc', () => {
     expect(parseArgs(['watch', '--doc'])).toBe('faltou o documento depois de --doc');
   });
 });
+
+describe('--accept-contingency', () => {
+  const contingency = withService('CTe:MT', { state: 'CONTINGENCY' }, at(0));
+  const argv = ['MT', '--doc', 'cte'];
+
+  it('sem ela, a contingência é problema; com ela, conta como no ar', async () => {
+    const { fetchImpl } = sequenceFetch([contingency]);
+    const { io, out } = watchIO(fetchImpl);
+    expect(await run(['status', ...argv], io)).toBe(EXIT_PROBLEM);
+    expect(await run(['status', ...argv, '--accept-contingency'], io)).toBe(EXIT_OK);
+    expect(out[0]).toMatch(/CT-e\s+Contingência \(SVC-RS\)/);
+    expect(out[1]).toBe(out[0]);
+  });
+
+  it('no watch --until-ok, a contingência encerra a espera', async () => {
+    const steps = [snap(0, 'DOWN'), contingency, snap(5, 'OPERATIONAL')];
+    const wait = ['watch', ...argv, '--until-ok'];
+    const strict = watchIO(sequenceFetch(steps).fetchImpl);
+    expect(await run(wait, strict.io)).toBe(EXIT_OK);
+    expect(strict.slept).toHaveLength(2);
+
+    const accepting = watchIO(sequenceFetch(steps).fetchImpl);
+    expect(await run([...wait, '--accept-contingency'], accepting.io)).toBe(EXIT_OK);
+    expect(accepting.slept).toHaveLength(1);
+    expect(accepting.out.at(-1)).toBe('SEFAZ-MT CT-e: no ar, com contingência.');
+  });
+
+  it('a queda continua sendo problema', async () => {
+    const { io } = watchIO(sequenceFetch([contingency, snap(5, 'DOWN')]).fetchImpl);
+    expect(await run(['watch', ...argv, '--accept-contingency'], io)).toBe(EXIT_PROBLEM);
+  });
+});

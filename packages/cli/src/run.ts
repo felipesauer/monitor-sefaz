@@ -42,9 +42,10 @@ export interface RunIO {
 export const HELP = `Monitor SEFAZ no terminal
 
 Uso:
-  monitor-sefaz status [UF] [--doc <documento>] [--json] [--url <site>]
+  monitor-sefaz status [UF] [--doc <documento>] [--accept-contingency] [--json]
+                       [--url <site>]
   monitor-sefaz watch [UF] [--doc <documento>] [--interval <s>] [--until-ok]
-                      [--max-wait <min>] [--url <site>]
+                      [--max-wait <min>] [--accept-contingency] [--url <site>]
 
 Exemplos:
   npx @monitor-sefaz/cli status MT             estado dos documentos de MT
@@ -56,6 +57,8 @@ Exemplos:
 
 Opções:
   --doc <documento>  só um documento (nfe, nfce, cte, mdfe...), ou nfse, sem a UF
+  --accept-contingency
+                     a contingência (SVC) conta como no ar no código de saída e no watch
   --json             imprime os serviços em JSON (só no status)
   --url <site>       lê de outra instância do Monitor SEFAZ
   -h, --help         esta ajuda
@@ -79,6 +82,7 @@ export interface Args {
   version: boolean;
   intervalS: number;
   untilOk: boolean;
+  acceptContingency: boolean;
   /** Em minutos; ausente = sem limite. */
   maxWaitMin?: number;
 }
@@ -111,6 +115,7 @@ export function parseArgs(argv: readonly string[]): Args | string {
     version: false,
     intervalS: WATCH_DEFAULT_INTERVAL_S,
     untilOk: false,
+    acceptContingency: false,
   };
   const positional: string[] = [];
   for (let i = 0; i < argv.length; i++) {
@@ -130,6 +135,7 @@ export function parseArgs(argv: readonly string[]): Args | string {
       }
     } else if (a === '--json') args.json = true;
     else if (a === '--until-ok') args.untilOk = true;
+    else if (a === '--accept-contingency') args.acceptContingency = true;
     else if (a === '-h' || a === '--help') args.help = true;
     else if (a === '-v' || a === '--version') args.version = true;
     else if (a.startsWith('-')) return `opção desconhecida: ${a}`;
@@ -146,9 +152,14 @@ export function scopeOf(snapshot: StatusSnapshot, uf?: string, doc?: string): Se
   return doc ? services.filter((s) => s.document === doc) : services;
 }
 
-/** Algum serviço do escopo fora do normal (queda, contingência, instabilidade ou sem dados)? */
-export function hasProblem(scope: readonly ServiceStatus[]): boolean {
-  return scope.some((s) => s.state !== 'OPERATIONAL');
+/**
+ * Algum serviço do escopo fora do normal (queda, contingência, instabilidade ou sem dados)?
+ * Com `acceptContingency`, a contingência não conta: quem já emite pelo SVC está no ar.
+ */
+export function hasProblem(scope: readonly ServiceStatus[], acceptContingency = false): boolean {
+  return scope.some(
+    (s) => s.state !== 'OPERATIONAL' && !(acceptContingency && s.state === 'CONTINGENCY')
+  );
 }
 
 function readError(err: unknown): string {
@@ -252,6 +263,7 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
         doc,
         intervalS: args.intervalS,
         untilOk: args.untilOk,
+        acceptContingency: args.acceptContingency,
         maxWaitMin: args.maxWaitMin,
       },
       io
@@ -281,6 +293,8 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     io.stdout(uf ? formatUf(snapshot, uf, opts) : formatOverview(snapshot, opts));
   }
   const ok =
-    !hasProblem(scope) && !lacksReading(scope, uf, doc) && !isStale(snapshot.generatedAt, now);
+    !hasProblem(scope, args.acceptContingency) &&
+    !lacksReading(scope, uf, doc) &&
+    !isStale(snapshot.generatedAt, now);
   return ok ? EXIT_OK : EXIT_PROBLEM;
 }
