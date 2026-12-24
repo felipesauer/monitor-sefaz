@@ -24,6 +24,11 @@ services:
     build: .
     container_name: monitor-sefaz-app
     restart: unless-stopped
+    # Só o que a API usa: ela não grava em disco, fora o cache do tsx em /tmp.
+    read_only: true
+    tmpfs: ['/tmp']
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
     depends_on:
       redis:
         condition: service_healthy
