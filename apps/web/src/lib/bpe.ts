@@ -1,5 +1,5 @@
 import type { NewsItemDTO, RolloutRowDTO } from '@monitor-sefaz/contracts';
-import { DocumentType } from '@monitor-sefaz/contracts/lite';
+import { DocumentType, noteNumber, noteVersion } from '@monitor-sefaz/contracts/lite';
 import { MONTH_ABBREVIATIONS } from './months.js';
 
 /** O que é do BP-e: as publicações dele no feed e o cronograma das Notas Técnicas. */
@@ -76,15 +76,6 @@ export function bpeObligations(items: readonly NewsItemDTO[]): Obligation[] {
   }
   return [...latest.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
-
-const noteNumber = (title: string): string | null => {
-  const m = /(20\d{2})[._](\d{3})/.exec(title);
-  return m ? `${m[1]}.${m[2]}` : null;
-};
-
-/** "_v1.14a -" → "1.14a"; "v.1.01" → "1.01". */
-const noteVersion = (title: string): string =>
-  /v\.?\s?(\d+\.\d{2}\s?[a-z]?)\b/i.exec(title)?.[1]?.replace(/\s/g, '') ?? '';
 
 const PHASE_ORDER: Record<RolloutPhase, number> = { today: 0, upcoming: 1, undated: 2, live: 3 };
 
