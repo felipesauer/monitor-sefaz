@@ -198,12 +198,13 @@ describe('pendingToRetry', () => {
     expect(kept(e, state) !== null).toBe(holds);
   });
 
-  it('o que ainda vale sai com o estado de agora', () => {
+  it('só a queda sai com o estado de agora; o resto tem aviso novo da mudança', () => {
     expect(kept(down, 'DOWN')).toEqual(down);
     expect(kept(down, 'SLOWDOWN')).toMatchObject({ currentState: 'SLOWDOWN', cStat: null });
-    expect(kept(event('CONTINGENCY_EXITED', 'OPERATIONAL'), 'DOWN')).toMatchObject({
-      currentState: 'DOWN',
-    });
+    const exited = event('CONTINGENCY_EXITED', 'OPERATIONAL');
+    expect(kept(exited, 'DOWN')).toEqual(exited);
+    const recovered = event('SERVICE_RECOVERED', 'OPERATIONAL');
+    expect(kept(recovered, 'CONTINGENCY')).toEqual(recovered);
   });
 
   it('descarta o que passou de 1 h ou não tem data, com uma linha por canal e motivo', () => {

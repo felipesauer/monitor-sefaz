@@ -49,7 +49,8 @@ export function loadIncidentArchive(path: string, warn?: Warn): IncidentArchiveD
  * O incidents.json desta coleta: na primeira vez, os 7 dias do history.json
  * servem de semente; depois a rodada atual abre, agrava ou fecha trechos, e o
  * que terminou há mais de 90 dias sai. Um serviço sem nenhum ponto no histórico
- * está sendo lido pela primeira vez (ou voltou depois de 7 dias): `readSince`.
+ * está sendo lido pela primeira vez (ou voltou depois de 7 dias): `readSince`. Um histórico
+ * vazio não diz isso de ninguém: é o arquivo que se perdeu ou não deu para ler.
  */
 export function updateIncidentArchive(
   previous: IncidentArchiveDTO,
@@ -64,7 +65,7 @@ export function updateIncidentArchive(
     generatedAt
   );
   // Na primeira coleta todos são novos, e o `since` do arquivo já diz desde quando.
-  const started = Date.parse(previous.since) > 0;
+  const started = Date.parse(previous.since) > 0 && Object.keys(history.series).length > 0;
   const fresh = started
     ? services.filter((s) => !history.series[s.id]).map((s) => [s.id, generatedAt] as const)
     : [];

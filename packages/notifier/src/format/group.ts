@@ -51,22 +51,23 @@ function reference(events: readonly NotificationEventDTO[]): NotificationEventDT
 }
 
 /**
- * Junta os eventos de uma rodada em poucas mensagens: uma por título (queda,
- * lentidão, volta, Nota Técnica...), dividida só quando passa do limite do canal.
+ * Junta os eventos em poucas mensagens: uma por título (queda, lentidão, volta, Nota
+ * Técnica...) e por hora, porque a mensagem só diz uma e o aviso atrasado é de outra rodada.
+ * Ela só é dividida quando passa do limite do canal.
  * Uma linha maior que o limite fica sozinha, e quem formata a mensagem a corta.
  */
 export function groupEvents(
   events: readonly NotificationEventDTO[],
   limit: TextLimit
 ): EventGroup[] {
-  const byTitle = new Map<string, NotificationEventDTO[]>();
+  const byTitleAndTime = new Map<string, NotificationEventDTO[]>();
   for (const event of events) {
-    const { title } = labelForEvent(event);
-    byTitle.set(title, [...(byTitle.get(title) ?? []), event]);
+    const key = `${labelForEvent(event).title}\n${event.occurredAt}`;
+    byTitleAndTime.set(key, [...(byTitleAndTime.get(key) ?? []), event]);
   }
 
   const groups: EventGroup[] = [];
-  for (const same of byTitle.values()) {
+  for (const same of byTitleAndTime.values()) {
     let open: Line | null = null;
     const close = (): void => {
       if (open) groups.push({ ...open, event: reference(open.events) });
