@@ -10,7 +10,9 @@ import { UptimeBar } from './UptimeBar.js';
 import { ButtonLink } from './ButtonLink.js';
 import { UfChipLinks } from './UfChipLinks.js';
 import { IncidentList } from './IncidentList.js';
+import { LoadNotice } from './LoadNotice.js';
 import { MaintenanceNotice } from './MaintenanceNotice.js';
+import { SkeletonLines } from './Skeleton.js';
 import { deriveIncidents } from '../lib/incidents.js';
 import { LatencyChart } from './LatencyChart.js';
 import { STATE_META, stateTextColor } from './serviceState.js';
@@ -255,7 +257,15 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
           <Stat
             label={`Disponível ${period}`}
             value={stats.uptime !== null ? formatPercent(stats.uptime) : NO_DATA}
-            hint={stats.points ? `${stats.points} leituras` : 'sem leituras'}
+            hint={
+              stats.points
+                ? `${stats.points} leituras`
+                : history.isPending
+                  ? 'carregando…'
+                  : history.data
+                    ? 'sem leituras'
+                    : 'não carregou'
+            }
           />
           <Stat
             label="Acesso"
@@ -319,32 +329,42 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
             </div>
           }
         >
-          <UptimeBar points={points} period={period} />
-          {stats.lowCoverage && points.length > 0 && (
-            <p className="flex gap-1.5 text-xs" style={{ color: stateTextColor('var(--slow)') }}>
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              Houve um intervalo de {duration(maxGapMs(points))} sem leitura: uma instabilidade
-              nessa janela pode não ter sido registrada.
-            </p>
+          <LoadNotice query={history} what="o histórico" />
+          {history.isPending && <SkeletonLines lines={5} label="Carregando o histórico…" />}
+          {/* Só com o histórico lido: sem ele, "nenhuma queda" seria um palpite. */}
+          {history.data && (
+            <>
+              <UptimeBar points={points} period={period} />
+              {stats.lowCoverage && points.length > 0 && (
+                <p
+                  className="flex gap-1.5 text-xs"
+                  style={{ color: stateTextColor('var(--slow)') }}
+                >
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Houve um intervalo de {duration(maxGapMs(points))} sem leitura: uma instabilidade
+                  nessa janela pode não ter sido registrada.
+                </p>
+              )}
+              <div>
+                <p className="mb-1 text-xs font-semibold" style={{ color: 'var(--text-dim)' }}>
+                  {latencyText(service.latencyKind, service.latencyFrom).chart}
+                </p>
+                <LatencyChart points={points} />
+              </div>
+              <div>
+                <p className="mb-1.5 text-xs font-semibold" style={{ color: 'var(--text-dim)' }}>
+                  Ocorrências no período
+                </p>
+                <IncidentList
+                  incidents={deriveIncidents({ [service.id]: points }, () => service.authorizer, 0)}
+                  now={Date.now()}
+                  emptyText="Nenhuma queda ou instabilidade no período."
+                  limit={8}
+                  headingLevel={4}
+                />
+              </div>
+            </>
           )}
-          <div>
-            <p className="mb-1 text-xs font-semibold" style={{ color: 'var(--text-dim)' }}>
-              {latencyText(service.latencyKind, service.latencyFrom).chart}
-            </p>
-            <LatencyChart points={points} />
-          </div>
-          <div>
-            <p className="mb-1.5 text-xs font-semibold" style={{ color: 'var(--text-dim)' }}>
-              Ocorrências no período
-            </p>
-            <IncidentList
-              incidents={deriveIncidents({ [service.id]: points }, () => service.authorizer, 0)}
-              now={Date.now()}
-              emptyText="Nenhuma queda ou instabilidade no período."
-              limit={8}
-              headingLevel={4}
-            />
-          </div>
         </Section>
 
         {(view.primary || view.homologation) && (

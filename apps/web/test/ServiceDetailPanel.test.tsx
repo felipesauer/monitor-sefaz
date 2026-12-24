@@ -1,9 +1,10 @@
 import { DocumentType } from '@monitor-sefaz/catalog';
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import { dataSource } from '../src/api/index.js';
 import { ServiceDetailPanel } from '../src/components/ServiceDetailPanel.js';
 
 // Histórico e detalhe nunca chegam: o teste é sobre o diálogo, não sobre os dados.
@@ -119,5 +120,64 @@ describe('ServiceDetailPanel de autorizador compartilhado', () => {
     );
     expect(screen.getByText(/O SVRS autoriza NF-e de mais \d+ estados/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'AL' })).toHaveAttribute('href', '/sefaz-al/');
+  });
+});
+
+describe('ServiceDetailPanel e o histórico', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  const NOTHING = 'Nenhuma queda ou instabilidade no período.';
+  const history = (state: 'OPERATIONAL' | 'DOWN') => ({
+    id: service.id,
+    period: '24h' as const,
+    points: [
+      {
+        timestamp: new Date(Date.now() - 10 * 60_000).toISOString(),
+        state,
+        cStat: state === 'DOWN' ? 109 : 107,
+        latencyMs: 200,
+      },
+    ],
+  });
+  const open = () => {
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <ServiceDetailPanel service={service} onClose={() => {}} />
+      </QueryClientProvider>
+    );
+  };
+
+  it('enquanto carrega, não diz que não houve queda', () => {
+    vi.spyOn(dataSource, 'getHistory').mockReturnValue(new Promise(() => {}));
+    open();
+    expect(screen.getByText('Carregando o histórico…')).toBeInTheDocument();
+    expect(screen.queryByText(NOTHING)).toBeNull();
+    expect(screen.queryByText('sem leituras')).toBeNull();
+  });
+
+  it('quando falha, avisa e oferece tentar de novo', async () => {
+    const get = vi.spyOn(dataSource, 'getHistory').mockRejectedValueOnce(new Error('HTTP 500'));
+    get.mockResolvedValue(history('OPERATIONAL'));
+    open();
+    expect(await screen.findByText(/Não foi possível carregar o histórico/)).toBeInTheDocument();
+    expect(screen.queryByText(NOTHING)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText(NOTHING)).toBeInTheDocument();
+  });
+
+  it('com o painel aberto, relê o histórico de tempos em tempos', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const get = vi.spyOn(dataSource, 'getHistory').mockResolvedValueOnce(history('OPERATIONAL'));
+    get.mockResolvedValue(history('DOWN'));
+    open();
+    expect(await screen.findByText(NOTHING)).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+    expect(screen.queryByText(NOTHING)).toBeNull();
+    expect(get).toHaveBeenCalledTimes(2);
   });
 });
