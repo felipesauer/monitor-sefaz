@@ -1,5 +1,6 @@
 import { Catalog, Environment, type DocumentType } from '@monitor-sefaz/catalog';
 import { stateToCStat } from '../domain/cstat.js';
+import { readError } from '../domain/readError.js';
 import type { CollectedStatus } from '../availability/AvailabilityCollector.js';
 import { IntegraNotasProvider, type IntegraNotasFetcher } from './IntegraNotasProvider.js';
 
@@ -13,6 +14,7 @@ import { IntegraNotasProvider, type IntegraNotasFetcher } from './IntegraNotasPr
  */
 export class IntegraNotasCollector {
   public readonly name = 'integranotas';
+  private error?: string;
 
   constructor(
     private readonly provider: IntegraNotasProvider,
@@ -31,12 +33,18 @@ export class IntegraNotasCollector {
     return this.provider.supportedDocuments();
   }
 
+  /** O que a última coleta não conseguiu ler, e por quê. */
+  public lastError(): string | undefined {
+    return this.error;
+  }
+
   public async collect(): Promise<CollectedStatus[]> {
     const out: CollectedStatus[] = [];
 
     // Em paralelo, como nas fontes oficiais: uma API lenta não soma minutos à rodada.
     const documents = this.provider.supportedDocuments();
     const fetched = await Promise.allSettled(documents.map((d) => this.provider.fetch(d)));
+    this.error = readError(documents, fetched);
 
     for (const [i, document] of documents.entries()) {
       const result = fetched[i];

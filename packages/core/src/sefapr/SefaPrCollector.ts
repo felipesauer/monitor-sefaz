@@ -9,6 +9,7 @@ import type { CollectedStatus } from '../availability/AvailabilityCollector.js';
 import { SefaPrProvider, type SefaPrFetcher } from './SefaPrProvider.js';
 import type { SefaPrAuthorizerStatus } from './SefaPrParser.js';
 import { brasiliaTime } from '../domain/brasiliaTime.js';
+import { readError } from '../domain/readError.js';
 
 /** Leitura da SEFA-PR mais velha que isto fica de fora: três rodadas de 5 minutos. */
 export const SEFAPR_MAX_AGE_MS = 15 * 60_000;
@@ -34,6 +35,7 @@ const KNOWN_DIVERGENCES: Partial<Record<DocumentType, readonly AuthorizerCode[]>
  */
 export class SefaPrCollector {
   public readonly name = 'sefapr';
+  private error?: string;
   private publishedAuthorizers = new Map<DocumentType, ReadonlySet<string>>();
 
   constructor(
@@ -74,9 +76,15 @@ export class SefaPrCollector {
     }, 0);
   }
 
+  /** O que a última coleta não conseguiu ler, e por quê. */
+  public lastError(): string | undefined {
+    return this.error;
+  }
+
   public async collect(): Promise<CollectedStatus[]> {
     const documents = this.supportedDocuments();
     const fetched = await Promise.allSettled(documents.map((d) => this.provider.fetch(d)));
+    this.error = readError(documents, fetched);
 
     const published = new Map<DocumentType, ReadonlySet<string>>();
     const collected = documents.flatMap((document, i) => {

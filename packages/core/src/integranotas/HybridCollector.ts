@@ -21,6 +21,8 @@ export interface StatusCollectorLike {
    * `supportedDocuments` no cálculo da cobertura.
    */
   expectedServices?(): number;
+  /** O que a última coleta não conseguiu ler, e por quê, numa linha. */
+  lastError?(): string | undefined;
 }
 
 /**

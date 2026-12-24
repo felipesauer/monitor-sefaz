@@ -7,6 +7,7 @@ import {
 } from '@monitor-sefaz/catalog';
 import { ServiceState } from '../domain/types.js';
 import { stateToCStat } from '../domain/cstat.js';
+import { readError } from '../domain/readError.js';
 import { isOldCheck, type AvailabilityRow } from './AvailabilityParser.js';
 import { brasiliaTime } from '../domain/brasiliaTime.js';
 
@@ -66,6 +67,7 @@ export interface AvailabilityProviderLike {
 export class AvailabilityCollector {
   /** Documentos derivados do estado do SVRS (sem página própria). */
   private static readonly SVRS_DERIVED: DocumentType[] = [DocumentType.MDFe, DocumentType.DCe];
+  private error?: string;
 
   constructor(
     private readonly provider: AvailabilityProviderLike,
@@ -79,6 +81,11 @@ export class AvailabilityCollector {
     return [
       ...new Set([...this.provider.supportedDocuments(), ...AvailabilityCollector.SVRS_DERIVED]),
     ];
+  }
+
+  /** O que a última coleta não conseguiu ler, e por quê. */
+  public lastError(): string | undefined {
+    return this.error;
   }
 
   /**
@@ -107,6 +114,7 @@ export class AvailabilityCollector {
         return { rows, latencyMs: this.now() - start };
       })
     );
+    this.error = readError(documents, fetched);
 
     for (const [i, document] of documents.entries()) {
       const result = fetched[i];
