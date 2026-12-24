@@ -36,7 +36,7 @@ import {
   ufOrTie,
   uptimePercent,
 } from '../lib/reports.js';
-import { rankPositions } from '../lib/ranking.js';
+import { ALL_TIED, rankPositions } from '../lib/ranking.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const dim = { color: 'var(--text-dim)' };
@@ -230,7 +230,11 @@ function MonthCard({ report }: { report: MonthlyReportDTO }) {
       </div>
       <p className="text-sm" style={dim}>
         {COUNT.format(report.incidentCount)} {incidentWord(report.incidentCount)}
-        {worst.length > 0 ? ` · mais disponível: ${ufOrTie(best)} · menos: ${ufOrTie(worst)}` : ''}
+        {worst.length > 0
+          ? ` · mais disponível: ${ufOrTie(best)} · menos: ${ufOrTie(worst)}`
+          : best.length > 1
+            ? ' · todos os estados empatados'
+            : ''}
       </p>
       <p className="mt-auto text-xs" style={dim}>
         {coversWholeMonth(report)
@@ -305,7 +309,7 @@ function MonthReport({
             loading={loading}
             context={worst[0] && <Uptime count={worst[0].uptime} />}
           >
-            {extremeName(worst)}
+            {worst.length === 0 && best.length > 1 ? ALL_TIED : extremeName(worst)}
           </Kpi>
         </KpiStrip>
       </PageHero>

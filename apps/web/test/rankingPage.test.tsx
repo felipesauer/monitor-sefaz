@@ -40,6 +40,12 @@ describe('RankingPage', () => {
     expect(kpi('Menos disponível')).toHaveTextContent('Mato Grosso');
   });
 
+  it('com todos empatados, não aponta um menos disponível', () => {
+    renderPage({ 'NFe:SP': [288, 288], 'NFe:MT': [288, 288] });
+    expect(kpi('Mais disponível')).toHaveTextContent('2 estados empatados');
+    expect(kpi('Menos disponível')).toHaveTextContent('Nenhum: todos empataram');
+  });
+
   it('sem empate, segue com o nome do estado', () => {
     renderPage({ 'NFe:SP': [288, 288], 'NFe:MT': [144, 288] });
     expect(kpi('Mais disponível')).toHaveTextContent('São Paulo');

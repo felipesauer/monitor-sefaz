@@ -108,6 +108,10 @@ describe('rankExtremes', () => {
     expect(extremes([100, 100, 99, 98, 98])).toEqual({ best: [100, 100], worst: [98, 98] });
   });
 
+  it('com todas empatadas, ninguém é o menos disponível', () => {
+    expect(extremes([100, 100])).toEqual({ best: [100, 100], worst: [] });
+  });
+
   it('com uma linha só, não há menos disponível', () => {
     expect(extremes([100])).toEqual({ best: [100], worst: [] });
     expect(extremes([])).toEqual({ best: [], worst: [] });

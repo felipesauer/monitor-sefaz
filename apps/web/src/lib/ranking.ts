@@ -46,15 +46,21 @@ export function rankPositions(percents: readonly (number | null)[]): number[] {
   return shown.map((text) => shown.indexOf(text) + 1);
 }
 
-/** As linhas empatadas no primeiro e no último lugar; sem `worst` com menos de duas linhas. */
+/**
+ * As linhas empatadas no primeiro e no último lugar; sem `worst` com uma linha só ou com
+ * todas empatadas, porque aí ninguém está atrás.
+ */
 export function rankExtremes<T>(
   rows: readonly T[],
   percentOf: (row: T) => number | null
 ): { best: T[]; worst: T[] } {
   const positions = rankPositions(rows.map(percentOf));
   const at = (position: number | undefined) => rows.filter((_, i) => positions[i] === position);
-  return { best: at(1), worst: rows.length > 1 ? at(positions.at(-1)) : [] };
+  return { best: at(1), worst: positions.at(-1) === 1 ? [] : at(positions.at(-1)) };
 }
+
+/** O que fica no lugar do menos disponível quando todos empatam. */
+export const ALL_TIED = 'Nenhum: todos empataram';
 
 /** "26 estados empatados", para o destaque de um lugar dividido. */
 export function tiedLabel(count: number): string {

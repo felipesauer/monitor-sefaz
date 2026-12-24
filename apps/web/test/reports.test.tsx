@@ -104,6 +104,13 @@ describe('lib/reports', () => {
     );
   });
 
+  it('com todos os estados empatados, diz isso', () => {
+    const report = tiedReport();
+    expect(reportHeadline({ ...report, ufs: report.ufs.slice(0, 2) })).toMatch(
+      /Todos os estados empataram\.$/
+    );
+  });
+
   it('gera o feed dos relatórios, do mais recente ao mais antigo, escapando o texto', () => {
     const xml = renderReportsFeed(
       reportsFileFixture(['2026-11', '2026-12']),
