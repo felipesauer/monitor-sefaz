@@ -118,6 +118,7 @@ export function parseArgs(argv: readonly string[]): Args | string {
     acceptContingency: false,
   };
   const positional: string[] = [];
+  const seen = new Set<ValueOption>();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     const eq = a.startsWith('--') ? a.indexOf('=') : -1;
@@ -125,6 +126,12 @@ export function parseArgs(argv: readonly string[]): Args | string {
     if (isValueOption(name)) {
       const value = eq > 0 ? a.slice(eq + 1) : argv[++i];
       if (!value) return MISSING[name];
+      // Ficar com o último deixaria de olhar o que a pessoa pediu primeiro, sem dizer nada.
+      if (seen.has(name)) {
+        const each = name === '--doc' ? ' Para vários documentos, rode uma vez para cada um.' : '';
+        return `${name} apareceu mais de uma vez: use um valor só.${each}`;
+      }
+      seen.add(name);
       if (name === '--url') args.url = value;
       else if (name === '--doc') args.doc = value;
       else {

@@ -236,6 +236,15 @@ describe('run com --url inválida', () => {
 });
 
 describe('parseArgs', () => {
+  it('recusa a opção repetida, em vez de ficar só com a última', () => {
+    expect(parseArgs(['status', 'MT', '--doc', 'cte', '--doc=nfe'])).toBe(
+      '--doc apareceu mais de uma vez: use um valor só. Para vários documentos, rode uma vez para cada um.'
+    );
+    expect(parseArgs(['status', '--url', 'https://a.dev', '--url', 'https://b.dev'])).toBe(
+      '--url apareceu mais de uma vez: use um valor só.'
+    );
+  });
+
   it('lê --url nas duas formas e recusa opção desconhecida', () => {
     expect(parseArgs(['status', '--url', 'https://a/'])).toMatchObject({ url: 'https://a/' });
     expect(parseArgs(['status', '--url=https://b/'])).toMatchObject({ url: 'https://b/' });
