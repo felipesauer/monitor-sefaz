@@ -49,17 +49,34 @@ function startsWithPdf(chunk: Uint8Array): boolean {
 }
 
 /**
- * Nome do arquivo para o "salvar como" do visualizador. Um `%` solto no nome
- * ("NT_100%.pdf") não é escape: o nome fica como veio.
+ * Nome do arquivo para o "salvar como" do visualizador, sem aspas, barras nem
+ * caracteres de controle. Um `%` solto no nome ("NT_100%.pdf") não é escape: o
+ * nome fica como veio.
  */
 function fileName(url: URL, upstream: Response): string {
   const disposition = upstream.headers.get('Content-Disposition') ?? '';
   const quoted = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)?.[1];
-  const raw = quoted
-    ? (safeDecode(quoted) ?? quoted)
-    : url.pathname.split('/').pop() || 'documento';
-  const clean = raw.replace(/[^\w.\- ]+/g, '_').slice(0, 120);
+  const encoded = quoted ?? (url.pathname.split('/').pop() || 'documento');
+  const safe = (safeDecode(encoded) ?? encoded).replace(/[\p{C}"/\\]+/gu, '_');
+  const clean = [...safe].slice(0, 120).join('');
   return clean.toLowerCase().endsWith('.pdf') ? clean : `${clean}.pdf`;
+}
+
+/**
+ * `Content-Disposition` com o nome sem acentos em `filename=`, para leitores antigos,
+ * e o nome certo em `filename*=` (RFC 8187) quando os dois são diferentes.
+ */
+function inlineDisposition(name: string): string {
+  const ascii = name
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/[^\w.\- ]+/g, '_');
+  if (ascii === name) return `inline; filename="${ascii}"`;
+  const encoded = encodeURIComponent(name).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+  return `inline; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
 /** Busca seguindo só redirecionamentos para os portais aceitos; `null` se ele leva para fora. */
@@ -175,7 +192,7 @@ async function openPdf(
   return new Response(body, {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="${fileName(url, upstream)}"`,
+      'Content-Disposition': inlineDisposition(fileName(url, upstream)),
       'Cache-Control': `public, max-age=${PDF_CACHE_SECONDS}`,
       'X-Content-Type-Options': 'nosniff',
       ...cors,
