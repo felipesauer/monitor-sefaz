@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { withContentSecurityPolicy } from './csp.js';
 import { buildLlmsFiles } from './llms.js';
 
 // Renderiza com o React de produção. O de desenvolvimento gera o mesmo HTML,
@@ -168,7 +169,12 @@ try {
 for (const file of files) {
   const target = join(distDir, file.path);
   mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, file.content);
+  // O arquivo de verificação do Google também é .html, mas é uma linha só, sem página.
+  const isPage = /^<!doctype html/i.test(file.content);
+  writeFileSync(
+    target,
+    isPage ? withContentSecurityPolicy(file.content, process.env.VITE_API_BASE_URL) : file.content
+  );
 }
 
 // llms.txt e llms-full.txt saem das páginas que acabaram de ser gravadas.

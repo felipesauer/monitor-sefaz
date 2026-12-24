@@ -374,3 +374,28 @@ test('sem o código da página, avisa e oferece recarregar', async ({ page }) =>
   await expect(page.getByRole('alert')).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
+
+test.describe('Política de conteúdo', () => {
+  // As páginas que nenhum outro teste abre; o fixture falha se a política bloquear algo.
+  test('não bloqueia nada do próprio site', async ({ page }) => {
+    for (const path of ['contingencia/', 'noticias/', 'bpe/', 'svrs/', '404.html']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
+      await page.waitForLoadState('networkidle');
+    }
+  });
+
+  test('impede um script que não é do site', async ({ page, pageErrors }) => {
+    await page.goto('./');
+    const ran = await page.evaluate(() => {
+      const script = document.createElement('script');
+      script.textContent = 'window.injected = true';
+      document.body.append(script);
+      return 'injected' in window;
+    });
+    expect(ran).toBe(false);
+    await expect.poll(() => pageErrors.length).toBe(1);
+    // O bloqueio é o esperado aqui, e não um erro da página.
+    expect(pageErrors.splice(0)[0]?.message).toContain('Content Security Policy');
+  });
+});
