@@ -15,6 +15,7 @@ ar?" com os dados do monitor, atualizados a cada 5 minutos. Sem chave e sem cada
 | `get_sefaz_timeline`   | O que saiu sobre um documento, uma Nota Técnica ou um termo, e quando: as publicações agrupadas pela NT citada, em ordem de data, com fonte, tipo e link |
 | `list_sefaz_news`      | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias, com busca por palavra, período e reforma tributária                                        |
 | `get_svrs_maintenance` | A janela de manutenção do SVRS (domingos, 7h às 9h), o que o portal diz da próxima, as paradas anunciadas e o link do calendário                         |
+| `get_nfse_status`      | Se a NFS-e Nacional está no ar: a Sefin Nacional (emissão) e o ADN (consulta), com a disponibilidade e as quedas dos últimos 7 dias                      |
 
 Exemplos do que perguntar:
 
@@ -26,6 +27,7 @@ Exemplos do que perguntar:
 - "O que saiu sobre a NT 2026.004 do BP-e, e quando?"
 - "O BP-e caiu no Rio de Janeiro esta semana?"
 - "O que saiu sobre split payment no último mês?"
+- "A NFS-e Nacional está no ar?"
 
 Todas só leem. Os horários das respostas estão no fuso de Brasília.
 

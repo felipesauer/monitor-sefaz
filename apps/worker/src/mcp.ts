@@ -46,6 +46,7 @@ export function workerDataSource(
     uptimeDaily: () => site.uptimeDaily(),
     monthlyReports: () => site.monthlyReports(),
     maintenance: () => site.maintenance(),
+    nfse: () => site.nfse(),
   };
 }
 

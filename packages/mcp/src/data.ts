@@ -1,8 +1,8 @@
 /**
  * Os dados que o servidor MCP lê: os mesmos JSONs que o site publica a cada
  * coleta (`data/status.json`, `data/incidents.json`, `data/news.json`,
- * `data/uptime-daily.json`, `data/monthly-reports.json`, `data/maintenance.json`). Os tipos
- * aqui são só o pedaço que o servidor usa; o formato completo está em
+ * `data/uptime-daily.json`, `data/monthly-reports.json`, `data/maintenance.json`,
+ * `data/nfse.json`). Os tipos aqui são só o pedaço que o servidor usa; o formato completo está em
  * `@monitor-sefaz/contracts`, que este pacote não importa para não ter dependências.
  */
 
@@ -151,6 +151,40 @@ export interface Maintenance {
   outages: PlannedOutage[];
 }
 
+/** Uma API do Sistema Nacional da NFS-e (`nfse.json`). */
+export interface NfseService {
+  /** `sefin`, `adn`, `sefin-restrita`, `adn-restrita`. */
+  id: string;
+  name: string;
+  environment: 'producao' | 'producao-restrita';
+  /** O último estado lido; com `unread`, não vale para a última rodada. */
+  status: 'online' | 'slow' | 'offline';
+  /** A última rodada não leu esta API, por falha na rede da coleta: não é queda. */
+  unread: boolean;
+  /** O motivo, quando não está no ar. */
+  detail: string | null;
+  since: string | null;
+  /** Fração das medidas no ar, de 0 a 1; `null` sem medidas. */
+  uptime24h: number | null;
+  uptime7d: number | null;
+}
+
+/** Uma queda de uma API de produção da NFS-e nos últimos 7 dias. */
+export interface NfseIncident {
+  id: string;
+  name: string;
+  start: string;
+  end: string | null;
+  detail: string | null;
+}
+
+export interface NfseFile {
+  measuredAt: string;
+  services: NfseService[];
+  /** Da mais nova à mais antiga; `null` se o arquivo não as traz. */
+  incidents: NfseIncident[] | null;
+}
+
 /** De onde o servidor tira os dados. O Worker usa a rodada do KV; o stdio, o site. */
 export interface DataSource {
   /** Endereço do site, usado nos links das respostas. */
@@ -161,6 +195,7 @@ export interface DataSource {
   uptimeDaily(): Promise<UptimeDaily>;
   monthlyReports(): Promise<MonthlyReport[]>;
   maintenance(): Promise<Maintenance>;
+  nfse(): Promise<NfseFile>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -422,6 +457,51 @@ export function parseMaintenance(body: unknown): Maintenance {
   return { updatedAt: body.updatedAt, window: readWindow(body.window), outages };
 }
 
+const NFSE_STATUSES: readonly NfseService['status'][] = ['online', 'slow', 'offline'];
+
+const ratio = (value: unknown): number | null =>
+  typeof value === 'number' && value >= 0 && value <= 1 ? value : null;
+
+function readNfseService(value: unknown): NfseService | null {
+  if (!isRecord(value) || typeof value.id !== 'string') return null;
+  const name = text(value.name);
+  const status = NFSE_STATUSES.find((s) => s === value.status);
+  const { environment } = value;
+  if (!name || !status) return null;
+  if (environment !== 'producao' && environment !== 'producao-restrita') return null;
+  return {
+    id: value.id,
+    name,
+    environment,
+    status,
+    unread: value.unread === true,
+    detail: text(value.detail),
+    since: isInstant(value.since) ? value.since : null,
+    uptime24h: ratio(value.uptime24h),
+    uptime7d: ratio(value.uptime7d),
+  };
+}
+
+function readNfseIncident(value: unknown): NfseIncident | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || !isInstant(value.start)) return null;
+  const name = text(value.name);
+  if (!name || (value.end !== null && !isInstant(value.end))) return null;
+  return { id: value.id, name, start: value.start, end: value.end, detail: text(value.detail) };
+}
+
+/** Valida o mínimo do `nfse.json`; API ou queda fora do formato é descartada. */
+export function parseNfse(body: unknown): NfseFile {
+  const services = isRecord(body) ? listOf(body.services, readNfseService) : null;
+  if (!isRecord(body) || typeof body.measuredAt !== 'string' || !services) {
+    throw new Error('o nfse.json veio num formato inesperado');
+  }
+  return {
+    measuredAt: body.measuredAt,
+    services,
+    incidents: listOf(body.incidents, readNfseIncident),
+  };
+}
+
 /** Normaliza o endereço do site para terminar em `/`. */
 export function normalizeSiteUrl(siteUrl: string): string {
   return siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`;
@@ -545,5 +625,6 @@ export function siteDataSource(
     uptimeDaily: () => load('uptime-daily.json', parseUptimeDaily),
     monthlyReports: () => load('monthly-reports.json', parseMonthlyReports),
     maintenance: () => load('maintenance.json', parseMaintenance),
+    nfse: () => load('nfse.json', parseNfse),
   };
 }
