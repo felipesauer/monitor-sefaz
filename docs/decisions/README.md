@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-142 em vigor, 6 substituídas.
+143 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-149](adr-149.md) | A política de conteúdo (CSP) sai no HTML, numa tag meta escrita no pré-render com o hash de cada script embutido, e a API do self-host não proíbe abrir o site dentro de outra página | 2026-12-24 |
 | [ADR-148](adr-148.md) | "Meus estados" na home filtra só a grade, a lista e o modo TV, pelo endereço (`?ufs=SP,MG`); o topo, o mapa e as ocorrências continuam do país todo, e a tela diz isso | 2026-12-24 |
 | [ADR-147](adr-147.md) | No site, o serviço que passa três rodadas sem leitura fica sem dados no histórico de 72 horas, em vez de repetir o último estado | 2026-12-24 |
 | [ADR-146](adr-146.md) | Um webservice que o SVRS não confere há mais de 15 minutos não decide o estado do autorizador | 2026-12-24 |

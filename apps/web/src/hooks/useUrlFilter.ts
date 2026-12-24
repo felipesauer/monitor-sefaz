@@ -5,6 +5,8 @@ function writeParam(name: string, value: string | null): void {
   const url = new URL(window.location.href);
   if (value === null) url.searchParams.delete(name);
   else url.searchParams.set(name, value);
+  // A vírgula não precisa de escape, e o endereço fica legível para quem o recebe.
+  url.search = url.search.replaceAll('%2C', ',');
   try {
     window.history.replaceState(window.history.state, '', url);
   } catch {
@@ -55,4 +57,29 @@ export function useUrlText(name: string, maxLength = 80): [string, (value: strin
     [name]
   );
   return [value, change];
+}
+
+/**
+ * O mesmo para uma escolha de vários, separados por vírgula (`?ufs=SP,MG`). Devolve sempre na
+ * ordem de `options`, sem repetir nem trazer o que não existe; vazio quer dizer todos.
+ */
+export function useUrlList<T extends string>(
+  name: string,
+  options: readonly T[]
+): [readonly T[], (value: readonly T[]) => void] {
+  const [value, setValue] = useState<readonly T[]>([]);
+  useEffect(() => {
+    const raw = new URLSearchParams(window.location.search).get(name)?.toLowerCase().split(',');
+    const known = options.filter((o) => raw?.some((r) => r.trim() === o.toLowerCase()));
+    if (known.length > 0) setValue(known);
+  }, []);
+  const choose = useCallback(
+    (next: readonly T[]) => {
+      const known = options.filter((o) => next.includes(o));
+      setValue(known);
+      writeParam(name, known.join(',') || null);
+    },
+    [name, options]
+  );
+  return [value, choose];
 }

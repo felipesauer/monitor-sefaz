@@ -11,6 +11,7 @@ import { useTheme } from '../hooks/useTheme.js';
 import { Header } from '../components/Header.js';
 import { HomeHero } from '../components/HomeHero.js';
 import { ButtonLink } from '../components/ButtonLink.js';
+import { useUrlFilter, useUrlList } from '../hooks/useUrlFilter.js';
 import { useTvMode } from '../hooks/useTvMode.js';
 import { useNearViewport } from '../hooks/useNearViewport.js';
 import type { DocumentFilter } from '../components/DocFilter.js';
@@ -26,6 +27,7 @@ import { BrazilMap } from '../components/BrazilMap.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { NoScriptNotice } from '../components/NoScriptNotice.js';
 import { HydrateLater } from '../components/HydrateLater.js';
+import { MyUfsNote, MyUfsPicker } from '../components/MyUfs.js';
 import { UfGrid } from '../components/UfGrid.js';
 import { needsAttention, STATE_SEVERITY } from '../components/serviceState.js';
 import { ufsWithoutStatus } from '../lib/coverage.js';
@@ -37,6 +39,8 @@ const NO_SERVICES: ServiceStatusDTO[] = [];
 const NO_SERIES: HistorySeries = {};
 const NO_INCIDENTS: readonly Incident[] = [];
 const noop = (): void => {};
+/** Como mostrar os estados; o valor vai no endereço (`?ver=compacta`). */
+const UF_VIEWS = ['estados', 'servicos', 'compacta'] as const;
 /** O rodapé não depende de nada da página: o mesmo elemento sempre. */
 const LATER_FOOTER = (
   <HydrateLater>
@@ -67,7 +71,9 @@ export function DashboardPage() {
   const tv = useTvMode();
   const [docFilter, setDocFilter] = useState<DocumentFilter>('ALL');
   const [selected, setSelected] = useState<ServiceStatusDTO | null>(null);
-  const [ufView, setUfView] = useState<'grid' | 'cards' | 'compact'>('grid');
+  const [ufView, setUfView] = useUrlFilter('ver', 'estados', UF_VIEWS);
+  const [myUfs, setMyUfs] = useUrlList('ufs', ALL_UFS);
+  const shownUfs = myUfs.length > 0 ? myUfs : ALL_UFS;
   const [onlyProblems, setOnlyProblems] = useState(false);
 
   const refresh = POLL_INTERVAL_MS;
@@ -101,8 +107,11 @@ export function DashboardPage() {
   // UFs sem leitura do documento filtrado (ex.: BP-e em MG, MS, MT, PR e SP, que
   // não têm fonte pública e só aparecem no modo `soap`).
   const uncovered = useMemo(
-    () => (statusData && docFilter !== 'ALL' ? ufsWithoutStatus(all, docFilter) : []),
-    [statusData, all, docFilter]
+    () =>
+      statusData && docFilter !== 'ALL'
+        ? ufsWithoutStatus(all, docFilter).filter((uf) => shownUfs.includes(uf))
+        : [],
+    [statusData, all, docFilter, shownUfs]
   );
 
   // O filtro de documento, ordenado por severidade (pior primeiro).
@@ -131,7 +140,6 @@ export function DashboardPage() {
     () => (docFilter === 'ALL' ? DOCUMENTS : [docFilter as DocumentType]),
     [docFilter]
   );
-  const shownUfs = ALL_UFS;
 
   // O histórico, ou o status que dá a hora dele, não carregou: nada a esperar.
   const seriesError = (!seriesData && series.isError) || (!statusData && status.isError);
@@ -223,9 +231,9 @@ export function DashboardPage() {
         {!tv && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="todos-os-estados" className="font-display text-xl font-semibold">
-              Todos os estados
+              {myUfs.length > 0 ? 'Meus estados' : 'Todos os estados'}
             </h2>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 aria-pressed={onlyProblems}
@@ -239,6 +247,7 @@ export function DashboardPage() {
               >
                 Só com problema
               </button>
+              <MyUfsPicker selected={myUfs} onChange={setMyUfs} />
               <ButtonLink
                 href="#tv"
                 title="Visão para tela de NOC: só o essencial, atualizando sozinha"
@@ -253,9 +262,9 @@ export function DashboardPage() {
               >
                 {(
                   [
-                    ['grid', 'Estados'],
-                    ['cards', 'Serviços'],
-                    ['compact', 'Lista compacta'],
+                    ['estados', 'Estados'],
+                    ['servicos', 'Serviços'],
+                    ['compacta', 'Lista compacta'],
                   ] as const
                 ).map(([value, label]) => (
                   <button
@@ -281,7 +290,8 @@ export function DashboardPage() {
             </div>
           </div>
         )}
-        {!tv && ufView === 'grid' && !statusError && (
+        <MyUfsNote selected={myUfs} onChange={tv ? undefined : setMyUfs} />
+        {!tv && ufView === 'estados' && !statusError && (
           <UfGrid
             services={visible}
             documents={shownDocuments}
@@ -290,10 +300,10 @@ export function DashboardPage() {
             onlyProblems={onlyProblems}
           />
         )}
-        {statusData && (tv || ufView !== 'grid') && (
+        {statusData && (tv || ufView !== 'estados') && (
           <UfSections
             deferOffscreen
-            compact={tv || ufView === 'compact'}
+            compact={tv || ufView === 'compacta'}
             services={
               onlyProblems && !tv ? visible.filter((s) => needsAttention(s.state)) : visible
             }
@@ -309,6 +319,9 @@ export function DashboardPage() {
       tv,
       onlyProblems,
       ufView,
+      setUfView,
+      myUfs,
+      setMyUfs,
       statusError,
       visible,
       shownDocuments,
