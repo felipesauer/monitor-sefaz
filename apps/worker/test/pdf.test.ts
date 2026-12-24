@@ -6,7 +6,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*' };
 const NT = 'https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=abc%3D';
 
 function pdfResponse(bytes = '%PDF-1.7 conteúdo', init: ResponseInit = {}): Response {
-  const res = new Response(new TextEncoder().encode(bytes), {
+  return new Response(new TextEncoder().encode(bytes), {
     status: 200,
     headers: {
       'Content-Type': 'application/octet-stream',
@@ -14,9 +14,10 @@ function pdfResponse(bytes = '%PDF-1.7 conteúdo', init: ResponseInit = {}): Res
     },
     ...init,
   });
-  Object.defineProperty(res, 'url', { value: NT });
-  return res;
 }
+
+const redirectTo = (location: string) =>
+  new Response(null, { status: 302, headers: { Location: location } });
 
 describe('allowedPdfUrl', () => {
   it('aceita só os portais das NTs, sem usuário nem porta', () => {
@@ -58,14 +59,56 @@ describe('fetchPdf', () => {
     });
     expect(never).not.toHaveBeenCalled();
 
-    const away = vi.fn(async () => {
-      const res = pdfResponse();
-      Object.defineProperty(res, 'url', { value: 'https://evil.example/a.pdf' });
-      return res;
-    });
+    // Página do portal que não é arquivo: nem chega a pedir.
+    const page = 'https://www.nfe.fazenda.gov.br/portal/principal.aspx';
+    expect(await fetchPdf(page, CORS, never)).toMatchObject({ status: 400 });
+    expect(never).not.toHaveBeenCalled();
+
+    const away = vi.fn(async () => redirectTo('https://evil.example/a.pdf'));
     expect(await fetchPdf(NT, CORS, away as unknown as typeof fetch)).toMatchObject({
       status: 502,
+      message: 'o portal redirecionou para outro endereço',
     });
+    expect(away).toHaveBeenCalledOnce(); // o outro endereço nunca é pedido
+  });
+
+  it('segue o redirecionamento dentro dos portais, mas não sem fim', async () => {
+    const moved = vi
+      .fn()
+      .mockResolvedValueOnce(redirectTo('/portal/arquivos/nt.pdf'))
+      .mockResolvedValueOnce(pdfResponse());
+    expect(await fetchPdf(NT, CORS, moved)).toBeInstanceOf(Response);
+    expect(moved.mock.calls[1]![0]).toBe('https://www.nfe.fazenda.gov.br/portal/arquivos/nt.pdf');
+
+    const loop = vi.fn(async () => redirectTo(NT));
+    expect(await fetchPdf(NT, CORS, loop as unknown as typeof fetch)).toMatchObject({
+      status: 502,
+    });
+    expect(loop).toHaveBeenCalledTimes(4);
+  });
+
+  it('portal que não responde: desiste no prazo, sem cortar um arquivo lento', async () => {
+    const mute = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          const fail = () => reject(new Error('cancelado'));
+          if (init.signal!.aborted) fail();
+          else init.signal!.addEventListener('abort', fail);
+        })
+    );
+    expect(await fetchPdf(NT, CORS, mute as unknown as typeof fetch, 20)).toEqual({
+      status: 502,
+      message: 'o portal não respondeu',
+    });
+
+    let signal: AbortSignal | null | undefined;
+    const slow = vi.fn(async (_url: string, init: RequestInit) => {
+      signal = init.signal;
+      return pdfResponse();
+    });
+    expect(await fetchPdf(NT, CORS, slow as unknown as typeof fetch, 20)).toBeInstanceOf(Response);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(signal!.aborted).toBe(false);
   });
 
   it('recusa arquivo grande demais e erro do portal', async () => {
@@ -132,13 +175,25 @@ describe('fetchPdf com resposta fora do comum', () => {
 });
 
 describe('rota /pdf', () => {
+  it('tem limite por IP', async () => {
+    const limit = vi.fn(async () => ({ success: false }));
+    const res = await worker.fetch(
+      new Request(`https://w.example/pdf?url=${encodeURIComponent(NT)}`, {
+        headers: { 'CF-Connecting-IP': '203.0.113.9' },
+      }),
+      { PDF_LIMITER: { limit } } as unknown as Env
+    );
+    expect(res.status).toBe(429);
+    expect(limit).toHaveBeenCalledWith({ key: '203.0.113.9' });
+  });
+
   it('responde erro em JSON para endereço fora dos portais', async () => {
     const res = await worker.fetch(
       new Request('https://w.example/pdf?url=https%3A%2F%2Fevil.example%2Fa.pdf'),
       {} as Env
     );
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: 'endereço fora dos portais aceitos' });
+    expect(await res.json()).toEqual({ error: 'o endereço não é um arquivo dos portais aceitos' });
   });
 
   it('só aceita GET', async () => {

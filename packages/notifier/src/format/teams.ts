@@ -1,6 +1,6 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
 import { backViaContingency, exitedWithProblem, isSlowdown, labelForEvent } from './labels.js';
-import { eventText, markdownLink, renderText } from './link.js';
+import { eventText, markdownLink, plainMarkdown, renderText } from './link.js';
 import { fitText, type TextLimit, utf8Bytes } from './text.js';
 import { brasiliaTime } from './time.js';
 
@@ -64,7 +64,7 @@ function teamsColor(event: NotificationEventDTO): TeamsTextBlock['color'] {
 
 /** Uma linha por bloco: o Teams não respeita a quebra simples dentro do texto. */
 function textBlocks(text: string): TeamsTextBlock[] {
-  return renderText(text, markdownLink)
+  return renderText(text, markdownLink, plainMarkdown)
     .split('\n')
     .map((line) => ({ type: 'TextBlock', text: line, wrap: true, spacing: 'None' }));
 }

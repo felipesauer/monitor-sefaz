@@ -18,7 +18,14 @@ import { safeDecode } from './decode.js';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
 import { handleMcp, type McpEnv } from './mcp.js';
 import { fetchPdf } from './pdf.js';
-import { publicKey, subscribe, unsubscribe, type PushEnv, type PushResult } from './push.js';
+import {
+  clientOf,
+  publicKey,
+  subscribe,
+  unsubscribe,
+  type PushEnv,
+  type PushResult,
+} from './push.js';
 import { readRound } from './round.js';
 import { checkFreshness, type WatchdogEnv } from './watchdog.js';
 
@@ -29,6 +36,8 @@ export { PushQuota } from './pushQuota.js';
 export interface Env extends DispatchEnv, WatchdogEnv, PushEnv, McpEnv {
   /** KV com a rodada e o histórico. Ausente em dev sem `--kv`. */
   HISTORY?: KVNamespace;
+  /** Limite por IP do `/pdf` (`[[ratelimits]]` no wrangler.toml). Ausente em dev e nos testes. */
+  PDF_LIMITER?: RateLimit;
 }
 
 const CORS = {
@@ -203,6 +212,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   // PDF de Nota Técnica para abrir na página (ver pdf.ts).
   if (pathname.endsWith('/pdf')) {
     if (request.method !== 'GET') return error('use GET', 405);
+    const limited = await env.PDF_LIMITER?.limit({ key: clientOf(request) });
+    if (limited?.success === false) return error('muitos pedidos; tente em um minuto', 429);
     const pdf = await fetchPdf(url.searchParams.get('url'), CORS);
     return pdf instanceof Response ? pdf : error(pdf.message, pdf.status);
   }

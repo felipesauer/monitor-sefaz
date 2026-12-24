@@ -54,6 +54,13 @@ name = "PUSH_LIMITER"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
 
+# `GET /pdf` busca o arquivo nos portais oficiais: o limite por IP evita que alguém use o
+# Worker para sobrecarregá-los.
+[[ratelimits]]
+name = "PDF_LIMITER"
+namespace_id = "1002"
+simple = { limit = 30, period = 60 }
+
 # E um orçamento por dia (src/pushQuota.ts), contado num Durable Object, que tem
 # cota própria no Free e não gasta escritas do KV.
 [[durable_objects.bindings]]

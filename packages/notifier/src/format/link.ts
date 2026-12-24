@@ -47,6 +47,19 @@ export function renderText(
     .join('\n');
 }
 
+/**
+ * O texto vem dos portais: um título com `[texto](url)` viraria um link nosso para onde ele
+ * quisesse. O espaço no meio desfaz a marcação e o texto continua legível.
+ */
+export function plainMarkdown(line: string): string {
+  return line.replace(/\](?=[([])/g, '] ');
+}
+
+/** O mesmo para o `<url|texto>` do Google Chat, que não tem escape para o `<`. */
+export function plainAngle(line: string): string {
+  return line.replace(/<(?=[^<>]*\|)/g, '‹');
+}
+
 /** `[texto](url)`, do Discord e do Teams. Um parêntese na URL fecharia o link antes da hora. */
 export function markdownLink(url: string): string {
   return `[${LINK_TEXT}](${url.replace(/\(/g, '%28').replace(/\)/g, '%29')})`;

@@ -55,6 +55,16 @@ const snapshot = (generatedAt: string, state: 'OPERATIONAL' | 'DOWN'): StatusSna
 });
 
 describe('kvRestStore', () => {
+  it('desiste de uma API que não responde', async () => {
+    const mute = ((_url: string, init: RequestInit) =>
+      new Promise((_, reject) => {
+        init.signal!.addEventListener('abort', () => reject(init.signal!.reason as Error));
+      })) as unknown as typeof fetch;
+    const store = kvRestStore({ accountId: 'a', namespaceId: 'n', token: 't' }, mute, 10);
+    await expect(store.get('x')).rejects.toThrow(/timeout/i);
+    await expect(store.put('x', 'y')).rejects.toThrow(/timeout/i);
+  });
+
   it('lê e grava na chave do histórico, com o token e a chave codificada', async () => {
     const { fetchImpl, calls } = fakeApi();
     const store = kvRestStore(config, fetchImpl);
