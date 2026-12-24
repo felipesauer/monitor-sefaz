@@ -234,6 +234,18 @@ describe('RecentIncidents', () => {
     );
   });
 
+  it('sem ninguém ter visto a volta, diz "sem leitura desde" em vez de "voltou"', () => {
+    const unread = (minutesAgo: number, endAgo: number) => ({
+      ...incident(minutesAgo, ['MT'], endAgo),
+      lastReadAt: end - endAgo * 60_000,
+    });
+    render(<RecentIncidents now={end} incidents={[unread(1600, 1560), unread(2160, 1580)]} />);
+    const items = screen.getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Sem leitura desde 07:00.');
+    expect(items[1]).toHaveTextContent('Sem leitura desde 10/11 às 06:40.');
+    expect(items[0]).not.toHaveTextContent('Voltou');
+  });
+
   it('diz quando não houve ocorrência', () => {
     render(<RecentIncidents now={end} incidents={[]} />);
     expect(screen.getByText('Nenhuma queda ou instabilidade nas últimas 72 horas.')).toBeVisible();

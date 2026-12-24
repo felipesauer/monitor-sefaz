@@ -262,6 +262,26 @@ describe('feed de um estado do SVRS', () => {
   });
 });
 
+describe('ocorrência que terminou por falta de leitura no RSS', () => {
+  const unread = { ...run('NFe:AC', 30, 29), lastReadAt: at(29) };
+
+  it('diz "sem leitura desde", e não que normalizou, com o mesmo guid', () => {
+    const xml = renderIncidentFeed(archiveOf(unread), NOW_MS, SITE);
+    expect(xml).toContain('<title>[NF-e] SVRS: indisponível, sem leitura</title>');
+    expect(xml).toContain(
+      'Desde 14/12, 03:00 (horário de Brasília), sem leitura desde 14/12, 04:00.'
+    );
+    expect(xml).not.toContain('normalizado');
+    expect(xml).toContain(`NFe:SVRS:${at(30)}</guid>`);
+  });
+
+  it('com outro estado que voltou depois, vale a volta dele', () => {
+    const xml = renderIncidentFeed(archiveOf(unread, run('NFe:AL', 30, 28)), NOW_MS, SITE);
+    expect(xml).toContain('normalizado às 14/12, 05:00.');
+    expect(xml).not.toContain('sem leitura');
+  });
+});
+
 describe('guid das ocorrências, coleta a coleta', () => {
   const STEP = 5 * 60_000;
   const T0 = Date.parse('2026-12-14T00:00:00Z');

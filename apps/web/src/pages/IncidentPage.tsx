@@ -194,15 +194,24 @@ function SefazIncidentRecord({ id }: { id: string | null }) {
                 {capitalize(STATE_PHRASE[incident.state])}
               </Field>
               <Field label="Início">{formatDateTime(incident.start)}</Field>
-              <Field label="Fim">
+              <Field
+                label="Fim"
+                note={
+                  incident.lastReadAt !== undefined
+                    ? 'O monitor deixou de conseguir ler o serviço, ainda com problema, e não registrou a volta.'
+                    : undefined
+                }
+              >
                 {incident.end === null
                   ? `Em andamento: não tinha voltado na leitura de ${formatDateTime(readAt)}`
-                  : formatDateTime(incident.end)}
+                  : incident.lastReadAt !== undefined
+                    ? `Sem leitura desde ${formatDateTime(incident.lastReadAt)}`
+                    : formatDateTime(incident.end)}
               </Field>
               <Field label="Duração">
                 {incident.end === null
                   ? `${formatDuration(readAt - incident.start)} até essa leitura`
-                  : formatDuration(incident.end - incident.start)}
+                  : `${formatDuration(incident.end - incident.start)}${incident.lastReadAt !== undefined ? ' até essa leitura' : ''}`}
               </Field>
               <Field
                 label="Fonte"
@@ -253,7 +262,11 @@ function SefazIncidentRecord({ id }: { id: string | null }) {
                         <td className="py-2 pr-2">{capitalize(STATE_PHRASE[p.state])}</td>
                         <td className="py-2 pr-2">{formatDateTime(p.start)}</td>
                         <td className="py-2 pr-2">
-                          {p.end === null ? 'Em andamento' : formatDateTime(p.end)}
+                          {p.end === null
+                            ? 'Em andamento'
+                            : p.lastReadAt !== undefined
+                              ? `Sem leitura desde ${formatDateTime(p.lastReadAt)}`
+                              : formatDateTime(p.end)}
                         </td>
                         <td className="py-2">{formatDuration((p.end ?? readAt) - p.start)}</td>
                       </tr>
@@ -272,7 +285,9 @@ function SefazIncidentRecord({ id }: { id: string | null }) {
             <li>
               Os horários são de Brasília. A coleta é feita de 5 em 5 minutos: o início é a primeira
               leitura com problema e o fim é a primeira leitura normal. Cada um pode estar até 5
-              minutos depois do que aconteceu, ou mais, se uma coleta atrasou ou falhou.
+              minutos depois do que aconteceu, ou mais, se uma coleta atrasou ou falhou. “Sem
+              leitura desde” traz a última leitura antes de o monitor deixar de ler o serviço, não a
+              volta.
             </li>
             <li>
               O registro guarda quedas e instabilidades. Ele não diz se a SEFAZ ativou a

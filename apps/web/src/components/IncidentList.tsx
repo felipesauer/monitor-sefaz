@@ -100,7 +100,9 @@ export function IncidentList({
                     <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
                       {ongoing
                         ? `Desde ${formatTimeFrom(incident.start, now)}, ${stale ? `sem voltar até a última leitura (${formatDuration(span)})` : `em andamento há ${formatDuration(span)}`}`
-                        : `Das ${formatTimeFrom(incident.start, incident.end!)} às ${formatTime(incident.end!)} · ${formatDuration(span)}`}
+                        : incident.lastReadAt !== undefined
+                          ? `Desde ${formatTimeFrom(incident.start, incident.lastReadAt)}, sem leitura desde ${formatTime(incident.lastReadAt)} · ${formatDuration(span)} até essa leitura`
+                          : `Das ${formatTimeFrom(incident.start, incident.end!)} às ${formatTime(incident.end!)} · ${formatDuration(span)}`}
                     </p>
                     {showService && incident.ufs.length > 1 && (
                       <p

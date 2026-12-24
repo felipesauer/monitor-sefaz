@@ -176,6 +176,68 @@ describe('ocorrências de um estado só', () => {
   });
 });
 
+describe('ocorrência que terminou por falta de leitura', () => {
+  const START = '2026-12-10T15:00:00.000Z';
+  const LAST = '2026-12-10T15:20:00.000Z';
+  const run = (
+    uf: string,
+    end: string | null,
+    unread = false
+  ): IncidentArchiveDTO['runs'][number] => ({
+    id: `NFe:${uf}`,
+    authorizer: 'SVRS',
+    state: 'DOWN',
+    start: START,
+    end,
+    ...(unread ? { lastReadAt: end ?? LAST } : {}),
+  });
+  const merge = (...runs: IncidentArchiveDTO['runs']) => {
+    const incidents = incidentsFromArchive({ ...archive, runs });
+    expect(incidents).toHaveLength(1);
+    return incidents[0]!;
+  };
+
+  it('leva a última leitura até a ocorrência', () => {
+    expect(merge(run('AC', LAST, true))).toMatchObject({ end: at(LAST), lastReadAt: at(LAST) });
+  });
+
+  it('sem leitura há menos de 24 horas, continua só em andamento', () => {
+    const incident = merge(run('AC', null, true));
+    expect(incident.end).toBeNull();
+    expect(incident.lastReadAt).toBeUndefined();
+  });
+
+  it.each([
+    ['voltou depois', '2026-12-10T15:40:00.000Z'],
+    ['voltou nessa mesma leitura', LAST],
+    ['ainda está fora', null],
+  ])('outro estado que %s decide o fim, em qualquer ordem', (_, end) => {
+    for (const runs of [
+      [run('AC', LAST, true), run('AL', end)],
+      [run('AL', end), run('AC', LAST, true)],
+    ]) {
+      const incident = merge(...runs);
+      expect(incident.end).toBe(end === null ? null : at(end));
+      expect(incident.lastReadAt).toBeUndefined();
+    }
+  });
+
+  it('a volta de outro estado antes da última leitura não vale para a ocorrência', () => {
+    const early = run('AL', '2026-12-10T15:10:00.000Z');
+    for (const runs of [
+      [run('AC', LAST, true), early],
+      [early, run('AC', LAST, true)],
+    ]) {
+      expect(merge(...runs)).toMatchObject({ end: at(LAST), lastReadAt: at(LAST) });
+    }
+    // Na lista de cada estado, vale o que se leu dele.
+    const own = (uf: string) =>
+      incidentsFromArchive({ ...archive, runs: [run('AC', LAST, true), early] }, 0, uf)[0]!;
+    expect(own('AC').lastReadAt).toBe(at(LAST));
+    expect(own('AL').lastReadAt).toBeUndefined();
+  });
+});
+
 describe('archiveWithLiveStatus', () => {
   const baseTime = at('2026-12-15T15:00:00.000Z');
   const iso = (offsetMin: number) => new Date(baseTime + offsetMin * 60_000).toISOString();

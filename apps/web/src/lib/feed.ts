@@ -52,7 +52,10 @@ function incidentTitle(incident: Incident): string {
   const doc = DOC_LABEL[incident.document] ?? incident.document;
   const who = authorizerLabel(incident.authorizer);
   const state = STATE_META[incident.state].label.toLowerCase();
-  const status = incident.end === null ? state : `${state}, já normalizado`;
+  const status =
+    incident.end === null
+      ? state
+      : `${state}, ${incident.lastReadAt === undefined ? 'já normalizado' : 'sem leitura'}`;
   return `[${doc}] ${who}: ${status}`;
 }
 
@@ -62,7 +65,9 @@ function incidentDescription(incident: Incident): string {
   const until =
     incident.end === null
       ? ', ainda sem normalizar.'
-      : `, normalizado às ${formatFeedTime(incident.end)}.`;
+      : incident.lastReadAt === undefined
+        ? `, normalizado às ${formatFeedTime(incident.end)}.`
+        : `, sem leitura desde ${formatFeedTime(incident.lastReadAt)}.`;
   return `${ufs} ${since}${until}`;
 }
 

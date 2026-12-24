@@ -132,6 +132,28 @@ describe('IncidentPage', () => {
     expect(field('Duração')).toHaveTextContent('30 min até essa leitura');
   });
 
+  it('sem leitura no meio da queda, não dá a última leitura como a volta', async () => {
+    const [mt] = archive.runs;
+    source.get.mockResolvedValue({ ...archive, runs: [{ ...mt!, lastReadAt: mt!.end! }] });
+    await open('CTe-MT-20261215T1605Z');
+    expect(field('Fim')).toHaveTextContent('Sem leitura desde 15/12/2026 às 13:45');
+    expect(field('Duração')).toHaveTextContent('40 min até essa leitura');
+    expect(screen.getByText(/não registrou a volta/)).toBeInTheDocument();
+  });
+
+  it('na tabela, só o estado que ficou sem leitura diz "sem leitura desde"', async () => {
+    const [, , ac, al] = archive.runs;
+    source.get.mockResolvedValue({
+      ...archive,
+      runs: [{ ...ac!, lastReadAt: ac!.end! }, al!],
+    });
+    await open('NFe-SVRS-20261210T1200Z');
+    expect(field('Fim')).toHaveTextContent(/^10\/12\/2026 às 10:00$/);
+    const [, acRow, alRow] = within(screen.getByRole('table')).getAllByRole('row');
+    expect(acRow).toHaveTextContent('Sem leitura desde 10/12/2026 às 09:10');
+    expect(alRow).not.toHaveTextContent('Sem leitura');
+  });
+
   it('com mais de um estado, traz o horário de cada um', async () => {
     await open('NFe-SVRS-20261210T1200Z');
     expect(field('Estados')).toHaveTextContent('Acre (AC) e Alagoas (AL)');

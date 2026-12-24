@@ -49,6 +49,8 @@ export interface IncidentPart {
   state: IncidentRunDTO['state'];
   start: number;
   end: number | null;
+  /** Como na ocorrência: só no trecho que terminou por falta de leitura. */
+  lastReadAt?: number;
 }
 
 /**
@@ -66,7 +68,13 @@ export function incidentParts(archive: IncidentArchiveDTO, incident: Incident): 
     // Um trecho fora daqui, do mesmo autorizador e documento, é de outra ocorrência.
     if (!(start >= incident.start && start <= (incident.end ?? Number.POSITIVE_INFINITY))) continue;
     if (Number.isNaN(end)) continue;
-    parts.push({ uf, state: run.state, start, end });
+    parts.push({
+      uf,
+      state: run.state,
+      start,
+      end,
+      ...(end !== null && run.lastReadAt !== undefined ? { lastReadAt: end } : {}),
+    });
   }
   return parts.sort((a, b) => a.uf.localeCompare(b.uf) || a.start - b.start);
 }

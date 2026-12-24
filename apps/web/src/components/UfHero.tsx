@@ -17,7 +17,7 @@ import { HourStrip, Kpi, KpiStrip, KpiUnit, MiniLine } from './Kpi.js';
 import type { HistorySeries } from '../api/DataSource.js';
 import type { Incident } from '../lib/incidents.js';
 import { brasiliaMidnight, computeTrends, problems24h } from '../lib/trends.js';
-import { formatDate, formatDuration, formatTime, isStale } from '../lib/time.js';
+import { formatDate, formatDateTime, formatDuration, formatTime, isStale } from '../lib/time.js';
 import { useNow } from '../hooks/useNow.js';
 import { isFailing } from '../lib/summary.js';
 
@@ -284,7 +284,9 @@ export function UfHero({
                   {DOC_LABEL[lastIncident.document] ?? lastIncident.document},{' '}
                   {lastIncident.end === null
                     ? 'ainda em andamento'
-                    : `durou ${formatDuration(lastIncident.end - lastIncident.start)}`}
+                    : lastIncident.lastReadAt !== undefined
+                      ? `sem leitura desde ${formatDateTime(lastIncident.lastReadAt)}`
+                      : `durou ${formatDuration(lastIncident.end - lastIncident.start)}`}
                 </span>
               ) : (
                 <span>Nos últimos 90 dias</span>

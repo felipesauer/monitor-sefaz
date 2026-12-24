@@ -54,6 +54,29 @@ describe('UfHero', () => {
     expect(kpi('Contingência da NF-e')).toHaveTextContent('SVC-AN');
   });
 
+  it('se ninguém viu a última queda acabar, não diz quanto ela durou', () => {
+    const end = NOW - 2 * 86_400_000;
+    render(
+      <UfHero
+        {...base}
+        loading={false}
+        services={[svc('NFe')]}
+        lastIncidentAt={end}
+        lastIncident={{
+          document: 'NFe',
+          authorizer: 'MT',
+          ufs: ['MT'],
+          state: 'DOWN',
+          start: end - 1_200_000,
+          end,
+          lastReadAt: end,
+        }}
+      />
+    );
+    expect(screen.getByText(/sem leitura desde 13\/12\/2026 às 09:00/)).toBeInTheDocument();
+    expect(screen.queryByText(/durou/)).toBeNull();
+  });
+
   it('lista os serviços com problema', () => {
     render(
       <UfHero

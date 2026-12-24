@@ -59,6 +59,20 @@ describe('IncidentList', () => {
     expect(screen.getByText(/sem voltar até a última leitura \(1 h\)/)).toBeInTheDocument();
   });
 
+  it('a que terminou por falta de leitura diz "sem leitura desde", e não a hora da volta', () => {
+    const { start, end } = incidents[0]!;
+    const unread: Incident[] = [{ ...incidents[0]!, lastReadAt: end! }];
+    const { rerender } = render(<IncidentList incidents={unread} now={NOW} emptyText="" />);
+    expect(
+      screen.getByText('Desde 08:00, sem leitura desde 08:10 · 10 min até essa leitura')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/às 08:10/)).toBeNull();
+    // De um dia para o outro, o início leva a data.
+    const overnight = [{ ...unread[0]!, start: start - 12 * 3_600_000 }];
+    rerender(<IncidentList incidents={overnight} now={NOW} emptyText="" />);
+    expect(screen.getByText(/^Desde 15\/12 20:00, sem leitura desde 08:10/)).toBeInTheDocument();
+  });
+
   it('sem nada de fora, não mostra o botão', () => {
     render(
       <IncidentList incidents={incidents} now={NOW} emptyText="" limit={10} onMore={() => {}} />
