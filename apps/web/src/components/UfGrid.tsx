@@ -5,6 +5,7 @@ import { DOC_LABEL, authorizerLabel, formatLatency, NO_DATA } from '../lib/label
 import { pageHref } from '../lib/pages.js';
 import { ufAuthorizations } from '../lib/ufFacts.js';
 import { STATE_META, STATE_SEVERITY, needsAttention, stateTextColor } from './serviceState.js';
+import { StateMark, StateSuffix } from './StateMark.js';
 import { Skeleton } from './Skeleton.js';
 
 interface UfGridProps {
@@ -148,15 +149,14 @@ function Card({
             <span
               key={doc}
               title={`${label}: ${state ? STATE_META[state].label : loading ? 'carregando' : 'sem leitura'}`}
-              className="flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs"
+              className={`flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs ${state && needsAttention(state) ? 'font-bold' : ''}`}
               style={{ background: 'var(--surface-2)' }}
             >
-              <span
-                aria-hidden
-                className="h-[7px] w-[7px] rounded-full"
-                style={{ background: state ? STATE_META[state].color : 'var(--border)' }}
-              />
-              {label}
+              <StateMark state={state} />
+              <span>
+                {label}
+                <StateSuffix state={state} />
+              </span>
             </span>
           );
         })}

@@ -47,6 +47,42 @@ describe('UfGrid', () => {
     expect(within(links[0]!).getByTitle('NFC-e: sem leitura')).toBeInTheDocument();
   });
 
+  it('diz qual documento está com problema, em texto e com um sinal além da cor', () => {
+    render(
+      <UfGrid
+        services={[
+          svc('MT', DocumentType.NFe),
+          svc('MT', DocumentType.CTe, { state: 'DOWN', cStat: 109 }),
+        ]}
+        documents={[DocumentType.NFe, DocumentType.CTe]}
+        ufs={['MT']}
+      />
+    );
+    const card = screen.getByRole('link', { name: /Mato Grosso.*CT-e: indisponível/ });
+    // O documento no ar vai só pelo nome, sem repetir "operacional".
+    expect(card).not.toHaveAccessibleName(/operacional/i);
+    const down = within(card).getByTitle('CT-e: Indisponível');
+    const up = within(card).getByTitle('NF-e: Operacional');
+    expect(down.querySelector('svg')).not.toBeNull();
+    expect(down).toHaveClass('font-bold');
+    expect(up.querySelector('svg')).toBeNull();
+    expect(up).not.toHaveClass('font-bold');
+  });
+
+  it('um documento sem dados tem o sinal dele, mas não o destaque de problema', () => {
+    render(
+      <UfGrid
+        services={[svc('MT', DocumentType.NFe, { state: 'ERROR' })]}
+        documents={DOCS}
+        ufs={['MT']}
+      />
+    );
+    expect(screen.getByRole('link', { name: /NF-e: sem dados/ })).toBeInTheDocument();
+    const chip = screen.getByTitle('NF-e: Sem dados');
+    expect(chip.querySelector('svg')).not.toBeNull();
+    expect(chip).not.toHaveClass('font-bold');
+  });
+
   it('com "Só com problema" mostra só os estados fora do normal', () => {
     render(
       <UfGrid
