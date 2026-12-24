@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UptimeDailyDTO } from '@monitor-sefaz/contracts';
-import { buildRanking, uptimeBarFloor } from '../src/lib/ranking.js';
+import { buildRanking, rankExtremes, rankPositions, uptimeBarFloor } from '../src/lib/ranking.js';
 
 const DOCS = ['NFe', 'CTe'];
 
@@ -63,10 +63,54 @@ describe('buildRanking', () => {
     expect(nov.perDay.at(-1)).toEqual({ day: '2026-11-30', ratio: 0.5 });
   });
 
+  it('dá a mesma posição a quem empata, e a seguinte pula os empatados', () => {
+    const tied: UptimeDailyDTO = {
+      ...daily,
+      days: {
+        '2026-12-01': {
+          'NFe:AC': [288, 288],
+          'NFe:MT': [144, 288],
+          'NFe:SP': [280, 288],
+          'NFe:TO': [288, 288],
+        },
+      },
+    };
+    const { rows } = buildRanking(tied, DOCS);
+    expect(rows.map((r) => [r.uf, r.position])).toEqual([
+      ['AC', 1],
+      ['TO', 1],
+      ['SP', 3],
+      ['MT', 4],
+    ]);
+  });
+
   it('soma cada documento em todas as UFs', () => {
     const { byDocument } = buildRanking(daily, DOCS);
     expect(byDocument.NFe!.percent).toBeCloseTo(((280 + 288 + 288 + 288) / (288 * 4)) * 100);
     expect(byDocument.CTe).toEqual({ percent: 100, days: 1 });
+  });
+});
+
+describe('rankPositions', () => {
+  it('empata pelo número que aparece na tela, com duas casas', () => {
+    expect(rankPositions([99.999, 99.991, 99.98, 99.97, 99.97])).toEqual([1, 1, 3, 4, 4]);
+  });
+
+  it('100% não empata com 99,99%', () => {
+    expect(rankPositions([100, 99.999])).toEqual([1, 2]);
+  });
+});
+
+describe('rankExtremes', () => {
+  const extremes = (rows: number[]) => rankExtremes(rows, (row) => row);
+
+  it('traz quem divide o primeiro e o último lugar', () => {
+    expect(extremes([100, 100, 99, 98, 98])).toEqual({ best: [100, 100], worst: [98, 98] });
+  });
+
+  it('com uma linha só, não há menos disponível', () => {
+    expect(extremes([100])).toEqual({ best: [100], worst: [] });
+    expect(extremes([])).toEqual({ best: [], worst: [] });
   });
 });
 

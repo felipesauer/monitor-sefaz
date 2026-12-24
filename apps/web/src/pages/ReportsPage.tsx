@@ -29,11 +29,14 @@ import {
   monthTitle,
   nextReport,
   REPORTS_FEED_PATH,
+  reportExtremes,
   reportHeadline,
   reportNeighbors,
   shortDay,
+  ufOrTie,
   uptimePercent,
 } from '../lib/reports.js';
+import { rankPositions } from '../lib/ranking.js';
 
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
 const dim = { color: 'var(--text-dim)' };
@@ -199,10 +202,16 @@ function ReportIndex({
   );
 }
 
+/** O nome do estado sozinho no lugar, ou quantos empataram nele. */
+function extremeName(rows: MonthlyReportDTO['ufs']): string {
+  if (rows.length === 0) return NO_DATA;
+  if (rows.length > 1) return ufOrTie(rows);
+  return UF_NAME[rows[0]!.uf] ?? rows[0]!.uf;
+}
+
 function MonthCard({ report }: { report: MonthlyReportDTO }) {
   const percent = uptimePercent(report.uptime);
-  const best = report.ufs[0];
-  const worst = report.ufs.length > 1 ? report.ufs.at(-1) : undefined;
+  const { best, worst } = reportExtremes(report);
   return (
     <a
       href={pageHref(reportPage(report.month))}
@@ -221,7 +230,7 @@ function MonthCard({ report }: { report: MonthlyReportDTO }) {
       </div>
       <p className="text-sm" style={dim}>
         {COUNT.format(report.incidentCount)} {incidentWord(report.incidentCount)}
-        {best && worst ? ` · mais disponível: ${best.uf} · menos: ${worst.uf}` : ''}
+        {worst.length > 0 ? ` · mais disponível: ${ufOrTie(best)} · menos: ${ufOrTie(worst)}` : ''}
       </p>
       <p className="mt-auto text-xs" style={dim}>
         {coversWholeMonth(report)
@@ -245,8 +254,7 @@ function MonthReport({
 }) {
   const report = findReport(file, month);
   const percent = report ? uptimePercent(report.uptime) : null;
-  const best = report?.ufs[0];
-  const worst = report && report.ufs.length > 1 ? report.ufs.at(-1) : undefined;
+  const { best, worst } = report ? reportExtremes(report) : { best: [], worst: [] };
   const neighbors = file ? reportNeighbors(file, month) : { previous: null, next: null };
   const title = `Relatório de ${monthName(month)}`;
   return (
@@ -286,18 +294,18 @@ function MonthReport({
             small
             text
             loading={loading}
-            context={best && <Uptime count={best.uptime} />}
+            context={best[0] && <Uptime count={best[0].uptime} />}
           >
-            {best ? (UF_NAME[best.uf] ?? best.uf) : NO_DATA}
+            {extremeName(best)}
           </Kpi>
           <Kpi
             label="Menos disponível"
             small
             text
             loading={loading}
-            context={worst && <Uptime count={worst.uptime} />}
+            context={worst[0] && <Uptime count={worst[0].uptime} />}
           >
-            {worst ? (UF_NAME[worst.uf] ?? worst.uf) : NO_DATA}
+            {extremeName(worst)}
           </Kpi>
         </KpiStrip>
       </PageHero>
@@ -410,6 +418,7 @@ function DocumentsSection({ report }: { report: MonthlyReportDTO }) {
 }
 
 function UfTable({ report }: { report: MonthlyReportDTO }) {
+  const positions = rankPositions(report.ufs.map((row) => uptimePercent(row.uptime)));
   return (
     <section
       aria-labelledby="por-estado"
@@ -446,7 +455,7 @@ function UfTable({ report }: { report: MonthlyReportDTO }) {
             {report.ufs.map((row, i) => (
               <tr key={row.uf} className="border-t">
                 <td className="py-2.5 pr-3 font-mono" style={dim}>
-                  {i + 1}
+                  {positions[i]}
                 </td>
                 <th scope="row" className="py-2.5 pr-4 font-semibold">
                   <span className="flex items-center gap-2.5 whitespace-nowrap">
