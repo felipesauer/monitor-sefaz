@@ -10,6 +10,7 @@ import {
 } from '@monitor-sefaz/contracts/lite';
 import { bpeObligations, rolloutDate, type Obligation } from './bpe.js';
 import { DOC_LABEL } from './labels.js';
+import { MONTH_NAMES } from './months.js';
 
 /**
  * A agenda: o que vai mudar em cada documento, pelas datas que as próprias Notas Técnicas
@@ -252,21 +253,6 @@ const DAY_MS = 86_400_000;
 
 export const daysBefore = (day: string, days: number): string =>
   new Date(Date.parse(day) - days * DAY_MS).toISOString().slice(0, 10);
-
-const MONTH_NAMES = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
 
 /** "14/12/2026", "até 14/12/2026" ou "março de 2027". */
 export function agendaDateLabel({ date, until }: Pick<AgendaEntry, 'date' | 'until'>): string {

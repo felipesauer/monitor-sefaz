@@ -28,12 +28,11 @@ import {
 } from '../lib/incidentRecord.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import { AUTHORIZER_NAME, authorizerLabel, DOC_LABEL, UF_NAME } from '../lib/labels.js';
+import { joinList } from '../lib/list.js';
 import { HOME, INCIDENTS, pageHref } from '../lib/pages.js';
 import { missingFileText } from '../lib/selfHost.js';
 import { SOURCE_LABEL } from '../lib/sources.js';
 import { formatDateTime, formatDuration, formatFullDate } from '../lib/time.js';
-
-const listFmt = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 
 const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const ufName = (uf: string): string => `${UF_NAME[uf] ?? uf} (${uf})`;
@@ -178,7 +177,7 @@ function SefazIncidentRecord({ id }: { id: string | null }) {
             <dl>
               <Field label="Serviço">{doc}</Field>
               <Field label={incident.ufs.length === 1 ? 'Estado' : 'Estados'}>
-                {listFmt.format(incident.ufs.map(ufName))}
+                {joinList(incident.ufs.map(ufName))}
               </Field>
               <Field label="Autorizador" note={AUTHORIZER_NAME[incident.authorizer]}>
                 {authorizer}
@@ -215,7 +214,7 @@ function SefazIncidentRecord({ id }: { id: string | null }) {
               </Field>
               <Field
                 label="Fonte"
-                note={`O monitor lê páginas públicas de disponibilidade: ${listFmt.format(Object.values(SOURCE_LABEL))}. O registro não guarda qual delas deu cada leitura.`}
+                note={`O monitor lê páginas públicas de disponibilidade: ${joinList(Object.values(SOURCE_LABEL))}. O registro não guarda qual delas deu cada leitura.`}
               >
                 Monitor SEFAZ
               </Field>

@@ -2,6 +2,7 @@ import type { NewsCategory, NewsItemDTO } from '@monitor-sefaz/contracts';
 import { newsYear } from '@monitor-sefaz/contracts/lite';
 import { dayKey } from './time.js';
 import { NO_DATA } from './labels.js';
+import { MONTH_ABBREVIATIONS } from './months.js';
 
 /** Rótulo de cada categoria do feed, no singular (selo) e no plural (filtro). */
 export const NEWS_CATEGORY_LABEL: Record<NewsCategory, { one: string; many: string }> = {
@@ -71,8 +72,6 @@ export function newsDateLabel(item: DatedItem): string {
   return year ? `publicado em ${year}` : `visto em ${formatNewsDate(item.firstSeenAt)}`;
 }
 
-const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-
 /** O que vai no quadro de data: dia e mês, ou o ano quando só ele é conhecido. */
 export function newsDay(item: DatedItem): { day: string; month: string } {
   const year = item.publishedAt ? null : newsYear(item);
@@ -80,7 +79,7 @@ export function newsDay(item: DatedItem): { day: string; month: string } {
   const [, m, d] = formatNewsDate(item.publishedAt ?? item.firstSeenAt)
     .split('/')
     .reverse();
-  return { day: d ?? NO_DATA, month: MONTHS[Number(m) - 1] ?? '' };
+  return { day: d ?? NO_DATA, month: MONTH_ABBREVIATIONS[Number(m) - 1] ?? '' };
 }
 
 /**

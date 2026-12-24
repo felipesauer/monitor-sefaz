@@ -5,9 +5,11 @@ import type {
   UptimeCountDTO,
 } from '@monitor-sefaz/contracts';
 import { formatUptime } from './monthlyReport.js';
+import { MONTH_NAMES } from './months.js';
 import { rankExtremes, tiedLabel } from './ranking.js';
 import { dayKey } from './time.js';
 import { pagePath, reportPage, REPORTS } from './pages.js';
+import { escapeXml } from './xml.js';
 
 /**
  * Os relatórios mensais (`monthly-reports.json`): o índice em /relatorios/ e
@@ -15,25 +17,10 @@ import { pagePath, reportPage, REPORTS } from './pages.js';
  * gravado pela coleta quando o mês fecha e não muda depois.
  */
 
-const MONTH_FULL = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
-
 /** "2026-11" → "novembro de 2026". */
 export function monthName(month: string): string {
   const [year, m] = month.split('-');
-  return `${MONTH_FULL[Number(m) - 1] ?? m} de ${year}`;
+  return `${MONTH_NAMES[Number(m) - 1] ?? m} de ${year}`;
 }
 
 /** "2026-11" → "Novembro de 2026", para começo de frase e título. */
@@ -159,14 +146,6 @@ export function reportHeadline(report: MonthlyReportDTO): string {
     parts.push('Todos os estados empataram.');
   }
   return parts.join(' ');
-}
-
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 /**

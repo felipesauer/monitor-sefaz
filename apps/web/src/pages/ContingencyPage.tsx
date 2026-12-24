@@ -28,6 +28,7 @@ import {
   inUf,
   NO_DATA,
 } from '../lib/labels.js';
+import { joinList } from '../lib/list.js';
 import { HOME, pageHref } from '../lib/pages.js';
 import { DOCUMENTS, svcAlwaysActive, svcOf } from '../lib/ufFacts.js';
 import { formatAge, formatDuration, formatTimeFrom } from '../lib/time.js';
@@ -108,8 +109,6 @@ function ContingencyCard({
   // Na contingência quem autoriza é o SVC, e não a SEFAZ que caiu.
   const svcs = services.map((s) => svcOf(s.document as DocumentType, uf as UF));
   const via = svcs.includes(null) ? [] : [...new Set(svcs.map((c) => authorizerLabel(c!)))];
-  const join = (list: string[]) =>
-    list.length > 1 ? `${list.slice(0, -1).join(', ')} e ${list[list.length - 1]}` : list[0];
   return (
     // Cresce até fechar a linha: um estado sozinho em contingência ocupa a largura toda.
     <li className="min-w-0 grow basis-full md:basis-[calc((100%-0.75rem)/2)]">
@@ -133,10 +132,10 @@ function ContingencyCard({
         />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-[15px] font-bold">
-            {UF_NAME[uf as UF] ?? uf} · {join(docs)}
+            {UF_NAME[uf as UF] ?? uf} · {joinList(docs)}
           </span>
           <span className="text-[13px]" style={dim}>
-            {via.length > 0 ? <>Autorizando pelo {join(via)}</> : 'Em contingência'}
+            {via.length > 0 ? <>Autorizando pelo {joinList(via)}</> : 'Em contingência'}
             {since && !since.atEdge && <> desde {formatTimeFrom(sinceMs, now)}</>}.
           </span>
         </span>

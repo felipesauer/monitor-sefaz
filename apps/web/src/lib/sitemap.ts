@@ -1,10 +1,4 @@
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+import { escapeXml } from './xml.js';
 
 /**
  * robots.txt do site. Buscadores só o leem na raiz do domínio (RFC 9309): no
