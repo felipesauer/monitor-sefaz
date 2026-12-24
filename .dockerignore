@@ -5,7 +5,11 @@
 .git
 *.log
 .env
-.env.local
-certs
+.env.*
+**/certs
+**/*.pfx
+**/*.p12
+**/*.pem
+**/*.key
 # Dados congelados, só para o desenvolvimento local: no self-host saem do Redis.
 apps/web/public/data

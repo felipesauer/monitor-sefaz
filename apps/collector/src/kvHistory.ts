@@ -25,8 +25,21 @@ export interface KvRestConfig {
   readonly token: string;
 }
 
+/** Prazo de cada chamada à API do KV: muda, ela seguraria os avisos e a publicação da rodada. */
+export const KV_TIMEOUT_MS = 15_000;
+
+/** O `fetch` com o prazo do KV em cada chamada. */
+export function withKvTimeout(fetchImpl: typeof fetch, timeoutMs = KV_TIMEOUT_MS): typeof fetch {
+  return (input, init) => fetchImpl(input, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+}
+
 /** O KV do Cloudflare, pela API REST, como armazenamento chave → texto. */
-export function kvRestStore(config: KvRestConfig, fetchImpl: typeof fetch = fetch): TextStore {
+export function kvRestStore(
+  config: KvRestConfig,
+  baseFetch: typeof fetch = fetch,
+  timeoutMs = KV_TIMEOUT_MS
+): TextStore {
+  const fetchImpl = withKvTimeout(baseFetch, timeoutMs);
   const base =
     `https://api.cloudflare.com/client/v4/accounts/${config.accountId}` +
     `/storage/kv/namespaces/${config.namespaceId}/values/`;

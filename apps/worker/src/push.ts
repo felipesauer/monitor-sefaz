@@ -51,9 +51,16 @@ export type PushResult =
 async function readJson(request: Request): Promise<unknown> {
   const length = Number(request.headers.get('Content-Length') ?? '0');
   if (length > PUSH_MAX_BODY_BYTES) throw new Error('corpo grande demais');
-  const text = await request.text();
-  if (text.length > PUSH_MAX_BODY_BYTES) throw new Error('corpo grande demais');
-  return JSON.parse(text) as unknown;
+  // O tamanho declarado pode faltar ou mentir: para de ler assim que passa do limite.
+  const decoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  for await (const chunk of request.body ?? []) {
+    size += chunk.byteLength;
+    if (size > PUSH_MAX_BODY_BYTES) throw new Error('corpo grande demais');
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return JSON.parse(text + decoder.decode()) as unknown;
 }
 
 /**
@@ -81,7 +88,9 @@ export async function clientBucket(client: string): Promise<number> {
   return new DataView(digest).getUint32(0) % PUSH_CLIENT_BUCKETS;
 }
 
-const clientOf = (request: Request) => clientKey(request.headers.get('CF-Connecting-IP'));
+/** O cliente de um pedido, pelo endereço que o Cloudflare informa. */
+export const clientOf = (request: Request): string =>
+  clientKey(request.headers.get('CF-Connecting-IP'));
 
 async function allowed(request: Request, env: PushEnv): Promise<boolean> {
   if (!env.PUSH_LIMITER) return true;

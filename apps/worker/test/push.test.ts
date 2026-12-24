@@ -98,6 +98,24 @@ describe('Worker /push', () => {
     expect(res.status).toBe(400);
   });
 
+  it('corpo sem tamanho declarado: para de ler ao passar do limite', async () => {
+    const { env } = kvEnv();
+    let read = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        read++;
+        controller.enqueue(new Uint8Array(1024));
+      },
+    });
+    const request = new Request('https://worker.example/push/subscribe', {
+      method: 'POST',
+      body,
+      duplex: 'half',
+    } as RequestInit);
+    expect((await worker.fetch(request, env)).status).toBe(400);
+    expect(read).toBeLessThan(10);
+  });
+
   it('respeita o limite por IP', async () => {
     const { env, kv } = kvEnv();
     const limiter = { limit: vi.fn(async () => ({ success: false })) };

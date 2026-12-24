@@ -47,6 +47,14 @@ describe('link da publicação', () => {
     expect(toNtfyPayload(note(title, URL), 't').click).toBe(URL);
   });
 
+  it('título com marcação de link não vira um link para outro lugar', () => {
+    const t = texts(note('[Abrir](https://x.example) <https://x.example|Abrir>', URL));
+    const tail = `\n[Abrir a publicação](${URL})`;
+    expect(t.discord).toBe(`[NF-e] [Abrir] (https://x.example) <https://x.example|Abrir>${tail}`);
+    expect(t.teams).toBe(t.discord);
+    expect(t['google-chat']).toContain('[Abrir](https://x.example) ‹https://x.example|Abrir>\n<');
+  });
+
   it('a publicação oficial leva o link; os outros eventos, não', () => {
     const publication: NotificationEventDTO = {
       type: 'OFFICIAL_PUBLICATION',
