@@ -44,6 +44,8 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
@@ -212,4 +214,7 @@ jobs:
     uses: ./.github/workflows/deploy-pages.yml
     with:
       data-artifact: dados
-    secrets: inherit
+    # Só o que o build do site usa: os outros segredos não chegam a esse job.
+    secrets:
+      GOOGLE_SITE_VERIFICATION: ${{ secrets.GOOGLE_SITE_VERIFICATION }}
+      BING_SITE_VERIFICATION: ${{ secrets.BING_SITE_VERIFICATION }}

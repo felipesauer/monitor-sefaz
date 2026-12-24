@@ -21,6 +21,11 @@ on:
         type: string
         required: false
         default: ''
+    secrets:
+      GOOGLE_SITE_VERIFICATION:
+        required: false
+      BING_SITE_VERIFICATION:
+        required: false
 
 permissions:
   contents: read
@@ -47,6 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           # Chamado pela coleta, builda a main de agora, não o commit em que a
           # coleta começou: uma coleta que já rodava quando uma PR foi mesclada
           # terminava depois do deploy da PR e publicava o código antigo de volta

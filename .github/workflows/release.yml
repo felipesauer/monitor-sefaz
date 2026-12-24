@@ -19,7 +19,29 @@ permissions:
   contents: read
 
 jobs:
+  # Um pacote quebrado publicado é irreversível (o npm não permite republicar a mesma
+  # versão), então a verificação roda ANTES de publicar. Num job à parte: os testes e as
+  # ferramentas de desenvolvimento rodam sem o token do npm e sem poder escrever aqui.
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.repository == 'felipesauer/monitor-sefaz'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
   release:
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Forks não têm o NPM_TOKEN e não devem tentar publicar.
@@ -42,14 +64,6 @@ jobs:
           registry-url: https://registry.npmjs.org
 
       - run: pnpm install --frozen-lockfile
-
-      # Um pacote quebrado publicado é irreversível (o npm não permite
-      # republicar a mesma versão), então a verificação roda ANTES de publicar.
-      - name: Verificar
-        run: |
-          pnpm lint
-          pnpm typecheck
-          pnpm test
 
       - name: Build dos pacotes publicáveis
         # `files: ["dist", ...]`, sem este build o tarball sai vazio.
