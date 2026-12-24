@@ -9,6 +9,7 @@ import type {
 } from '@monitor-sefaz/contracts';
 import { measureFromBrazil, type GlobalpingOptions, type GlobalpingResult } from './globalping.js';
 import { hostKey } from './latencyProbe.js';
+import { medianMs } from './median.js';
 
 /**
  * As APIs do Sistema Nacional da NFS-e. A coleta não emite nota (a API pede
@@ -369,12 +370,6 @@ export function recordNfse(
   return { v: 2, rounds, ...(began.length ? { began: Object.fromEntries(began) } : {}) };
 }
 
-function median(values: number[]): number | null {
-  if (!values.length) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)]!;
-}
-
 /** Pior estado do intervalo: uma queda dentro dos 15 min aparece no resumo. */
 function worst(codes: string[]): string {
   if (!codes.length) return '-';
@@ -606,10 +601,7 @@ export function nfseFile(
       uptime24h: uptime(window.rounds, api.id, now - DAY_MS),
       uptime7d: uptime(window.rounds, api.id, now - NFSE_WINDOW_MS),
       strip: buckets.map((b) => worst(b.codes)).join(''),
-      latency: buckets.map((b) => {
-        const m = median(b.ms);
-        return m === null ? null : Math.round(m);
-      }),
+      latency: buckets.map((b) => medianMs(b.ms)),
     });
   }
   return {
