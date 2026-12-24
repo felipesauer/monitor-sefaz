@@ -218,6 +218,18 @@ describe('ContingencyPage', () => {
     );
   });
 
+  it('no celular o estado fica fixo ao rolar a matriz de lado, só com a sigla à vista', () => {
+    renderPage({ status: now([service(DocumentType.CTe, 'SP', 'DOWN')]) });
+    const table = within(screen.getByRole('table'));
+    const corner = table.getByRole('columnheader', { name: 'Estado' });
+    const sp = table.getByRole('rowheader', { name: /São Paulo/ });
+    // Com fundo, para as outras colunas não aparecerem por baixo.
+    expect(corner).toHaveClass('sticky', 'left-0', 'bg-[var(--surface-2)]');
+    expect(sp).toHaveClass('sticky', 'left-0', 'bg-[var(--surface)]');
+    expect(within(sp).getByText('São Paulo')).toHaveClass('max-sm:sr-only');
+    expect(within(sp).getByText('SP')).toHaveClass('sm:hidden');
+  });
+
   it('diz 3 dias, que é o que o histórico guarda', () => {
     renderPage({
       status: now([service(DocumentType.NFe, 'PE')]),

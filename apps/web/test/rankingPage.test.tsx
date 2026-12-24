@@ -46,6 +46,17 @@ describe('RankingPage', () => {
     expect(kpi('Menos disponível')).toHaveTextContent('Nenhum: todos empataram');
   });
 
+  it('a coluna do estado fica fixa quando a tabela rola de lado', () => {
+    renderPage({ 'NFe:SP': [288, 288] });
+    const table = within(screen.getByRole('table'));
+    const cells = [
+      table.getByRole('columnheader', { name: 'Estado' }),
+      table.getByRole('rowheader', { name: /São Paulo/ }),
+    ];
+    // Com fundo, para as outras colunas não aparecerem por baixo.
+    for (const cell of cells) expect(cell).toHaveClass('sticky', 'left-0', 'bg-[var(--surface)]');
+  });
+
   it('sem empate, segue com o nome do estado', () => {
     renderPage({ 'NFe:SP': [288, 288], 'NFe:MT': [144, 288] });
     expect(kpi('Mais disponível')).toHaveTextContent('São Paulo');

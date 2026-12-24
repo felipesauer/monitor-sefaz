@@ -525,7 +525,10 @@ export function ContingencyPage() {
                   className="text-xs font-bold uppercase tracking-wide"
                   style={{ ...dim, background: 'var(--surface-2)' }}
                 >
-                  <th scope="col" className="px-3.5 py-2.5">
+                  <th
+                    scope="col"
+                    className="sticky left-0 bg-[var(--surface-2)] bg-clip-padding px-3.5 py-2.5"
+                  >
                     Estado
                   </th>
                   {documents.map((d) => (
@@ -538,7 +541,11 @@ export function ContingencyPage() {
               <tbody>
                 {ufs.map((uf) => (
                   <tr key={uf} className="border-t">
-                    <th scope="row" className="px-3.5 py-2 font-semibold">
+                    {/* Fixa ao rolar de lado. O `bg-clip-padding` deixa à mostra o fio entre as linhas. */}
+                    <th
+                      scope="row"
+                      className="sticky left-0 bg-[var(--surface)] bg-clip-padding px-3.5 py-2 font-semibold"
+                    >
                       <a
                         href={pageHref({ kind: 'uf', uf })}
                         className="flex items-center gap-2.5 whitespace-nowrap hover:underline"
@@ -553,7 +560,10 @@ export function ContingencyPage() {
                           className="h-[17px] w-6 shrink-0 rounded-[3px] object-cover"
                           style={{ boxShadow: '0 0 0 1px var(--border)' }}
                         />
-                        {UF_NAME[uf]}
+                        <span className="max-sm:sr-only">{UF_NAME[uf]}</span>
+                        <span className="font-mono text-xs font-normal sm:hidden" style={dim}>
+                          {uf}
+                        </span>
                       </a>
                     </th>
                     {documents.map((d) => {
