@@ -71,9 +71,12 @@ function jsonObjectAt(text: string, start: number): string | null {
 /** Os quadros (`endpoint`) da página: produção e homologação. */
 function endpoints(payload: string): Record<string, unknown>[] {
   const found: Record<string, unknown>[] = [];
-  for (const m of payload.matchAll(/\{"endpoint":/g)) {
-    const text = jsonObjectAt(payload, m.index);
-    if (!text) continue;
+  const start = '{"endpoint":';
+  // Continua depois do quadro lido: um quadro não traz outro dentro.
+  for (let at = payload.indexOf(start); at !== -1; at = payload.indexOf(start, at)) {
+    const text = jsonObjectAt(payload, at);
+    if (!text) break;
+    at += text.length;
     const parsed: unknown = JSON.parse(text);
     if (isObject(parsed) && isObject(parsed.endpoint)) found.push(parsed.endpoint);
   }

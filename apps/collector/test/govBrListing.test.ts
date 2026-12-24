@@ -92,3 +92,12 @@ describe('fonte receita-noticias', () => {
     ]);
   });
 });
+
+describe('página malformada', () => {
+  it('não trava a leitura', () => {
+    const page = `<h2 class="titulo">${'<a href="x'.repeat(100_000)}${'<'.repeat(1_000_000)}`;
+    const started = performance.now();
+    expect(parseGovBrListing(page)).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+});
