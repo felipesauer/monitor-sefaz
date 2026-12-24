@@ -106,18 +106,19 @@ import {
 } from './latencyWindow.js';
 import { MAINTENANCE_STATE_FILE, calendarChanges, loadMaintenanceState } from './maintenance.js';
 import { SVRS_CALENDAR_FILE, siteUrlFromRepository, svrsMaintenanceIcs } from './svrsCalendar.js';
+import { envNumber } from './envNumber.js';
 
 /** Retenção do histórico estático (ms). Padrão 7 dias. */
-const RETENTION_MS = Number(process.env.HISTORY_RETENTION_MS ?? 7 * 24 * 60 * 60 * 1000);
+const RETENTION_MS = envNumber('HISTORY_RETENTION_MS', 7 * 24 * 60 * 60 * 1000);
 
 /** Teto de tamanho do history.json publicado; os pontos mais antigos saem primeiro. */
-const HISTORY_MAX_BYTES = Number(process.env.HISTORY_MAX_BYTES ?? DEFAULT_HISTORY_MAX_BYTES);
+const HISTORY_MAX_BYTES = envNumber('HISTORY_MAX_BYTES', DEFAULT_HISTORY_MAX_BYTES);
 
 /**
  * Fração mínima do catálogo que uma coleta precisa cobrir para ser publicada.
  * Default compartilhado com a API via @monitor-sefaz/catalog; ajustável por env.
  */
-const MIN_COVERAGE_RATIO = Number(process.env.MIN_COVERAGE_RATIO ?? DEFAULT_MIN_COVERAGE_RATIO);
+const MIN_COVERAGE_RATIO = envNumber('MIN_COVERAGE_RATIO', DEFAULT_MIN_COVERAGE_RATIO);
 
 /**
  * Converte a saúde por fonte do consenso (core) para o DTO do contrato. O `source`
@@ -154,11 +155,11 @@ function buildSummary(
 }
 
 /** Tempo máximo de uma medição de latência; o servidor que demora mais fica sem número. */
-const PROBE_TIMEOUT_MS = Number(process.env.LATENCY_PROBE_TIMEOUT_MS ?? 12_000);
+const PROBE_TIMEOUT_MS = envNumber('LATENCY_PROBE_TIMEOUT_MS', 12_000);
 /** Quantos hosts medir ao mesmo tempo (hoje são cerca de 40: todos de uma vez). */
-const PROBE_CONCURRENCY = Number(process.env.LATENCY_PROBE_CONCURRENCY ?? 64);
+const PROBE_CONCURRENCY = envNumber('LATENCY_PROBE_CONCURRENCY', 64);
 /** Teto da rodada de medições; passado dele a coleta segue com quem já respondeu. */
-const PROBE_DEADLINE_MS = Number(process.env.LATENCY_PROBE_DEADLINE_MS ?? 12_000);
+const PROBE_DEADLINE_MS = envNumber('LATENCY_PROBE_DEADLINE_MS', 12_000);
 
 function loadLatencyWindow(path: string): LatencyWindowFile {
   if (!existsSync(path)) return parseLatencyWindow(null);

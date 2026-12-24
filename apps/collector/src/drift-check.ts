@@ -1,6 +1,7 @@
 import { ConsensusCollector } from '@monitor-sefaz/core';
 import { Catalog, DEFAULT_MIN_COVERAGE_RATIO } from '@monitor-sefaz/catalog';
 import { evaluateDrift } from './driftCheck.js';
+import { envNumber } from './envNumber.js';
 
 /**
  * Guard de drift AO VIVO. Faz uma coleta real (1 fetch por fonte), avalia a saúde
@@ -12,7 +13,7 @@ import { evaluateDrift } from './driftCheck.js';
  * de coleta/deploy: este check nunca deve derrubar a publicação.
  */
 async function main(): Promise<void> {
-  const ratio = Number(process.env.MIN_COVERAGE_RATIO ?? DEFAULT_MIN_COVERAGE_RATIO);
+  const ratio = envNumber('MIN_COVERAGE_RATIO', DEFAULT_MIN_COVERAGE_RATIO);
   const collector = ConsensusCollector.createForNode(new Catalog(), ratio);
   const { sources } = await collector.collectWithDiagnostics();
 
