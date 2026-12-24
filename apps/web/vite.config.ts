@@ -35,5 +35,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./test/setup.ts'],
     include: ['test/**/*.test.{ts,tsx}'],
+    // Folga para máquina ocupada: nenhum teste mede velocidade, e o que trava segue falhando.
+    testTimeout: 30_000,
   },
 });
