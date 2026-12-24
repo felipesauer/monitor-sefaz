@@ -15,7 +15,7 @@ import type { StatusSource } from './StatusSource.js';
 /**
  * Fonte de status baseada no scraping da página oficial de disponibilidade.
  * Delega a coleta ao `AvailabilityCollector` do core (mesmo motor usado pelo
- * Cloudflare Worker e pelo GitHub Actions) e adapta o resultado para o DTO.
+ * GitHub Actions) e adapta o resultado para o DTO.
  *
  * A página oficial é de PRODUÇÃO; homologação retorna vazio.
  */

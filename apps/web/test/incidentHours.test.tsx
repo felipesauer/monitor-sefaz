@@ -46,7 +46,7 @@ describe('IncidentHoursCard', () => {
         incidents={[at(14, ['AC', 'AL']), at(14, ['AL'], 'AL'), at(8, ['SP'], 'SP')]}
       />
     );
-    const region = screen.getByRole('region', { name: 'Horário que mais cai' });
+    const region = screen.getByRole('region', { name: 'Horário em que mais cai' });
     expect(
       within(region).getByText(
         'No Brasil, a hora com mais quedas é 14h: 2 das 3 começaram entre 14h e 15h.'

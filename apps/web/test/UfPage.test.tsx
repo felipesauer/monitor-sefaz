@@ -108,16 +108,22 @@ describe('UfPage', () => {
     const pr = nfeAdvice('PR');
     expect(pr).toContain('O SVC-RS fica ativo por tempo indeterminado');
     expect(pr).toContain('emita por ele (tpEmis 7)');
-    expect(pr).toContain('O EPEC não é aceito no estado: a outra saída é o FS-DA.');
+    expect(pr).toContain(
+      'O EPEC não é aceito no estado: a outra saída é o FS-DA (formulário de segurança).'
+    );
     const pb = nfeAdvice('PB');
     expect(pb).toContain('a SEFAZ ativa a emissão pelo SVC-AN (tpEmis 6)');
-    expect(pb).toContain('a saída é o FS-DA: o EPEC não é aceito no estado.');
+    expect(pb).toContain(
+      'a saída é o FS-DA (formulário de segurança): o EPEC não é aceito no estado.'
+    );
     for (const text of [pr, pb]) expect(text).not.toContain('dá para emitir em EPEC');
   });
 
   it('nos outros estados o conselho não muda', () => {
     for (const uf of ALL_UFS.filter((u) => u !== 'PR' && u !== 'PB')) {
-      expect(nfeAdvice(uf), uf).toContain('Sem SVC ativa, dá para emitir em EPEC ou FS-DA.');
+      expect(nfeAdvice(uf), uf).toContain(
+        'Sem SVC ativo, dá para emitir em EPEC (registro prévio da nota) ou FS-DA (formulário de segurança).'
+      );
     }
   });
 });

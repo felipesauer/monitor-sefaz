@@ -3,14 +3,14 @@
 Catálogo dos documentos fiscais eletrônicos brasileiros: qual autorizador atende
 cada UF, o endpoint de cada webservice e a tabela de `cStat`.
 
-Sem dependências, sem I/O, são dados estáticos e a lógica de resolução em cima
+Sem dependências nem I/O: são dados estáticos e a lógica de resolução em cima
 deles. Faz parte do [Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz),
 mas é útil sozinho para qualquer integração com NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom ou NF3e.
 
 ## O problema que resolve
 
 "Para onde eu mando a consulta de NF-e do Acre?" não tem resposta óbvia: o AC não
-tem autorizador próprio, quem atende é o SVRS. O Maranhão usa SVAN. O CT-e do
+tem autorizador próprio; quem atende é o SVRS. O Maranhão usa SVAN. O CT-e do
 Amapá, de Pernambuco e de Roraima vai para a Sefaz Virtual de São Paulo (SVSP). A
 NFC-e usa o mesmo serviço da NF-e, mas na maioria dos estados num host próprio
 (`nfce.*`). Em contingência muda de novo. Esse mapeamento costuma acabar
@@ -52,7 +52,7 @@ catalog.resolveContingency(DocumentType.CTe, 'PR'); // 'SVCSP'
 
 // O EPEC da NF-e é rejeitado no PR e na PB desde 05/10/2026.
 catalog.isEpecBlocked(DocumentType.NFe, 'PR'); // true
-// E no PR a SVC-RS da NF-e fica ativa por tempo indeterminado.
+// E no PR o SVC-RS da NF-e fica ativo por tempo indeterminado.
 catalog.isContingencyAlwaysActive(DocumentType.NFe, 'PR'); // true
 ```
 
@@ -79,7 +79,7 @@ import {
 
 ## Ambientes
 
-`Environment.Production` (1) e `Environment.Homologation` (2), os valores
+`Environment.Production` (1) e `Environment.Homologation` (2): os valores
 numéricos coincidem com o `tpAmb` da SEFAZ, então dá para usar o enum direto na
 montagem do envelope.
 

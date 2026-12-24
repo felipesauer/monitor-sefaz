@@ -119,14 +119,14 @@ const HISTORY_MAX_BYTES = Number(process.env.HISTORY_MAX_BYTES ?? DEFAULT_HISTOR
 
 /**
  * Fração mínima do catálogo que uma coleta precisa cobrir para ser publicada.
- * Default compartilhado com o worker via @monitor-sefaz/catalog; ajustável por env.
+ * Default compartilhado com a API via @monitor-sefaz/catalog; ajustável por env.
  */
 const MIN_COVERAGE_RATIO = Number(process.env.MIN_COVERAGE_RATIO ?? DEFAULT_MIN_COVERAGE_RATIO);
 
 /**
  * Converte a saúde por fonte do consenso (core) para o DTO do contrato. O `source`
  * do core é o rótulo livre da fonte; no consenso padrão coincide com o enum
- * `statusSource` (svrs/availability/integranotas). Fontes com rótulo fora do enum
+ * `statusSource` (`STATUS_SOURCES`). Fontes com rótulo fora do enum
  * são descartadas do diagnóstico (não quebram o summary).
  */
 function toSourceHealthDTOs(sources: SourceHealth[]): SourceHealthDTO[] {
@@ -222,7 +222,7 @@ async function writeRoundToKvNow(
 }
 
 /**
- * Coleta as Notas Técnicas e reconcilia com o arquivo versionado, devolvendo as
+ * Coleta as Notas Técnicas e reconcilia com o arquivo da coleta anterior, devolvendo as
  * NTs novas para notificar. Tolerante a falha: se a coleta de NTs falhar, NÃO
  * derruba a coleta de status: apenas não há NT nova nesta rodada.
  */
@@ -357,10 +357,10 @@ async function main(): Promise<void> {
   });
   const probeSecs = (Date.now() - probeStart) / 1000;
 
-  // Guarda de piso: se a coleta veio muito abaixo do catálogo, ambas as fontes
-  // provavelmente falharam. Abortar com erro (sem escrever) faz o git não ver
-  // diff, o último snapshot bom permanece, e o GitHub Actions falha visível,
-  // em vez de publicar services:[] / availability:0 silenciosamente.
+  // Guarda de piso: se a coleta veio muito abaixo do catálogo, as fontes
+  // provavelmente falharam. Abortar com erro, sem escrever, mantém no ar o último
+  // snapshot bom e faz o GitHub Actions falhar visível, em vez de publicar
+  // services:[] / availability:0 silenciosamente.
   if (!catalog.meetsCoverageFloor(collected.length, Environment.Production, MIN_COVERAGE_RATIO)) {
     const expected = catalog.listAll(Environment.Production).length;
     console.error(
@@ -647,7 +647,7 @@ async function main(): Promise<void> {
     writeRoundToKvNow(snapshot, summary),
     writeDetails(outDir, pages, catalog, generatedAt),
     // Notas Técnicas: coleta própria (não afeta o piso de status). Atualiza o
-    // technical-notes.json versionado e devolve as NTs novas para notificar.
+    // technical-notes.json e devolve as NTs novas para notificar.
     collectTechnicalNotes(outDir, generatedAt),
   ]);
   if (freshNotes.length > 0) {

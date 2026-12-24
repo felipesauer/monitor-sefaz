@@ -227,7 +227,7 @@ export function IntegrationsPage() {
         <Section
           id="quadro"
           title="Quadro para o seu sistema"
-          intro="O estado de cada documento do estado num quadro pequeno, para pôr num iframe no ERP, no sistema de notas ou na intranet. Ele se atualiza sozinho a cada 5 minutos."
+          intro="A situação de cada documento da UF num quadro pequeno, para pôr num iframe no ERP, no sistema de notas ou na intranet. Ele se atualiza sozinho a cada 5 minutos."
         >
           <div className="grid grid-cols-1 gap-4 md:grid-cols-[320px_minmax(0,1fr)] md:items-start">
             <iframe
@@ -354,7 +354,7 @@ export function IntegrationsPage() {
         <Section
           id="api"
           title="API pública"
-          intro="JSON sem chave, com CORS aberto. Cada resposta pode estar até 1 minuto atrás da última coleta. Use com moderação: para consultar a cada minuto, o CLI e o RSS já resolvem."
+          intro="JSON sem chave, com CORS aberto. Cada resposta pode estar até 1 minuto atrás da última coleta. Os dados mudam a cada 5 minutos: consultar mais de uma vez por minuto não traz nada novo."
         >
           {selfHosted ? (
             <CodeBlock label="Exemplo com curl" code={`curl ${site}api/v1/status`} />

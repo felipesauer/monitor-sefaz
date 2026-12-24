@@ -45,7 +45,7 @@ describe('latencyText', () => {
     const text = latencyText('server');
     expect(text.label).toBe('Tempo do servidor');
     expect(text.hint).toBe('mediana da última hora');
-    expect(text.title).toContain('handshake TLS');
+    expect(text.title).toContain('abrir uma conexão segura');
   });
 
   it('diz quando a medida do servidor saiu de São Paulo', () => {

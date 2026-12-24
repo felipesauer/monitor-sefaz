@@ -61,7 +61,7 @@ function issueTitle(n: number): string {
 
 function issueBody(suspect: readonly Probe[], pending: readonly Probe[], runUrl: string): string {
   const lines = [
-    'O check semanal dos endpoints do catálogo achou endereço que parece ter mudado.',
+    'A verificação semanal do catálogo achou endereços de webservice que parecem ter mudado.',
     '',
   ];
   if (suspect.length > 0) {

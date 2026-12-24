@@ -80,7 +80,7 @@ export function IncidentHoursCard({
     >
       <div>
         <h2 id="horario-titulo" className="text-xl font-semibold">
-          Horário que mais cai
+          Horário em que mais cai
         </h2>
         <p className="mt-1 text-xs leading-relaxed" style={dim}>
           A hora do dia, no horário de Brasília, em que começaram as quedas e instabilidades desde{' '}

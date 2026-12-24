@@ -102,7 +102,11 @@ function NfeSharing({ uf }: { uf: UF }) {
 function NfeFallback({ uf, svc }: { uf: UF; svc: AuthorizerCode }) {
   const label = authorizerLabel(svc);
   const tpEmis = SVC_TP_EMIS[DocumentType.NFe]?.[svc];
-  const fsda = <span className="whitespace-nowrap">FS-DA</span>;
+  const fsda = (
+    <>
+      <span className="whitespace-nowrap">FS-DA</span> (formulário de segurança)
+    </>
+  );
   const blocked = epecBlocked(DocumentType.NFe, uf);
   if (svcAlwaysActive(DocumentType.NFe, uf)) {
     return (
@@ -116,11 +120,11 @@ function NfeFallback({ uf, svc }: { uf: UF; svc: AuthorizerCode }) {
   return (
     <>
       Numa paralisação longa, a SEFAZ ativa a emissão pelo {label} (tpEmis {tpEmis}): acompanhe o
-      aviso e ajuste o emissor. Sem SVC ativa,{' '}
+      aviso e ajuste o emissor. Sem SVC ativo,{' '}
       {blocked ? (
         <>a saída é o {fsda}: o EPEC não é aceito no estado.</>
       ) : (
-        <>dá para emitir em EPEC ou {fsda}.</>
+        <>dá para emitir em EPEC (registro prévio da nota) ou {fsda}.</>
       )}
     </>
   );
@@ -233,8 +237,8 @@ export function UfPage({ uf }: { uf: UF }) {
           <>
             A SEFAZ {ofUf(uf)} está fora do ar ou instável? Acompanhe ao vivo a disponibilidade da{' '}
             <DocNames names={ALL_DOC_NAMES} /> {inUf(uf)}, com o status lido das fontes públicas da
-            SEFAZ (sem certificado digital) e atualizado a cada minuto. Quando um documento não tem
-            leitura no estado, a tabela abaixo avisa.
+            SEFAZ (sem certificado digital) e atualizado a cada 5 minutos. Quando um documento não
+            tem leitura no estado, a tabela abaixo avisa.
           </>
         }
         services={services}
@@ -361,7 +365,7 @@ export function UfPage({ uf }: { uf: UF }) {
                     No CT-e, a contingência {ofUf(uf)} é o {authorizerLabel(cteSvc)}
                   </strong>{' '}
                   (tpEmis {SVC_TP_EMIS[DocumentType.CTe]?.[cteSvc]}), quando a SEFAZ a ativa. Sem
-                  SVC ativa, o CT-e sai em EPEC ou <span className="whitespace-nowrap">FS-DA</span>.
+                  SVC ativo, o CT-e sai em EPEC ou <span className="whitespace-nowrap">FS-DA</span>.
                 </li>
               )}
               <li>

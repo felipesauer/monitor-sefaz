@@ -16,7 +16,7 @@ O status dos webservices da SEFAZ no terminal, lido do
       Sem leitura: NF3e.
 
 O que o monitor não leu aparece em "Sem leitura": não dá para dizer se está no ar. A NF3e
-do MT, por exemplo, não tem fonte pública. Quando a leitura tem mais de 20 minutos, o
+de MT, por exemplo, não tem fonte pública. Quando a leitura tem mais de 20 minutos, o
 quadro avisa que a coleta pode estar parada.
 
 Também aceita o nome do estado (com ou sem acento) e o prefixo `SEFAZ-`:
@@ -57,7 +57,7 @@ a coleta e não a SEFAZ), e na hora, se já estiver assim:
 
     SEFAZ-MT · atualizado em 15/12/2026 às 13:00 (Brasília)
       ● NF-e  Operacional
-    SEFAZ-MT NF-e: Operacional → Indisponível (cStat 108) · atualizado em 15/12/2026 às 13:20 (Brasília)
+    SEFAZ-MT NF-e: Operacional → Indisponível (cStat 109) · atualizado em 15/12/2026 às 13:20 (Brasília)
 
 Com `--until-ok`, faz o contrário: espera tudo voltar ao normal e sai com `0`. Só vale uma
 leitura de menos de 20 minutos e com todos os serviços que ele já viu: se a NF-e cai e some da
@@ -101,7 +101,7 @@ de emissão:
 | `2`    | Algum serviço fora do normal (queda, contingência ou instabilidade), sem leitura, ou a leitura é velha |
 | `1`    | Erro de uso ou o site não respondeu                                                                    |
 
-Se falta na leitura um serviço que tem fonte pública, o código é `2`. Só a NF3e do MT não tem: a
+Se falta na leitura um serviço que tem fonte pública, o código é `2`. Só a NF3e de MT não tem: a
 falta dela aparece em "Sem leitura" e não muda o código, a não ser que você peça só ela
 (`status MT --doc nf3e`).
 

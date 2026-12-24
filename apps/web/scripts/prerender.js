@@ -115,7 +115,7 @@ function newsFile() {
   try {
     return JSON.parse(readFileSync(join(distDir, 'data', 'news.json'), 'utf8'));
   } catch {
-    console.warn('prerender: sem news.json em dist/data; RSS das publicações ficam de fora');
+    console.warn('prerender: sem news.json em dist/data; o RSS das publicações fica de fora');
     return undefined;
   }
 }

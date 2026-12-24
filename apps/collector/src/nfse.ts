@@ -98,7 +98,7 @@ export interface NfseProbeResult {
 
 /** O que a página diz de uma API que pede certificado digital. */
 export const NFSE_MTLS_DETAIL =
-  'pede certificado digital; o servidor respondeu ao handshake e recusou a conexão sem ele';
+  'pede certificado digital: o servidor respondeu e recusou a conexão sem ele';
 
 /** Alertas de TLS que querem dizer "mande um certificado": o servidor está respondendo. */
 const CERT_ALERT =

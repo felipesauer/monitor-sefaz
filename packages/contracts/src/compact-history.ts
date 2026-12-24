@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { serviceStateSchema, type HistoryPointDTO, type ServiceStateValue } from './schemas.js';
 
 /**
- * Histórico COMPACTO: o formato que o Worker acumula em KV e serve à SPA.
+ * Histórico COMPACTO: o formato que a coleta acumula no KV e o Worker serve à SPA.
  *
  * Por que não reusar `historyFileSchema` (um ponto por checagem)?
  * Com a coleta de 5 em 5 minutos, 72h de janela dariam 864 pontos × 135
@@ -14,7 +14,7 @@ import { serviceStateSchema, type HistoryPointDTO, type ServiceStateValue } from
  *
  * - `segments`: run-length do ESTADO. Um segmento novo só nasce quando o
  *   estado (ou o cStat) muda. Isso preserva o instante EXATO de cada queda
- *   com a precisão da coleta: que é justamente o dado que o uptime precisa.
+ *   com a precisão da coleta, que é justamente o dado que o uptime precisa.
  * - `latency`: média da latência por bucket de 1h. O gráfico não distingue
  *   resolução mais fina que isso, e agregar corta o volume em ~12×.
  *

@@ -43,7 +43,7 @@ export function incidentHours(incidents: readonly Incident[], since = 0): Incide
   return { total, national, byUf };
 }
 
-/** A hora com mais ocorrências; na empate, a primeira do dia. Sem nenhuma, null. */
+/** A hora com mais ocorrências; no empate, a primeira do dia. Sem nenhuma, null. */
 export function peakHour(hours: readonly number[]): number | null {
   let best: number | null = null;
   hours.forEach((n, h) => {
