@@ -71,7 +71,7 @@ function rowState(style: string, detail: string, cStat: number | null): ServiceS
 }
 
 /** Agrega o estado de um autorizador a partir dos seus webservices. */
-function aggregateState(webServices: SvrsWebService[]): ServiceState {
+export function aggregateState(webServices: readonly SvrsWebService[]): ServiceState {
   if (webServices.length === 0) return ServiceState.Error;
   // Pior caso vence (conservador): se qualquer WS caiu, o autorizador não está
   // 100%. Ordem de severidade: Down > SlowDown > Error > Operational. Uma linha
@@ -82,6 +82,12 @@ function aggregateState(webServices: SvrsWebService[]): ServiceState {
   return webServices.every((w) => w.state === ServiceState.Operational)
     ? ServiceState.Operational
     : ServiceState.Error;
+}
+
+/** `cStat` representativo: o do "WS Status"; senão, o primeiro disponível. */
+export function representativeCStat(webServices: readonly SvrsWebService[]): number | null {
+  const status = webServices.find((w) => STATUS_OP_RE.test(w.operation));
+  return status?.cStat ?? webServices.find((w) => w.cStat !== null)?.cStat ?? null;
 }
 
 const CSTAT_RE = /CStat:\s*(\d+)/i;
@@ -178,13 +184,11 @@ export class SvrsParser {
     authorizer: SvrsAuthorizer,
     webServices: SvrsWebService[]
   ): SvrsAuthorizerStatus {
-    const statusWs = webServices.find((w) => STATUS_OP_RE.test(w.operation));
     const times = webServices.map((w) => w.lastCheckTime).filter((t): t is string => t !== null);
     return {
       authorizer,
       state: aggregateState(webServices),
-      // cStat representativo: o do "WS Status"; senão o primeiro disponível.
-      cStat: statusWs?.cStat ?? webServices.find((w) => w.cStat !== null)?.cStat ?? null,
+      cStat: representativeCStat(webServices),
       lastCheckTime: times.length > 0 ? times.sort().at(-1)! : null,
       webServices,
     };
