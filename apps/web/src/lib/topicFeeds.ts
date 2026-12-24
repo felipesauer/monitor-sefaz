@@ -5,6 +5,8 @@ import {
   agendaDateLabel,
   agendaNotes,
   noteEntries,
+  olderDateTag,
+  olderDateText,
   partsText,
 } from './agenda.js';
 import { bpeSchedule, isBpe, rolloutDate, type BpeNote } from './bpe.js';
@@ -113,13 +115,15 @@ function agendaItems(news: readonly NewsItemDTO[], siteUrl: string, now: number)
     const seen = read - firstSeen <= FRESH_MS ? Math.max(read, firstSeen) : firstSeen;
     const link = safeNewsLink(note.item.link) ?? page;
     return noteEntries(note).flatMap((entry) => {
-      const { kind, date, parts } = entry;
+      const { kind, date, parts, older } = entry;
       const day = date.length === 10 ? Date.parse(`${date}T08:00:00-03:00`) : NaN;
       const title = `${note.name}, ${AGENDA_KIND_LABEL[kind].toLowerCase()}`;
+      const tag = older ? olderDateTag(entry) : '';
       // Sem a versão: a NT republicada com a mesma data não é uma mudança de data.
       const guid = `agenda:${note.key}:${kind}:${date}`;
       const description = [
         `${partsText(parts)}.`,
+        ...(older ? [olderDateText(entry)] : []),
         'Data prevista na própria Nota Técnica.',
         note.notice
           ? `Há um aviso posterior do portal sobre as datas desta NT: ${note.notice.title} (${note.notice.link ?? page}).`
@@ -132,10 +136,10 @@ function agendaItems(news: readonly NewsItemDTO[], siteUrl: string, now: number)
       return [
         // A data que já tinha passado quando a NT foi vista não é novidade.
         ...(date >= dayKey(firstSeen).slice(0, date.length)
-          ? [item(seen, `${title}: ${agendaDateLabel(entry)}`, guid)]
+          ? [item(seen, `${title}: ${agendaDateLabel(entry)}${tag}`, guid)]
           : []),
         ...(date <= today && day <= now && day > seen
-          ? [item(day, `${title}: data prevista para hoje`, `${guid}:dia`)]
+          ? [item(day, `${title}: data prevista para hoje${tag}`, `${guid}:dia`)]
           : []),
       ];
     });

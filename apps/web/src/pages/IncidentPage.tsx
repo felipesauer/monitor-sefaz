@@ -15,9 +15,9 @@ import { NfseIncidentRecord } from '../components/NfseIncidentRecord.js';
 import { PageHero } from '../components/PageHero.js';
 import { STATE_PHRASE } from '../components/serviceState.js';
 import { SkeletonLines } from '../components/Skeleton.js';
-import { useIncidentArchive } from '../hooks/useStatus.js';
+import { POLL_INTERVAL_MS, useIncidentArchive, useStatusSnapshot } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
-import { recordedArchive } from '../lib/incidentArchive.js';
+import { archiveWithLiveStatus } from '../lib/incidentArchive.js';
 import {
   findIncident,
   incidentHref,
@@ -96,7 +96,12 @@ function RecordPage({ subject, children }: { subject?: string; children: ReactNo
 
 function SefazIncidentRecord({ id }: { id: string | null }) {
   const archive = useIncidentArchive();
-  const file = recordedArchive(archive.data);
+  // A lista já mostra a queda que o arquivo ainda não tem, e o link dela traz para cá.
+  const status = useStatusSnapshot(POLL_INTERVAL_MS);
+  const file = useMemo(
+    () => archiveWithLiveStatus(archive.data, status.data),
+    [archive.data, status.data]
+  );
   const incidents = useMemo(() => (file ? incidentsFromArchive(file) : []), [file]);
   const incident = id ? findIncident(incidents, id) : undefined;
   const parts = useMemo(
@@ -118,7 +123,10 @@ function SefazIncidentRecord({ id }: { id: string | null }) {
   // arquivo: só diz que ela não existe depois de ler de novo.
   const loading =
     id === null ||
-    (id !== '' && !incident && !archive.isError && (!archive.data || archive.isFetching));
+    (id !== '' &&
+      !incident &&
+      !archive.isError &&
+      (!archive.data || archive.isFetching || status.isPending));
   const readAt = file ? Date.parse(file.updatedAt) : 0;
 
   return (

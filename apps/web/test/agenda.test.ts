@@ -222,6 +222,28 @@ describe('RSS da agenda', () => {
   });
 });
 
+describe('data de uma versão anterior da NT', () => {
+  const item = note('Nota Técnica 2026.011 v1.10', {
+    rollout: [row('1.00', null, '18/01/2027'), row('1.10', null, '01/03/2027')],
+  });
+  const now = Date.parse('2026-12-18T12:00:00.000Z');
+
+  it('sai marcada no calendário e no RSS, e a da versão atual não', () => {
+    const ics = renderAgendaCalendar([item], now, SITE).replace(/\r\n /g, '');
+    expect(ics.match(/^SUMMARY:.*$/gm)).toEqual([
+      'SUMMARY:NF-e e NFC-e\\, NT 2026.011: produção (data da versão 1.00)',
+      'SUMMARY:NF-e e NFC-e\\, NT 2026.011: produção',
+    ]);
+    expect(ics.match(/Data da linha da versão 1\.00/g)).toHaveLength(1);
+
+    const rss = renderTopicFeeds(emptyIncidentArchive(), now, [item], SITE).find(
+      (f) => f.path === TOPIC_FEEDS.agenda.path
+    )!.content;
+    expect(rss).toContain('produção: 18/01/2027 (data da versão 1.00)<');
+    expect(rss).toContain('produção: 01/03/2027<');
+  });
+});
+
 describe('renderAgendaCalendar', () => {
   const now = Date.parse('2026-12-18T12:00:00.000Z');
   const unfold = (ics: string) => ics.replace(/\r\n /g, '').split('\r\n');
