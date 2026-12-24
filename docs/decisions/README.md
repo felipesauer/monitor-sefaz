@@ -6,12 +6,14 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-139 em vigor, 6 substituídas.
+141 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-147](adr-147.md) | No site, o serviço que passa três rodadas sem leitura fica sem dados no histórico de 72 horas, em vez de repetir o último estado | 2026-12-24 |
+| [ADR-146](adr-146.md) | Um webservice que o SVRS não confere há mais de 15 minutos não decide o estado do autorizador | 2026-12-24 |
 | [ADR-145](adr-145.md) | O /pdf do Worker só busca endereço de arquivo dos portais, com limite por IP e prazo até o começo da resposta | 2026-12-24 |
 | [ADR-144](adr-144.md) | Apagar a assinatura de push recusada quando outra do mesmo serviço funciona na mesma coleta | 2026-12-24 |
 | [ADR-143](adr-143.md) | A volta da coleta gera COLLECTION_RECOVERED: no self-host, só se a parada foi avisada; no site público, quando a rodada anterior no KV tem 30 minutos ou mais | 2026-12-23 |
