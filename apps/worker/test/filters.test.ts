@@ -1,0 +1,119 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { encodeKvRound, KV_ROUND_KEY } from '@monitor-sefaz/contracts';
+import type { StatusSnapshotDTO, SummaryDTO } from '@monitor-sefaz/contracts';
+import worker, { type Env } from '../src/index.js';
+
+const AT = '2026-12-23T12:00:00.000Z';
+const service = (id: string) => {
+  const [document, uf] = id.split(':');
+  return { id, document, uf, state: 'OPERATIONAL' };
+};
+const status = {
+  environment: 'production',
+  generatedAt: AT,
+  services: ['NFe:MT', 'CTe:MT', 'NFe:SP', 'NFCe:SP'].map(service),
+} as unknown as StatusSnapshotDTO;
+const incidents = {
+  v: 1,
+  since: AT,
+  updatedAt: AT,
+  runs: ['NFe:MT', 'CTe:MT', 'NFe:SP'].map((id) => ({ id, state: 'DOWN', start: AT, end: null })),
+  readSince: { 'BPe:MT': AT, 'BPe:SP': AT },
+};
+const news = {
+  updatedAt: AT,
+  items: [
+    { id: 'a', documents: ['NFe', 'NFCe'] },
+    { id: 'b', documents: ['CTe'] },
+  ],
+};
+
+let host = 0;
+const fetched = vi.fn();
+
+/** Cada teste usa um site próprio: o Worker guarda os arquivos por endereço. */
+function setup() {
+  const site = `https://site-${host++}.example/monitor`;
+  const round = encodeKvRound({ generatedAt: AT } as SummaryDTO, status, '{}');
+  const env = {
+    SITE_URL: site,
+    HISTORY: { get: async (key: string) => (key === KV_ROUND_KEY ? round : null) },
+  } as unknown as Env;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    fetched(String(url));
+    if (String(url) === `${site}/data/incidents.json`) return Response.json(incidents);
+    if (String(url) === `${site}/data/news.json`) return Response.json(news);
+    return new Response('não existe', { status: 404 });
+  });
+  const get = async (path: string) => {
+    const res = await worker.fetch(new Request(`https://worker.example/api/v1${path}`), env);
+    return { status: res.status, body: (await res.json()) as Record<string, never> };
+  };
+  return { site, get };
+}
+
+const ids = (list: { id: string }[]) => list.map((item) => item.id);
+
+beforeEach(() => fetched.mockClear());
+afterEach(() => void vi.restoreAllMocks());
+
+describe('/status com filtro', () => {
+  it.each([
+    ['', ['NFe:MT', 'CTe:MT', 'NFe:SP', 'NFCe:SP']],
+    ['?uf=MT', ['NFe:MT', 'CTe:MT']],
+    ['?uf=sp&document=nfc-e', ['NFCe:SP']],
+    ['?document=NFe', ['NFe:MT', 'NFe:SP']],
+    ['?uf=MT&document=NFCe', []],
+    // O site chama com `env`, que aqui não filtra nada.
+    ['?env=production', ['NFe:MT', 'CTe:MT', 'NFe:SP', 'NFCe:SP']],
+  ])('%s', async (query, expected) => {
+    const { body } = await setup().get(`/status${query}`);
+    expect(ids(body.services!)).toEqual(expected);
+    expect(body).toMatchObject({ environment: 'production', generatedAt: AT });
+  });
+
+  it.each(['?uf=XX', '?uf=', '?document=rps', '?uf=MT&document='])(
+    'recusa %s em vez de devolver o Brasil inteiro',
+    async (query) => {
+      const { status: code, body } = await setup().get(`/status${query}`);
+      expect(code).toBe(400);
+      expect(body.error).toMatch(/inválid/);
+    }
+  );
+});
+
+describe('/incidents', () => {
+  it('sem filtro, sai como o site publica; com filtro, só o que foi pedido', async () => {
+    const { get } = setup();
+    expect((await get('/incidents')).body).toEqual(incidents);
+    const { body } = await get('/incidents?uf=mt&document=NFe');
+    expect(ids(body.runs!)).toEqual(['NFe:MT']);
+    expect(body.readSince).toEqual({});
+    expect((await get('/incidents?uf=MT')).body.readSince).toEqual({ 'BPe:MT': AT });
+  });
+
+  it('pedidos seguidos usam o mesmo download', async () => {
+    const { site, get } = setup();
+    await Promise.all([get('/incidents'), get('/incidents?uf=MT')]);
+    await get('/incidents?uf=SP');
+    expect(fetched.mock.calls).toEqual([[`${site}/data/incidents.json`]]);
+  });
+
+  it('com o site fora, responde 502 e tenta de novo no pedido seguinte', async () => {
+    const { get } = setup();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('fora', { status: 503 }));
+    expect((await get('/incidents')).status).toBe(502);
+    expect((await get('/incidents')).status).toBe(200);
+  });
+});
+
+describe('/news', () => {
+  it('filtra por documento, e recusa o filtro por estado', async () => {
+    const { get } = setup();
+    expect((await get('/news')).body).toEqual(news);
+    expect(ids((await get('/news?document=nfce')).body.items!)).toEqual(['a']);
+    const uf = await get('/news?uf=MT');
+    expect(uf).toMatchObject({ status: 400, body: { error: expect.stringMatching(/nacionais/) } });
+  });
+});
