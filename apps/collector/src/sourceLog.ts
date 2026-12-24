@@ -24,7 +24,7 @@ export function receitaAges(pages: PageLog, now: number): string[] {
 }
 
 /**
- * Quantos serviços cada fonte trouxe na rodada, e o motivo da que falhou inteira: sem
+ * Quantos serviços cada fonte trouxe na rodada, e o motivo do que ela não leu: sem
  * isto, um serviço que some da coleta não deixa rastro de qual fonte faltou.
  */
 export function sourceCoverage(sources: readonly SourceHealth[]): string {

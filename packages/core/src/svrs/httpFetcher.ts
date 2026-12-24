@@ -13,6 +13,7 @@ export function createHttpSvrsFetcher(timeoutMs = 20_000): SvrsFetcher {
   const http = createPortalClient(timeoutMs);
   return async (url) => {
     const res = await http.get<ArrayBuffer>(url);
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
     return Buffer.from(res.data).toString('latin1');
   };
 }

@@ -8,6 +8,7 @@ import type { StatusCollectorLike } from '../../src/integranotas/HybridCollector
 import { AvailabilityCollector } from '../../src/availability/AvailabilityCollector.js';
 import { IntegraNotasCollector } from '../../src/integranotas/IntegraNotasCollector.js';
 import { IntegraNotasProvider } from '../../src/integranotas/IntegraNotasProvider.js';
+import { SefaPrCollector } from '../../src/sefapr/SefaPrCollector.js';
 import { SvrsCollector } from '../../src/svrs/SvrsCollector.js';
 import { SvrsProvider } from '../../src/svrs/SvrsProvider.js';
 
@@ -180,6 +181,53 @@ describe('ConsensusCollector', () => {
       const { sources } = await consensus.collectWithDiagnostics();
       expect(sources[0]).toMatchObject({ collected: 0, degraded: true, error: 'timeout' });
       expect(sources[1]).not.toHaveProperty('error');
+    });
+
+    describe('com todas as buscas falhando', () => {
+      const fail = async (): Promise<never> => Promise.reject(new Error('timeout'));
+      const noWait = async () => {};
+      const collectors: [string, StatusCollectorLike][] = [
+        ['svrs', new SvrsCollector(new SvrsProvider(fail, noWait))],
+        [
+          'availability',
+          new AvailabilityCollector({ supportedDocuments: () => [DocumentType.NFe], fetch: fail }),
+        ],
+        ['sefapr', SefaPrCollector.create(fail)],
+        [
+          'integranotas',
+          new IntegraNotasCollector(new IntegraNotasProvider(fail, undefined, noWait)),
+        ],
+      ];
+
+      it.each(collectors)('%s diz o motivo, uma vez só', async (name, collector) => {
+        const consensus = new ConsensusCollector([{ name, official: true, collector }]);
+        const { sources } = await consensus.collectWithDiagnostics();
+        expect(sources[0]).toMatchObject({ collected: 0, error: 'timeout' });
+      });
+    });
+
+    it('com parte das buscas falhando, diz os documentos de cada motivo', async () => {
+      const html = readFileSync(
+        new URL('../fixtures/svrs/nfe-disponibilidade.html', import.meta.url),
+        'latin1'
+      );
+      let broken = true;
+      const svrs = new SvrsCollector(
+        new SvrsProvider(
+          async (url) => {
+            if (broken && /\/(Nfe|Cte)\//i.test(url)) throw new Error('timeout');
+            if (broken && url.includes('/Bpe/')) throw new Error('HTTP 403');
+            return html;
+          },
+          async () => {}
+        )
+      );
+      const consensus = new ConsensusCollector([{ name: 'svrs', official: true, collector: svrs }]);
+      const failed = await consensus.collectWithDiagnostics();
+      expect(failed.sources[0]!.error).toBe('NFe, CTe: timeout; BPe: HTTP 403');
+      broken = false;
+      const recovered = await consensus.collectWithDiagnostics();
+      expect(recovered.sources[0]).not.toHaveProperty('error');
     });
 
     // expected = 216 (8 docs × 27 UFs em produção). Com ratio 0.015, floor = 3:

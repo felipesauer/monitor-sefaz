@@ -13,6 +13,7 @@ import { SefazMsCollector } from '../sefazms/SefazMsCollector.js';
 import { createHttpSefazMsFetcher } from '../sefazms/httpFetcher.js';
 import { SvrsCollector } from '../svrs/SvrsCollector.js';
 import { SvrsProvider } from '../svrs/SvrsProvider.js';
+import { reasonOf } from '../domain/readError.js';
 import { ServiceState } from '../domain/types.js';
 import { createHttpSvrsFetcher } from '../svrs/httpFetcher.js';
 import type { StatusCollectorLike } from '../integranotas/HybridCollector.js';
@@ -45,7 +46,7 @@ export interface SourceHealth {
   readonly expected: number;
   readonly coverage: number;
   readonly degraded: boolean;
-  /** O motivo, quando a fonte inteira falhou na rodada. */
+  /** O que a fonte não conseguiu ler na rodada: "NFe, CTe: timeout", ou só o motivo se foi tudo. */
   readonly error?: string;
 }
 
@@ -161,11 +162,7 @@ export class ConsensusCollector implements StatusCollectorLike {
       source: this.sources[i]!,
       statuses: r.status === 'fulfilled' ? r.value : [],
       error:
-        r.status === 'fulfilled'
-          ? undefined
-          : r.reason instanceof Error
-            ? r.reason.message
-            : String(r.reason),
+        r.status === 'fulfilled' ? this.sources[i]!.collector.lastError?.() : reasonOf(r.reason),
     }));
 
     const sourceHealth: SourceHealth[] = results.map(({ source, statuses, error }) => {

@@ -5,6 +5,7 @@ import {
   type DocumentType,
 } from '@monitor-sefaz/catalog';
 import { stateToCStat } from '../domain/cstat.js';
+import { readError } from '../domain/readError.js';
 import type { CollectedStatus } from '../availability/AvailabilityCollector.js';
 import type { SvrsProvider } from './SvrsProvider.js';
 import {
@@ -57,6 +58,7 @@ function toAuthorizerCode(a: SvrsAuthorizer): AuthorizerCode {
  */
 export class SvrsCollector {
   public readonly name = 'svrs';
+  private error?: string;
 
   constructor(
     private readonly provider: SvrsProvider,
@@ -70,6 +72,11 @@ export class SvrsCollector {
     return this.provider.supportedDocuments();
   }
 
+  /** O que a última coleta não conseguiu ler, e por quê. */
+  public lastError(): string | undefined {
+    return this.error;
+  }
+
   public async collect(): Promise<CollectedStatus[]> {
     const out: CollectedStatus[] = [];
     // As páginas são buscadas em paralelo: com o portal fora do ar, cada uma
@@ -77,6 +84,7 @@ export class SvrsCollector {
     // somava ~6 minutos por rodada. O resultado segue a ordem dos documentos.
     const documents = this.provider.supportedDocuments();
     const fetched = await Promise.allSettled(documents.map((d) => this.provider.fetch(d)));
+    this.error = readError(documents, fetched);
 
     for (const [i, document] of documents.entries()) {
       const result = fetched[i];
