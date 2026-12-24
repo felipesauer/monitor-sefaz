@@ -21,9 +21,9 @@ import {
   type UptimeCell,
 } from '../lib/ranking.js';
 import { incidentsFromArchive, incidentStatsByUf, type UfIncidentStats } from '../lib/incidents.js';
+import { archiveCoversMonth } from '../lib/incidentArchive.js';
 import { INCIDENTS } from '../lib/pages.js';
 import { formatDuration } from '../lib/time.js';
-import { uptimeDay } from '@monitor-sefaz/contracts/lite';
 import { SkeletonLines } from '../components/Skeleton.js';
 import { missingFileText } from '../lib/selfHost.js';
 import { LoadNotice } from '../components/LoadNotice.js';
@@ -141,10 +141,8 @@ export function RankingPage() {
     () => (archive.data ? incidentsFromArchive(archive.data) : []),
     [archive.data]
   );
-  // O arquivo de ocorrências começou depois do relatório: só conta os meses que ele cobre.
   const archiveSince = archive.data ? Date.parse(archive.data.since) : 0;
-  const archiveMonth = archiveSince > 0 ? uptimeDay(archiveSince).slice(0, 7) : null;
-  const covered = !!(ranking?.month && archiveMonth && ranking.month >= archiveMonth);
+  const covered = !!ranking?.month && archiveCoversMonth(archive.data, ranking.month);
   const outages: Map<string, UfIncidentStats> =
     covered && ranking?.month && archive.data
       ? incidentStatsByUf(archive.data, ranking.month, DOCUMENTS)
@@ -431,7 +429,8 @@ export function RankingPage() {
             <a href={pageHref(INCIDENTS)} className="underline" style={{ color: 'var(--link)' }}>
               arquivo de ocorrências
             </a>
-            , que começou a ser gravado em dezembro de 2026; antes dele aparecem como n/d.
+            , que começou em dezembro de 2026 e guarda 90 dias: o mês que não está inteiro nele
+            aparece como n/d, menos o do começo.
           </p>
         </section>
 

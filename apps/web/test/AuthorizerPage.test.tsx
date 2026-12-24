@@ -168,4 +168,16 @@ describe('AuthorizerPage', () => {
     expect(within(outros).getByRole('link', { name: /SVRS/ })).toHaveAttribute('href', '/svrs/');
     expect(within(outros).getByRole('link', { name: /SVSP/ })).toHaveAttribute('href', '/svsp/');
   });
+
+  it('com poucas semanas de registro, não afirma 90 dias sem queda', () => {
+    renderPage('SVAN', [service('NFe', 'MA', 'SVAN')], {
+      v: 1,
+      since: '2026-12-14T10:00:00.000Z',
+      updatedAt: '2027-01-05T12:00:00.000Z',
+      runs: [],
+    });
+    expect(screen.getByText('Quedas desde 14/12')).toBeInTheDocument();
+    expect(screen.getByText('Nenhuma queda do SVAN registrada desde 14/12.')).toBeVisible();
+    expect(document.body).not.toHaveTextContent('90 dias');
+  });
 });

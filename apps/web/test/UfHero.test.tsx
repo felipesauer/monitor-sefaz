@@ -29,6 +29,7 @@ const base = {
   intro: 'Texto de apresentação',
   now: NOW,
   nfeContingency: 'SVCAN',
+  incidentPeriod: 'em 90 dias',
 };
 
 const kpi = (label: string) => screen.getByText(label).nextElementSibling;
@@ -160,5 +161,19 @@ describe('UfHero', () => {
   it('diz quando não houve queda nos últimos 90 dias', () => {
     render(<UfHero {...base} loading={false} services={[svc('NFe')]} lastIncidentAt={null} />);
     expect(kpi('Última queda')).toHaveTextContent('Nenhuma em 90 dias');
+  });
+
+  it('com o registro mais novo que 90 dias, diz desde quando ele vale', () => {
+    render(
+      <UfHero
+        {...base}
+        loading={false}
+        services={[svc('NFe')]}
+        lastIncidentAt={null}
+        incidentPeriod="desde 14/12"
+      />
+    );
+    expect(kpi('Última queda')).toHaveTextContent('Nenhuma desde 14/12');
+    expect(document.body).not.toHaveTextContent('90 dias');
   });
 });

@@ -26,11 +26,15 @@ export function rolloutDate(text: string | null): string | null {
   return monthOnly ? `${monthOnly[2]}-${monthOnly[1]!.padStart(2, '0')}` : null;
 }
 
-/** `upcoming`: data adiante; `live`: já passou ou implantada; `undated`: sem data marcada. */
-export type RolloutPhase = 'upcoming' | 'live' | 'undated';
+/**
+ * `upcoming`: data adiante; `today`: é hoje; `live`: já passou ou implantada;
+ * `undated`: sem data marcada.
+ */
+export type RolloutPhase = 'upcoming' | 'today' | 'live' | 'undated';
 
 export function rolloutPhase(production: string | null, today: string): RolloutPhase {
   const date = rolloutDate(production);
+  if (date === today) return 'today';
   // Só o mês: o dia não foi dito, então segue "adiante" até o mês acabar.
   if (date)
     return date.length === 7
@@ -83,7 +87,7 @@ const noteNumber = (title: string): string | null => {
 const noteVersion = (title: string): string =>
   /v\.?\s?(\d+\.\d{2}\s?[a-z]?)\b/i.exec(title)?.[1]?.replace(/\s/g, '') ?? '';
 
-const PHASE_ORDER: Record<RolloutPhase, number> = { upcoming: 0, undated: 1, live: 2 };
+const PHASE_ORDER: Record<RolloutPhase, number> = { today: 0, upcoming: 1, undated: 2, live: 3 };
 
 /**
  * Cada Nota Técnica do BP-e na versão mais nova, com o cronograma dela: as que

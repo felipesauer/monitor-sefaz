@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { IncidentArchiveDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
@@ -129,6 +129,34 @@ describe('arquivo que falhou ao carregar', () => {
       await screen.findByText(/Não foi possível carregar a disponibilidade do mês/)
     ).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('Ainda não há leituras suficientes');
+  });
+
+  it('Disponibilidade não conta as quedas de um mês que já saiu em parte do arquivo', async () => {
+    const daily = {
+      v: 1,
+      updatedAt: '2027-02-10T12:00:00.000Z',
+      days: { '2027-01-10': { 'NFe:MT': [280, 288] } },
+    };
+    const run = {
+      id: 'NFe:MT',
+      authorizer: 'MT',
+      state: 'DOWN',
+      start: '2027-01-20T12:00:00.000Z',
+      end: '2027-01-20T13:00:00.000Z',
+    };
+    const row = async (updatedAt: string) => {
+      const since = new Date(Date.parse(updatedAt) - 90 * 86_400_000).toISOString();
+      serve({
+        'uptime-daily.json': daily,
+        'incidents.json': { v: 1, since, updatedAt, runs: [run] },
+      });
+      await open(<RankingPage />);
+      const text = (await screen.findByRole('row', { name: /Mato Grosso/ })).textContent;
+      cleanup();
+      return text;
+    };
+    expect(await row('2027-03-20T12:00:00.000Z')).toMatch(/11\s?h/);
+    expect(await row('2027-04-10T12:00:00.000Z')).toMatch(/n\/dn\/d$/);
   });
 
   it('a página do estado não afirma que não houve queda', async () => {

@@ -26,17 +26,21 @@ import { StatusBadge } from '../components/StatusBadge.js';
 import { stateTextColor } from '../components/serviceState.js';
 import { isFailing } from '../lib/summary.js';
 import { bpeObligations, bpeSchedule, isBpe, type BpeNote, type RolloutPhase } from '../lib/bpe.js';
-import { archiveWithLiveStatus, filterIncidents } from '../lib/incidentArchive.js';
+import {
+  ARCHIVE_DAYS,
+  archiveWithLiveStatus,
+  filterIncidents,
+  incidentPeriod,
+} from '../lib/incidentArchive.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import { AUTHORIZER_NAME, authorizerLabel, NO_DATA } from '../lib/labels.js';
 import { formatNewsDate, safeNewsLink } from '../lib/news.js';
 import { AGENDA, HOME, pageHref } from '../lib/pages.js';
 import { SOURCE_LABEL } from '../lib/sources.js';
-import { dayKey, formatDate, formatTime, isStale } from '../lib/time.js';
+import { dayKey, formatTime, isStale } from '../lib/time.js';
 
 const dim = { color: 'var(--text-dim)' };
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
-const DAYS = 90;
 const DAY_MS = 86_400_000;
 
 /** Os serviços do BP-e juntos por autorizador: o SVRS atende 22 UFs com um servidor só. */
@@ -78,6 +82,7 @@ function AuthorizerCard({ code, services }: { code: string; services: ServiceSta
 
 const PHASE: Record<RolloutPhase, { label: string; color: string }> = {
   upcoming: { label: 'Vai entrar', color: 'var(--link)' },
+  today: { label: 'Entra hoje', color: 'var(--link)' },
   undated: { label: 'Sem data marcada', color: 'var(--slow)' },
   live: { label: 'Data já passou', color: 'var(--ok)' },
 };
@@ -263,20 +268,19 @@ export function BpePage() {
       archived
         ? filterIncidents(incidentsFromArchive(archived), {
             document: 'BPe',
-            since: now - DAYS * DAY_MS,
+            since: now - ARCHIVE_DAYS * DAY_MS,
           })
         : [],
     [archived, now]
   );
 
   // O arquivo de falhas pode ser mais novo que os 90 dias: aí o período é o dele.
-  const since = archived ? Date.parse(archived.since) : 0;
-  const period = since > now - DAYS * DAY_MS ? `desde ${formatDate(since)}` : `em ${DAYS} dias`;
+  const period = incidentPeriod(archived);
   const up = services.filter((s) => isUp(s.state)).length;
   const down = services.filter((s) => isFailing(s.state));
   const unread = services.filter((s) => s.state === 'ERROR');
   const allUnread = unread.length === services.length;
-  const next = schedule.find((n) => n.phase === 'upcoming');
+  const next = schedule.find((n) => n.phase === 'today' || n.phase === 'upcoming');
   const loadingNews = news.isLoading || today === null;
 
   return (

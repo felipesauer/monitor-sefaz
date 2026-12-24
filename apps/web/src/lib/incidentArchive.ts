@@ -1,7 +1,7 @@
 import type { IncidentArchiveDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
-import { recordIncidentRound } from '@monitor-sefaz/contracts/lite';
+import { recordIncidentRound, uptimeDay } from '@monitor-sefaz/contracts/lite';
 import type { Incident } from './incidents.js';
-import { TIME_ZONE, dayKey, isStale } from './time.js';
+import { TIME_ZONE, dayKey, formatDate, isStale } from './time.js';
 
 export interface IncidentFilter {
   document?: string;
@@ -138,6 +138,42 @@ export function recordedArchive(
   archive: IncidentArchiveDTO | undefined
 ): IncidentArchiveDTO | undefined {
   return archive && Date.parse(archive.since) > 0 ? archive : undefined;
+}
+
+/** Quantos dias o arquivo de ocorrências guarda. */
+export const ARCHIVE_DAYS = 90;
+
+/** O arquivo ainda não chegou aos 90 dias: o `since` dele é quando o registro começou. */
+const startedWithinWindow = (archive: IncidentArchiveDTO): boolean =>
+  Date.parse(archive.since) > Date.parse(archive.updatedAt) - ARCHIVE_DAYS * 86_400_000;
+
+/**
+ * O período que o arquivo cobre, para completar uma frase: "em 90 dias" ou, enquanto
+ * ele for mais novo que isso, "desde 14/12". Sem o arquivo, vale o período pedido.
+ */
+export function incidentPeriod(archive: IncidentArchiveDTO | undefined): string {
+  const recorded = recordedArchive(archive);
+  return recorded && startedWithinWindow(recorded)
+    ? `desde ${formatDate(Date.parse(recorded.since))}`
+    : `em ${ARCHIVE_DAYS} dias`;
+}
+
+/**
+ * Dá para contar as quedas do mês (`AAAA-MM`, horário de Brasília)? Só enquanto ele
+ * estiver inteiro no arquivo: depois, as quedas dos primeiros dias já saíram. O mês em
+ * que o registro começou é a exceção, e conta desde o começo do registro.
+ */
+export function archiveCoversMonth(
+  archive: IncidentArchiveDTO | undefined,
+  month: string
+): boolean {
+  const recorded = recordedArchive(archive);
+  if (!recorded) return false;
+  const since = Date.parse(recorded.since);
+  return (
+    since <= Date.parse(`${month}-01T00:00:00-03:00`) ||
+    (startedWithinWindow(recorded) && uptimeDay(since).slice(0, 7) === month)
+  );
 }
 
 /**

@@ -79,9 +79,9 @@ describe('queda nova no status ao vivo aparece antes do incidents.json alcançar
     expect(within(section).getAllByRole('listitem')).toHaveLength(1);
     expect(within(section).getByText('NF-e · SVAN')).toBeInTheDocument();
     expect(within(section).getByText(/em andamento/)).toBeInTheDocument();
-    expect(
-      screen.getByText('Quedas em 90 dias', { selector: 'dt' }).parentElement
-    ).toHaveTextContent('1');
+    expect(screen.getByText(/^Quedas desde /, { selector: 'dt' }).parentElement).toHaveTextContent(
+      '1'
+    );
   });
 
   it('na página do BP-e (BpePage)', () => {

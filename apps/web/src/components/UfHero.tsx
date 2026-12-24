@@ -34,12 +34,14 @@ interface UfHeroProps {
   error?: boolean;
   generatedAt?: string;
   /**
-   * Início da ocorrência mais recente da UF nos últimos 90 dias: `null` quando
+   * Início da ocorrência mais recente da UF no período do arquivo: `null` quando
    * não houve nenhuma, `undefined` enquanto o arquivo de ocorrências carrega.
    */
   lastIncidentAt?: number | null;
   /** O arquivo de ocorrências não carregou ou não existe: não dá para dizer quando foi. */
   lastIncidentUnknown?: boolean;
+  /** O período que o arquivo cobre: "em 90 dias" ou "desde 14/12". */
+  incidentPeriod: string;
   /** A ocorrência mais recente da UF (documento e duração), quando houve. */
   lastIncident?: Incident | null;
   /** Histórico de 3 dias de todas as séries; a faixa usa só as da UF. */
@@ -89,6 +91,7 @@ export function UfHero({
   lastIncidentAt,
   lastIncident,
   lastIncidentUnknown = false,
+  incidentPeriod,
   series,
   now,
   nfeContingency,
@@ -289,14 +292,14 @@ export function UfHero({
                       : `durou ${formatDuration(lastIncident.end - lastIncident.start)}`}
                 </span>
               ) : (
-                <span>Nos últimos 90 dias</span>
+                <span>Nas ocorrências registradas</span>
               )
             }
           >
             {lastIncidentAt === undefined
               ? NO_DATA
               : lastIncidentAt === null
-                ? 'Nenhuma em 90 dias'
+                ? `Nenhuma ${incidentPeriod}`
                 : since(lastIncidentAt, now)}
           </Kpi>
           <Kpi
