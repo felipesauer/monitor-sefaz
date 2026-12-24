@@ -13,7 +13,6 @@ function source(overrides: Partial<DataSource> = {}): DataSource {
     getStatus: vi.fn(),
     getHistory: vi.fn(),
     getHistorySeries: vi.fn(async () => ({})),
-    getTechnicalNotes: vi.fn(),
     getDetails: vi.fn(),
     getNews: vi.fn(),
     ...overrides,

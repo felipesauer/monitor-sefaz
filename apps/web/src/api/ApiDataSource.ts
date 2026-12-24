@@ -9,7 +9,6 @@ import type {
   HistoryResponseDTO,
   NewsFileDTO,
   StatusSnapshotDTO,
-  TechnicalNotesFileDTO,
   BrazilLatencyDTO,
   IncidentArchiveDTO,
   MaintenanceFileDTO,
@@ -150,16 +149,7 @@ export class ApiDataSource implements DataSource {
   }
 
   /**
-   * Como as séries: a API/Worker não serve as Notas Técnicas (é conteúdo estático
-   * versionado). No modo híbrido o `HybridDataSource` delega isto ao estático;
-   * aqui retornamos vazio para o modo self-host puro.
-   */
-  public async getTechnicalNotes(): Promise<TechnicalNotesFileDTO> {
-    return { updatedAt: new Date(0).toISOString(), notes: [] };
-  }
-
-  /**
-   * A API/Worker também não serve o detalhe: o details.json sai só da coleta do
+   * Como as séries, a API/Worker não serve o detalhe: o details.json sai só da coleta do
    * Actions. No modo híbrido quem responde é o estático.
    */
   public async getDetails(): Promise<DetailSnapshotDTO> {

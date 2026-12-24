@@ -7,8 +7,6 @@ import { UfSearch } from './UfSearch.js';
 
 interface HeaderProps {
   onToggleTheme: () => void;
-  /** Hora da leitura: a faixa do topo de cada página já mostra, o cabeçalho não. */
-  generatedAt?: string;
   /**
    * Nas páginas internas, a marca vira link para o painel e deixa o <h1> para
    * o assunto da página.

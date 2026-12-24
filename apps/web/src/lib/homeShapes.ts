@@ -3,7 +3,6 @@ import type {
   MaintenanceFileDTO,
   ServiceStatusDTO,
   StatusSnapshotDTO,
-  TechnicalNotesFileDTO,
 } from '@monitor-sefaz/contracts';
 import { DocumentType, STATUS_SOURCES } from '@monitor-sefaz/contracts/lite';
 
@@ -109,25 +108,6 @@ export function asStatusSnapshot(raw: unknown): StatusSnapshotDTO {
     throw new Error('snapshot de status em formato inesperado');
   }
   return snapshot;
-}
-
-const isTechnicalNotesFile = shape({
-  updatedAt: isString,
-  notes: arrayOf(
-    shape({
-      title: isString,
-      link: nullable(isString),
-      firstSeenAt: isString,
-      document: optional(isDocument),
-      publishedAt: optional(nullable(isString)),
-    })
-  ),
-});
-
-/** Arquivo de Notas Técnicas; formato errado lança, como o parse do Zod. */
-export function asTechnicalNotes(raw: unknown): TechnicalNotesFileDTO {
-  if (!isTechnicalNotesFile(raw)) throw new Error('Notas Técnicas em formato inesperado');
-  return raw as TechnicalNotesFileDTO;
 }
 
 const isDay: Check = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);

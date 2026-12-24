@@ -5,7 +5,6 @@ import type {
   HistoryResponseDTO,
   NewsFileDTO,
   StatusSnapshotDTO,
-  TechnicalNotesFileDTO,
   UptimeDailyDTO,
   IncidentArchiveDTO,
   MaintenanceFileDTO,
@@ -110,11 +109,6 @@ export class HybridDataSource implements DataSource {
       merged[id] = mergePoints(stat[id] ?? [], points);
     }
     return merged;
-  }
-
-  public getTechnicalNotes(): Promise<TechnicalNotesFileDTO> {
-    // Conteúdo estático (como o histórico), delega à fonte versionada.
-    return this.history.getTechnicalNotes();
   }
 
   public getDetails(): Promise<DetailSnapshotDTO> {
