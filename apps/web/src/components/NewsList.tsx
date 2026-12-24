@@ -5,15 +5,14 @@ import { DOC_LABEL } from '../lib/labels.js';
 import {
   NEWS_CATEGORIES,
   NEWS_CATEGORY_LABEL,
-  NO_NEWS_FILTER,
   filterNews,
   newsDateLabel,
   newsDay,
   featuredIndex,
   safeNewsLink,
-  type NewsFilter,
 } from '../lib/news.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
+import { useUrlFilter } from '../hooks/useUrlFilter.js';
 import { opensInViewer, pdfSources } from '../lib/pdf.js';
 import { PdfViewer } from './PdfViewer.js';
 
@@ -224,10 +223,10 @@ function Row({ item, onView }: { item: NewsItemDTO; onView: (item: NewsItemDTO) 
 /**
  * Lista do feed de notícias, com filtro por categoria e por documento.
  * Prop-driven, como o card de Notas Técnicas: a página injeta o feed. Os
- * filtros só mostram as categorias e os documentos que aparecem no feed.
+ * filtros só mostram as categorias e os documentos que aparecem no feed, e a
+ * escolha fica no endereço (`?tipo=legislation&documento=CTe`).
  */
 export function NewsList({ items, pageSize = 30, singleDocument = false }: Props) {
-  const [filter, setFilter] = useState<NewsFilter>(NO_NEWS_FILTER);
   const [shown, setShown] = useState(pageSize);
   const [viewing, setViewing] = useState<NewsItemDTO | null>(null);
   const viewingHref = viewing ? safeNewsLink(viewing.link) : null;
@@ -241,15 +240,29 @@ export function NewsList({ items, pageSize = 30, singleDocument = false }: Props
     () => DOCUMENTS.filter((d) => items.some((i) => i.documents.includes(d))),
     [items]
   );
-  const filtered = useMemo(() => filterNews(items, filter), [items, filter]);
+  const [category, setCategory] = useUrlFilter<NewsCategory | 'ALL'>('tipo', 'ALL', categories);
+  // Na página de um documento só não há esse filtro na tela: o endereço não pode ligá-lo.
+  const [document, setDocument] = useUrlFilter<string>(
+    'documento',
+    'ALL',
+    singleDocument ? [] : documents
+  );
+  const filtered = useMemo(
+    () => filterNews(items, { category, document }),
+    [items, category, document]
+  );
 
-  const update = (next: Partial<NewsFilter>) => {
-    setFilter((f) => ({ ...f, ...next }));
+  const chooseCategory = (next: NewsCategory | 'ALL') => {
+    setCategory(next);
+    setShown(pageSize);
+  };
+  const chooseDocument = (next: string) => {
+    setDocument(next);
     setShown(pageSize);
   };
 
-  const count = (category: NewsCategory | 'ALL', document: string | 'ALL') =>
-    filterNews(items, { category, document }).length;
+  const count = (inCategory: NewsCategory | 'ALL', inDocument: string) =>
+    filterNews(items, { category: inCategory, document: inDocument }).length;
 
   const chip = (key: string, label: string, n: number, active: boolean, onClick: () => void) => (
     <button
@@ -276,33 +289,23 @@ export function NewsList({ items, pageSize = 30, singleDocument = false }: Props
     <div className="flex flex-col gap-4">
       {categories.length > 1 && (
         <div role="group" aria-label="Filtrar por tipo" className="flex flex-wrap gap-2">
-          {chip('ALL', 'Tudo', count('ALL', filter.document), filter.category === 'ALL', () =>
-            update({ category: 'ALL' })
+          {chip('ALL', 'Tudo', count('ALL', document), category === 'ALL', () =>
+            chooseCategory('ALL')
           )}
           {categories.map((c) =>
-            chip(
-              c,
-              NEWS_CATEGORY_LABEL[c].many,
-              count(c, filter.document),
-              filter.category === c,
-              () => update({ category: c })
+            chip(c, NEWS_CATEGORY_LABEL[c].many, count(c, document), category === c, () =>
+              chooseCategory(c)
             )
           )}
         </div>
       )}
       {!singleDocument && documents.length > 1 && (
         <div role="group" aria-label="Filtrar por documento" className="flex flex-wrap gap-2">
-          {chip(
-            'ALL',
-            'Todos os documentos',
-            count(filter.category, 'ALL'),
-            filter.document === 'ALL',
-            () => update({ document: 'ALL' })
+          {chip('ALL', 'Todos os documentos', count(category, 'ALL'), document === 'ALL', () =>
+            chooseDocument('ALL')
           )}
           {documents.map((d) =>
-            chip(d, DOC_LABEL[d] ?? d, count(filter.category, d), filter.document === d, () =>
-              update({ document: d })
-            )
+            chip(d, DOC_LABEL[d] ?? d, count(category, d), document === d, () => chooseDocument(d))
           )}
         </div>
       )}

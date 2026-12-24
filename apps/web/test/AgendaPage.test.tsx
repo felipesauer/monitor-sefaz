@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DocumentType, type NewsItemDTO } from '@monitor-sefaz/contracts';
@@ -52,7 +52,11 @@ const ITEMS = [
   }),
 ];
 
+const at = (url: string) => window.history.replaceState(null, '', url);
+
 describe('AgendaPage', () => {
+  afterEach(() => at('/'));
+
   it('separa produção de homologação e diz quando a data foi lida', () => {
     renderPage(ITEMS);
     const production = screen.getByRole('region', { name: /^Produção/ });
@@ -79,6 +83,28 @@ describe('AgendaPage', () => {
     const production = screen.getByRole('region', { name: /^Produção/ });
     expect(within(production).getAllByRole('listitem')).toHaveLength(1);
     expect(screen.queryByRole('region', { name: /^Sem data lida/ })).toBeNull();
+  });
+
+  it('abre filtrada pelo endereço e guarda nele a troca de filtro', () => {
+    at('/agenda/?documento=CTe');
+    renderPage(ITEMS);
+    expect(screen.getByRole('button', { name: 'CT-e' })).toHaveAttribute('aria-pressed', 'true');
+    const production = screen.getByRole('region', { name: /^Produção/ });
+    expect(within(production).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(production).getByText('10/02/2099')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'MDF-e' }));
+    expect(window.location.search).toBe('?documento=MDFe');
+    fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
+    expect(window.location.search).toBe('');
+  });
+
+  it('um documento que não existe no endereço vale como todos', () => {
+    at('/agenda/?documento=XYZ');
+    renderPage(ITEMS);
+    expect(screen.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true');
+    const production = screen.getByRole('region', { name: /^Produção/ });
+    expect(within(production).getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('leva ao RSS e ao calendário, e avisa quando não há dado', () => {

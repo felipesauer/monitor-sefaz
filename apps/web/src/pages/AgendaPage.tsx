@@ -3,6 +3,7 @@ import { CalendarPlus, FileText, Rss, TriangleAlert } from 'lucide-react';
 import type { DocumentType, NewsItemDTO } from '@monitor-sefaz/contracts';
 import { useNews } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
+import { useUrlFilter } from '../hooks/useUrlFilter.js';
 import { Footer } from '../components/Footer.js';
 import { Header } from '../components/Header.js';
 import { Kpi, KpiStrip } from '../components/Kpi.js';
@@ -25,6 +26,8 @@ import { formatNewsDate, safeNewsLink } from '../lib/news.js';
 import { BPE, HOME, pageHref } from '../lib/pages.js';
 import { collectedFileHref, missingFileText } from '../lib/selfHost.js';
 import { dayKey } from '../lib/time.js';
+
+const DOCUMENT_VALUES = AGENDA_DOCUMENTS.map((d) => d.value);
 
 const dim = { color: 'var(--text-dim)' };
 const card = { background: 'var(--surface)', boxShadow: 'var(--shadow)' };
@@ -252,7 +255,11 @@ function FilterButton({
 export function AgendaPage() {
   const { toggle } = useTheme();
   const news = useNews();
-  const [document, setDocument] = useState<DocumentType | 'ALL'>('ALL');
+  const [document, setDocument] = useUrlFilter<DocumentType | 'ALL'>(
+    'documento',
+    'ALL',
+    DOCUMENT_VALUES
+  );
   // Só depois de montar: no HTML pronto, o "hoje" envelheceria.
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => setToday(dayKey(Date.now())), []);
