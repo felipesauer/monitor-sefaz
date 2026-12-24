@@ -30,7 +30,7 @@ describe('brazilLatency', () => {
     const lines = describeComparison(report, new Map([['b.gov.br:443', 250]]));
     expect(lines[0]).toBe(
       'Latência no Brasil (datacenter GRU, BR): 2 de 3 hosts responderam; mediana até o 1º byte ' +
-        '80 ms. Nos 1 hosts medidos pelos dois: Brasil 60 ms até o 1º byte × Actions 250 ms só de TLS'
+        '70 ms. Nos 1 hosts medidos pelos dois: Brasil 60 ms até o 1º byte × Actions 250 ms só de TLS'
     );
     expect(lines[1]).toBe('  a.gov.br:443: BR n/d (error: cert) · Actions n/d');
     expect(lines[2]).toBe('  b.gov.br:443: BR 60 (ok) · Actions 250');

@@ -1,3 +1,5 @@
+import { medianMs } from './median.js';
+
 /**
  * Janela das medições de latência por host (ver latencyProbe.ts). O site mostra
  * a MEDIANA da última hora, não uma leitura solta: um pico de rede do runner
@@ -81,17 +83,12 @@ export function recordLatencies(
   return { method: LATENCY_METHOD, updatedAt: now, hosts };
 }
 
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
-}
-
 /** Mediana da janela por host, em ms inteiros. Hosts sem medição ficam de fora. */
 export function medianLatencies(file: LatencyWindowFile): Map<string, number> {
   const out = new Map<string, number>();
   for (const [key, samples] of Object.entries(file.hosts)) {
-    if (samples.length) out.set(key, Math.round(median(samples.map((s) => s.ms))));
+    const ms = medianMs(samples.map((s) => s.ms));
+    if (ms !== null) out.set(key, ms);
   }
   return out;
 }

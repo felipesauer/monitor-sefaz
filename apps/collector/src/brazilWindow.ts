@@ -1,5 +1,6 @@
 import type { BrazilLatencyDTO } from '@monitor-sefaz/contracts';
 import type { BrazilProbeReport } from './brazilLatency.js';
+import { medianMs } from './median.js';
 
 /**
  * As últimas 24 h da medida de São Paulo, por host. Os cards usam a mediana da
@@ -83,13 +84,6 @@ export function recordBrazilProbe(
   return { v: 1, method: base.method, times, hosts };
 }
 
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return Math.round(sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2);
-}
-
 /** Mediana de um host entre `from` (inclusive) e `to` (exclusive), em ms; `null` sem medida. */
 function medianBetween(file: BrazilWindowFile, host: string, from: number, to: number) {
   const values = file.hosts[host];
@@ -100,7 +94,7 @@ function medianBetween(file: BrazilWindowFile, host: string, from: number, to: n
     const v = values[i];
     if (at >= from && at < to && v !== null && v !== undefined) picked.push(v);
   });
-  return median(picked);
+  return medianMs(picked);
 }
 
 /** Mediana da última hora de um host, contada a partir de `now` (ISO). */
