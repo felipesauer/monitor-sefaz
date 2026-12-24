@@ -113,7 +113,7 @@ describe('AuthorizerPage', () => {
       within(chips)
         .getAllByRole('link')
         .map((a) => a.textContent)
-    ).toEqual(['AP', 'PE', 'RR']);
+    ).toEqual(['AP', 'PE: instável', 'RR']);
     expect(within(chips).getByRole('link', { name: /PE/ })).toHaveAttribute(
       'title',
       'Status da SEFAZ-PE (Pernambuco): Instável'

@@ -3,10 +3,11 @@ import type { ServiceStateValue } from '@monitor-sefaz/contracts';
 import { UF_NAME } from '../lib/labels.js';
 import { pageHref } from '../lib/pages.js';
 import { STATE_META } from './serviceState.js';
+import { StateMark, StateSuffix } from './StateMark.js';
 
 /**
  * Botões com a bandeira e a sigla de cada UF, que levam à página do estado.
- * Com `stateOf`, cada um ganha a bolinha do pior estado da UF agora.
+ * Com `stateOf`, cada um ganha o sinal do pior estado da UF agora.
  */
 export function UfChipLinks({
   ufs,
@@ -39,8 +40,11 @@ export function UfChipLinks({
               loading="lazy"
               className="h-[11px] w-4 rounded-[2px] object-cover"
             />
-            <span className="font-mono">{uf}</span>
-            {stateOf && <StateDot state={stateOf(uf)} />}
+            <span className="font-mono">
+              {uf}
+              {stateOf && <StateSuffix state={stateOf(uf)} />}
+            </span>
+            {stateOf && <StateMark state={stateOf(uf)} />}
           </a>
         </li>
       ))}
@@ -50,13 +54,3 @@ export function UfChipLinks({
 
 const stateLabel = (state: ServiceStateValue | undefined): string =>
   state ? STATE_META[state].label : 'carregando';
-
-function StateDot({ state }: { state: ServiceStateValue | undefined }) {
-  return (
-    <span
-      className="h-2 w-2 shrink-0 rounded-full"
-      style={{ background: state ? STATE_META[state].color : 'var(--border)' }}
-      aria-hidden="true"
-    />
-  );
-}
