@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import type { PlannedOutageDTO } from '@monitor-sefaz/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -59,7 +60,7 @@ describe('svrsMaintenanceIcs com o que o portal diz', () => {
     title: 'Manutenção Data Center; SVRS',
     link: 'https://dfe-portal.svrs.rs.gov.br/Nfe/Avisos/2944',
     agency: 'SVRS',
-    documents: ['NFe', 'NFCe'],
+    documents: [DocumentType.NFe, DocumentType.NFCe],
     publishedAt: '2026-12-23',
     text: 'Será executada, em 26/12/2026',
     date: '2026-12-26',

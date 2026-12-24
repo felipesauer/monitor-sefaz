@@ -55,8 +55,8 @@
   },
   "scripts": {
     "build": "tsc -b tsconfig.json",
-    "typecheck": "tsc -b tsconfig.json",
-    "lint": "eslint src",
+    "typecheck": "tsc -b tsconfig.json && tsc -p tsconfig.test.json",
+    "lint": "eslint src test",
     "test": "vitest run"
   },
   "devDependencies": {

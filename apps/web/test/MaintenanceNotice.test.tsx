@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import type { MaintenanceFileDTO, PlannedOutageDTO } from '@monitor-sefaz/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -17,7 +18,7 @@ const outage: PlannedOutageDTO = {
   title: 'Manutenção Data Center SVRS',
   link: 'https://dfe-portal.svrs.rs.gov.br/Nfe/Avisos/2944',
   agency: 'SVRS',
-  documents: ['NFe', 'NFCe'],
+  documents: [DocumentType.NFe, DocumentType.NFCe],
   publishedAt: '2026-12-23',
   text: '',
   date: '2026-12-26',

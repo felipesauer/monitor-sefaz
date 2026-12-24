@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -76,19 +77,21 @@ describe('o que cada ambiente virtual autoriza', () => {
   });
 
   it('agrupa os estados pelo SVC da contingência', () => {
-    expect(authorizerContingency('SVAN', 'NFe')).toEqual([{ svc: 'SVCRS', ufs: ['MA'] }]);
-    expect(authorizerContingency('SVRS', 'NFe').map((g) => g.svc)).toEqual(['SVCAN']);
-    expect(authorizerContingency('SVRS', 'MDFe')).toEqual([]);
+    expect(authorizerContingency('SVAN', DocumentType.NFe)).toEqual([
+      { svc: 'SVCRS', ufs: ['MA'] },
+    ]);
+    expect(authorizerContingency('SVRS', DocumentType.NFe).map((g) => g.svc)).toEqual(['SVCAN']);
+    expect(authorizerContingency('SVRS', DocumentType.MDFe)).toEqual([]);
   });
 });
 
 describe('AuthorizerPage', () => {
   it('mostra o pior estado agora, quem está com problema e os estados em selos', () => {
     renderPage('SVSP', [
-      service('CTe', 'AP', 'SVSP'),
-      service('CTe', 'PE', 'SVSP', 'SLOWDOWN'),
-      service('CTe', 'RR', 'SVSP'),
-      service('NFe', 'SP', 'SP', 'DOWN'),
+      service(DocumentType.CTe, 'AP', 'SVSP'),
+      service(DocumentType.CTe, 'PE', 'SVSP', 'SLOWDOWN'),
+      service(DocumentType.CTe, 'RR', 'SVSP'),
+      service(DocumentType.NFe, 'SP', 'SP', 'DOWN'),
     ]);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'SVSP fora do ar? Status da Sefaz Virtual de São Paulo'
@@ -120,7 +123,7 @@ describe('AuthorizerPage', () => {
   it('com a coleta parada, diz a idade da leitura e não a chama de agora', () => {
     renderPage(
       'SVSP',
-      [service('CTe', 'AP', 'SVSP', 'DOWN')],
+      [service(DocumentType.CTe, 'AP', 'SVSP', 'DOWN')],
       undefined,
       new Date(Date.now() - 5 * 3_600_000).toISOString()
     );
@@ -154,7 +157,7 @@ describe('AuthorizerPage', () => {
         },
       ],
     };
-    renderPage('SVAN', [service('NFe', 'MA', 'SVAN')], archive);
+    renderPage('SVAN', [service(DocumentType.NFe, 'MA', 'SVAN')], archive);
     const quedas = screen.getByRole('heading', { name: 'Últimas quedas do SVAN' }).parentElement!;
     expect(within(quedas).getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByText('O único serviço está no ar')).toBeInTheDocument();
@@ -170,7 +173,7 @@ describe('AuthorizerPage', () => {
   });
 
   it('com poucas semanas de registro, não afirma 90 dias sem queda', () => {
-    renderPage('SVAN', [service('NFe', 'MA', 'SVAN')], {
+    renderPage('SVAN', [service(DocumentType.NFe, 'MA', 'SVAN')], {
       v: 1,
       since: '2026-12-14T10:00:00.000Z',
       updatedAt: '2027-01-05T12:00:00.000Z',

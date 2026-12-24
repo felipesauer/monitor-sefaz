@@ -17,8 +17,8 @@ function stubObserver() {
       constructor(cb: IntersectionObserverCallback) {
         callbacks.push(cb);
       }
-      observe() {}
-      disconnect = disconnect;
+      public observe() {}
+      public disconnect = disconnect;
     }
   );
   const fire = (isIntersecting: boolean) =>

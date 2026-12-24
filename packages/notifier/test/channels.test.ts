@@ -30,7 +30,7 @@ function recordingFetch(statuses: Array<number | 'throw'>): {
   let i = 0;
   const fetch: FetchLike = async (url, init) => {
     calls.push({ url, body: init.body, headers: init.headers });
-    const s = statuses[Math.min(i, statuses.length - 1)];
+    const s = statuses[Math.min(i, statuses.length - 1)]!;
     i += 1;
     if (s === 'throw') throw new Error('rede caiu');
     return { ok: s >= 200 && s < 300, status: s };

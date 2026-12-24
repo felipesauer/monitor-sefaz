@@ -30,9 +30,9 @@ describe('UfGrid', () => {
     render(
       <UfGrid
         services={[
-          svc('SP', 'NFe'),
-          svc('SP', 'NFCe', { latencyMs: 400 }),
-          svc('AM', 'NFe', { state: 'DOWN', cStat: 109, latencyMs: null }),
+          svc('SP', DocumentType.NFe),
+          svc('SP', DocumentType.NFCe, { latencyMs: 400 }),
+          svc('AM', DocumentType.NFe, { state: 'DOWN', cStat: 109, latencyMs: 0 }),
         ]}
         documents={DOCS}
         ufs={['SP', 'AM']}
@@ -50,7 +50,10 @@ describe('UfGrid', () => {
   it('com "Só com problema" mostra só os estados fora do normal', () => {
     render(
       <UfGrid
-        services={[svc('SP', 'NFe'), svc('BA', 'NFe', { state: 'CONTINGENCY' })]}
+        services={[
+          svc('SP', DocumentType.NFe),
+          svc('BA', DocumentType.NFe, { state: 'CONTINGENCY' }),
+        ]}
         documents={DOCS}
         ufs={['SP', 'BA']}
         onlyProblems
@@ -61,7 +64,14 @@ describe('UfGrid', () => {
   });
 
   it('avisa quando nenhum estado tem problema', () => {
-    render(<UfGrid services={[svc('SP', 'NFe')]} documents={DOCS} ufs={ALL_UFS} onlyProblems />);
+    render(
+      <UfGrid
+        services={[svc('SP', DocumentType.NFe)]}
+        documents={DOCS}
+        ufs={ALL_UFS}
+        onlyProblems
+      />
+    );
     expect(screen.getByText('Nenhum estado com problema agora.')).toBeInTheDocument();
   });
 

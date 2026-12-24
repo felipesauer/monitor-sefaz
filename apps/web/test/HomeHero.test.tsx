@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
@@ -5,14 +6,14 @@ import { HomeHero, heroText } from '../src/components/HomeHero.js';
 
 const down: ServiceStatusDTO = {
   id: 'NFe:AM',
-  document: 'NFe',
+  document: DocumentType.NFe,
   uf: 'AM',
   authorizer: 'AM',
   environment: 'production',
   state: 'DOWN',
   cStat: 109,
   xMotivo: null,
-  latencyMs: null,
+  latencyMs: 0,
   error: null,
   checkedAt: '2026-12-15T00:00:00.000Z',
 };

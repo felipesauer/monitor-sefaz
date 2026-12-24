@@ -20,14 +20,18 @@ function source(overrides: Partial<DataSource> = {}): DataSource {
   } as DataSource;
 }
 
+/** Um `getHistory` que devolve estes pontos. */
+const history = (id: string, points: HistoryPointDTO[]) =>
+  vi.fn<DataSource['getHistory']>(async () => ({ id, period: '24h', points }));
+
 const ESTATICO = [point('2026-09-01T00:00:00.000Z'), point('2026-09-05T00:00:00.000Z')];
 const AO_VIVO = [point('2026-09-08T00:00:00.000Z'), point('2026-09-08T00:05:00.000Z')];
 
 describe('HybridDataSource.getHistory', () => {
   it('junta o estático antigo com o ao vivo recente', async () => {
     const hybrid = new HybridDataSource(
-      source({ getHistory: vi.fn(async () => ({ id: 'NFe:SP', period: '24h', points: AO_VIVO })) }),
-      source({ getHistory: vi.fn(async () => ({ id: 'NFe:SP', period: '24h', points: ESTATICO })) })
+      source({ getHistory: history('NFe:SP', AO_VIVO) }),
+      source({ getHistory: history('NFe:SP', ESTATICO) })
     );
     const result = await hybrid.getHistory('NFe:SP', '24h');
     expect(result.points.map((p) => p.timestamp)).toEqual([
@@ -42,8 +46,8 @@ describe('HybridDataSource.getHistory', () => {
     // Onde as duas cobrem o mesmo instante, a ao vivo é mais densa e ganha.
     const sobreposto = [point('2026-09-08T00:02:00.000Z')];
     const hybrid = new HybridDataSource(
-      source({ getHistory: vi.fn(async () => ({ id: 'x', period: '24h', points: AO_VIVO })) }),
-      source({ getHistory: vi.fn(async () => ({ id: 'x', period: '24h', points: sobreposto })) })
+      source({ getHistory: history('x', AO_VIVO) }),
+      source({ getHistory: history('x', sobreposto) })
     );
     const result = await hybrid.getHistory('x', '24h');
     expect(result.points).toHaveLength(2);
@@ -56,7 +60,7 @@ describe('HybridDataSource.getHistory', () => {
           throw new Error('worker fora');
         }),
       }),
-      source({ getHistory: vi.fn(async () => ({ id: 'x', period: '24h', points: ESTATICO })) })
+      source({ getHistory: history('x', ESTATICO) })
     );
     expect((await hybrid.getHistory('x', '24h')).points).toEqual(ESTATICO);
   });
@@ -64,8 +68,8 @@ describe('HybridDataSource.getHistory', () => {
   it('usa só o estático quando o KV ainda está vazio', async () => {
     // Cenário logo após um deploy do Worker: a janela ao vivo não existe.
     const hybrid = new HybridDataSource(
-      source({ getHistory: vi.fn(async () => ({ id: 'x', period: '24h', points: [] })) }),
-      source({ getHistory: vi.fn(async () => ({ id: 'x', period: '24h', points: ESTATICO })) })
+      source({ getHistory: history('x', []) }),
+      source({ getHistory: history('x', ESTATICO) })
     );
     expect((await hybrid.getHistory('x', '24h')).points).toEqual(ESTATICO);
   });
@@ -106,7 +110,7 @@ describe('HybridDataSource com o arquivo estático fora', () => {
     const hybrid = new HybridDataSource(
       source({
         getHistorySeries: vi.fn(async () => ({ 'NFe:SP': AO_VIVO })),
-        getHistory: vi.fn(async () => ({ id: 'x', period: '24h', points: AO_VIVO })),
+        getHistory: history('x', AO_VIVO),
       }),
       source({ getHistorySeries: failing, getHistory: failing })
     );

@@ -52,7 +52,7 @@ describe('RedisStatusStore', () => {
     now = 2000; // ponto t=0 já saiu da janela (cutoff = 1000)
     await store.saveSnapshot('production', [makeService({ state: 'SLOWDOWN' })]);
 
-    const history = await store.getHistory('production', 'NFe:SP', '1h');
+    const history = await store.getHistory('production', 'NFe:SP', '6h');
     const states = history.map((p) => p.state);
     expect(states).not.toContain('DOWN'); // podado
     expect(states).toContain('OPERATIONAL');

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
+import { DocumentType, ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type {
   IncidentArchiveDTO,
@@ -37,7 +37,13 @@ describe('UfPage', () => {
     const snapshot: StatusSnapshotDTO = {
       environment: 'production',
       generatedAt: new Date().toISOString(),
-      services: (['NFe', 'NFCe', 'CTe', 'MDFe', 'DCe'] as const).map(service),
+      services: [
+        DocumentType.NFe,
+        DocumentType.NFCe,
+        DocumentType.CTe,
+        DocumentType.MDFe,
+        DocumentType.DCe,
+      ].map(service),
     };
     client.setQueryData(['status'], snapshot);
     render(
@@ -55,11 +61,17 @@ describe('UfPage', () => {
 
   it('abre com o caminho do protótipo, o botão de alerta e os outros estados em bandeiras', () => {
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-    const down = { ...service('NFe'), id: 'NFe:AM', uf: 'AM', authorizer: 'AM', state: 'DOWN' };
+    const down: ServiceStatusDTO = {
+      ...service(DocumentType.NFe),
+      id: 'NFe:AM',
+      uf: 'AM',
+      authorizer: 'AM',
+      state: 'DOWN',
+    };
     client.setQueryData(['status'], {
       environment: 'production',
       generatedAt: new Date().toISOString(),
-      services: [service('NFe'), down],
+      services: [service(DocumentType.NFe), down],
     } satisfies StatusSnapshotDTO);
     render(
       <QueryClientProvider client={client}>

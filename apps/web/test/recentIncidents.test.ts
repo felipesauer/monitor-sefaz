@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { DocumentType } from '@monitor-sefaz/catalog';
 import {
   appendObservations,
   emptyCompactHistory,
@@ -24,7 +25,7 @@ const T0 = Date.parse('2026-12-20T00:00:00Z');
 const NONE = emptyIncidentArchive();
 
 const service = (id: string, state: ServiceStateValue, at: string): ServiceStatusDTO => {
-  const [document, uf] = id.split(':') as ['NFe', string];
+  const [document, uf] = id.split(':') as [DocumentType, string];
   return {
     id,
     document,

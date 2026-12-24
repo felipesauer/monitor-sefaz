@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { describe, expect, it } from 'vitest';
 import {
   isWindowClear,
@@ -13,7 +14,7 @@ const outage = (overrides: Partial<PlannedOutageDTO> = {}): PlannedOutageDTO => 
   title: 'Parada',
   link: null,
   agency: 'SVRS',
-  documents: ['NFe'],
+  documents: [DocumentType.NFe],
   publishedAt: '2026-12-24',
   text: '',
   date: '2026-12-27',

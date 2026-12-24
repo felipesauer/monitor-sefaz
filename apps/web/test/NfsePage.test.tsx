@@ -178,9 +178,7 @@ describe('NfsePage', () => {
     const since = new Date(Date.now() - measuredAgo - 20 * 60_000).toISOString();
     renderPage({
       ...file([api('sefin', 'Sefin Nacional', { since })], measuredAgo),
-      incidents: [
-        { id: 'adn', name: 'ADN', start: since, end: null, detail: null },
-      ] as NfseFileDTO['incidents'],
+      incidents: [{ id: 'adn', name: 'ADN', start: since, end: null }],
     });
     expect(screen.getByText(/Sem medição nova há 5 h/)).toBeInTheDocument();
     expect(screen.getByRole('article')).toHaveTextContent('até a última medição (20 min)');

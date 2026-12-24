@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { describe, expect, it } from 'vitest';
 import { summarizeServices, type ServiceStateValue, type ServiceStatusDTO } from '../src/index.js';
 
@@ -6,7 +7,7 @@ const service = (
   over: Partial<ServiceStatusDTO> = {}
 ): ServiceStatusDTO => ({
   id: 'NFe:SP',
-  document: 'NFe',
+  document: DocumentType.NFe,
   uf: 'SP',
   authorizer: 'SP',
   environment: 'production',
@@ -23,7 +24,7 @@ describe('summarizeServices', () => {
   it('uma fonte fora do ar, sem nenhuma queda, não conta falha nem baixa a disponibilidade', () => {
     const summary = summarizeServices([
       service('OPERATIONAL'),
-      service('ERROR', { document: 'CTe', authorizer: 'SVRS', latencyMs: 9_000 }),
+      service('ERROR', { document: DocumentType.CTe, authorizer: 'SVRS', latencyMs: 9_000 }),
     ]);
     expect(summary).toMatchObject({
       total: 2,

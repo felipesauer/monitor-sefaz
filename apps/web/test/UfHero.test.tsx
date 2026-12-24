@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
@@ -40,7 +41,7 @@ describe('UfHero', () => {
       <UfHero
         {...base}
         loading={false}
-        services={[svc('NFe'), svc('NFCe', { latencyMs: 600 })]}
+        services={[svc(DocumentType.NFe), svc(DocumentType.NFCe, { latencyMs: 600 })]}
         lastIncidentAt={NOW - 3 * 86_400_000}
       />
     );
@@ -61,7 +62,7 @@ describe('UfHero', () => {
       <UfHero
         {...base}
         loading={false}
-        services={[svc('NFe')]}
+        services={[svc(DocumentType.NFe)]}
         lastIncidentAt={end}
         lastIncident={{
           document: 'NFe',
@@ -83,7 +84,10 @@ describe('UfHero', () => {
       <UfHero
         {...base}
         loading={false}
-        services={[svc('NFe', { state: 'DOWN', cStat: 109, latencyMs: null }), svc('CTe')]}
+        services={[
+          svc(DocumentType.NFe, { state: 'DOWN', cStat: 109, latencyMs: 0 }),
+          svc(DocumentType.CTe),
+        ]}
         lastIncidentAt={NOW}
       />
     );
@@ -96,7 +100,11 @@ describe('UfHero', () => {
 
   it('com a fonte fora, diz que falta leitura e não que há problema na SEFAZ', () => {
     const { rerender } = render(
-      <UfHero {...base} loading={false} services={[svc('NFe'), svc('CTe', { state: 'ERROR' })]} />
+      <UfHero
+        {...base}
+        loading={false}
+        services={[svc(DocumentType.NFe), svc(DocumentType.CTe, { state: 'ERROR' })]}
+      />
     );
     expect(screen.getByRole('status')).toHaveTextContent(
       'Nenhum problema nos serviços lidos de Mato Grosso: 1 no ar e 1 sem leitura'
@@ -104,7 +112,9 @@ describe('UfHero', () => {
     expect(document.body).not.toHaveTextContent('Com problema:');
     expect(screen.getByText(/^Sem leitura: CT-e\./)).toBeInTheDocument();
 
-    rerender(<UfHero {...base} loading={false} services={[svc('CTe', { state: 'ERROR' })]} />);
+    rerender(
+      <UfHero {...base} loading={false} services={[svc(DocumentType.CTe, { state: 'ERROR' })]} />
+    );
     expect(screen.getByRole('status')).toHaveTextContent('com leitura agora');
     expect(kpi('Serviços no ar')).toHaveTextContent('n/d');
   });
@@ -114,7 +124,7 @@ describe('UfHero', () => {
       <UfHero
         {...base}
         loading={false}
-        services={[svc('NFe'), svc('CTe')]}
+        services={[svc(DocumentType.NFe), svc(DocumentType.CTe)]}
         generatedAt="2026-11-10T17:56:00.000Z"
       />
     );
@@ -131,7 +141,7 @@ describe('UfHero', () => {
         {...base}
         now={now}
         loading={false}
-        services={[svc('NFe')]}
+        services={[svc(DocumentType.NFe)]}
         lastIncidentAt={Date.parse('2026-12-15T18:00:00Z')}
       />
     );
@@ -141,7 +151,7 @@ describe('UfHero', () => {
         {...base}
         now={now}
         loading={false}
-        services={[svc('NFe')]}
+        services={[svc(DocumentType.NFe)]}
         lastIncidentAt={Date.parse('2026-12-16T03:05:00Z')}
       />
     );
@@ -159,7 +169,9 @@ describe('UfHero', () => {
   });
 
   it('diz quando não houve queda nos últimos 90 dias', () => {
-    render(<UfHero {...base} loading={false} services={[svc('NFe')]} lastIncidentAt={null} />);
+    render(
+      <UfHero {...base} loading={false} services={[svc(DocumentType.NFe)]} lastIncidentAt={null} />
+    );
     expect(kpi('Última queda')).toHaveTextContent('Nenhuma em 90 dias');
   });
 
@@ -168,7 +180,7 @@ describe('UfHero', () => {
       <UfHero
         {...base}
         loading={false}
-        services={[svc('NFe')]}
+        services={[svc(DocumentType.NFe)]}
         lastIncidentAt={null}
         incidentPeriod="desde 14/12"
       />

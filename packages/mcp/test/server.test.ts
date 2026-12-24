@@ -321,7 +321,7 @@ describe('siteDataSource', () => {
 
   it('manda a senha do endereço no cabeçalho, sem mostrá-la na resposta', async () => {
     let asked = '';
-    let sent: HeadersInit | undefined;
+    let sent: RequestInit['headers'];
     const spy = (async (url: URL, init?: RequestInit) => {
       asked = String(url);
       sent = init?.headers;

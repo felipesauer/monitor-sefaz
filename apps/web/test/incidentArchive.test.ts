@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { describe, expect, it } from 'vitest';
 import type { IncidentArchiveDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
 import { incidentsFromArchive, incidentStatsByUf } from '../src/lib/incidents.js';
@@ -300,7 +301,7 @@ describe('archiveWithLiveStatus', () => {
     services: [
       {
         id: 'NFe:MT',
-        document: 'NFe',
+        document: DocumentType.NFe,
         uf: 'MT',
         authorizer: 'MT',
         environment: 'production',

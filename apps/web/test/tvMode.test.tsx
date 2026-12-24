@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -11,7 +12,7 @@ vi.stubGlobal(
 
 const service: ServiceStatusDTO = {
   id: 'NFe:SP',
-  document: 'NFe',
+  document: DocumentType.NFe,
   uf: 'SP',
   authorizer: 'SP',
   environment: 'production',

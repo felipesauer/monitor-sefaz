@@ -3,15 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { Header } from '../src/components/Header.js';
 
 function renderHeader() {
-  return render(
-    <Header
-      onToggleTheme={vi.fn()}
-      refreshLabel="a cada 1 min"
-      paused={false}
-      onTogglePause={vi.fn()}
-      onRefresh={vi.fn()}
-    />
-  );
+  return render(<Header onToggleTheme={vi.fn()} />);
 }
 
 describe('Header no celular', () => {

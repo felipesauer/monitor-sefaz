@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { describe, expect, it } from 'vitest';
 import type { NewsItemDTO } from '../src/news.js';
 import { latestNotes, noteKey, noteNumber, noteVersion } from '../src/note-versions.js';
@@ -8,7 +9,7 @@ const note = (title: string, over: Partial<NewsItemDTO> = {}): NewsItemDTO => ({
   link: null,
   source: 'Portal da NF-e',
   category: 'technical-note',
-  documents: ['NFe'],
+  documents: [DocumentType.NFe],
   publishedAt: null,
   firstSeenAt: '2026-12-12T15:00:00.000Z',
   ...over,
@@ -38,7 +39,7 @@ describe('latestNotes', () => {
       note('Nota Técnica 2023.003 v.1.4'),
       note('Nota Técnica 2023.003 v.1.30'),
       note('Nota Técnica 2026.004 v1.01'),
-      note('Nota Técnica CT-e 2026.004 v1.02', { documents: ['CTe'] }),
+      note('Nota Técnica CT-e 2026.004 v1.02', { documents: [DocumentType.CTe] }),
       note('Aviso da NT 2026.004', { category: 'news' }),
     ];
     expect(latestNotes(items).map((i) => i.title)).toEqual([

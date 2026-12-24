@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { NewsItemDTO } from '@monitor-sefaz/contracts';
@@ -18,7 +19,7 @@ const item = (title: string, overrides: Partial<NewsItemDTO> = {}): NewsItemDTO 
   link: null,
   source: 'Portal da NF-e',
   category: 'technical-note',
-  documents: ['NFe'],
+  documents: [DocumentType.NFe],
   publishedAt: '2026-12-10',
   firstSeenAt: '2026-12-11T15:00:00.000Z',
   ...overrides,
@@ -28,7 +29,7 @@ describe('filterNews', () => {
   const items = [
     item('NT NF-e'),
     item('Ajuste', { category: 'legislation', documents: [] }),
-    item('NT CT-e', { documents: ['CTe'] }),
+    item('NT CT-e', { documents: [DocumentType.CTe] }),
   ];
 
   it('filtra por categoria e por documento', () => {
@@ -132,7 +133,7 @@ describe('NewsList', () => {
         items={[
           item('Nota da NF-e'),
           item('Ajuste SINIEF', { category: 'legislation', documents: [] }),
-          item('Nota do CT-e', { documents: ['CTe'] }),
+          item('Nota do CT-e', { documents: [DocumentType.CTe] }),
         ]}
       />
     );

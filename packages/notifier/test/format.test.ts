@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { describe, it, expect } from 'vitest';
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
 import { toDiscordPayload } from '../src/format/discord.js';
@@ -202,13 +203,13 @@ describe('formatters', () => {
 
     it('diz quais estão fora do ar e instáveis, por autorizador', () => {
       const digest = digestWith([
-        service('CTe', 'SP', 'SP', 'SLOWDOWN'),
-        service('NFe', 'MT', 'MT', 'DOWN'),
-        service('NFe', 'AC', 'SVRS', 'DOWN'),
-        service('NFe', 'AL', 'SVRS', 'DOWN'),
-        service('NFe', 'BA', 'BA', 'OPERATIONAL'),
-        service('NFe', 'PR', 'PR', 'CONTINGENCY'),
-        service('NFe', 'PE', 'PE', 'ERROR'),
+        service(DocumentType.CTe, 'SP', 'SP', 'SLOWDOWN'),
+        service(DocumentType.NFe, 'MT', 'MT', 'DOWN'),
+        service(DocumentType.NFe, 'AC', 'SVRS', 'DOWN'),
+        service(DocumentType.NFe, 'AL', 'SVRS', 'DOWN'),
+        service(DocumentType.NFe, 'BA', 'BA', 'OPERATIONAL'),
+        service(DocumentType.NFe, 'PR', 'PR', 'CONTINGENCY'),
+        service(DocumentType.NFe, 'PE', 'PE', 'ERROR'),
       ]);
       expect(describeEvent(digest).split('\n')).toEqual([
         'Disponibilidade 96,3% · 130/135 no ar',
@@ -226,7 +227,7 @@ describe('formatters', () => {
     it('com muitos, mostra os primeiros e conta o resto', () => {
       const ufs = ['AM', 'BA', 'GO', 'MG', 'MS', 'MT', 'PE', 'PR', 'RS', 'SP'] as const;
       const lines = describeEvent(
-        digestWith(ufs.map((uf) => service('NFe', uf, uf, 'DOWN')))
+        digestWith(ufs.map((uf) => service(DocumentType.NFe, uf, uf, 'DOWN')))
       ).split('\n');
       expect(lines).toHaveLength(10);
       expect(lines[8]).toBe('NF-e fora do ar em PR');

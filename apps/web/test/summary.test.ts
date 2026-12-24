@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { DocumentType } from '@monitor-sefaz/catalog';
 import type { ServiceStateValue, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { countStatus } from '../src/lib/summary.js';
 
 const services = (...states: ServiceStateValue[]): ServiceStatusDTO[] =>
   states.map((state, i) => ({
     id: `NFe:${i}`,
-    document: 'NFe',
+    document: DocumentType.NFe,
     uf: 'SP',
     authorizer: 'SP',
     environment: 'production',
