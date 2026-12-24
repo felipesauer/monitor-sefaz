@@ -17,10 +17,12 @@ export function useStatusSnapshot(refreshMs: number | false = POLL_INTERVAL_MS) 
   });
 }
 
+/** O histórico de um serviço. Relido como as séries: o painel fica aberto, e o topo dele muda. */
 export function useServiceHistory(id: string, period: HistoryPeriod) {
   return useQuery({
     queryKey: ['history', id, period],
     queryFn: () => dataSource.getHistory(id, period),
+    refetchInterval: POLL_INTERVAL_MS * 5,
   });
 }
 
