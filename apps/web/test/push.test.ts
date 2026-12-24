@@ -5,6 +5,7 @@ import {
   enablePush,
   loadPushConfig,
   PushLimitError,
+  PushStorageError,
   renewPush,
   storedUfs,
   toggleUf,
@@ -74,6 +75,7 @@ describe('assinatura deste navegador', () => {
     unsubscribe,
   };
   const getSubscription = vi.fn();
+  const subscribe = vi.fn(async () => subscription);
   const fetchMock = vi.fn();
   const LIMIT = 'limite de hoje atingido; tente amanhã';
 
@@ -88,7 +90,7 @@ describe('assinatura deste navegador', () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.stubGlobal('PushManager', class {});
     vi.stubGlobal('Notification', { requestPermission: async () => 'granted' });
-    const reg = { pushManager: { getSubscription } };
+    const reg = { pushManager: { getSubscription, subscribe } };
     Object.defineProperty(navigator, 'serviceWorker', {
       configurable: true,
       value: { getRegistration: async () => reg, register: async () => reg, ready: reg },
@@ -157,6 +159,27 @@ describe('assinatura deste navegador', () => {
     const attempt = enablePush(config, 'MT');
     await expect(attempt).rejects.toBeInstanceOf(PushLimitError);
     await expect(attempt).rejects.toThrow(LIMIT);
+    expect(storedUfs()).toEqual([]);
+  });
+
+  it('ao ligar mais um estado e falhar, volta a lista anterior', async () => {
+    turnOn('SP');
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(enablePush(config, 'MT')).rejects.toThrow('Failed to fetch');
+    expect(storedUfs()).toEqual(['SP']);
+  });
+
+  it('sem poder gravar no localStorage, não assina nada e diz por quê', async () => {
+    getSubscription.mockResolvedValue(null);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('cota cheia', 'QuotaExceededError');
+    });
+    const attempt = enablePush(config, 'MT');
+    await expect(attempt).rejects.toBeInstanceOf(PushStorageError);
+    await expect(attempt).rejects.toThrow('não deixou guardar a escolha');
+    setItem.mockRestore();
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(storedUfs()).toEqual([]);
   });
 });

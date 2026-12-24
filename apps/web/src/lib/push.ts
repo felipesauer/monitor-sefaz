@@ -89,6 +89,15 @@ function storeUfs(ufs: readonly string[]): void {
   window.dispatchEvent(new Event(PUSH_CHANGE_EVENT));
 }
 
+/** Grava a lista antes de assinar. Se não der, lança, e nada foi assinado ainda. */
+function reserveUfs(ufs: readonly string[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ufs));
+  } catch {
+    throw new PushStorageError();
+  }
+}
+
 /** A lista nova de UFs quando uma é ligada ou desligada, sempre ordenada. */
 export function toggleUf(current: readonly string[], uf: string, on: boolean): string[] {
   const set = new Set(current);
@@ -100,6 +109,13 @@ export function toggleUf(current: readonly string[], uf: string, on: boolean): s
 async function registration(config: PushConfig): Promise<ServiceWorkerRegistration> {
   await navigator.serviceWorker.register(`${config.base}sw.js`, { scope: config.base });
   return navigator.serviceWorker.ready;
+}
+
+/** O navegador não deixou guardar a lista de avisos (`localStorage` cheio ou bloqueado). */
+export class PushStorageError extends Error {
+  constructor() {
+    super('este navegador não deixou guardar a escolha. Libere espaço para o site e tente de novo');
+  }
 }
 
 /** O Worker recusou o pedido por excesso (429); `message` é o motivo que ele deu. */
@@ -134,20 +150,30 @@ export async function currentSubscription(
 /**
  * Liga os avisos de uma UF: pede permissão, assina e grava no Worker a lista
  * inteira de UFs. Devolve a lista nova.
+ *
+ * A lista vai para o `localStorage` antes da assinatura: sem ela, os avisos chegariam e a
+ * página não saberia que estão ligados. Se a assinatura falhar, volta a lista anterior.
  */
 export async function enablePush(config: PushConfig, uf: string): Promise<string[]> {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new Error('permissão negada');
   const reg = await registration(config);
-  const subscription =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: base64UrlToBytes(config.publicKey),
-    }));
-  const ufs = toggleUf(storedUfs(), uf, true);
-  await post(config, '/push/subscribe', { subscription: subscription.toJSON(), ufs });
-  storeUfs(ufs);
+  const previous = storedUfs();
+  const ufs = toggleUf(previous, uf, true);
+  reserveUfs(ufs);
+  try {
+    const subscription =
+      (await reg.pushManager.getSubscription()) ??
+      (await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: base64UrlToBytes(config.publicKey),
+      }));
+    await post(config, '/push/subscribe', { subscription: subscription.toJSON(), ufs });
+  } catch (err) {
+    storeUfs(previous);
+    throw err;
+  }
+  window.dispatchEvent(new Event(PUSH_CHANGE_EVENT));
   return ufs;
 }
 

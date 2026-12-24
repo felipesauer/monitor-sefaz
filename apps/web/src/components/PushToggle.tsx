@@ -6,6 +6,7 @@ import {
   enablePush,
   loadPushConfig,
   PushLimitError,
+  PushStorageError,
   pushSupported,
   storedUfs,
   type PushConfig,
@@ -33,9 +34,9 @@ const BADGE: Record<Exclude<State, 'mounting'>, { label: string; color: string }
   denied: { label: 'Bloqueado', color: 'var(--down)' },
 };
 
-/** Por que não deu para ligar ou desligar. No limite do Worker, o motivo que ele deu. */
+/** Por que não deu para ligar ou desligar, quando se sabe o motivo. */
 function failure(action: 'ligar' | 'desligar', err: unknown): string {
-  return err instanceof PushLimitError
+  return err instanceof PushLimitError || err instanceof PushStorageError
     ? `Não foi possível ${action} os avisos: ${err.message}.`
     : `Não foi possível ${action} os avisos agora. Tente de novo em instantes.`;
 }

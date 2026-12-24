@@ -11,6 +11,7 @@ const push = vi.hoisted(() => ({
   enablePush: vi.fn(() => Promise.resolve(['MT'])),
   disablePush: vi.fn(() => Promise.resolve([] as string[])),
   PushLimitError: class extends Error {},
+  PushStorageError: class extends Error {},
 }));
 vi.mock('../src/lib/push.js', () => push);
 
