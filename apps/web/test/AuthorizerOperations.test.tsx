@@ -1,10 +1,11 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import type { AuthorizerDetailDTO } from '@monitor-sefaz/contracts';
 import { AuthorizerOperations } from '../src/components/AuthorizerOperations.js';
 
 const svrs: AuthorizerDetailDTO = {
-  document: 'NFe',
+  document: DocumentType.NFe,
   authorizer: 'SVRS',
   environment: 'production',
   source: 'svrs',

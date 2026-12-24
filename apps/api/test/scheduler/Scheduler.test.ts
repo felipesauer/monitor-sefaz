@@ -138,7 +138,7 @@ describe('Scheduler', () => {
 
   it('notifica os eventos de transição, mas não no baseline', async () => {
     const store = makeStore();
-    const notify = vi.fn(async () => ({ sent: 1, failed: 0 }));
+    const notify = vi.fn<Notifier['notify']>(async () => ({ sent: 1, failed: 0 }));
     const notifier = fakeNotifier(notify);
     const scheduler = new Scheduler(
       makeSource(['OPERATIONAL', 'DOWN']),
@@ -153,7 +153,7 @@ describe('Scheduler', () => {
 
     await scheduler.runOnce('production'); // OPERATIONAL → DOWN
     expect(notify).toHaveBeenCalledOnce();
-    const events = notify.mock.calls[0]![0] as NotificationEventDTO[];
+    const events = notify.mock.calls[0]![0];
     expect(events.map((e) => e.type)).toEqual(['SERVICE_DOWN']);
   });
 
@@ -343,7 +343,7 @@ describe('Scheduler', () => {
       ],
     };
     const scheduler = new Scheduler(withOther, store, opts, logger, notifier);
-    for (const _ of states) await scheduler.runOnce('production');
+    for (let round = 0; round < states.length; round += 1) await scheduler.runOnce('production');
 
     expect(notify.mock.calls.flatMap(([events]) => events.map((e) => e.type))).toEqual(types);
     // O tempo real continua vendo toda mudança, inclusive a falha de leitura.

@@ -24,7 +24,7 @@ onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além
    prefixo `_` em argumento não usado) e `explicit-member-accessibility` (todo membro de classe leva `public`/`private`/`protected`;
    só o construtor não leva `public`). Check: passo "Lint" do CI.
 3. **TypeScript estrito**: `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `verbatimModuleSyntax` (`tsconfig.base.json`).
-   Sem `any` desnecessário; os tipos compartilhados vêm de `@monitor-sefaz/contracts`. Check: `pnpm typecheck` (CI). O "sem `any`
+   Sem `any` desnecessário; os tipos compartilhados vêm de `@monitor-sefaz/contracts`. Vale também em `test/` (`tsconfig.test.json` de cada pacote). Check: `pnpm typecheck` (CI). O "sem `any`
    desnecessário" em si é (sem check) além do lint recomendado.
 4. **Todo comportamento novo leva teste Vitest**, no formato `describe('Algo', () => { it('faz tal coisa', () => {}) })`, na pasta
    `test/` do pacote (`include: ['test/**/*.test.ts']`; na web, `test/**/*.test.{ts,tsx}`). Check: `pnpm test` (CI); a exigência de haver teste é (sem check): não há piso de cobertura.

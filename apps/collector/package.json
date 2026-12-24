@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -b tsconfig.json",
-    "lint": "eslint src",
+    "typecheck": "tsc -b tsconfig.json && tsc -p tsconfig.test.json",
+    "lint": "eslint src test",
     "test": "vitest run --passWithNoTests",
     "collect": "tsx src/collect.ts",
     "drift-check": "tsx src/drift-check.ts",

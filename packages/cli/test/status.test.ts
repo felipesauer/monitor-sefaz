@@ -30,7 +30,7 @@ describe('fetchStatus', () => {
 
   it('manda a senha do endereço no cabeçalho, e não na URL nem no erro', async () => {
     let asked = '';
-    let sent: HeadersInit | undefined;
+    let sent: RequestInit['headers'];
     const fetchImpl = (async (url: URL, init?: RequestInit) => {
       asked = String(url);
       sent = init?.headers;

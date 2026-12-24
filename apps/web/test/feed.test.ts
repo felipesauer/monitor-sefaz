@@ -175,7 +175,8 @@ describe('quedas da NFS-e Nacional no RSS', () => {
   });
 
   it('sem o campo incidents (arquivo antigo), o feed sai vazio', () => {
-    const { incidents: _, ...old } = nfse;
+    const old = { ...nfse };
+    delete old.incidents;
     expect(renderNfseFeed(old, SITE)).not.toContain('<item>');
   });
 });

@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -64,7 +65,7 @@ function renderWithCache(page: ReactNode, services: ServiceStatusDTO[]) {
 
 describe('queda nova no status ao vivo aparece antes do incidents.json alcançar', () => {
   it('na página do estado (UfPage)', () => {
-    renderWithCache(<UfPage uf="MT" />, [downService('NFe', 'MT', 'MT')]);
+    renderWithCache(<UfPage uf="MT" />, [downService(DocumentType.NFe, 'MT', 'MT')]);
     const section = screen.getByRole('heading', {
       name: 'Últimas ocorrências de Mato Grosso',
     }).parentElement!;
@@ -74,7 +75,7 @@ describe('queda nova no status ao vivo aparece antes do incidents.json alcançar
   });
 
   it('na página do autorizador (AuthorizerPage)', () => {
-    renderWithCache(<AuthorizerPage code="SVAN" />, [downService('NFe', 'MA', 'SVAN')]);
+    renderWithCache(<AuthorizerPage code="SVAN" />, [downService(DocumentType.NFe, 'MA', 'SVAN')]);
     const section = screen.getByRole('heading', { name: 'Últimas quedas do SVAN' }).parentElement!;
     expect(within(section).getAllByRole('listitem')).toHaveLength(1);
     expect(within(section).getByText('NF-e · SVAN')).toBeInTheDocument();
@@ -85,7 +86,7 @@ describe('queda nova no status ao vivo aparece antes do incidents.json alcançar
   });
 
   it('na página do BP-e (BpePage)', () => {
-    renderWithCache(<BpePage />, [downService('BPe', 'SP', 'SP')]);
+    renderWithCache(<BpePage />, [downService(DocumentType.BPe, 'SP', 'SP')]);
     const section = screen.getByRole('region', { name: /^Falhas / });
     expect(within(section).getAllByRole('listitem')).toHaveLength(1);
     expect(within(section).getByText('BP-e · SEFAZ-SP')).toBeInTheDocument();
@@ -93,7 +94,7 @@ describe('queda nova no status ao vivo aparece antes do incidents.json alcançar
   });
 
   it('na página de Ocorrências (IncidentsPage)', () => {
-    renderWithCache(<IncidentsPage />, [downService('NFe', 'MT', 'MT')]);
+    renderWithCache(<IncidentsPage />, [downService(DocumentType.NFe, 'MT', 'MT')]);
     expect(screen.getByRole('heading', { name: '1 ocorrência no período' })).toBeInTheDocument();
     expect(screen.getByText('1 em andamento agora')).toBeInTheDocument();
     expect(screen.getByText('NF-e · SEFAZ-MT')).toBeInTheDocument();

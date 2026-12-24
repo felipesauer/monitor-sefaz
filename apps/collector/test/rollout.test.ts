@@ -183,7 +183,7 @@ describe('addRollouts', () => {
   const nfe = (id: string, over: Partial<NewsItemDTO> = {}) =>
     note(id, { documents: [DocumentType.NFe], ...over });
   const ids = (download: ReturnType<typeof vi.fn>) =>
-    download.mock.calls.map(([url]) => String(url).split('=')[1]);
+    download.mock.calls.map(([url]) => String(url).split('=')[1] ?? '');
   const pdf = () => Promise.resolve(new Uint8Array([1]));
 
   it('dos outros documentos guarda só as datas e quando foram lidas', async () => {

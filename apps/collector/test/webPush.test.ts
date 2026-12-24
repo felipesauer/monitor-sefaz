@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { describe, expect, it, vi } from 'vitest';
 import {
   PUSH_KEY_PREFIX,
@@ -84,7 +85,7 @@ describe('messagesByUf', () => {
   it('um aviso por UF, com hora de Brasília', () => {
     const messages = messagesByUf([
       event({}),
-      event({ serviceId: 'CTe:MT', document: 'CTe', currentState: 'SLOWDOWN' }),
+      event({ serviceId: 'CTe:MT', document: DocumentType.CTe, currentState: 'SLOWDOWN' }),
       event({
         serviceId: 'NFe:SP',
         uf: 'SP',
@@ -225,12 +226,10 @@ describe('deliverPush', () => {
       [`${PUSH_KEY_PREFIX}d`]: '{quebrado',
       'round:v2': 'não é assinatura',
     });
-    const send = vi.fn(async (sub: { endpoint: string }) =>
-      sub.endpoint.endsWith('/c') ? 410 : 201
-    );
+    const send = vi.fn<PushSender>(async (sub) => (sub.endpoint.endsWith('/c') ? 410 : 201));
     const result = await deliverPush([event({})], store, send);
     expect(send).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(send.mock.calls[0]![1] as string).title).toBe('SEFAZ-MT: NF-e fora do ar');
+    expect(JSON.parse(send.mock.calls[0]![1]).title).toBe('SEFAZ-MT: NF-e fora do ar');
     expect(result).toEqual({ subscriptions: 3, sent: 1, failed: 0, removed: 1, unread: 0 });
     expect(store.deleted).toEqual([`${PUSH_KEY_PREFIX}c`]);
   });

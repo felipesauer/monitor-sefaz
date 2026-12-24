@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { useState } from 'react';
@@ -13,7 +14,7 @@ vi.stubGlobal(
 
 const service: ServiceStatusDTO = {
   id: 'NFe:SP',
-  document: 'NFe',
+  document: DocumentType.NFe,
   uf: 'SP',
   authorizer: 'SP',
   environment: 'production',

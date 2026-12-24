@@ -1,6 +1,7 @@
 // @vitest-environment node
 // Ambiente node de propósito: é onde o prerender roda no build. Um componente
 // que toque em window/document/localStorage durante o render quebra aqui.
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { prerender } from '../src/entry-server.js';
 import { DOCUMENTS } from '../src/lib/ufFacts.js';
@@ -401,7 +402,7 @@ describe('prerender', () => {
           services: [
             {
               id: 'NFe:MT',
-              document: 'NFe' as const,
+              document: DocumentType.NFe,
               uf: 'MT',
               authorizer: 'MT',
               environment: 'production' as const,

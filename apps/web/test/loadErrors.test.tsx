@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -42,7 +43,7 @@ const status: StatusSnapshotDTO = {
   services: [
     {
       id: 'NFe:MT',
-      document: 'NFe',
+      document: DocumentType.NFe,
       uf: 'MT',
       authorizer: 'MT',
       environment: 'production',

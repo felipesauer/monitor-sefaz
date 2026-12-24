@@ -16,6 +16,7 @@ const sample: CollectedStatus[] = [
     state: ServiceState.Operational,
     cStat: 107,
     latencyMs: 1000,
+    source: 'availability',
   },
 ];
 

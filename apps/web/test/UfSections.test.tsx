@@ -34,11 +34,11 @@ describe('UfSections', () => {
     render(
       <UfSections
         services={[
-          service('NFe', 'AC'),
-          service('BPe', 'AC'),
-          service('NFe', 'SP', 'DOWN', 'SP'),
-          service('NFe', 'BA', 'OPERATIONAL', 'BA'),
-          service('BPe', 'BA'),
+          service(DocumentType.NFe, 'AC'),
+          service(DocumentType.BPe, 'AC'),
+          service(DocumentType.NFe, 'SP', 'DOWN', 'SP'),
+          service(DocumentType.NFe, 'BA', 'OPERATIONAL', 'BA'),
+          service(DocumentType.BPe, 'BA'),
         ]}
         documents={DOCS}
         ufs={['AC', 'BA', 'SP']}
@@ -58,7 +58,7 @@ describe('UfSections', () => {
   it('marca o documento que a leitura não trouxe no estado', () => {
     render(
       <UfSections
-        services={[service('NFe', 'SP', 'OPERATIONAL', 'SP')]}
+        services={[service(DocumentType.NFe, 'SP', 'OPERATIONAL', 'SP')]}
         documents={DOCS}
         ufs={['SP']}
         series={{}}
@@ -72,7 +72,7 @@ describe('UfSections', () => {
   it('diz que o servidor do documento sem leitura responde, pela medida de São Paulo', () => {
     render(
       <UfSections
-        services={[service('NFe', 'SP', 'OPERATIONAL', 'SP')]}
+        services={[service(DocumentType.NFe, 'SP', 'OPERATIONAL', 'SP')]}
         documents={DOCS}
         ufs={['SP']}
         series={{}}
@@ -93,7 +93,7 @@ describe('UfSections', () => {
   it('mantém "Sem leitura" quando o servidor não respondeu ou a medida é velha', () => {
     render(
       <UfSections
-        services={[service('NFe', 'SP', 'OPERATIONAL', 'SP')]}
+        services={[service(DocumentType.NFe, 'SP', 'OPERATIONAL', 'SP')]}
         documents={DOCS}
         ufs={['SP']}
         series={{}}
@@ -113,7 +113,7 @@ describe('UfSections', () => {
     const onSelect = vi.fn();
     render(
       <UfSections
-        services={[service('NFe', 'AC'), service('BPe', 'AC')]}
+        services={[service(DocumentType.NFe, 'AC'), service(DocumentType.BPe, 'AC')]}
         documents={DOCS}
         ufs={['AC']}
         series={{}}
@@ -150,7 +150,7 @@ describe('UfSections', () => {
     render(
       <UfSections
         compact
-        services={[service('NFe', 'AC'), service('BPe', 'AC')]}
+        services={[service(DocumentType.NFe, 'AC'), service(DocumentType.BPe, 'AC')]}
         documents={DOCS}
         ufs={['AC']}
         series={{
@@ -171,7 +171,10 @@ describe('UfSections', () => {
 
   it('adia o desenho só dos estados depois dos primeiros, e só quando pedido', () => {
     const ufs = ['AC', 'AL', 'AM', 'AP', 'BA'] as const;
-    const services = ufs.flatMap((uf) => [service('NFe', uf), service('BPe', uf)]);
+    const services = ufs.flatMap((uf) => [
+      service(DocumentType.NFe, uf),
+      service(DocumentType.BPe, uf),
+    ]);
     const { container, rerender } = render(
       <UfSections services={services} documents={DOCS} ufs={ufs} series={{}} onSelect={() => {}} />
     );
@@ -204,12 +207,15 @@ describe('UfSections', () => {
         constructor(cb: IntersectionObserverCallback) {
           callbacks.push(cb);
         }
-        observe() {}
-        disconnect() {}
+        public observe() {}
+        public disconnect() {}
       }
     );
     const ufs = ['AC', 'AL', 'AM', 'AP', 'BA'] as const;
-    const services = ufs.flatMap((uf) => [service('NFe', uf), service('BPe', uf)]);
+    const services = ufs.flatMap((uf) => [
+      service(DocumentType.NFe, uf),
+      service(DocumentType.BPe, uf),
+    ]);
     render(
       <UfSections
         deferOffscreen

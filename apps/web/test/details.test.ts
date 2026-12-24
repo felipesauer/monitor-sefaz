@@ -1,10 +1,11 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { describe, it, expect } from 'vitest';
 import type { AuthorizerDetailDTO, DetailSnapshotDTO } from '@monitor-sefaz/contracts';
 import { detailFor, isEmptyDetail, operationLabel } from '../src/lib/details.js';
 
 function detail(overrides: Partial<AuthorizerDetailDTO>): AuthorizerDetailDTO {
   return {
-    document: 'NFe',
+    document: DocumentType.NFe,
     authorizer: 'SVRS',
     environment: 'production',
     source: 'availability',
@@ -19,7 +20,7 @@ const snapshot = (authorizers: AuthorizerDetailDTO[]): DetailSnapshotDTO => ({
   authorizers,
 });
 
-const AC = { document: 'NFe', uf: 'AC', authorizer: 'SVRS' } as const;
+const AC = { document: DocumentType.NFe, uf: 'AC', authorizer: 'SVRS' } as const;
 
 describe('detailFor', () => {
   it('devolve vazio sem snapshot', () => {
@@ -56,7 +57,7 @@ describe('detailFor', () => {
 
   it('ignora outro documento e outra UF', () => {
     const view = detailFor(
-      snapshot([detail({ document: 'CTe' }), detail({ authorizer: 'SP', ufs: ['SP'] })]),
+      snapshot([detail({ document: DocumentType.CTe }), detail({ authorizer: 'SP', ufs: ['SP'] })]),
       AC
     );
     expect(isEmptyDetail(view)).toBe(true);

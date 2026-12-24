@@ -6,7 +6,7 @@ const push = vi.hoisted(() => ({
   loadPushConfig: vi.fn(() =>
     Promise.resolve({ apiBase: 'https://api', publicKey: 'k', base: '/' })
   ),
-  currentSubscription: vi.fn(() => Promise.resolve(null)),
+  currentSubscription: vi.fn((): Promise<PushSubscription | null> => Promise.resolve(null)),
   storedUfs: vi.fn(() => [] as string[]),
   enablePush: vi.fn(() => Promise.resolve(['MT'])),
   disablePush: vi.fn(() => Promise.resolve([] as string[])),

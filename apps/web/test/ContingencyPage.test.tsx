@@ -1,3 +1,4 @@
+import { DocumentType } from '@monitor-sefaz/catalog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -51,7 +52,7 @@ const details: DetailSnapshotDTO = {
   generatedAt: new Date().toISOString(),
   authorizers: [
     {
-      document: 'NFe',
+      document: DocumentType.NFe,
       authorizer: 'SVCAN',
       environment: 'production',
       source: 'availability',
@@ -99,9 +100,9 @@ describe('ContingencyPage', () => {
   it('junta num cartão os documentos de um estado em contingência, com o começo pelo histórico', () => {
     renderPage({
       status: now([
-        service('NFe', 'MT', 'CONTINGENCY'),
-        service('CTe', 'MT', 'CONTINGENCY'),
-        service('NFe', 'SP'),
+        service(DocumentType.NFe, 'MT', 'CONTINGENCY'),
+        service(DocumentType.CTe, 'MT', 'CONTINGENCY'),
+        service(DocumentType.NFe, 'SP'),
       ]),
       series: {
         'NFe:MT': [point(90, 'OPERATIONAL'), point(60, 'CONTINGENCY'), point(5, 'CONTINGENCY')],
@@ -120,7 +121,7 @@ describe('ContingencyPage', () => {
   });
 
   it('num documento sem SVC, não diz quem está autorizando', () => {
-    renderPage({ status: now([service('MDFe', 'MT', 'CONTINGENCY')]) });
+    renderPage({ status: now([service(DocumentType.MDFe, 'MT', 'CONTINGENCY')]) });
     const card = screen.getByRole('link', { name: /Mato Grosso · MDF-e/ });
     expect(card).toHaveTextContent('Em contingência');
     expect(card).not.toHaveTextContent('Autorizando');
@@ -128,7 +129,7 @@ describe('ContingencyPage', () => {
 
   it('sem contingência, diz que nenhum serviço está nela e conta os últimos 3 dias', () => {
     renderPage({
-      status: now([service('NFe', 'SP'), service('NFe', 'MT')]),
+      status: now([service(DocumentType.NFe, 'SP'), service(DocumentType.NFe, 'MT')]),
       series: { 'NFe:MT': [point(3000, 'CONTINGENCY'), point(10, 'OPERATIONAL')] },
     });
     expect(kpi('Em contingência agora')).toHaveTextContent('Nenhum');
@@ -139,7 +140,7 @@ describe('ContingencyPage', () => {
   });
 
   it('mostra o estado de cada SVC pelo details.json e "Sem leitura agora" sem ele', () => {
-    renderPage({ status: now([service('NFe', 'SP')]), details });
+    renderPage({ status: now([service(DocumentType.NFe, 'SP')]), details });
     const nfe = screen
       .getByRole('heading', { name: 'Para qual SVC vai a NF-e de cada estado' })
       .closest('section')!;
@@ -155,7 +156,11 @@ describe('ContingencyPage', () => {
 
   it('a matriz mostra o estado de cada célula e os filtros recortam tudo', () => {
     renderPage({
-      status: now([service('NFe', 'SP', 'DOWN'), service('CTe', 'SP'), service('NFe', 'MT')]),
+      status: now([
+        service(DocumentType.NFe, 'SP', 'DOWN'),
+        service(DocumentType.CTe, 'SP'),
+        service(DocumentType.NFe, 'MT'),
+      ]),
     });
     const table = screen.getByRole('table');
     const sp = within(table).getByRole('row', { name: /São Paulo/ });
@@ -192,7 +197,7 @@ describe('ContingencyPage', () => {
   });
 
   it('a contingência mais velha que o histórico diz "há mais de 3 dias", sem inventar a hora', () => {
-    const status = now([service('NFe', 'PE', 'CONTINGENCY')]);
+    const status = now([service(DocumentType.NFe, 'PE', 'CONTINGENCY')]);
     const hours = (from: number) =>
       Array.from({ length: from + 1 }, (_, i) => point((from - i) * 60 + 1, 'CONTINGENCY'));
     renderPage({ status, series: { 'NFe:PE': hours(72) } });
@@ -203,7 +208,7 @@ describe('ContingencyPage', () => {
   });
 
   it('a que começou ontem traz o dia junto da hora', () => {
-    const status = now([service('NFe', 'PE', 'CONTINGENCY')]);
+    const status = now([service(DocumentType.NFe, 'PE', 'CONTINGENCY')]);
     renderPage({
       status,
       series: { 'NFe:PE': [point(1600, 'OPERATIONAL'), point(1500, 'CONTINGENCY')] },
@@ -215,7 +220,7 @@ describe('ContingencyPage', () => {
 
   it('diz 3 dias, que é o que o histórico guarda', () => {
     renderPage({
-      status: now([service('NFe', 'PE')]),
+      status: now([service(DocumentType.NFe, 'PE')]),
       series: { 'NFe:PE': [point(60, 'OPERATIONAL')] },
     });
     expect(screen.getByText('Nenhum nos últimos 3 dias')).toBeInTheDocument();

@@ -182,7 +182,10 @@ describe('fonte desconhecida (tolerant reader)', () => {
   });
 
   it('publica no JSON Schema de saída só as fontes do contrato', () => {
-    const json = z.toJSONSchema(summarySchema, { target: 'draft-2020-12', io: 'output' }) as {
+    const json = z.toJSONSchema(summarySchema, {
+      target: 'draft-2020-12',
+      io: 'output',
+    }) as unknown as {
       properties: { sources: { items: { properties: { source: { enum: string[] } } } } };
     };
 
