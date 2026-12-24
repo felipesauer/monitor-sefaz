@@ -155,6 +155,8 @@ export function reportHeadline(report: MonthlyReportDTO): string {
     parts.push(`A UF mais disponível foi ${best[0]!.uf} e a menos, ${worst[0]!.uf}.`);
   } else if (worst.length > 0) {
     parts.push(`Mais disponível: ${ufOrTie(best)}. Menos disponível: ${ufOrTie(worst)}.`);
+  } else if (best.length > 1) {
+    parts.push('Todos os estados empataram.');
   }
   return parts.join(' ');
 }

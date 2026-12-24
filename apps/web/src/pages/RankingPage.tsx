@@ -13,6 +13,7 @@ import { HOME, pageHref } from '../lib/pages.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
 import { formatMonth, formatUptime, uptimeColor } from '../lib/monthlyReport.js';
 import {
+  ALL_TIED,
   buildRanking,
   rankExtremes,
   tiedLabel,
@@ -275,7 +276,7 @@ export function RankingPage() {
             loading={rankingLoading}
             context={<span>{ufContext(worst)}</span>}
           >
-            {ufName(worst)}
+            {worst.length === 0 && best.length > 1 ? ALL_TIED : ufName(worst)}
           </Kpi>
         </KpiStrip>
       </PageHero>
