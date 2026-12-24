@@ -130,6 +130,34 @@ describe('HomeHero', () => {
     expect(screen.getByText('NF-e/AM')).toBeInTheDocument();
   });
 
+  it('com contingência, o título e a linha dizem qual serviço e por onde emitir', () => {
+    const nfe = {
+      ...down,
+      id: 'NFe:SP',
+      uf: 'SP',
+      authorizer: 'SP',
+      state: 'CONTINGENCY' as const,
+    };
+    const { rerender } = render(<HomeHero services={reading(215, nfe)} />);
+    expect(
+      screen.getByRole('heading', { name: 'Tudo no ar, com 1 serviço em contingência' })
+    ).toBeInTheDocument();
+    const line = screen.getByText(/^Em contingência agora/);
+    expect(line).toHaveTextContent('NF-e/SP pelo SVC-AN');
+    expect(line.querySelector('a')).toHaveAttribute('href', '/contingencia/');
+    // Contingência é "no ar": não vira problema nem baixa a disponibilidade.
+    expect(screen.getByText('Com problema agora').parentElement).toHaveTextContent(
+      'Nenhum1 em contingência'
+    );
+    expect(screen.getByText('Disponibilidade agora').nextSibling).toHaveTextContent('100%');
+
+    rerender(<HomeHero services={reading(214, nfe, down)} tv />);
+    expect(
+      screen.getByRole('heading', { name: 'Operação parcial: 1 serviço com problema' })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^Em contingência agora/)).toBeInTheDocument();
+  });
+
   it('com a fonte fora, separa "sem leitura" de "com problema" e não anuncia instabilidade', () => {
     render(<HomeHero services={reading(106, ...unread(110))} />);
     expect(

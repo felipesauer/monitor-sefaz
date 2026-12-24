@@ -20,6 +20,8 @@ import { brasiliaMidnight, computeTrends, problems24h } from '../lib/trends.js';
 import { formatDate, formatDateTime, formatDuration, formatTime, isStale } from '../lib/time.js';
 import { useNow } from '../hooks/useNow.js';
 import { isFailing } from '../lib/summary.js';
+import { contingencyNames } from '../lib/contingencyNow.js';
+import { CONTINGENCY, pageHref } from '../lib/pages.js';
 
 interface UfHeroProps {
   uf: UF;
@@ -120,6 +122,7 @@ export function UfHero({
     (w, s) => (!w || STATE_SEVERITY[s.state] > STATE_SEVERITY[w.state] ? s : w),
     undefined
   );
+  const contingencies = contingencyNames(services, false);
   const dot =
     loading || stale
       ? 'var(--border)'
@@ -127,9 +130,11 @@ export function UfHero({
         ? STATE_META[worst.state].color
         : unread.length > 0
           ? STATE_META.ERROR.color
-          : services.length > 0
-            ? 'var(--ok)'
-            : 'var(--border)';
+          : contingencies.length > 0
+            ? STATE_META.CONTINGENCY.color
+            : services.length > 0
+              ? 'var(--ok)'
+              : 'var(--border)';
   const latencyMs = averageLatency(
     services.map((s) => s.latencyMs).filter((ms): ms is number => ms != null)
   );
@@ -185,7 +190,7 @@ export function UfHero({
                             ? `Nenhum serviço ${ofUf(uf)} com leitura agora`
                             : unread.length > 0
                               ? `Nenhum problema nos serviços lidos ${ofUf(uf)}: ${up} no ar e ${unread.length} sem leitura`
-                              : `Todos os ${services.length} serviços ${ofUf(uf)} estão no ar`}
+                              : `Todos os ${services.length} serviços ${ofUf(uf)} estão no ar${contingencies.length > 0 ? `, ${contingencies.length} em contingência` : ''}`}
               </p>
             </div>
           </div>
@@ -204,6 +209,19 @@ export function UfHero({
                 .join(', ')}
             </span>
             .
+          </p>
+        )}
+
+        {contingencies.length > 0 && (
+          <p className="text-sm">
+            {stale ? 'Em contingência na última leitura' : 'Em contingência'}:{' '}
+            <span style={{ color: stateTextColor(STATE_META.CONTINGENCY.color) }}>
+              {contingencies.join(', ')}
+            </span>
+            . Para emitir, mude o emissor para a contingência.{' '}
+            <a href={pageHref(CONTINGENCY)} className="underline" style={{ color: 'var(--link)' }}>
+              O que fazer
+            </a>
           </p>
         )}
 

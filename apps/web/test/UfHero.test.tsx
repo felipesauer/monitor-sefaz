@@ -98,6 +98,28 @@ describe('UfHero', () => {
     expect(kpi('Última queda')).toHaveTextContent('agora');
   });
 
+  it('cita todo documento em contingência e o SVC dele', () => {
+    render(
+      <UfHero
+        {...base}
+        loading={false}
+        services={[
+          svc(DocumentType.NFe),
+          svc(DocumentType.CTe, { state: 'CONTINGENCY' }),
+          svc(DocumentType.MDFe, { state: 'CONTINGENCY' }),
+        ]}
+        lastIncidentAt={null}
+      />
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Todos os 3 serviços de Mato Grosso estão no ar, 2 em contingência'
+    );
+    const line = screen.getByText(/^Em contingência:/);
+    expect(line).toHaveTextContent('CT-e pelo SVC-RS, MDF-e. Para emitir');
+    expect(line.querySelector('a')).toHaveAttribute('href', '/contingencia/');
+    expect(document.body).not.toHaveTextContent('Com problema:');
+  });
+
   it('com a fonte fora, diz que falta leitura e não que há problema na SEFAZ', () => {
     const { rerender } = render(
       <UfHero
