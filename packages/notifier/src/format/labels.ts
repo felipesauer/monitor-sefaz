@@ -3,6 +3,7 @@ import {
   type NotificationEventDTO,
   type NotificationEventType,
 } from '@monitor-sefaz/contracts';
+import type { DigestProblem } from '../digest.js';
 
 /** Aparência de um tipo de evento, compartilhada pelos formatters de canal. */
 export interface EventLabel {
@@ -156,9 +157,36 @@ export function serviceChange(event: NotificationEventDTO): { what: string; uf: 
   return { what: `${shared ? `${authorizer}: ` : ''}${doc} ${change} em `, uf };
 }
 
+/** Quantas linhas de serviços com problema o resumo diário traz. */
+const MAX_DIGEST_PROBLEMS = 8;
+
 /**
- * Linha descritiva de um evento, comum a todos os canais. Para eventos de serviço
- * traz "NF-e fora do ar em SP"; para os demais, usa o título/payload.
+ * Os serviços com problema do resumo diário, uma linha por documento e autorizador, como nos
+ * avisos de queda: "SVRS: NF-e fora do ar em AC, AL". O que passa do limite sai contado.
+ */
+function digestProblemLines(problems: unknown): string[] {
+  if (!Array.isArray(problems)) return [];
+  const lines = (problems as DigestProblem[]).flatMap(({ document, authorizer, state, ufs }) => {
+    const change = serviceChange({
+      type: 'SERVICE_DOWN',
+      serviceId: `${document}:${ufs[0]}`,
+      currentState: state,
+      occurredAt: '',
+      payload: { authorizer },
+    });
+    return change ? [{ text: change.what + ufs.join(', '), services: ufs.length }] : [];
+  });
+  const hidden = lines.slice(MAX_DIGEST_PROBLEMS).reduce((sum, l) => sum + l.services, 0);
+  return [
+    ...lines.slice(0, MAX_DIGEST_PROBLEMS).map((l) => l.text),
+    ...(hidden > 0 ? [`e mais ${hidden} ${hidden === 1 ? 'serviço' : 'serviços'}`] : []),
+  ];
+}
+
+/**
+ * Descrição de um evento, comum a todos os canais. Para eventos de serviço traz
+ * "NF-e fora do ar em SP"; para os demais, usa o título/payload. Só o resumo diário tem
+ * mais de uma linha.
  */
 export function describeEvent(event: NotificationEventDTO): string {
   const change = serviceChange(event);
@@ -189,14 +217,18 @@ export function describeEvent(event: NotificationEventDTO): string {
   }
   if (event.type === 'DAILY_DIGEST') {
     const p = event.payload ?? {};
-    const avail = typeof p.availability === 'number' ? `${p.availability}%` : 'n/d';
+    const avail =
+      typeof p.availability === 'number' ? `${p.availability.toLocaleString('pt-BR')}%` : 'n/d';
     const op = typeof p.operational === 'number' ? p.operational : 'n/d';
     const total = typeof p.total === 'number' ? p.total : 'n/d';
     const degraded = Array.isArray(p.degradedSources) ? p.degradedSources : [];
     const degradedTxt = degraded.length > 0 ? ` · fontes degradadas: ${degraded.join(', ')}` : '';
     const unreadTxt =
       typeof p.unread === 'number' && p.unread > 0 ? ` · ${p.unread} sem leitura` : '';
-    return `Disponibilidade ${avail} · ${op}/${total} no ar${unreadTxt}${degradedTxt}`;
+    return [
+      `Disponibilidade ${avail} · ${op}/${total} no ar${unreadTxt}${degradedTxt}`,
+      ...digestProblemLines(p.problems),
+    ].join('\n');
   }
   if (event.type === 'COLLECTION_STALE') {
     const p = event.payload ?? {};

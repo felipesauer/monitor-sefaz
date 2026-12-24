@@ -42,7 +42,8 @@ export class DailyDigest {
         this.summaryService.build(env, services, now.toISOString()),
         this.hour,
         now,
-        this.lastDate === utcDate(now) ? this.lastDate : await this.state.getLastDate()
+        this.lastDate === utcDate(now) ? this.lastDate : await this.state.getLastDate(),
+        services
       );
       if (!event) return false;
       const result = await this.notifier.notify([event]);

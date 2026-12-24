@@ -1,7 +1,13 @@
 export { detectTransitions } from './diff.js';
 
 // Resumo diário (regra pura; quem chama guarda o dia do último envio)
-export { buildDigestEvent, parseDigestHour, utcDate } from './digest.js';
+export {
+  buildDigestEvent,
+  parseDigestHour,
+  utcDate,
+  type DigestProblem,
+  type DigestService,
+} from './digest.js';
 
 // Formatters (funções puras evento → payload)
 export { toDiscordPayload, type DiscordPayload } from './format/discord.js';
