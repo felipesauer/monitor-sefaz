@@ -57,6 +57,11 @@ export const compactHistorySchema = z.object({
   segments: z.record(z.string(), z.array(historySegmentSchema)),
   /** `{ "NFe:SP": [[ms, 1517], ...] }`, em ordem crescente. */
   latency: z.record(z.string(), z.array(latencyBucketSchema)),
+  /**
+   * Quantas leituras a média da última hora de cada série já juntou, para a próxima pesar o
+   * que deve. À parte, e não no bucket, para quem lê o formato de antes seguir lendo.
+   */
+  latencySamples: z.record(z.string(), z.number()).optional(),
   /** Os serviços que não vieram na última rodada, com a hora (ms) da última leitura de cada um. */
   unread: z.record(z.string(), z.number()).optional(),
 });
@@ -89,7 +94,7 @@ export function emptyCompactHistory(at: string, stepMs: number): CompactHistoryD
  *
  * O estado só vira segmento novo quando MUDA: é isso que mantém a estrutura
  * pequena mesmo com coleta a cada 5 minutos. A latência é acumulada como média
- * móvel dentro do bucket da hora corrente, sem guardar as amostras.
+ * dentro do bucket da hora corrente: guarda só quantas leituras ela juntou, e não cada uma.
  *
  * O serviço que não veio na rodada mantém o estado por `UNREAD_TOLERANCE_ROUNDS`; depois,
  * fica "sem dados" desde a última leitura. Vale igual para a coleta inteira parada.
@@ -101,6 +106,7 @@ export function appendObservations(
 ): CompactHistoryDTO {
   const segments: CompactHistoryDTO['segments'] = { ...history.segments };
   const latency: CompactHistoryDTO['latency'] = { ...history.latency };
+  const latencySamples = { ...history.latencySamples };
   const bucketStart = Math.floor(atMs / LATENCY_BUCKET_MS) * LATENCY_BUCKET_MS;
 
   const observed = new Set(observations.map((o) => o.id));
@@ -127,20 +133,20 @@ export function appendObservations(
     const buckets = latency[obs.id] ?? [];
     const lastBucket = buckets[buckets.length - 1];
     if (lastBucket && lastBucket[0] === bucketStart) {
-      // Média móvel simples dentro do bucket. Não guardamos o contador: com
-      // cadência fixa, ponderar 50/50 converge para a média da janela e o erro
-      // é irrelevante para um gráfico de latência.
-      latency[obs.id] = [
-        ...buckets.slice(0, -1),
-        [bucketStart, Math.round((lastBucket[1] + obs.latencyMs) / 2)],
-      ];
+      // O histórico gravado antes da contagem: uma leitura por rodada desde o começo da hora.
+      const samples =
+        latencySamples[obs.id] ?? Math.max(1, Math.floor((atMs - bucketStart) / history.stepMs));
+      const mean = lastBucket[1] + (obs.latencyMs - lastBucket[1]) / (samples + 1);
+      latency[obs.id] = [...buckets.slice(0, -1), [bucketStart, Math.round(mean)]];
+      latencySamples[obs.id] = samples + 1;
     } else {
+      latencySamples[obs.id] = 1;
       latency[obs.id] = [...buckets, [bucketStart, Math.round(obs.latencyMs)]];
     }
   }
 
   return withUnread(
-    { ...history, updatedAt: new Date(atMs).toISOString(), segments, latency },
+    { ...history, updatedAt: new Date(atMs).toISOString(), segments, latency, latencySamples },
     unread
   );
 }
@@ -188,7 +194,10 @@ export function pruneCompactHistory(
     Object.entries(history.unread ?? {}).filter(([id]) => !gone(id))
   );
   const from = new Date(Math.max(cutoff, Date.parse(history.from))).toISOString();
-  return withUnread({ ...history, from, segments, latency }, unread);
+  const next = withUnread({ ...history, from, segments, latency }, unread);
+  if (!history.latencySamples) return next;
+  const samples = Object.entries(history.latencySamples).filter(([id]) => !gone(id));
+  return { ...next, latencySamples: Object.fromEntries(samples) };
 }
 
 /** Até quando vale uma leitura: além de `maxGapMs` até a seguinte, "sem dados" desde `untilMs`. */
