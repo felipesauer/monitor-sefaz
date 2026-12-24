@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { ALL_UFS, UF_INFO, type UF } from '@monitor-sefaz/catalog';
+import { joinList } from '../lib/list.js';
 
 const BY_NAME = [...ALL_UFS].sort((a, b) =>
   UF_INFO[a].nome.localeCompare(UF_INFO[b].nome, 'pt-BR')
 );
-
-const list = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 
 interface MyUfsProps {
   /** Os estados escolhidos; vazio quer dizer todos. */
@@ -88,7 +87,7 @@ export function MyUfsNote({ selected, onChange }: Partial<MyUfsProps>) {
   if (!selected?.length) return null;
   return (
     <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
-      Mostrando só {list.format(selected)}. O topo, o mapa e as ocorrências são do país todo.
+      Mostrando só {joinList(selected)}. O topo, o mapa e as ocorrências são do país todo.
       {onChange && (
         <>
           {' '}

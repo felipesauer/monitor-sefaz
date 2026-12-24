@@ -1,5 +1,6 @@
 import type { UptimeDailyDTO } from '@monitor-sefaz/contracts';
 import { monthlyUptime } from '@monitor-sefaz/contracts/lite';
+import { MONTH_ABBREVIATIONS } from './months.js';
 
 /** Meses mostrados no relatório: os mais recentes com leitura. */
 export const REPORT_MONTHS = 6;
@@ -51,25 +52,10 @@ export function buildMonthlyReport(
   return { months, rows, since: ufDays[0] ?? null };
 }
 
-const MONTH_NAMES = [
-  'jan',
-  'fev',
-  'mar',
-  'abr',
-  'mai',
-  'jun',
-  'jul',
-  'ago',
-  'set',
-  'out',
-  'nov',
-  'dez',
-];
-
 /** "2026-12" → "dez/2026". */
 export function formatMonth(month: string): string {
   const [year, m] = month.split('-');
-  return `${MONTH_NAMES[Number(m) - 1] ?? m}/${year}`;
+  return `${MONTH_ABBREVIATIONS[Number(m) - 1] ?? m}/${year}`;
 }
 
 const PERCENT_2 = new Intl.NumberFormat('pt-BR', {
