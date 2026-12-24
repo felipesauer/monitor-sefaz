@@ -154,6 +154,14 @@ describe('ContingencyPage', () => {
     }
   });
 
+  it('no papel a matriz não é cortada, e as bolinhas dos estados continuam', () => {
+    renderPage({ status: now([service(DocumentType.NF3e, 'SP', 'DOWN')]) });
+    const table = screen.getByRole('table');
+    expect(table).toHaveClass('print-compact');
+    expect(table.parentElement).toHaveClass('print:overflow-visible');
+    expect(within(table).getByText('Fora').firstElementChild).toHaveClass('color-mark');
+  });
+
   it('a matriz mostra o estado de cada célula e os filtros recortam tudo', () => {
     renderPage({
       status: now([

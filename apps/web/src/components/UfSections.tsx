@@ -133,11 +133,15 @@ function CompactCard({
 }: CompactCardProps) {
   const body = (
     <>
-      <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />
+      <span
+        aria-hidden
+        className="color-mark absolute inset-y-0 left-0 w-1"
+        style={{ background: color }}
+      />
       <div className="flex items-center justify-between gap-2">
         <p className="min-w-0 truncate text-sm font-bold leading-tight">{title}</p>
         <span
-          className="h-2.5 w-2.5 shrink-0 rounded-full"
+          className="color-mark h-2.5 w-2.5 shrink-0 rounded-full"
           style={{ background: color }}
           aria-hidden="true"
         />
@@ -485,7 +489,7 @@ function UfSectionsImpl({
                         title={`${DOC_LABEL[sv.document] ?? sv.document}: ${meta.label}`}
                       >
                         <span
-                          className="inline-block h-2.5 w-2.5 rounded-full"
+                          className="color-mark inline-block h-2.5 w-2.5 rounded-full"
                           style={{ background: meta.color }}
                           aria-hidden="true"
                         />

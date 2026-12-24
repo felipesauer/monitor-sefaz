@@ -89,7 +89,7 @@ function DocTimelineCardImpl({
                 </th>
                 <td className="p-0">
                   <div
-                    className="flex h-[22px] gap-[2px]"
+                    className="color-mark flex h-[22px] gap-[2px]"
                     role="img"
                     aria-label={`${label}: ${error ? 'histórico não carregado' : bad === 0 ? 'nenhuma hora com problema' : `${bad} ${bad === 1 ? 'hora' : 'horas'} com problema`}`}
                   >
@@ -192,7 +192,7 @@ function ProblemsCardImpl({ series, end = Date.now(), error }: ChartProps) {
         </p>
       </div>
       <div
-        className="flex h-[120px] items-end gap-[3px] border-b"
+        className="color-mark flex h-[120px] items-end gap-[3px] border-b"
         style={{ borderColor: 'var(--border)' }}
         role="img"
         aria-label={

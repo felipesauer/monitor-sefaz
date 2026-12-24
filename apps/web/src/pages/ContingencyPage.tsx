@@ -87,7 +87,11 @@ function StateChip({ state, label }: { state: ServiceStateValue; label?: string 
         color: stateTextColor(color),
       }}
     >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} aria-hidden />
+      <span
+        className="color-mark h-1.5 w-1.5 rounded-full"
+        style={{ background: color }}
+        aria-hidden
+      />
       {label ?? SHORT_LABEL[state]}
     </span>
   );
@@ -338,7 +342,7 @@ export function ContingencyPage() {
       <main
         id="conteudo"
         tabIndex={-1}
-        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6"
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 print:px-0"
       >
         <MaintenanceBanners documents={DOCUMENTS} />
         <section
@@ -381,7 +385,7 @@ export function ContingencyPage() {
         >
           <h2 className="flex items-center gap-2.5 text-xl font-semibold [overflow-wrap:anywhere]">
             <span
-              className="h-2.5 w-2.5 rounded-full"
+              className="color-mark h-2.5 w-2.5 rounded-full"
               style={{
                 background: 'var(--contingency)',
                 boxShadow: '0 0 0 4px color-mix(in srgb, var(--contingency) 20%, transparent)',
@@ -511,15 +515,18 @@ export function ContingencyPage() {
           </section>
         </div>
 
-        <section className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6" style={card}>
+        <section
+          className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6 print:p-4"
+          style={card}
+        >
           <div>
             <h2 className="text-xl font-semibold">Estado de cada documento por UF</h2>
             <p className="mt-1 text-sm" style={dim}>
               Cada célula é o serviço de status daquele documento no estado, na última leitura.
             </p>
           </div>
-          <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full text-left text-[13px]">
+          <div className="overflow-x-auto rounded-xl border print:overflow-visible">
+            <table className="print-compact w-full text-left text-[13px]">
               <thead>
                 <tr
                   className="text-xs font-bold uppercase tracking-wide"
