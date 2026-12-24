@@ -25,7 +25,7 @@ import { MaintenanceBanners } from '../components/MaintenanceNotice.js';
 import { IncidentList } from '../components/IncidentList.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import { BrazilLatencyCard } from '../components/BrazilLatencyCard.js';
-import { filterIncidents } from '../lib/incidentArchive.js';
+import { archiveWithLiveStatus, filterIncidents } from '../lib/incidentArchive.js';
 import { feedPath } from '../lib/feed.js';
 import { ButtonLink } from '../components/ButtonLink.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
@@ -145,15 +145,19 @@ export function UfPage({ uf }: { uf: UF }) {
   const archive = useIncidentArchive();
   const brazilLatency = useBrazilLatency();
   const clock = useNow();
-  const archiveNow = archive.data ? Date.parse(archive.data.updatedAt) : 0;
+  const archived = useMemo(
+    () => archiveWithLiveStatus(archive.data, status.data),
+    [archive.data, status.data]
+  );
+  const archiveNow = archived ? Date.parse(archived.updatedAt) : 0;
   const ufIncidents = useMemo(
     () =>
-      archive.data && archiveNow > 0
-        ? filterIncidents(incidentsFromArchive(archive.data, 0, uf), {
+      archived && archiveNow > 0
+        ? filterIncidents(incidentsFromArchive(archived, 0, uf), {
             since: archiveNow - 90 * 86_400_000,
           })
         : [],
-    [archive.data, archiveNow, uf]
+    [archived, archiveNow, uf]
   );
 
   const services = useMemo(
@@ -189,7 +193,7 @@ export function UfPage({ uf }: { uf: UF }) {
   const cteSvc = cteContingency(uf);
   // A última queda é a que começou por último; sem o arquivo ainda, fica em aberto.
   const lastIncidentAt =
-    archive.data && archiveNow > 0
+    archived && archiveNow > 0
       ? ufIncidents.reduce<number | null>((m, i) => (m === null || i.start > m ? i.start : m), null)
       : undefined;
   const lastIncident =

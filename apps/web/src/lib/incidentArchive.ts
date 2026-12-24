@@ -1,6 +1,7 @@
-import type { IncidentArchiveDTO } from '@monitor-sefaz/contracts';
+import type { IncidentArchiveDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import { recordIncidentRound } from '@monitor-sefaz/contracts/lite';
 import type { Incident } from './incidents.js';
-import { TIME_ZONE, dayKey } from './time.js';
+import { TIME_ZONE, dayKey, isStale } from './time.js';
 
 export interface IncidentFilter {
   document?: string;
@@ -137,6 +138,24 @@ export function recordedArchive(
   archive: IncidentArchiveDTO | undefined
 ): IncidentArchiveDTO | undefined {
   return archive && Date.parse(archive.since) > 0 ? archive : undefined;
+}
+
+/**
+ * O arquivo de ocorrências já com a leitura do status ao vivo mais nova somada,
+ * quando o arquivo existe e não está parado. Sem arquivo, ou com ele parado há
+ * mais de meia hora, devolve o que havia (`undefined` se não havia nada).
+ */
+export function archiveWithLiveStatus(
+  archive: IncidentArchiveDTO | undefined,
+  status: StatusSnapshotDTO | undefined
+): IncidentArchiveDTO | undefined {
+  const recorded = recordedArchive(archive);
+  if (!recorded) return undefined;
+  if (!status) return recorded;
+  const updatedAt = Date.parse(recorded.updatedAt);
+  const statusAt = Date.parse(status.generatedAt);
+  if (!(statusAt > updatedAt) || isStale(updatedAt, statusAt)) return recorded;
+  return recordIncidentRound(recorded, status.services, status.generatedAt);
 }
 
 /** A UF que mais aparece nas ocorrências, com quantas; null sem ocorrência. */
