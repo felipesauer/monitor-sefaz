@@ -3,7 +3,13 @@ import {
   COLLECTION_STALE_AFTER_MS,
   type EnvironmentValue,
 } from '@monitor-sefaz/contracts';
-import { describeFailures, PENDING_MAX_AGE_MS, type Notifier } from '@monitor-sefaz/notifier';
+import {
+  describeFailures,
+  PENDING_MAX_AGE_MS,
+  type Notifier,
+  type NotifyResult,
+  type PendingDelivery,
+} from '@monitor-sefaz/notifier';
 
 /** Uma parada que algum canal ficou sabendo, em ms. */
 interface ToldOutage {
@@ -28,6 +34,8 @@ export class CollectionWatchdog {
   private readonly alertedAt = new Map<EnvironmentValue, number>();
   /** A parada avisada que ainda não teve o aviso da volta, por ambiente. */
   private readonly told = new Map<EnvironmentValue, ToldOutage>();
+  /** O último aviso que chegou a um canal e não a outro, com os que faltam. */
+  private readonly owed = new Map<EnvironmentValue, readonly PendingDelivery[]>();
   private readonly startedAt: number;
 
   constructor(
@@ -51,6 +59,7 @@ export class CollectionWatchdog {
     const saved = this.savedAt.get(env);
     const stalledMs = now - (saved ?? this.startedAt);
     const previous = this.alertedAt.get(env);
+    await this.sendOwed(env, stalledMs >= COLLECTION_STALE_AFTER_MS, now);
     if (stalledMs < COLLECTION_STALE_AFTER_MS) return this.tellRecovery(env, now);
     if (previous !== undefined && now - previous < COLLECTION_REMIND_EVERY_MS) return;
 
@@ -72,9 +81,7 @@ export class CollectionWatchdog {
         },
       },
     ]);
-    for (const failure of describeFailures(result)) {
-      this.logError(`Aviso de coleta parada não entregue: ${failure}`);
-    }
+    this.settle(env, result, 'Aviso de coleta parada');
     if (result.sent > 0) {
       this.told.set(env, {
         stoppedAt: saved ?? this.startedAt,
@@ -85,6 +92,29 @@ export class CollectionWatchdog {
     if (result.sent > 0 || result.failed === 0 || this.alertedAt.get(env) !== now) return;
     if (previous === undefined) this.alertedAt.delete(env);
     else this.alertedAt.set(env, previous);
+  }
+
+  /** Põe as falhas no log e, se algum canal recebeu, guarda os que ficaram sem o aviso. */
+  private settle(env: EnvironmentValue, result: NotifyResult, what: string): void {
+    for (const failure of describeFailures(result)) {
+      this.logError(`${what} não entregue: ${failure}`);
+    }
+    // Sem nenhuma entrega, o aviso inteiro é montado de novo, com a hora atualizada.
+    if (result.sent > 0 && result.undelivered) this.owed.set(env, result.undelivered);
+  }
+
+  /** Manda o aviso só aos canais que ficaram sem ele, enquanto ainda for verdade. */
+  private async sendOwed(env: EnvironmentValue, stalled: boolean, now: number): Promise<void> {
+    const owed = (this.owed.get(env) ?? []).filter(
+      ({ event }) =>
+        (event.type === 'COLLECTION_STALE') === stalled &&
+        now - Date.parse(event.occurredAt) < PENDING_MAX_AGE_MS
+    );
+    // Antes do envio, como nos outros: o cron que pula uma rodada presa não repete o aviso.
+    this.owed.delete(env);
+    if (owed.length === 0) return;
+    const { undelivered } = await this.notifier.notify([], owed);
+    if (undelivered && !this.owed.has(env)) this.owed.set(env, undelivered);
   }
 
   /** Avisa da volta a quem soube da parada; sem entrega, tenta de novo por até 1 hora. */
@@ -107,9 +137,7 @@ export class CollectionWatchdog {
         },
       },
     ]);
-    for (const failure of describeFailures(result)) {
-      this.logError(`Aviso da volta da coleta não entregue: ${failure}`);
-    }
+    this.settle(env, result, 'Aviso da volta da coleta');
     const retry = result.sent === 0 && result.failed > 0 && now - backAt < PENDING_MAX_AGE_MS;
     if (retry && !this.told.has(env)) this.told.set(env, outage);
   }

@@ -325,7 +325,11 @@ export class Scheduler {
     }
 
     // Encerrando, o resumo fica para a primeira rodada depois do reinício.
-    if (!this.stopping && (await this.digest?.sendIfDue(env, services, new Date(this.now())))) {
+    if (this.stopping) return;
+    const sent = await this.digest?.sendIfDue(env, services, new Date(this.now()), (pending) =>
+      this.notices.add(env, pending)
+    );
+    if (sent) {
       this.logger.info(`Resumo diário de ${env} enviado`);
     }
   }
