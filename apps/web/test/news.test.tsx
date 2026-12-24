@@ -111,6 +111,52 @@ describe('newsDay', () => {
 });
 
 describe('NewsList', () => {
+  const at = (url: string) => window.history.replaceState(null, '', url);
+  const MIXED = [
+    item('Nota da NF-e'),
+    item('Ajuste SINIEF', { category: 'legislation', documents: [DocumentType.CTe] }),
+    item('Nota do CT-e', { documents: [DocumentType.CTe] }),
+  ];
+  const chip = (name: string) => screen.getByRole('button', { name });
+
+  afterEach(() => at('/'));
+
+  it('abre com o tipo e o documento do endereço', () => {
+    at('/noticias/?tipo=technical-note&documento=CTe');
+    render(<NewsList items={MIXED} />);
+    expect(chip('Notas Técnicas')).toHaveAttribute('aria-pressed', 'true');
+    expect(chip('CT-e')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Nota do CT-e')).toBeInTheDocument();
+    expect(screen.queryByText('Nota da NF-e')).toBeNull();
+    expect(screen.queryByText('Ajuste SINIEF')).toBeNull();
+  });
+
+  it('guarda a escolha no endereço, e "Tudo" tira o parâmetro', () => {
+    at('/noticias/');
+    render(<NewsList items={MIXED} />);
+    fireEvent.click(chip('CT-e'));
+    expect(window.location.search).toBe('?documento=CTe');
+    fireEvent.click(chip('Legislação'));
+    expect(window.location.search).toBe('?documento=CTe&tipo=legislation');
+    fireEvent.click(chip('Todos os documentos'));
+    fireEvent.click(chip('Tudo'));
+    expect(window.location.search).toBe('');
+  });
+
+  it('um valor que não está nos filtros vale como todos', () => {
+    at('/noticias/?tipo=xyz&documento=NF3e');
+    render(<NewsList items={MIXED} />);
+    expect(chip('Tudo')).toHaveAttribute('aria-pressed', 'true');
+    expect(chip('Todos os documentos')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Nota da NF-e')).toBeInTheDocument();
+  });
+
+  it('na página de um documento só, o documento do endereço não esconde nada', () => {
+    at('/bpe/?documento=CTe');
+    render(<NewsList items={MIXED} singleDocument />);
+    expect(screen.getByText('Nota da NF-e')).toBeInTheDocument();
+  });
+
   it('mostra título, fonte e link externo seguro', () => {
     render(
       <NewsList

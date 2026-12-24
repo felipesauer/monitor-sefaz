@@ -24,8 +24,6 @@ export interface NewsFilter {
   document: string | 'ALL';
 }
 
-export const NO_NEWS_FILTER: NewsFilter = { category: 'ALL', document: 'ALL' };
-
 /** Itens que passam no filtro, na ordem em que vieram (o feed já vem ordenado). */
 export function filterNews(items: readonly NewsItemDTO[], filter: NewsFilter): NewsItemDTO[] {
   return items.filter(
