@@ -15,7 +15,8 @@ import {
  * O status sai da rodada do KV, a mesma de `/status`, com um `JSON.parse` de
  * ~60 KB (bem abaixo dos 10 ms de CPU do plano Free). As ocorrências, as
  * notícias e a disponibilidade, que o Worker não guarda, vêm do site publicado, guardadas por
- * 1 minuto na memória do isolate. Sem rodada no KV, o status também vem do site.
+ * 1 minuto na memória do isolate. Sem rodada no KV, ou com o KV
+ * fora do ar, o status também vem do site.
  */
 export interface McpEnv {
   /** Repositório `dono/nome`, para montar o endereço do site no GitHub Pages. */
@@ -38,8 +39,13 @@ export function workerDataSource(
   return {
     siteUrl: site.siteUrl,
     async status() {
-      const raw = await readStatus();
-      return raw === null ? site.status() : parseStatus(JSON.parse(raw));
+      try {
+        const raw = await readStatus();
+        if (raw !== null) return parseStatus(JSON.parse(raw));
+      } catch (err) {
+        console.error('MCP: a rodada do KV não pôde ser lida; o status vem do site', err);
+      }
+      return site.status();
     },
     incidents: () => site.incidents(),
     news: () => site.news(),
