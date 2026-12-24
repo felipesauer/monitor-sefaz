@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { SvrsAuthorizerStatus, SvrsWebService } from '@monitor-sefaz/core';
+import { medianMs } from './median.js';
 
 /**
  * Amostragem das páginas de disponibilidade do SVRS, para o estudo de entrada de
@@ -125,7 +126,7 @@ export function summarizePage(
   minOkRatio = MIN_FETCH_OK_RATIO
 ): PageSummary {
   const ok = samples.filter(isFetchOk);
-  const latencies = ok.map((s) => s.latencyMs).sort((a, b) => a - b);
+  const latencies = ok.map((s) => s.latencyMs);
 
   const hashes = ok.map((s) => s.layoutHash);
   let layoutChanges = 0;
@@ -152,7 +153,7 @@ export function summarizePage(
     samples: samples.length,
     fetchOk: ok.length,
     fetchOkRatio,
-    medianLatencyMs: latencies.length === 0 ? null : latencies[Math.floor(latencies.length / 2)]!,
+    medianLatencyMs: medianMs(latencies),
     layouts: new Set(hashes).size,
     layoutChanges,
     divergentSamples,
