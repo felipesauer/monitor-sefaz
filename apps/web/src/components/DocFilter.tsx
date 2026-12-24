@@ -3,7 +3,7 @@ import { Select } from './Select.js';
 
 export type DocumentFilter = DocumentType | 'ALL';
 
-/** Os documentos com botão próprio, como no protótipo; os outros ficam em "Mais". */
+/** Os documentos com botão próprio; os outros ficam em "Mais". */
 const MAIN: { value: DocumentFilter; label: string }[] = [
   { value: 'ALL', label: 'Todos' },
   { value: DocumentType.NFe, label: 'NF-e' },

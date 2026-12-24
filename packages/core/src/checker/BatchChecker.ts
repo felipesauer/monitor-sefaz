@@ -3,7 +3,7 @@ import type { StatusChecker } from './StatusChecker.js';
 
 /**
  * Consulta múltiplos alvos com limite de concorrência, processando em lotes
- * (generaliza `consultarTodas` do protótipo) para não sobrecarregar a SEFAZ.
+ * para não sobrecarregar a SEFAZ.
  */
 export class BatchChecker {
   constructor(

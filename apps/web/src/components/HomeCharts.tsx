@@ -52,7 +52,7 @@ function DocTimelineCardImpl({
       };
     });
   }, [series, documents, end]);
-  // No celular, como no protótipo: os quatro primeiros e um botão para o resto.
+  // No celular, os quatro primeiros e um botão para o resto.
   // Um documento com problema nas 24 horas aparece sempre, mesmo fora dos quatro.
   const [expanded, setExpanded] = useState(false);
   const folded = rows.filter(

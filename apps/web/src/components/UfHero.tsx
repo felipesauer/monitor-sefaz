@@ -77,7 +77,7 @@ function since(start: number, now: number): string {
 }
 
 /**
- * O topo da página do estado, como no protótipo: a bandeira com o ponto do
+ * O topo da página do estado: a bandeira com o ponto do
  * estado atual, o título, uma linha com o que está acontecendo e quatro
  * números (no ar, tempo de acesso, última queda e a contingência da NF-e).
  * Carregando, esqueletos guardam o mesmo desenho, para a página não pular.

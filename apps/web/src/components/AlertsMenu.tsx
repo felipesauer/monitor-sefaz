@@ -8,7 +8,7 @@ import { PUSH_NAME } from '../lib/alerts.js';
 import { AlertPicker } from './AlertPicker.js';
 
 /**
- * "Receber alertas", o botão do cabeçalho do protótipo. Abre um painel em que
+ * "Receber alertas", o botão do cabeçalho. Abre um painel em que
  * se escolhe o tema, os assuntos e onde receber (ver `AlertPicker`). Quem já tem
  * avisos ligados vê um ponto verde no botão, e o painel abre no tema deles.
  */

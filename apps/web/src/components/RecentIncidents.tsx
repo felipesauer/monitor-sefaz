@@ -16,7 +16,7 @@ function endText({ start, end, lastReadAt }: Incident): string {
 }
 
 /**
- * As três ocorrências mais recentes da home, como no protótipo: a bolinha na
+ * As três ocorrências mais recentes da home: a bolinha na
  * cor do estado, o que aconteceu, quem foi afetado e quando, com o link para
  * a aba Ocorrências.
  */

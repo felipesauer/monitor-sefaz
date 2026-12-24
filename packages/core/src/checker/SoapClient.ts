@@ -41,8 +41,8 @@ export interface ClientCertificate {
 }
 
 /**
- * Implementação de `SoapClient` sobre axios. Espelha as decisões do protótipo:
- * `keepAlive`, `rejectUnauthorized:false`, `validateStatus:()=>true` (HTTP 500
+ * Implementação de `SoapClient` sobre axios. Usa `keepAlive`,
+ * `rejectUnauthorized:false`, `validateStatus:()=>true` (HTTP 500
  * da SEFAZ ainda pode trazer XML útil) e medição de latência. Suporta
  * opcionalmente certificado A1 para mTLS.
  */

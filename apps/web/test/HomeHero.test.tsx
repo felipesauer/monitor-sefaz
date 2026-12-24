@@ -208,7 +208,7 @@ describe('HomeHero', () => {
     expect(screen.queryByText(/Autorização de NF-e/)).toBeNull();
   });
 
-  it('diz sob o título o que o status quer dizer, como no protótipo', () => {
+  it('diz sob o título o que o status quer dizer', () => {
     render(<HomeHero services={ALL_UP} />);
     expect(
       screen.getByText(

@@ -13,8 +13,8 @@ const DARK_SCOPE = {
 } as CSSProperties;
 
 /**
- * O topo das abas (Contingência, Ocorrências, Disponibilidade e Notícias), como
- * no protótipo: uma faixa escura com o caminho ("Painel / Ocorrências"), o
+ * O topo das abas (Contingência, Ocorrências, Disponibilidade e Notícias):
+ * uma faixa escura com o caminho ("Painel / Ocorrências"), o
  * título, o texto de apresentação e, quando a aba tem, a faixa de números com
  * o contexto de cada um.
  */

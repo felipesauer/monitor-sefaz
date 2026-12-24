@@ -52,7 +52,7 @@ function asScalar(value: unknown): string | null {
 /**
  * Base reutilizável para parsers de "consulta status do serviço". Cada documento
  * fornece apenas o nome do nó de retorno; toda a lógica namespace-agnóstica,
- * detecção de HTML e SOAP Fault é compartilhada (porte do protótipo original).
+ * detecção de HTML e SOAP Fault é compartilhada.
  */
 export abstract class AbstractRetConsParser implements ResponseParser {
   public abstract readonly document: DocumentType;
