@@ -22,11 +22,15 @@ interface SelectProps {
   className?: string;
 }
 
+/** Até quanto tempo depois da última letra a próxima continua o mesmo nome. */
+const TYPING_MS = 600;
+
 /**
  * Seletor com a cara do site, no lugar do `<select>` nativo: botão com seta,
  * lista em cartão com a opção escolhida marcada. Segue o padrão "combobox só
- * de seleção" da WAI-ARIA: setas, Home/End, Enter/Espaço, Esc e busca pela
- * primeira letra funcionam pelo teclado, e a lista fecha ao clicar fora.
+ * de seleção" da WAI-ARIA: setas, Home/End, Enter/Espaço, Esc e busca pelo
+ * começo do nome funcionam pelo teclado, e a lista fecha ao clicar fora. O
+ * espaço no meio de um nome digitado ("rio grande") faz parte da busca.
  */
 export function Select({
   label,
@@ -85,7 +89,12 @@ export function Select({
       if (!open) openList();
       setActive(Math.min(Math.max(i, 0), last));
     };
-    switch (e.key) {
+    const now = Date.now();
+    const recent = now - typed.current.at < TYPING_MS ? typed.current.text : '';
+    const typing = e.key.length === 1 && (e.key !== ' ' || recent !== '');
+    // Outra tecla encerra a busca: o espaço depois de uma seta volta a confirmar.
+    if (!typing) typed.current = { text: '', at: 0 };
+    switch (typing ? 'text' : e.key) {
       case 'ArrowDown':
         return open ? move(active + 1) : move(Math.max(selected, 0));
       case 'ArrowUp':
@@ -110,9 +119,10 @@ export function Select({
         if (open) pick(active);
         return;
       default: {
-        if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
-        const now = Date.now();
-        const text = (now - typed.current.at < 600 ? typed.current.text : '') + e.key;
+        if (!typing || e.ctrlKey || e.metaKey || e.altKey) return;
+        // Sem isto, o espaço rolaria a página quando nenhum nome bate com o texto.
+        if (e.key === ' ') e.preventDefault();
+        const text = recent + e.key;
         typed.current = { text, at: now };
         const norm = (s: string) =>
           s
