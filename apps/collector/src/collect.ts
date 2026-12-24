@@ -61,6 +61,7 @@ import { repairNfse } from './nfseRepair.js';
 import {
   BRAZIL_STALE_AFTER_MS,
   brazilLatencyFile,
+  brazilProbeRecoveredEvent,
   brazilProbeStaleEvent,
   applyGlobalping,
   estimateFromConnect,
@@ -409,7 +410,12 @@ async function main(): Promise<void> {
   // o arquivo anterior fica, e o site mostra de quando ele é; passada meia hora
   // sem medida nova, vira aviso (BRAZIL_PROBE_STALE) lá embaixo, com os outros.
   const probeUrl = probeUrlFrom(process.env.WORKER_URL, process.env.PROBE_URL);
-  let brazilFailure: { lastMeasuredAt: string | null; reason: string } | null = null;
+  let brazilFailure: string | null = null;
+  const brazilPath = join(outDir, 'brazil-latency.json');
+  // A medida publicada antes desta rodada, contra a qual se avisa que ela parou ou voltou.
+  const brazilMeasuredAt = lastBrazilMeasuredAt(
+    existsSync(brazilPath) ? readFileSync(brazilPath, 'utf8') : null
+  );
   const brazilWindowPath = join(outDir, 'brazil-latency-window.json');
   let brazilWindow = parseBrazilWindow(readJsonOrNull(brazilWindowPath));
   let answeredFromBrazil = new Set<string>();
@@ -480,18 +486,14 @@ async function main(): Promise<void> {
         [...hostById.keys()],
         (id) => hostById.get(id) ?? null
       );
-      writeFileSync(join(outDir, 'brazil-latency.json'), JSON.stringify(file));
+      writeFileSync(brazilPath, JSON.stringify(file));
     } else {
       console.log(`Latência no Brasil: sem resposta (${result.reason}).`);
-      const previousPath = join(outDir, 'brazil-latency.json');
-      const lastMeasuredAt = lastBrazilMeasuredAt(
-        existsSync(previousPath) ? readFileSync(previousPath, 'utf8') : null
-      );
-      brazilFailure = { lastMeasuredAt, reason: result.reason };
-      const ageMs = lastMeasuredAt ? Date.parse(generatedAt) - Date.parse(lastMeasuredAt) : 0;
+      brazilFailure = result.reason;
+      const ageMs = brazilMeasuredAt ? Date.parse(generatedAt) - Date.parse(brazilMeasuredAt) : 0;
       if (ageMs >= BRAZIL_STALE_AFTER_MS) {
         console.warn(
-          `Latência no Brasil parada: a última medida é de ${lastMeasuredAt} ` +
+          `Latência no Brasil parada: a última medida é de ${brazilMeasuredAt} ` +
             `(há ${Math.floor(ageMs / 60_000)} min).`
         );
       }
@@ -709,7 +711,7 @@ async function main(): Promise<void> {
           (retried > 0 ? ` e ${retried} da coleta anterior` : '') +
           `, ${result.sent} entregues, ${result.failed} falharam`
       );
-      // O resumo diário, a sonda de São Paulo parada e as fontes oficiais saem à parte, para
+      // O resumo diário, a sonda de São Paulo e as fontes oficiais saem à parte, para
       // só marcar como avisado o que algum canal recebeu (`sendRoundAlerts`).
       const nextState = await sendRoundAlerts(
         notify,
@@ -721,14 +723,21 @@ async function main(): Promise<void> {
             state.lastDigestDate,
             services
           ),
-          brazilStale: brazilFailure
-            ? brazilProbeStaleEvent(
-                brazilFailure.lastMeasuredAt,
-                generatedAt,
-                state.brazilProbeAlertedAt,
-                brazilFailure.reason
-              )
-            : null,
+          brazilProbe:
+            brazilFailure !== null
+              ? brazilProbeStaleEvent(
+                  brazilMeasuredAt,
+                  generatedAt,
+                  state.brazilProbeAlertedAt,
+                  brazilFailure
+                )
+              : probeUrl
+                ? brazilProbeRecoveredEvent(
+                    brazilMeasuredAt,
+                    generatedAt,
+                    state.brazilProbeAlertedAt
+                  )
+                : null,
           sources: planSourceAlerts(
             summary.sources,
             state.sourceDegradedAlertedAt ?? {},

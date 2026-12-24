@@ -304,6 +304,29 @@ export function brazilProbeStaleEvent(
   };
 }
 
+/**
+ * O aviso de que a medida voltou, só quando a parada foi avisada: o último aviso
+ * (`lastAlertAt`) é mais novo que a medida anterior (`previousMeasuredAt`). Na rodada
+ * seguinte a medida anterior já é a da volta, e o aviso não se repete.
+ */
+export function brazilProbeRecoveredEvent(
+  previousMeasuredAt: string | null,
+  now: string,
+  lastAlertAt: string | null | undefined
+): NotificationEventDTO | null {
+  if (!previousMeasuredAt || !lastAlertAt) return null;
+  const measured = Date.parse(previousMeasuredAt);
+  if (!(Date.parse(lastAlertAt) > measured)) return null;
+  return {
+    type: 'BRAZIL_PROBE_RECOVERED',
+    occurredAt: now,
+    payload: {
+      lastMeasuredAt: previousMeasuredAt,
+      minutes: Math.floor((Date.parse(now) - measured) / 60_000),
+    },
+  };
+}
+
 /** `measuredAt` do `brazil-latency.json` publicado; `null` se não houver ou não der para ler. */
 export function lastBrazilMeasuredAt(text: string | null): string | null {
   if (!text) return null;

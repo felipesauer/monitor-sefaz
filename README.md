@@ -330,6 +330,7 @@ Eventos:
 | `COLLECTION_STALE`                           | A coleta parou: nenhuma rodada nova há 30 min ou mais.     |
 | `COLLECTION_RECOVERED`                       | A coleta voltou depois de parar.                           |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou há 30 min ou mais. |
+| `BRAZIL_PROBE_RECOVERED`                     | A medida de São Paulo voltou depois de parar.              |
 | `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN da NFS-e caiu / voltou.          |
 
 Canais: **Discord**, **Slack**, **Telegram**, **Microsoft Teams**, **Google Chat**,
@@ -403,7 +404,7 @@ do Actions a cada 3 horas, lê a idade da rodada no Worker (ou a hora da última
 coleta boa, se o Worker não responder) e abre a issue.
 
 O aviso de medida de São Paulo parada (`BRAZIL_PROBE_STALE`) sai da coleta, pelos mesmos canais, com a mesma cadência;
-a página da UF passa a dizer desde quando a medida não chega. Para o Worker usar
+quando ela volta, sai um `BRAZIL_PROBE_RECOVERED`. A página da UF também diz desde quando a medida não chega. Para o Worker usar
 os mesmos canais, grave as variáveis dele como secrets:
 
     pnpm --filter @monitor-sefaz/worker exec wrangler secret put NOTIFY_DISCORD_WEBHOOK_URL

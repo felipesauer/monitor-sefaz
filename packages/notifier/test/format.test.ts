@@ -280,6 +280,21 @@ describe('formatters', () => {
     expect(embed.description).toContain('HTTP 500');
   });
 
+  it('BRAZIL_PROBE_RECOVERED diz quanto tempo a medida faltou, em verde', () => {
+    const back: NotificationEventDTO = {
+      type: 'BRAZIL_PROBE_RECOVERED',
+      occurredAt: AT,
+      payload: { lastMeasuredAt: AT, minutes: 70 },
+    };
+    expect(toDiscordPayload(back).embeds[0]).toMatchObject({
+      title: '🟢 Medida de São Paulo normalizada',
+      description:
+        'A medida do tempo de resposta feita de São Paulo voltou, depois de 1 h 10 min sem chegar',
+      color: 0x2e_ca_8b,
+    });
+    expect(toTeamsPayload(back).attachments[0]!.content.body[0]!.color).toBe('Good');
+  });
+
   it('NFSE_DOWN diz qual API, desde quando (Brasília) e o motivo', () => {
     const nfse: NotificationEventDTO = {
       type: 'NFSE_DOWN',

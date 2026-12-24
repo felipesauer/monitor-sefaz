@@ -4,6 +4,7 @@ import {
   BRAZIL_REMIND_EVERY_MS,
   BRAZIL_STALE_AFTER_MS,
   brazilLatencyFile,
+  brazilProbeRecoveredEvent,
   brazilProbeStaleEvent,
   describeComparison,
   estimateFromConnect,
@@ -147,6 +148,25 @@ describe('brazilLatencyFile', () => {
     );
     expect(file.services).toEqual({ 'BPe:SP': 26 });
     expect(file.collector).toEqual({ 'BPe:SP': null });
+  });
+});
+
+describe('brazilProbeRecoveredEvent', () => {
+  const measured = '2026-12-15T17:00:00.000Z';
+  const now = '2026-12-15T18:10:00.000Z';
+
+  it('avisa a volta de uma parada que foi avisada, com o tempo dela', () => {
+    expect(brazilProbeRecoveredEvent(measured, now, '2026-12-15T17:30:00.000Z')).toEqual({
+      type: 'BRAZIL_PROBE_RECOVERED',
+      occurredAt: now,
+      payload: { lastMeasuredAt: measured, minutes: 70 },
+    });
+  });
+
+  it('não avisa sem um aviso desta parada: nenhum, ou só o de uma parada antiga', () => {
+    expect(brazilProbeRecoveredEvent(measured, now, null)).toBeNull();
+    expect(brazilProbeRecoveredEvent(measured, now, '2026-12-01T10:00:00.000Z')).toBeNull();
+    expect(brazilProbeRecoveredEvent(null, now, '2026-12-15T17:30:00.000Z')).toBeNull();
   });
 });
 
