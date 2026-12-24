@@ -93,6 +93,29 @@ function docRank(document: string): number {
   return i < 0 ? DOC_ORDER.length : i;
 }
 
+/**
+ * As UFs que vão para o SVC-RS na contingência, por documento, e o SVC das outras. É a
+ * tabela do `@monitor-sefaz/catalog`, copiada para o CLI não ter dependências; um teste
+ * compara as duas. Os outros documentos não têm SVC.
+ */
+const SVC: Record<string, { svcRs: readonly string[]; others: string }> = {
+  NFe: { svcRs: ['AM', 'BA', 'GO', 'MA', 'MS', 'MT', 'PE', 'PR'], others: 'SVC-AN' },
+  CTe: { svcRs: ['AP', 'MS', 'MT', 'PE', 'RR', 'SP'], others: 'SVC-SP' },
+};
+
+/** O SVC que atende o documento na UF ("SVC-AN"), ou `null` quando ele não tem um. */
+export function svcOf(document: string, uf: string): string | null {
+  const svc = SVC[document];
+  if (!svc) return null;
+  return svc.svcRs.includes(uf) ? 'SVC-RS' : svc.others;
+}
+
+/** "Contingência (SVC-AN)", ou só o estado. */
+export function stateText({ state, document, uf }: ServiceStatus): string {
+  const svc = state === 'CONTINGENCY' ? svcOf(document, uf) : null;
+  return svc ? `${STATE_LABEL[state]} (${svc})` : STATE_LABEL[state];
+}
+
 /** Serviços de uma UF, na ordem dos documentos. */
 export function servicesOf(snapshot: StatusSnapshot, uf: string): ServiceStatus[] {
   return snapshot.services

@@ -1,4 +1,4 @@
-import { STATE_LABEL, UFS, docLabel, isStale, servicesOf, unreadIn } from './status.js';
+import { UFS, docLabel, isStale, servicesOf, stateText, unreadIn } from './status.js';
 import type { State, StatusSnapshot, UnreadGap } from './status.js';
 
 const COLOR: Record<State, string> = {
@@ -92,7 +92,7 @@ export function formatUf(snapshot: StatusSnapshot, uf: string, opts: FormatOptio
   const width = Math.max(...services.map((s) => docLabel(s.document).length));
   for (const s of services) {
     const detail = s.state === 'OPERATIONAL' || s.cStat === null ? '' : `  cStat ${s.cStat}`;
-    const label = STATE_LABEL[s.state];
+    const label = stateText(s);
     lines.push(
       `  ${paint('●', s.state, opts)} ${docLabel(s.document).padEnd(width)}  ${paint(label, s.state, opts)}${detail}`
     );
@@ -103,6 +103,8 @@ export function formatUf(snapshot: StatusSnapshot, uf: string, opts: FormatOptio
   }
   return lines.join('\n');
 }
+
+const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** Visão geral: só as UFs com algum serviço fora do normal, e o que não teve leitura. */
 export function formatOverview(snapshot: StatusSnapshot, opts: FormatOptions): string {
@@ -118,7 +120,7 @@ export function formatOverview(snapshot: StatusSnapshot, opts: FormatOptions): s
   const ok = read.length - problems.length;
   for (const { uf, bad } of problems) {
     const parts = bad.map(
-      (s) => `${docLabel(s.document)} ${paint(STATE_LABEL[s.state].toLowerCase(), s.state, opts)}`
+      (s) => `${docLabel(s.document)} ${paint(lowerFirst(stateText(s)), s.state, opts)}`
     );
     lines.push(`  ${uf}  ${parts.join(', ')}`);
   }

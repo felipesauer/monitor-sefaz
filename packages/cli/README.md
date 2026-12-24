@@ -29,6 +29,13 @@ Sem a UF, lista só os estados com algum serviço fora do normal, e o que ficou 
 
     npx @monitor-sefaz/cli status
 
+Com a contingência ativa, o quadro diz qual SVC atende o estado:
+
+    npx @monitor-sefaz/cli status SP --doc nfe
+
+    SEFAZ-SP · atualizado em 15/12/2026 às 13:00 (Brasília)
+      ● NF-e  Contingência (SVC-AN)
+
 Com `--doc`, só um documento (`nfe`, `nfce`, `cte`, `mdfe`, `dce`, `bpe`, `nfcom`, `nf3e`;
 com ou sem hífen):
 
@@ -65,6 +72,11 @@ leitura seguinte, ele continua esperando. Serve para segurar um lote até a SEFA
 
     npx @monitor-sefaz/cli watch SP --until-ok --max-wait 60 && ./emitir-lote.sh
 
+Para quem já emite pelo SVC, a contingência não é um bloqueio. Com `--accept-contingency`, ela conta
+como no ar, no `watch` e no código de saída do `status`:
+
+    npx @monitor-sefaz/cli watch SP --doc nfe --until-ok --accept-contingency
+
 | Opção do `watch`   | O que faz                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------------ |
 | `--interval <s>`   | Segundos entre leituras. Padrão 60, de 30 a 86400 (o site muda a cada 5 minutos)           |
@@ -79,13 +91,14 @@ mudanças, para o stdout.
 
 ## Opções
 
-| Opção               | O que faz                                    |
-| ------------------- | -------------------------------------------- |
-| `--doc <documento>` | Só um documento, ou `nfse` sem a UF          |
-| `--json`            | Imprime os serviços em JSON (só no `status`) |
-| `--url <site>`      | Lê de outra instância do Monitor SEFAZ       |
-| `-h`, `--help`      | Ajuda                                        |
-| `-v`                | Versão                                       |
+| Opção                  | O que faz                                          |
+| ---------------------- | -------------------------------------------------- |
+| `--doc <documento>`    | Só um documento, ou `nfse` sem a UF                |
+| `--accept-contingency` | A contingência conta como no ar no código de saída |
+| `--json`               | Imprime os serviços em JSON (só no `status`)       |
+| `--url <site>`         | Lê de outra instância do Monitor SEFAZ             |
+| `-h`, `--help`         | Ajuda                                              |
+| `-v`                   | Versão                                             |
 
 As opções `--interval`, `--until-ok` e `--max-wait` são exclusivas do `watch`; usá-las em
 `status` retorna código `1` e indica o comando correto.

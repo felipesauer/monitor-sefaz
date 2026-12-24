@@ -1,6 +1,6 @@
 import { formatOverview, formatUf, staleNote, updatedAt } from './format.js';
 import { EXIT_ERROR, EXIT_OK, EXIT_PROBLEM, hasProblem, scopeOf, type RunIO } from './run.js';
-import { STATE_LABEL, docLabel, fetchStatus, isStale, lacksReading } from './status.js';
+import { docLabel, fetchStatus, isStale, lacksReading, stateText } from './status.js';
 import type { ServiceStatus, StatusSnapshot } from './status.js';
 
 /** Leituras seguidas que podem falhar antes de o `watch` desistir com código 1. */
@@ -13,6 +13,8 @@ export interface WatchOptions {
   intervalS: number;
   /** `false`: vigia até algo sair do normal. `true`: espera tudo voltar ao normal. */
   untilOk: boolean;
+  /** A contingência conta como no ar. */
+  acceptContingency?: boolean;
   /** Em minutos; ausente = sem limite. */
   maxWaitMin?: number;
 }
@@ -39,7 +41,7 @@ export function describeChanges(
     const old = previous.get(key(s));
     if (!old || old.state === s.state) continue;
     const detail = s.state === 'OPERATIONAL' || s.cStat === null ? '' : ` (cStat ${s.cStat})`;
-    lines.push(`${name(s)}: ${STATE_LABEL[old.state]} → ${STATE_LABEL[s.state]}${detail}`);
+    lines.push(`${name(s)}: ${stateText(old)} → ${stateText(s)}${detail}`);
   }
   return lines;
 }
@@ -72,7 +74,7 @@ function withVanished(
  * encerra a espera, depois de uma última leitura no fim do prazo: 0 se nada
  * caiu, 2 se ainda não voltou ou se a coleta parou. Leituras que falham vão
  * para o stderr; depois de `WATCH_MAX_FAILURES` seguidas, ou se nenhuma deu
- * certo até o prazo, sai com 1.
+ * certo até o prazo, sai com 1. Com `acceptContingency`, a contingência não é problema.
  */
 export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
   const sleep = io.sleep ?? defaultSleep;
@@ -112,7 +114,8 @@ export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
       }
       warnedStale = note !== null;
       last = { generatedAt, scope };
-      const problem = hasProblem(scope) || lacksReading(scope, opts.uf, opts.doc);
+      const problem =
+        hasProblem(scope, opts.acceptContingency) || lacksReading(scope, opts.uf, opts.doc);
       if (!opts.untilOk && problem) return EXIT_PROBLEM;
       if (!opts.untilOk && note !== null) {
         const why = Number.isNaN(Date.parse(generatedAt)) ? 'leitura sem data' : 'leitura velha';
@@ -122,7 +125,8 @@ export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
         return EXIT_PROBLEM;
       }
       if (opts.untilOk && !problem && note === null) {
-        io.stdout(`${where}: tudo normal.`);
+        const contingency = scope.some((s) => s.state === 'CONTINGENCY');
+        io.stdout(`${where}: ${contingency ? 'no ar, com contingência' : 'tudo normal'}.`);
         return EXIT_OK;
       }
     } catch (err) {

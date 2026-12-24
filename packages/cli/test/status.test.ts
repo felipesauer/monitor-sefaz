@@ -1,7 +1,8 @@
 import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ALL_UFS } from '@monitor-sefaz/catalog';
+import { ALL_UFS, DocumentType, UF_CONTINGENCY_AUTHORIZERS } from '@monitor-sefaz/catalog';
 import { afterEach, describe, expect, it } from 'vitest';
+import { stateText, svcOf } from '../src/status.js';
 import { DEFAULT_SITE_URL, UFS, fetchStatus, servicesOf } from '../src/index.js';
 import { SNAPSHOT, fakeFetch } from './helpers.js';
 
@@ -109,5 +110,23 @@ describe('servicesOf', () => {
 describe('UFS', () => {
   it('é a mesma lista do catálogo', () => {
     expect([...UFS].sort()).toEqual([...ALL_UFS].sort());
+  });
+});
+
+describe('SVC da contingência', () => {
+  it('é o mesmo do catálogo em todas as UFs e documentos', () => {
+    for (const document of Object.values(DocumentType)) {
+      for (const uf of ALL_UFS) {
+        const code = UF_CONTINGENCY_AUTHORIZERS[document]?.[uf];
+        expect(svcOf(document, uf)).toBe(code ? code.replace(/^SVC/, 'SVC-') : null);
+      }
+    }
+  });
+
+  it('só aparece no serviço em contingência que tem um SVC', () => {
+    const service = { document: 'NFe', uf: 'SP', cStat: null, xMotivo: null } as const;
+    expect(stateText({ ...service, state: 'CONTINGENCY' })).toBe('Contingência (SVC-AN)');
+    expect(stateText({ ...service, state: 'DOWN' })).toBe('Indisponível');
+    expect(stateText({ ...service, document: 'NFCe', state: 'CONTINGENCY' })).toBe('Contingência');
   });
 });
