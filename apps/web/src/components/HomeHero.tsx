@@ -8,7 +8,8 @@ import { countStatus, isFailing, type StatusCounts } from '../lib/summary.js';
 import { UpdateInfo } from './UpdateInfo.js';
 import { useNow } from '../hooks/useNow.js';
 import { formatAge, formatDate, formatTime, isStale } from '../lib/time.js';
-import { pageHref, RANKING } from '../lib/pages.js';
+import { CONTINGENCY, pageHref, RANKING } from '../lib/pages.js';
+import { contingencyNames } from '../lib/contingencyNow.js';
 
 interface HomeHeroProps {
   /** Ausente enquanto o resumo carrega: a faixa mantém a mesma altura. */
@@ -23,10 +24,12 @@ interface HomeHeroProps {
   series?: HistorySeries;
 }
 
-export type Tone = 'ok' | 'warn' | 'bad' | 'loading' | 'unknown' | 'partial' | 'stale';
+export type Tone =
+  'ok' | 'contingency' | 'warn' | 'bad' | 'loading' | 'unknown' | 'partial' | 'stale';
 
 const TONE_COLOR: Record<Tone, string> = {
   ok: 'var(--brand-pulse)',
+  contingency: 'var(--hero-warn)',
   warn: 'var(--hero-warn)',
   bad: 'var(--hero-bad)',
   loading: 'var(--hero-dim)',
@@ -55,7 +58,9 @@ function headline(
   counts: StatusCounts | undefined,
   error: boolean,
   /** Idade da leitura, quando ela passou do limite ("42 dias"). */
-  staleFor: string | null
+  staleFor: string | null,
+  /** Serviços em contingência: estão no ar, mas quem emite precisa mudar o emissor. */
+  contingencies: number
 ): { tone: Tone; chip: string; title: string } {
   if (!counts && error) {
     return {
@@ -86,6 +91,13 @@ function headline(
       title: 'Nenhum problema nos serviços lidos',
     };
   }
+  if (n === 0 && contingencies > 0) {
+    return {
+      tone: 'contingency',
+      chip: 'Em contingência',
+      title: `Tudo no ar, com ${contingencies === 1 ? '1 serviço' : `${contingencies} serviços`} em contingência`,
+    };
+  }
   if (n === 0) {
     return {
       tone: 'ok',
@@ -101,7 +113,7 @@ function headline(
 
 /**
  * A frase sob o título, como no protótipo: diz o que o título quer dizer para
- * quem emite. As quatro têm tamanho parecido, para a faixa não pular quando o
+ * quem emite. Elas têm tamanho parecido, para a faixa não pular quando o
  * status chega.
  */
 export function heroText(
@@ -122,10 +134,19 @@ export function heroText(
   if (tone === 'ok') {
     return 'Autorização de NF-e, NFC-e, CT-e, MDF-e e demais documentos funcionando em todas as UFs.';
   }
+  if (tone === 'contingency') {
+    return 'Quem emite nesses estados precisa mudar o emissor para a contingência. Nos demais, a autorização segue normal.';
+  }
   const estados = failingUfs === 1 ? '1 estado' : `${failingUfs} estados`;
   return tone === 'warn'
     ? `${estados} com algum documento fora do normal. Nos demais, a autorização segue funcionando.`
     : `Falhas em ${estados} ao mesmo tempo. O mapa e a lista abaixo mostram os documentos afetados.`;
+}
+
+/** Os primeiros nomes da lista e quantos ficaram de fora; `null` com a lista vazia. */
+function firstNames(names: readonly string[], max: number): string | null {
+  if (names.length === 0) return null;
+  return names.slice(0, max).join(', ') + (names.length > max ? ` +${names.length - max}` : '');
 }
 
 /**
@@ -139,7 +160,13 @@ export function HomeHero({ services, error = false, generatedAt, tv, series }: H
   const now = useNow();
   const stale = Number.isFinite(end) && isStale(end, now);
   const counts = useMemo(() => services && countStatus(services), [services]);
-  const { tone, chip, title } = headline(counts, error, stale ? formatAge(now - end) : null);
+  const contingencies = useMemo(() => contingencyNames(services ?? []), [services]);
+  const { tone, chip, title } = headline(
+    counts,
+    error,
+    stale ? formatAge(now - end) : null,
+    contingencies.length
+  );
   const loading = !counts && !error;
   // Numa leitura velha, "hoje" e "em 24 h" seriam de outro dia: os números só dizem de quando são.
   const lastReading = tone === 'stale' ? <span>Na última leitura</span> : null;
@@ -148,10 +175,8 @@ export function HomeHero({ services, error = false, generatedAt, tv, series }: H
   // Contingência está "no ar" e "sem leitura" não é problema da SEFAZ: nenhuma entra aqui.
   const failing = (services ?? []).filter((s) => isFailing(s.state));
   const affected = failing.map((s) => `${DOC_LABEL[s.document] ?? s.document}/${s.uf}`);
-  const affectedLabel =
-    affected.length > 0
-      ? affected.slice(0, 8).join(', ') + (affected.length > 8 ? ` +${affected.length - 8}` : '')
-      : null;
+  const affectedLabel = firstNames(affected, 8);
+  const contingencyLabel = firstNames(contingencies, 5);
 
   const trends = useMemo(
     () => (series && Number.isFinite(end) ? computeTrends(series, end) : null),
@@ -212,6 +237,19 @@ export function HomeHero({ services, error = false, generatedAt, tv, series }: H
               <p className="text-sm" style={{ color: 'var(--hero-dim)' }}>
                 {stale ? 'Com problema na última leitura' : 'Com problema agora'}:{' '}
                 <span style={{ color }}>{affectedLabel}</span>
+              </p>
+            )}
+            {contingencyLabel && (
+              <p className="text-sm" style={{ color: 'var(--hero-dim)' }}>
+                {stale ? 'Em contingência na última leitura' : 'Em contingência agora'}:{' '}
+                <span style={{ color: 'var(--hero-warn)' }}>{contingencyLabel}</span>.{' '}
+                <a
+                  href={pageHref(CONTINGENCY)}
+                  className="underline underline-offset-2"
+                  style={{ color: 'var(--hero-text)' }}
+                >
+                  O que fazer
+                </a>
               </p>
             )}
           </div>
@@ -333,6 +371,8 @@ export function HomeHero({ services, error = false, generatedAt, tv, series }: H
                 counts &&
                 (counts.unread > 0 ? (
                   <span>{counts.unread} sem leitura</span>
+                ) : contingencies.length > 0 ? (
+                  <span>{contingencies.length} em contingência</span>
                 ) : (
                   <span>Todos os estados operando</span>
                 ))
