@@ -18,7 +18,13 @@ on:
       - '.dockerignore'
       - 'apps/api/**'
       - 'apps/web/**'
-      - 'packages/**'
+      # As dependências do apps/api e do apps/web, conferidas em
+      # apps/web/test/workflowPaths.test.ts. Os READMEs dos outros pacotes, que o
+      # llms-full.txt copia, chegam na publicação seguinte.
+      - 'packages/catalog/**'
+      - 'packages/contracts/**'
+      - 'packages/core/**'
+      - 'packages/notifier/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - '.github/workflows/docker-publish.yml'
