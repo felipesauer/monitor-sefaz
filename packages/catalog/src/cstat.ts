@@ -1,6 +1,6 @@
 /**
  * Códigos de status (`cStat`) retornados pela consulta de status do serviço.
- * Referência: NT 2014.002: consulta status do serviço.
+ * Referência: Manual de Orientação do Contribuinte, consulta de status do serviço.
  */
 export const CSTAT: Readonly<Record<number, string>> = {
   107: 'Serviço em Operação',

@@ -1,6 +1,9 @@
 import type { StatusSnapshotDTO, SummaryDTO } from './schemas.js';
 
-/** Chave do KV com a última rodada pronta para servir (resumo + snapshot). */
+/**
+ * Chave antiga do KV com a última rodada (resumo + snapshot). O monitor usa hoje
+ * `KV_ROUND_KEY` (`kv-round.ts`); fica exportada para quem consome o pacote.
+ */
 export const LATEST_SNAPSHOT_KEY = 'latest:v1';
 
 /**

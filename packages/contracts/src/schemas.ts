@@ -278,7 +278,7 @@ export const technicalNoteSchema = z.object({
 });
 export type TechnicalNoteDTO = z.infer<typeof technicalNoteSchema>;
 
-/** Arquivo versionado com as NTs já vistas (fonte da dedup). */
+/** Arquivo com as NTs já vistas (fonte da dedup), que passa de uma coleta à outra no cache do Actions. */
 export const technicalNotesFileSchema = z.object({
   updatedAt: z.string(),
   notes: z.array(technicalNoteSchema),
@@ -286,7 +286,7 @@ export const technicalNotesFileSchema = z.object({
 export type TechnicalNotesFileDTO = z.infer<typeof technicalNotesFileSchema>;
 
 /**
- * Estado persistido do notificador entre execuções do collector (versionado).
+ * Estado persistido do notificador entre execuções do collector (no cache do Actions).
  * Hoje guarda só a data (YYYY-MM-DD UTC) do último resumo diário enviado, para
  * o digest ser idempotente por dia mesmo com o cron irregular do Actions.
  */
@@ -321,7 +321,7 @@ export const historyResponseSchema = z.object({
 export type HistoryResponseDTO = z.infer<typeof historyResponseSchema>;
 
 /**
- * Arquivo de histórico estático versionado (gerado pelo GitHub Actions e lido
+ * Arquivo de histórico estático (gerado pelo GitHub Actions e lido
  * pela SPA no modo estático). Mapeia o id do serviço para sua série de pontos.
  */
 export const historyFileSchema = z.object({

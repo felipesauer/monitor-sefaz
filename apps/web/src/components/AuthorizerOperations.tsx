@@ -22,7 +22,7 @@ function OperationList({ detail }: { detail: AuthorizerDetailDTO }) {
           <li
             key={op.operation}
             className="flex items-center justify-between gap-3 text-sm"
-            title={op.cStat !== null ? `cStat ${op.cStat} na aferição da fonte` : undefined}
+            title={op.cStat !== null ? `cStat ${op.cStat} na verificação da fonte` : undefined}
           >
             <span className="flex min-w-0 items-center gap-2">
               <span

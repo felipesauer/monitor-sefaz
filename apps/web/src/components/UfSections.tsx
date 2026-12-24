@@ -216,7 +216,7 @@ function ServiceCompactCard({
         ) : null
       }
       onClick={() => onSelect(service)}
-      hint={`${docLabel} · ${UF_NAME[service.uf] ?? service.uf} (${service.authorizer})${service.sourceCheckedAt ? ` · aferido pela SEFAZ às ${service.sourceCheckedAt.slice(0, 5)}` : ''}`}
+      hint={`${docLabel} · ${UF_NAME[service.uf] ?? service.uf} (${service.authorizer})${service.sourceCheckedAt ? ` · verificado pela SEFAZ às ${service.sourceCheckedAt.slice(0, 5)}` : ''}`}
     />
   );
 }

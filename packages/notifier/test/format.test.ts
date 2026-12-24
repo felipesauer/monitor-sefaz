@@ -331,7 +331,7 @@ describe('formatters', () => {
       `Nenhuma coleta nova há ${text}: o painel e a API mostram dados antigos`
     );
     expect(describe('BRAZIL_PROBE_STALE', { minutesSince: minutes })).toBe(
-      `O Worker de São Paulo não entrega medida de latência há ${text}`
+      `A medida do tempo de resposta feita de São Paulo não chega há ${text}`
     );
     expect(describe('NFSE_RECOVERED', { name: 'ADN', minutes })).toBe(
       `ADN voltou a responder, depois de ${text} fora`
@@ -360,7 +360,7 @@ describe('describeEvent com serviço', () => {
       type: 'CONTINGENCY_EXITED',
       previousState: 'CONTINGENCY',
     };
-    const title = '🟠 Saiu de contingência sem voltar ao normal';
+    const title = '🟠 Saiu da contingência sem voltar ao normal';
     const text = 'NF-e saiu da contingência e está fora do ar em SP';
     expect(toDiscordPayload(exited).embeds[0]).toMatchObject({
       title,
@@ -380,7 +380,7 @@ describe('describeEvent com serviço', () => {
     );
     const fine = toDiscordPayload({ ...exited, currentState: 'OPERATIONAL' }).embeds[0]!;
     expect(fine).toMatchObject({
-      title: '🟢 Saiu de contingência',
+      title: '🟢 Saiu da contingência',
       description: 'NF-e saiu da contingência em SP',
     });
   });

@@ -27,10 +27,9 @@ export const SVRS_URLS: Partial<Record<DocumentType, string>> = {
 };
 
 /**
- * Transporte HTTP injetável (axios no Node via `createHttpSvrsFetcher`, fetch
- * nativo no Worker). Devolve o HTML já decodificado. É injetado: e não default,
- * de propósito: assim o bundle do Worker NÃO arrasta axios/tough-cookie (APIs de
- * Node), mesmo importação do `SvrsProvider`.
+ * Transporte HTTP injetável (axios no Node, via `createHttpSvrsFetcher`). Devolve
+ * o HTML já decodificado. É injetado, e não default, de propósito: quem importa só o
+ * `SvrsProvider`, num runtime sem as APIs do Node, não leva axios/tough-cookie junto.
  */
 export interface SvrsFetcher {
   (url: string): Promise<string>;

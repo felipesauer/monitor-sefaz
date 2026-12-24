@@ -9,7 +9,7 @@ desenvolvimento, os padrões do projeto e como estender o monitor.
   [issue](https://github.com/felipesauer/monitor-sefaz/issues) descrevendo o
   problema ou a sugestão. Para bugs, inclua passos para reproduzir.
 - Mudanças grandes: abra uma issue para discutir antes de investir tempo num PR.
-- Falhas de segurança: não abra issue pública: veja o [SECURITY.md](SECURITY.md).
+- Falhas de segurança: não abra issue pública; veja o [SECURITY.md](SECURITY.md).
 - Participar do projeto implica seguir o [Código de Conduta](CODE_OF_CONDUCT.md).
 
 ## Decisões já tomadas
@@ -38,6 +38,11 @@ Requer Node 22.12 ou superior e pnpm. O CI usa o Node 26, e os testes da web
 
     # Sobe o dashboard em http://localhost:5173
     pnpm --filter @monitor-sefaz/web dev
+
+A coleta reescreve arquivos em `apps/web/public/data`, que não entram na PR. Para desfazer:
+
+    git restore apps/web/public/data
+    git clean -fd apps/web/public/data
 
 ## Fluxo de desenvolvimento
 
@@ -95,7 +100,7 @@ O design é Open/Closed: estender raramente exige mexer no que já existe.
 
 ### Adicionar um novo documento
 
-O BP-e (#32), a NFCom e o NF3e foram feitos assim; use-os como molde.
+O BP-e (#32), a NFCom e a NF3e foram feitos assim; use-os como molde.
 
 1. **Catálogo** (`packages/catalog/src/`): o valor novo em `DocumentType`
    (`types.ts`), o mapa UF → autorizador (`authorizers.ts`) e as URLs de
@@ -116,9 +121,10 @@ O BP-e (#32), a NFCom e o NF3e foram feitos assim; use-os como molde.
    parser, do `SvrsParser`/`SvrsCollector` e do IntegraNotas. As contagens fixas
    (serviços do catálogo, documentos por fonte) sobem junto.
 5. **Web** (`apps/web/src/`): rótulo e descrição em `lib/labels.ts`, a lista
-   `DOCUMENTS` em `lib/ufFacts.ts`, o filtro em `components/FilterBar.tsx` e os
-   textos que listam os documentos (`HelpSection`, `UfPage`, `ContingencyPage`,
-   `RankingPage`, `lib/contingency.ts`, `lib/seo.ts`, `public/site.webmanifest`).
+   `DOCUMENTS` em `lib/ufFacts.ts`, o filtro em `components/DocFilter.tsx`, a lista
+   `ALL_DOC_NAMES` em `components/DocNames.tsx` e os textos que listam os documentos
+   (`NewsPage`, `RankingPage`, `lib/contingency.ts`, `lib/seo.ts`, `public/site.webmanifest`). O CLI, o MCP, o notifier e o selo do Worker têm o
+   rótulo próprio (`DOC_LABEL`): inclua o documento em cada um.
 6. **Documentação e versão**: as contagens e a lista de documentos do `README.md` e
    dos READMEs dos pacotes, `pnpm --filter @monitor-sefaz/web readme`, e um
    changeset `minor` para `catalog` e `core`.
@@ -148,7 +154,7 @@ se ela é oficial.
    - o `cStat`: se a fonte não publica o código, use `stateToCStat` (`domain/cstat.ts`);
    - `latencyMs: 0`, se a fonte não mede o tempo. O consenso usa o de outra fonte, se houver.
 3. **Busca por HTTP** (na mesma pasta; exemplo: `createHttpSefazMsFetcher`, em `httpFetcher.ts`).
-   Use um timeout curto, nenhuma nova tentativa e o User-Agent do projeto,
+   Use um timeout curto, no máximo uma nova tentativa e o User-Agent do projeto,
    `monitor-sefaz (+https://github.com/felipesauer/monitor-sefaz)`. O coletor recebe essa função
    pelo construtor, para os testes a trocarem por uma que lê a fixture. Faça o mínimo de
    requisições por rodada: a coleta roda a cada 5 minutos.
@@ -181,7 +187,7 @@ absoluto e fora do repositório:
 
 Abra `/tmp/coleta/summary.json` e procure a sua fonte em `sources`. O `collected` é quantos
 serviços ela leu, e o `expected`, quantos deveria ler. Na #278 deu 6 de 6. Se vier `0`, ela falhou:
-a coleta segue com as outras fontes e não mostra o erro na tela. Copie esses números para a
+a coleta segue com as outras fontes, e o motivo sai na tela, na linha dela, como `(falhou: …)`. Copie esses números para a
 descrição da PR.
 
 A coleta oficial roda no GitHub Actions, fora do Brasil. Uma fonte pode responder na sua máquina e
@@ -193,7 +199,7 @@ por um tempo quando é recusada (`packages/core/src/sefapr/circuitBreaker.ts`).
 
 ### Adicionar ou corrigir um autorizador ou endpoint
 
-Tudo é data-only em `@monitor-sefaz/catalog`:
+São só dados, em `@monitor-sefaz/catalog`:
 
 - `src/endpoints.ts`: URLs dos webservices por documento, ambiente e
   autorizador.
@@ -212,7 +218,7 @@ Para conferir a lista inteira de uma vez:
 
     pnpm --filter @monitor-sefaz/collector endpoint-check
 
-O check é raso de propósito, só verifica se há algo servindo naquele caminho,
+O check é raso de propósito: só verifica se há algo respondendo naquele caminho,
 já que validar o serviço exigiria certificado A1. Ele distingue "o caminho
 mudou" (404/410 ou DNS que não resolve, e aí falha) de "não deu para saber"
 (timeout, ou TLS exigindo certificado de cliente, que não falha). Roda semanal
@@ -230,7 +236,7 @@ seu PR mudar algum deles, gere um changeset:
 Escolha os pacotes, o tipo de bump e escreva o resumo pensando em quem
 **consome** o pacote. Detalhes em [.changeset/README.md](.changeset/README.md).
 
-Note que `main`, `types` e `exports` dos pacotes apontam para `src/`, é o que
+Note que `main`, `types` e `exports` dos pacotes apontam para `src/`: é o que
 faz o monorepo funcionar sem build intermediário. O `publishConfig` os troca
 para `dist/` só no momento do publish; não mexa nesses campos sem entender essa
 distinção.

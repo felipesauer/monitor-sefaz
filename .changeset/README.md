@@ -11,7 +11,7 @@ deployáveis, não bibliotecas, e não vão para o registry.
     pnpm changeset
 
 Escolha os pacotes afetados, o tipo de bump (patch/minor/major) e escreva um
-resumo em uma linha, ele vira a entrada do CHANGELOG, então descreva a
+resumo em uma linha. Ele vira a entrada do CHANGELOG, então descreva a
 mudança para quem **consome** o pacote, não para quem revisa o diff.
 
 Commite o arquivo `.md` gerado junto com o PR. Um PR que só mexe em app ou em

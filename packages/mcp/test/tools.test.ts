@@ -104,7 +104,7 @@ describe('list_sefaz_incidents', () => {
 
   it('lista as dos últimos 7 dias, da mais recente para a mais antiga', async () => {
     const r = await call('list_sefaz_incidents');
-    expect(r.text).toContain('Quedas e instabilidades nos últimos 7 dias: 2 ocorrência(s)');
+    expect(r.text).toContain('Quedas e instabilidades nos últimos 7 dias: 2 ocorrências');
     expect(r.text).toContain(
       '- CT-e Indisponível no MT: desde 16/12/2026, 12:00, em andamento há 1 h'
     );
@@ -122,7 +122,7 @@ describe('list_sefaz_incidents', () => {
 
   it('mostra só as em andamento', async () => {
     const r = await call('list_sefaz_incidents', { ongoingOnly: true });
-    expect(r.text).toContain('Em andamento: 1 ocorrência(s)');
+    expect(r.text).toContain('Em andamento: 1 ocorrência,');
     expect(r.text).not.toContain('SVRS');
   });
 
@@ -167,7 +167,7 @@ describe('list_sefaz_incidents', () => {
     const open = await call('list_sefaz_incidents', { ongoingOnly: true }, WEDNESDAY_1PM, {
       incidents,
     });
-    expect(open.text).toContain('Em andamento: 1 ocorrência(s)');
+    expect(open.text).toContain('Em andamento: 1 ocorrência,');
     expect(open.text).toContain('sem leitura desde 15:10');
   });
 
@@ -804,7 +804,7 @@ describe('serviço sem dados', () => {
   it('sem nenhum serviço lido, não diz que todos estão operacionais', async () => {
     const r = await call('get_sefaz_status', { document: 'BPe' });
     expect(r.text).not.toContain('Todos os serviços lidos');
-    expect(r.text).toContain('nenhum serviço com leitura nesta rodada');
+    expect(r.text).toContain('nenhum serviço com leitura');
   });
 });
 

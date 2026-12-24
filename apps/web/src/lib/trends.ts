@@ -139,7 +139,7 @@ export function compareWithYesterday(
   if (today === null || yesterday === null) return null;
   const diff = today - yesterday;
   if (Math.abs(diff) < 0.05) return { text: 'igual a ontem', tone: 'neutral' };
-  const amount = `${PP.format(Math.abs(diff))} pp`;
+  const amount = `${PP.format(Math.abs(diff))} ${Math.abs(diff) >= 2 ? 'pontos' : 'ponto'}`;
   return diff > 0
     ? { text: `${amount} acima de ontem`, tone: 'ok' }
     : { text: `${amount} abaixo de ontem`, tone: 'bad' };

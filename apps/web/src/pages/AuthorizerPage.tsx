@@ -264,7 +264,7 @@ export function AuthorizerPage({ code }: { code: VirtualAuthorizer }) {
                       <StatusBadge state={state} />
                     ) : (
                       <span className="text-xs" style={dim}>
-                        Sem leitura nesta rodada
+                        Sem leitura agora
                       </span>
                     )}
                   </li>

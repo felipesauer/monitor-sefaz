@@ -82,7 +82,7 @@ describe('buildApp (rate limit)', () => {
     for (const url of [...urls, '/assets/antigo.js', '/feed.xml?x=1']) {
       const res = await app.inject(url);
       expect(res.statusCode, url).toBe(404);
-      expect(res.json(), url).toEqual({ message: 'Not found' });
+      expect(res.json(), url).toEqual({ message: 'endereço não encontrado' });
     }
   });
 

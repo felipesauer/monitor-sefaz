@@ -54,7 +54,7 @@ export function LatencyChart({ points }: LatencyChartProps) {
   if (samples.length < 2) {
     return (
       <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-        Dados insuficientes para o gráfico de latência.
+        Ainda não há medidas suficientes para o gráfico.
       </p>
     );
   }
@@ -82,7 +82,7 @@ export function LatencyChart({ points }: LatencyChartProps) {
     `${line(seg)} L${x(seg[seg.length - 1]!.t).toFixed(1)} ${H} L${x(seg[0]!.t).toFixed(1)} ${H} Z`;
 
   const last = samples[samples.length - 1]!;
-  const summary = `Latência de rede de ${formatTime(t0)} a ${formatTime(t1)}: mínima ${Math.min(...values)} ms, máxima ${Math.max(...values)} ms, última ${last.ms} ms.`;
+  const summary = `Tempo de resposta de ${formatTime(t0)} a ${formatTime(t1)}: mínima ${Math.min(...values)} ms, máxima ${Math.max(...values)} ms, última ${last.ms} ms.`;
 
   const onPointer = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();

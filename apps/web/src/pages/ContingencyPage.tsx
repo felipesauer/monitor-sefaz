@@ -136,7 +136,7 @@ function ContingencyCard({
             {UF_NAME[uf as UF] ?? uf} · {join(docs)}
           </span>
           <span className="text-[13px]" style={dim}>
-            {via.length > 0 ? <>Autorizando pela {join(via)}</> : 'Em contingência'}
+            {via.length > 0 ? <>Autorizando pelo {join(via)}</> : 'Em contingência'}
             {since && !since.atEdge && <> desde {formatTimeFrom(sinceMs, now)}</>}.
           </span>
         </span>
@@ -240,7 +240,7 @@ export function ContingencyPage() {
     [series.data]
   );
 
-  // A entrada em contingência mais recente, para o protótipo "Última ativação".
+  // A entrada em contingência mais recente, para o número "Última ativação".
   const lastStart = useMemo(() => lastContingencyStart(series.data), [series.data]);
   const lastService = lastStart
     ? status.data?.services.find((s) => s.id === lastStart.id)
@@ -302,7 +302,7 @@ export function ContingencyPage() {
           {nfeSvcUfs().map(({ svc, ufs }) => (
             <Kpi
               key={svc}
-              label={`NF-e na ${authorizerLabel(svc)}`}
+              label={`NF-e no ${authorizerLabel(svc)}`}
               context={<span>{shortList(ufs, 4)}</span>}
             >
               {ufs.length}

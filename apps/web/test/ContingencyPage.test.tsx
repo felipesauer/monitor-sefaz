@@ -114,7 +114,7 @@ describe('ContingencyPage', () => {
     expect(kpi('Em contingência agora')).toHaveTextContent('Em MT');
     const card = screen.getByRole('link', { name: /Mato Grosso · NF-e e CT-e/ });
     expect(card).toHaveAttribute('href', '/sefaz-mt/');
-    expect(card).toHaveTextContent(/Autorizando pela SVC-RS desde/);
+    expect(card).toHaveTextContent(/Autorizando pelo SVC-RS desde/);
     // O mais antigo dos dois começos: a NF-e, há 1 hora.
     expect(card).toHaveTextContent(/há 1\s?h/);
   });

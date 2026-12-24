@@ -62,7 +62,11 @@ export function MonthlyUptimeTable({ uf, daily, documents }: MonthlyUptimeTableP
                   <td
                     key={report.months[i]}
                     className="py-2 pr-4 text-right"
-                    title={cell ? `${cell.days} dia(s) com leitura no mês` : undefined}
+                    title={
+                      cell
+                        ? `${cell.days} ${cell.days === 1 ? 'dia' : 'dias'} com leitura no mês`
+                        : undefined
+                    }
                     style={{ color: cell ? uptimeColor(cell.percent) : 'var(--text-dim)' }}
                   >
                     {cell ? formatUptime(cell.percent) : NO_DATA}

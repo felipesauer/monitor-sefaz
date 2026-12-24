@@ -24,20 +24,20 @@ Se o monitor te ajudou, [deixe uma ⭐ no repositório](https://github.com/felip
 
 ## Páginas do site
 
-| Página                                                                          | Para que serve                                                                                               |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| [Painel](https://felipesauer.github.io/monitor-sefaz/)                          | O Brasil agora: mapa por estado, cada documento nas últimas 24 horas e ocorrências recentes.                 |
-| [Página do estado](https://felipesauer.github.io/monitor-sefaz/sefaz-mt/)       | Status da SEFAZ de uma UF, quem autoriza cada documento e o que fazer quando ela cai.                        |
-| [Contingência](https://felipesauer.github.io/monitor-sefaz/contingencia/)       | Quem está em contingência, para qual SVC vão a NF-e e o CT-e de cada estado e como emitir em cada documento. |
-| [Ocorrências](https://felipesauer.github.io/monitor-sefaz/ocorrencias/)         | Cada queda ou lentidão dos últimos 90 dias, com início, fim e duração.                                       |
-| [Disponibilidade](https://felipesauer.github.io/monitor-sefaz/disponibilidade/) | Ranking mensal das 27 UFs, no geral e por documento.                                                         |
-| [Notícias](https://felipesauer.github.io/monitor-sefaz/noticias/)               | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e comunicados da Receita.                                  |
-| [Integrações](https://felipesauer.github.io/monitor-sefaz/integracoes/)         | Selo, quadro para iframe, RSS, CLI, servidor MCP e API, com o código pronto para copiar.                     |
-| [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/)    | Se a emissão (Sefin) e a consulta (ADN) da NFS-e respondem, e se o seu município já aderiu e já opera.       |
-| [Agenda](https://felipesauer.github.io/monitor-sefaz/agenda/)                   | As próximas datas de homologação e produção das Notas Técnicas de todos os documentos, com RSS e calendário. |
-| [BP-e](https://felipesauer.github.io/monitor-sefaz/bpe/)                        | O BP-e em cada estado, a data de produção de cada Nota Técnica, a reforma tributária e alertas por assunto.  |
-| [Relatórios mensais](https://felipesauer.github.io/monitor-sefaz/relatorios/)   | Um relatório fixo por mês: disponibilidade de cada estado e documento e as ocorrências mais longas.          |
-| [Ambiente virtual](https://felipesauer.github.io/monitor-sefaz/svrs/)           | SVRS, SVAN ou SVSP: os estados e documentos que ele autoriza, como está agora, as quedas e a contingência.   |
+| Página                                                                          | Para que serve                                                                                                                               |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Painel](https://felipesauer.github.io/monitor-sefaz/)                          | O Brasil agora: mapa por estado, cada documento nas últimas 24 horas e ocorrências recentes.                                                 |
+| [Página do estado](https://felipesauer.github.io/monitor-sefaz/sefaz-mt/)       | Status da SEFAZ de uma UF, quem autoriza cada documento e o que fazer quando ela cai.                                                        |
+| [Contingência](https://felipesauer.github.io/monitor-sefaz/contingencia/)       | Quem está em contingência, para qual SVC (SEFAZ Virtual de Contingência) vão a NF-e e o CT-e de cada estado e como emitir em cada documento. |
+| [Ocorrências](https://felipesauer.github.io/monitor-sefaz/ocorrencias/)         | Cada queda ou lentidão dos últimos 90 dias, com início, fim e duração.                                                                       |
+| [Disponibilidade](https://felipesauer.github.io/monitor-sefaz/disponibilidade/) | Ranking mensal das 27 UFs, no geral e por documento.                                                                                         |
+| [Notícias](https://felipesauer.github.io/monitor-sefaz/noticias/)               | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e comunicados da Receita.                                                                  |
+| [Integrações](https://felipesauer.github.io/monitor-sefaz/integracoes/)         | Selo, quadro para iframe, RSS, CLI, servidor MCP e API, com o código pronto para copiar.                                                     |
+| [NFS-e Nacional](https://felipesauer.github.io/monitor-sefaz/nfse-nacional/)    | Se a emissão (Sefin) e a consulta (ADN) da NFS-e respondem, e se o seu município já aderiu e já opera.                                       |
+| [Agenda](https://felipesauer.github.io/monitor-sefaz/agenda/)                   | As próximas datas de homologação e produção das Notas Técnicas de todos os documentos, com RSS e calendário.                                 |
+| [BP-e](https://felipesauer.github.io/monitor-sefaz/bpe/)                        | O BP-e em cada estado, a data de produção de cada Nota Técnica, a reforma tributária e alertas por assunto.                                  |
+| [Relatórios mensais](https://felipesauer.github.io/monitor-sefaz/relatorios/)   | Um relatório fixo por mês: disponibilidade de cada estado e documento e as ocorrências mais longas.                                          |
+| [Ambiente virtual](https://felipesauer.github.io/monitor-sefaz/svrs/)           | SVRS, SVAN ou SVSP: os estados e documentos que ele autoriza, como está agora, as quedas e a contingência.                                   |
 
 Mais detalhes de cada página em [O site](#o-site).
 
@@ -48,10 +48,10 @@ Mais detalhes de cada página em [O site](#o-site).
 - **Consenso multi-fonte**: cruza [várias fontes](#como-obtém-os-dados) com precedência para
   as oficiais, em vez de depender de uma só; se uma cai, as outras sustentam.
 - **Notificações multicanal**: Discord, Slack, Telegram, Teams, Google Chat, ntfy ou webhook
-  quando um serviço cai/volta, entra em contingência, ou sai uma Nota Técnica; e avisos no
+  quando um serviço cai, volta ou entra em contingência, ou quando sai uma Nota Técnica; e avisos no
   próprio navegador, por UF.
-- **Detecção de drift**: sinaliza quando uma fonte oficial fica inconsistente (o
-  portal mudou o HTML), em vez de mascarar silenciosamente.
+- **Aviso de fonte quebrada**: diz quando uma fonte oficial para de responder ou muda de
+  formato, em vez de esconder a falha.
 - **Zero-infra por padrão**: roda como site 100% estático no GitHub Pages; sem
   banco, sem servidor, sem certificado.
 
@@ -71,15 +71,15 @@ responde:
 - NFCom: Nota Fiscal Fatura de Serviços de Comunicação Eletrônica (modelo 62)
 - NF3e: Nota Fiscal de Energia Elétrica Eletrônica (modelo 66)
 
-Cada serviço é classificado em um de cinco estados:
+Cada serviço fica em uma de cinco situações:
 
-| Estado           | Significado                                                        |
-| ---------------- | ------------------------------------------------------------------ |
-| **Operacional**  | Serviço em operação.                                               |
-| **Contingência** | Operando por ambiente de contingência (SVC), ainda dá para emitir. |
-| **Instável**     | Paralisação momentânea ou lentidão.                                |
-| **Indisponível** | Paralisação sem previsão.                                          |
-| **Sem dados**    | Não foi possível ler o status naquele momento.                     |
+| Estado           | Significado                                                         |
+| ---------------- | ------------------------------------------------------------------- |
+| **Operacional**  | Serviço em operação.                                                |
+| **Contingência** | Operando pelo ambiente de contingência (SVC): ainda dá para emitir. |
+| **Instável**     | Paralisação momentânea ou lentidão.                                 |
+| **Indisponível** | Paralisação sem previsão.                                           |
+| **Sem dados**    | Não foi possível ler o status naquele momento.                      |
 
 Na consulta SOAP, os estados correspondem ao cStat 107, 108 e 109. Nas fontes públicas o
 estado vem do indicador da página (a cor do ícone de cada webservice no SVRS, a "bola" de
@@ -111,7 +111,7 @@ ativo e cujo início de vigência já passou. Se a leitura falha, ou a planilha 
 colunas, vale a última lista.
 
 Também acompanha as **Notas Técnicas** de cada documento, exibidas no dashboard com filtro por
-documento: as da NF-e/NFC-e, do NF3e e da NFCom saem do portal da NF-e; as do CT-e e do BP-e, do
+documento: as da NF-e/NFC-e, da NF3e e da NFCom saem do portal da NF-e; as do CT-e e do BP-e, do
 portal do CT-e; as do MDF-e e da DC-e, do portal DF-e do SVRS.
 
 A aba **Notícias** (`/noticias/`) junta, de hora em hora, as Notas Técnicas acima, os Informes
@@ -189,7 +189,7 @@ por consenso, com precedência para as oficiais:
 A coleta faz duas requisições por rodada à API da SEFA-PR, sem novas tentativas, e para de
 chamá-la quando ela recusa por limite (HTTP 429), até o prazo que ela informa, ou por 30
 minutos depois de 4 falhas seguidas. Nesse intervalo, os serviços dela ficam sem leitura.
-Da SEFAZ-MS é uma requisição por rodada, também sem novas tentativas.
+Da SEFAZ-MS é uma requisição por rodada, com uma nova tentativa só se a primeira falhar.
 
 As fontes oficiais decidem o estado de cada serviço; o IntegraNotas preenche
 as UFs e documentos que elas não publicam. Uma fonte que falha não derruba as demais,
@@ -301,8 +301,8 @@ opcional e desativada por padrão.
   com data vira uma faixa no site; sem uma data clara, aparece só o título com o link. A
   manutenção também sai como calendário para assinar (veja [Feed RSS e selos](#feed-rss-e-selos)).
 - **Histórico.** O histórico de 72h vem do KV do Worker, com cada mudança de estado e a
-  latência agregada por hora. Se o Worker cair, o painel usa o `history.json` estático: 7 dias, com um ponto por hora
-  (o pior estado da hora) nas horas que já passaram inteiras da última hora. Os minigráficos leem a versão
+  latência agregada por hora. Se o Worker cair, o painel usa o `history.json` estático: 7 dias, com todas as
+  leituras da última hora e, antes dela, um ponto por hora (o pior estado da hora). Os minigráficos leem a versão
   compacta dele, `history-compact.json`, com as mesmas 72h e o mesmo formato do Worker. Nos
   gráficos de um ponto por hora, cada ponto leva o pior estado da hora; a disponibilidade sai
   da leitura de cada instante.
@@ -731,7 +731,7 @@ O Cloudflare Worker expõe um subconjunto (`/status`, com os filtros `?uf=` e `?
 ocorrências de até 90 dias em `/incidents` (mesmos filtros) e as publicações oficiais em `/news`
 (filtro `?document=`), lidas do site publicado, o selo em SVG
 (`/badge/:uf.svg` e `/badge/:documento/:uf.svg`, veja [Feed RSS e selos](#feed-rss-e-selos)),
-mais as rotas dos avisos no
+a leitura dos PDFs das Notas Técnicas (`/pdf`), mais as rotas dos avisos no
 navegador (`GET /push/key`, `POST /push/subscribe` e `POST /push/unsubscribe`, veja
 [Avisos no navegador](#avisos-no-navegador)) e o servidor MCP em `POST /mcp` (veja
 [Assistentes de IA](#assistentes-de-ia-mcp)). Ele não coleta:
@@ -803,6 +803,9 @@ Para rodar localmente é necessário Node 22.12+ e pnpm.
 
     # Sobe o dashboard em http://localhost:5173
     pnpm --filter @monitor-sefaz/web dev
+
+A coleta reescreve arquivos em `apps/web/public/data`, que não entram no repositório: antes de um
+commit, `git restore apps/web/public/data` e `git clean -fd apps/web/public/data` os desfazem.
 
 ## Deploy
 
@@ -908,6 +911,8 @@ Monorepo TypeScript (strict) gerenciado com pnpm e Turborepo.
     packages/core        motor de coleta: consenso multi-fonte, SOAP e notas técnicas
     packages/contracts   schemas Zod e DTOs compartilhados
     packages/notifier    detecção de transições e canais de notificação
+    packages/cli         o status e a vigia no terminal
+    packages/mcp         servidor MCP para assistentes de IA
     apps/collector       CLI que gera os JSONs publicados no Pages (GitHub Actions)
     apps/worker          Cloudflare Worker: última rodada e histórico do KV, e despacho da coleta
     apps/api             API Fastify self-host: scheduler, REST, SSE e Redis
@@ -968,6 +973,8 @@ Portais oficiais de disponibilidade e fontes que o monitor consome:
 - [Portal Nacional da NF-e: Disponibilidade](https://www.nfe.fazenda.gov.br/portal/disponibilidade.aspx)
 - [Portal Nacional do CT-e: Disponibilidade](https://www.cte.fazenda.gov.br/portal/disponibilidade.aspx)
 - [Portal de Documentos Fiscais Eletrônicos do SVRS](https://dfe-portal.svrs.rs.gov.br)
+- [Monitor Nacional DF-e, da SEFA-PR](https://monitornacionaldfe.com.br/)
+- [SEFAZ-MS: Disponibilidade](https://disponibilidade.sefaz.ms.gov.br/)
 - [IntegraNotas | Monitor SEFAZ](https://integranotas.com.br/doc/sefaz/monitor)
 
 ## Contribuindo

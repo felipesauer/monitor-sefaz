@@ -377,7 +377,7 @@ const getStatus: Tool = {
     'Diz se a SEFAZ está no ar agora: o estado de cada documento fiscal (NF-e, NFC-e, CT-e, MDF-e, ' +
     'DC-e, BP-e, NFCom, NF3e) numa UF, ou, sem UF, quais serviços do Brasil estão fora do normal. ' +
     'Dados do Monitor SEFAZ, lidos a cada 5 minutos. Estados: Operacional; Contingência (a SEFAZ ' +
-    'autoriza pela SVC, a nota sai); Instável (lenta ou com falhas); Indisponível (fora do ar); ' +
+    'autoriza pelo SVC, a nota sai); Instável (lenta ou com falhas); Indisponível (fora do ar); ' +
     'Sem dados (o monitor não conseguiu ler a fonte).',
   inputSchema: {
     type: 'object',
@@ -410,7 +410,7 @@ const getStatus: Tool = {
         lines.push(
           doc
             ? `Sem leitura de ${docLabel(doc)} em ${uf} agora: não dá para dizer se está no ar.`
-            : `O monitor não tem leitura para ${uf} nesta rodada.`
+            : `O monitor não tem leitura de ${uf} agora.`
         );
       } else {
         lines.push(...services.map(serviceLine));
@@ -429,7 +429,7 @@ const getStatus: Tool = {
       const scope = doc ? `${docLabel(doc)} no Brasil` : 'Brasil';
       const count =
         known.length === 0
-          ? 'nenhum serviço com leitura nesta rodada'
+          ? 'nenhum serviço com leitura'
           : `${up} de ${known.length} serviços no ar`;
       lines.push(`${scope}, leitura de ${stamp}: ${count}.`);
       const problems = known.filter((s) => s.state !== 'OPERATIONAL');
@@ -639,7 +639,9 @@ const listIncidents: Tool = {
       const title = ongoingOnly
         ? `Em andamento${where}`
         : `Quedas e instabilidades${where} ${period}`;
-      lines.push(`${title}: ${groups.length} ocorrência(s), da mais recente para a mais antiga.`);
+      lines.push(
+        `${title}: ${groups.length} ${groups.length === 1 ? 'ocorrência' : 'ocorrências'}, da mais recente para a mais antiga.`
+      );
       for (const g of groups.slice(0, MAX_INCIDENTS)) {
         const start = Date.parse(g.start);
         // "no MT (MT)" repetia a UF: os estados só vão entre parênteses quando o
