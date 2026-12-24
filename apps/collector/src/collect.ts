@@ -13,19 +13,13 @@ import { Catalog, DEFAULT_MIN_COVERAGE_RATIO, Environment, type UF } from '@moni
 import {
   detailSnapshotSchema,
   fromEnvironment,
-  isKnownStatusSource,
-  type HistoryFileDTO,
-  type HistoryPointDTO,
   type ServiceStatusDTO,
-  type SourceHealthDTO,
   type NotificationEventDTO,
   type StatusSnapshotDTO,
   type SummaryDTO,
   type TechnicalNoteDTO,
-  summarizeServices,
   uptimeDay,
 } from '@monitor-sefaz/contracts';
-import type { SourceHealth } from '@monitor-sefaz/core';
 import {
   describeFailures,
   Notifier,
@@ -38,8 +32,9 @@ import { collectionRecoveredEvent } from './collectionRecovered.js';
 import { buildTransitionEvents } from './notifyEvents.js';
 import { notifyWithPending, saveNotifierState } from './notifierState.js';
 import { sendRoundAlerts } from './roundAlerts.js';
+import { buildSummary } from './roundSummary.js';
 import { planSourceAlerts } from './sourceAlerts.js';
-import { loadHistory } from './historyFile.js';
+import { appendHistory, loadHistory } from './historyFile.js';
 import { loadLastState, recordLastState } from './lastState.js';
 import { fileBreakerStore } from './sefaPrBreaker.js';
 import { receitaAges, sourceCoverage } from './sourceLog.js';
@@ -53,6 +48,7 @@ import {
 } from './technicalNotes.js';
 import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
 import { compactHistoryFile, downsampleHistory } from './historyDownsample.js';
+import { readJsonOrNull } from './stateFile.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
 import { loadIncidentArchive, updateIncidentArchive } from './incidentArchive.js';
 import { loadMonthlyReports, updateMonthlyReports } from './monthlyReports.js';
@@ -99,12 +95,7 @@ import {
   parseBrazilWindow,
   recordBrazilProbe,
 } from './brazilWindow.js';
-import {
-  medianLatencies,
-  parseLatencyWindow,
-  recordLatencies,
-  type LatencyWindowFile,
-} from './latencyWindow.js';
+import { medianLatencies, parseLatencyWindow, recordLatencies } from './latencyWindow.js';
 import { MAINTENANCE_STATE_FILE, calendarChanges, loadMaintenanceState } from './maintenance.js';
 import { SVRS_CALENDAR_FILE, siteUrlFromRepository, svrsMaintenanceIcs } from './svrsCalendar.js';
 
@@ -120,65 +111,12 @@ const HISTORY_MAX_BYTES = Number(process.env.HISTORY_MAX_BYTES ?? DEFAULT_HISTOR
  */
 const MIN_COVERAGE_RATIO = Number(process.env.MIN_COVERAGE_RATIO ?? DEFAULT_MIN_COVERAGE_RATIO);
 
-/**
- * Converte a saúde por fonte do consenso (core) para o DTO do contrato. O `source`
- * do core é o rótulo livre da fonte; no consenso padrão coincide com o enum
- * `statusSource` (`STATUS_SOURCES`). Fontes com rótulo fora do enum
- * são descartadas do diagnóstico (não quebram o summary).
- */
-function toSourceHealthDTOs(sources: SourceHealth[]): SourceHealthDTO[] {
-  return sources
-    .filter((s): s is SourceHealth & { source: SourceHealthDTO['source'] } =>
-      isKnownStatusSource(s.source)
-    )
-    .map((s) => ({
-      source: s.source,
-      official: s.official,
-      collected: s.collected,
-      expected: s.expected,
-      coverage: s.coverage,
-      degraded: s.degraded,
-    }));
-}
-
-function buildSummary(
-  services: ServiceStatusDTO[],
-  generatedAt: string,
-  sources?: SourceHealth[]
-): SummaryDTO {
-  return {
-    environment: 'production',
-    generatedAt,
-    ...summarizeServices(services),
-    ...(sources ? { sources: toSourceHealthDTOs(sources) } : {}),
-  };
-}
-
 /** Tempo máximo de uma medição de latência; o servidor que demora mais fica sem número. */
 const PROBE_TIMEOUT_MS = Number(process.env.LATENCY_PROBE_TIMEOUT_MS ?? 12_000);
 /** Quantos hosts medir ao mesmo tempo (hoje são cerca de 40: todos de uma vez). */
 const PROBE_CONCURRENCY = Number(process.env.LATENCY_PROBE_CONCURRENCY ?? 64);
 /** Teto da rodada de medições; passado dele a coleta segue com quem já respondeu. */
 const PROBE_DEADLINE_MS = Number(process.env.LATENCY_PROBE_DEADLINE_MS ?? 12_000);
-
-function loadLatencyWindow(path: string): LatencyWindowFile {
-  if (!existsSync(path)) return parseLatencyWindow(null);
-  try {
-    return parseLatencyWindow(JSON.parse(readFileSync(path, 'utf8')));
-  } catch {
-    return parseLatencyWindow(null);
-  }
-}
-
-/** O JSON do arquivo, ou `null` se ele faltar ou não der para ler. */
-function readJsonOrNull(path: string): unknown {
-  if (!existsSync(path)) return null;
-  try {
-    return JSON.parse(readFileSync(path, 'utf8'));
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Grava a rodada no KV do Worker logo que o status fica pronto e deixa a marca
@@ -277,42 +215,6 @@ async function writeDetails(
   }
 }
 
-/** Append do snapshot atual no histórico, podando pontos fora da retenção. */
-function appendHistory(
-  history: HistoryFileDTO,
-  services: ServiceStatusDTO[],
-  generatedAt: string
-): HistoryFileDTO {
-  const cutoff = Date.parse(generatedAt) - RETENTION_MS;
-  const series: Record<string, HistoryPointDTO[]> = { ...history.series };
-
-  for (const s of services) {
-    const point: HistoryPointDTO = {
-      timestamp: generatedAt,
-      state: s.state,
-      cStat: s.cStat,
-      latencyMs: s.latencyMs,
-      source: s.source,
-    };
-    const prev = series[s.id] ?? [];
-    series[s.id] = [...prev, point].filter((p) => Date.parse(p.timestamp) >= cutoff);
-  }
-
-  // Poda também os IDs AUSENTES da coleta atual (UF/doc que sumiu da fonte, ou
-  // coleta parcial sob fallback): sem isso suas séries nunca expiravam e o
-  // history.json crescia sem limite, servindo pontos fora da janela de retenção.
-  for (const id of Object.keys(series)) {
-    const pruned = series[id]!.filter((p) => Date.parse(p.timestamp) >= cutoff);
-    if (pruned.length === 0) {
-      delete series[id];
-    } else {
-      series[id] = pruned;
-    }
-  }
-
-  return { updatedAt: generatedAt, series };
-}
-
 async function main(): Promise<void> {
   const outDir = resolve(process.argv[2] ?? 'public/data');
   mkdirSync(outDir, { recursive: true });
@@ -385,7 +287,11 @@ async function main(): Promise<void> {
   }));
 
   const latencyPath = join(outDir, 'latency-window.json');
-  const latencyWindow = recordLatencies(loadLatencyWindow(latencyPath), measuredNow, generatedAt);
+  const latencyWindow = recordLatencies(
+    parseLatencyWindow(readJsonOrNull(latencyPath)),
+    measuredNow,
+    generatedAt
+  );
   writeFileSync(latencyPath, JSON.stringify(latencyWindow));
   const serverServices = applyServerLatency(
     sourceServices,
@@ -571,7 +477,7 @@ async function main(): Promise<void> {
   // como trava: assim os 7 dias de retenção cabem no arquivo.
   const history = capHistoryBytes(
     downsampleHistory(
-      appendHistory(previousHistory, services, generatedAt),
+      appendHistory(previousHistory, services, generatedAt, RETENTION_MS),
       Date.parse(generatedAt)
     ),
     HISTORY_MAX_BYTES

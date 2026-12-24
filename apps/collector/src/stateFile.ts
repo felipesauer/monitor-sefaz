@@ -65,3 +65,13 @@ export function keepValid<T>(
 export function stringOr(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
 }
+
+/** O JSON do arquivo, ou `null` se ele faltar ou não der para ler. */
+export function readJsonOrNull(path: string): unknown {
+  if (!existsSync(path)) return null;
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return null;
+  }
+}

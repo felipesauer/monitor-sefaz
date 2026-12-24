@@ -2,6 +2,7 @@ import {
   historyPointSchema,
   type HistoryFileDTO,
   type HistoryPointDTO,
+  type ServiceStatusDTO,
 } from '@monitor-sefaz/contracts';
 import { stringOr, isRecord, loadStateFile, type Warn } from './stateFile.js';
 
@@ -35,4 +36,41 @@ export function loadHistory(path: string, warn?: Warn): HistoryFileDTO {
     },
     warn
   );
+}
+
+/** Acrescenta a rodada ao histórico e tira os pontos mais velhos que `retentionMs`. */
+export function appendHistory(
+  history: HistoryFileDTO,
+  services: ServiceStatusDTO[],
+  generatedAt: string,
+  retentionMs: number
+): HistoryFileDTO {
+  const cutoff = Date.parse(generatedAt) - retentionMs;
+  const series: Record<string, HistoryPointDTO[]> = { ...history.series };
+
+  for (const s of services) {
+    const point: HistoryPointDTO = {
+      timestamp: generatedAt,
+      state: s.state,
+      cStat: s.cStat,
+      latencyMs: s.latencyMs,
+      source: s.source,
+    };
+    const prev = series[s.id] ?? [];
+    series[s.id] = [...prev, point].filter((p) => Date.parse(p.timestamp) >= cutoff);
+  }
+
+  // Poda também os IDs AUSENTES da coleta atual (UF/doc que sumiu da fonte, ou
+  // coleta parcial sob fallback): sem isso suas séries nunca expiravam e o
+  // history.json crescia sem limite, servindo pontos fora da janela de retenção.
+  for (const id of Object.keys(series)) {
+    const pruned = series[id]!.filter((p) => Date.parse(p.timestamp) >= cutoff);
+    if (pruned.length === 0) {
+      delete series[id];
+    } else {
+      series[id] = pruned;
+    }
+  }
+
+  return { updatedAt: generatedAt, series };
 }

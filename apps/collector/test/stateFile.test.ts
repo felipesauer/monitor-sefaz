@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { loadHistory } from '../src/historyFile.js';
 import { loadIncidentArchive } from '../src/incidentArchive.js';
 import { loadMonthlyReports } from '../src/monthlyReports.js';
+import { readJsonOrNull } from '../src/stateFile.js';
 import { loadTechnicalNotes } from '../src/technicalNotes.js';
 import { loadUptimeDaily } from '../src/uptimeDaily.js';
 
@@ -118,5 +119,13 @@ describe('arquivos de estado da coleta', () => {
     const { value, log } = load(loadIncidentArchive, join(dir, 'nao-existe.json'));
     expect(value.runs).toEqual([]);
     expect(log).toEqual([]);
+  });
+});
+
+describe('readJsonOrNull', () => {
+  it('devolve o conteúdo do arquivo, ou null quando ele falta ou não abre', () => {
+    expect(readJsonOrNull(write('ok.json', { a: 1 }))).toEqual({ a: 1 });
+    expect(readJsonOrNull(write('cortado.json', '{"a":'))).toBeNull();
+    expect(readJsonOrNull(join(dir, 'nao-existe.json'))).toBeNull();
   });
 });
