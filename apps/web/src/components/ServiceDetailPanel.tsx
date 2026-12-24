@@ -76,7 +76,7 @@ function headline(state: ServiceStateValue, view: ServiceDetailView): string {
     case 'DOWN':
       return 'Fora do ar. Veja abaixo para onde vai a emissão em contingência.';
     default:
-      return 'Sem leitura agora: a fonte não respondeu nesta rodada.';
+      return 'Sem leitura agora: a fonte não respondeu na última coleta.';
   }
 }
 
@@ -268,7 +268,7 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
             hint={latencyText(service.latencyKind, service.latencyFrom).hint}
           />
           <Stat
-            label="Aferido"
+            label="Verificado"
             value={service.sourceCheckedAt ? service.sourceCheckedAt.slice(0, 5) : NO_DATA}
             hint={SOURCE_LABEL[service.source ?? ''] ?? 'fonte pública'}
           />
@@ -388,7 +388,7 @@ export function ServiceDetailPanel({ service, onClose }: ServiceDetailPanelProps
           ) : (
             <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
               Sem contingência SVC mapeada para {docLabel}. A emissão em contingência segue o manual
-              do documento (offline ou EPEC, conforme o caso).
+              do documento (off-line ou EPEC, conforme o caso).
             </p>
           )}
           <div className="flex flex-wrap gap-2">

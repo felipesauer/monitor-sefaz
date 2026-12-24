@@ -7,8 +7,12 @@ import { toTeamsPayload } from '../src/format/teams.js';
 import { toGoogleChatPayload } from '../src/format/googleChat.js';
 import { toNtfyPayload } from '../src/format/ntfy.js';
 import { describeEvent } from '../src/format/labels.js';
+import { utf8Bytes } from '../src/format/text.js';
+import { buildDigestEvent, type DigestService } from '../src/digest.js';
 
 const AT = '2026-07-10T00:00:00.000Z';
+/** `AT` em Brasília, a última linha das mensagens de texto. */
+const WHEN = '09/07, 21:00 (Brasília)';
 
 const down: NotificationEventDTO = {
   type: 'SERVICE_DOWN',
@@ -89,7 +93,7 @@ describe('formatters', () => {
       expect(toNtfyPayload(down, 'meu-topico')).toEqual({
         topic: 'meu-topico',
         title: '🔴 Serviço fora do ar',
-        message: 'NF-e fora do ar em SP',
+        message: 'NF-e fora do ar em SP\n09/07, 21:00 (Brasília)',
         priority: 4,
       });
       expect(toNtfyPayload({ ...down, type: 'SERVICE_RECOVERED' }, 't').priority).toBe(3);
@@ -100,7 +104,7 @@ describe('formatters', () => {
   describe('Google Chat', () => {
     it('gera texto com o título em negrito e a descrição', () => {
       expect(toGoogleChatPayload(down)).toEqual({
-        text: '*🔴 Serviço fora do ar*\nNF-e fora do ar em SP',
+        text: '*🔴 Serviço fora do ar*\nNF-e fora do ar em SP\n09/07, 21:00 (Brasília)',
       });
     });
   });
@@ -110,7 +114,7 @@ describe('formatters', () => {
       expect(toTelegramPayload(down, '12345')).toEqual({
         chat_id: '12345',
         parse_mode: 'HTML',
-        text: '<b>🔴 Serviço fora do ar</b>\nNF-e fora do ar em SP',
+        text: '<b>🔴 Serviço fora do ar</b>\nNF-e fora do ar em SP\n09/07, 21:00 (Brasília)',
       });
     });
 
@@ -122,7 +126,8 @@ describe('formatters', () => {
       );
       expect(text).toBe(
         '<b>📄 Nova Nota Técnica</b>\n' +
-          'NT2023.002_v1.02 *nova* [errata] `x` &lt;b&gt;A &amp; B&lt;/b&gt;'
+          'NT2023.002_v1.02 *nova* [errata] `x` &lt;b&gt;A &amp; B&lt;/b&gt;\n' +
+          '09/07, 21:00 (Brasília)'
       );
     });
   });
@@ -163,9 +168,70 @@ describe('formatters', () => {
       },
     };
     const desc = toDiscordPayload(digest).embeds[0]!.description;
-    expect(desc).toContain('96.3%');
+    expect(desc).toContain('96,3%');
     expect(desc).toContain('130/135');
     expect(desc).toContain('availability'); // fonte degradada listada
+    expect(desc).not.toContain('\n'); // sem problema, uma linha só
+  });
+
+  describe('DAILY_DIGEST com serviços com problema', () => {
+    const digestWith = (services: readonly DigestService[]): NotificationEventDTO =>
+      buildDigestEvent(
+        {
+          environment: 'production',
+          generatedAt: AT,
+          total: 135,
+          operational: 130,
+          failing: 5,
+          availability: 96.3,
+          avgLatencyMs: 200,
+          byDocument: [],
+          byAuthorizer: [],
+        },
+        0,
+        new Date(AT),
+        null,
+        services
+      )!;
+    const service = (
+      document: DigestService['document'],
+      uf: DigestService['uf'],
+      authorizer: DigestService['authorizer'],
+      state: DigestService['state']
+    ): DigestService => ({ document, uf, authorizer, state });
+
+    it('diz quais estão fora do ar e instáveis, por autorizador', () => {
+      const digest = digestWith([
+        service('CTe', 'SP', 'SP', 'SLOWDOWN'),
+        service('NFe', 'MT', 'MT', 'DOWN'),
+        service('NFe', 'AC', 'SVRS', 'DOWN'),
+        service('NFe', 'AL', 'SVRS', 'DOWN'),
+        service('NFe', 'BA', 'BA', 'OPERATIONAL'),
+        service('NFe', 'PR', 'PR', 'CONTINGENCY'),
+        service('NFe', 'PE', 'PE', 'ERROR'),
+      ]);
+      expect(describeEvent(digest).split('\n')).toEqual([
+        'Disponibilidade 96,3% · 130/135 no ar',
+        'SVRS: NF-e fora do ar em AC, AL',
+        'NF-e fora do ar em MT',
+        'CT-e instável em SP',
+      ]);
+      expect(toTeamsPayload(digest).attachments[0]!.content.body).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ text: expect.stringContaining('NF-e fora do ar em MT') }),
+        ])
+      );
+    });
+
+    it('com muitos, mostra os primeiros e conta o resto', () => {
+      const ufs = ['AM', 'BA', 'GO', 'MG', 'MS', 'MT', 'PE', 'PR', 'RS', 'SP'] as const;
+      const lines = describeEvent(
+        digestWith(ufs.map((uf) => service('NFe', uf, uf, 'DOWN')))
+      ).split('\n');
+      expect(lines).toHaveLength(10);
+      expect(lines[8]).toBe('NF-e fora do ar em PR');
+      expect(lines[9]).toBe('e mais 2 serviços');
+    });
   });
 
   it('COLLECTION_STALE diz há quantos minutos não chega coleta nova', () => {
@@ -182,6 +248,23 @@ describe('formatters', () => {
   it('COLLECTION_STALE sem os minutos ainda descreve o problema', () => {
     const stale: NotificationEventDTO = { type: 'COLLECTION_STALE', occurredAt: AT };
     expect(toDiscordPayload(stale).embeds[0]!.description).toContain('há tempo demais');
+  });
+
+  it('COLLECTION_RECOVERED diz quanto tempo a coleta ficou parada, em verde', () => {
+    const back: NotificationEventDTO = {
+      type: 'COLLECTION_RECOVERED',
+      occurredAt: AT,
+      payload: { minutes: 130 },
+    };
+    expect(toDiscordPayload(back).embeds[0]).toMatchObject({
+      title: '🟢 Coleta normalizada',
+      description: 'A coleta voltou, depois de 2 h 10 min parada: o painel e a API estão em dia',
+      color: 0x2e_ca_8b,
+    });
+    expect(toTeamsPayload(back).attachments[0]!.content.body[0]!.color).toBe('Good');
+    expect(describeEvent({ ...back, payload: {} })).toBe(
+      'A coleta voltou: o painel e a API estão em dia'
+    );
   });
 
   it('BRAZIL_PROBE_STALE diz desde quando e o último erro', () => {
@@ -229,6 +312,32 @@ describe('formatters', () => {
     expect(toTeamsPayload(nfse).attachments[0]!.content.body[0]!.color).toBe('Good');
   });
 
+  it.each([
+    [0, '0 min'],
+    [40, '40 min'],
+    [59, '59 min'],
+    [60, '1 h'],
+    [61, '1 h 1 min'],
+    [1575, '26 h 15 min'],
+    [2879, '47 h 59 min'],
+    [2880, '2 dias'],
+    [4320, '3 dias'],
+    [4350, '3 dias e 30 min'],
+    [4515, '3 dias e 3 h 15 min'],
+  ])('%i min de parada saem como "%s" nos três avisos', (minutes, text) => {
+    const describe = (type: NotificationEventDTO['type'], payload: Record<string, unknown>) =>
+      describeEvent({ type, occurredAt: AT, payload });
+    expect(describe('COLLECTION_STALE', { minutesSince: minutes })).toBe(
+      `Nenhuma coleta nova há ${text}: o painel e a API mostram dados antigos`
+    );
+    expect(describe('BRAZIL_PROBE_STALE', { minutesSince: minutes })).toBe(
+      `A medida do tempo de resposta feita de São Paulo não chega há ${text}`
+    );
+    expect(describe('NFSE_RECOVERED', { name: 'ADN', minutes })).toBe(
+      `ADN voltou a responder, depois de ${text} fora`
+    );
+  });
+
   it('Slack tolera occurredAt inválido (ts vira 0, não NaN)', () => {
     const bad: NotificationEventDTO = { ...down, occurredAt: 'não-é-data' };
     const p = toSlackPayload(bad);
@@ -251,7 +360,7 @@ describe('describeEvent com serviço', () => {
       type: 'CONTINGENCY_EXITED',
       previousState: 'CONTINGENCY',
     };
-    const title = '🟠 Saiu de contingência sem voltar ao normal';
+    const title = '🟠 Saiu da contingência sem voltar ao normal';
     const text = 'NF-e saiu da contingência e está fora do ar em SP';
     expect(toDiscordPayload(exited).embeds[0]).toMatchObject({
       title,
@@ -259,9 +368,9 @@ describe('describeEvent com serviço', () => {
       color: 0xf1_74_25,
     });
     expect(toSlackPayload(exited).attachments[0]).toMatchObject({ title, text, color: '#f17425' });
-    expect(toTelegramPayload(exited, '1').text).toBe(`<b>${title}</b>\n${text}`);
-    expect(toGoogleChatPayload(exited).text).toBe(`*${title}*\n${text}`);
-    expect(toNtfyPayload(exited, 't')).toMatchObject({ title, message: text });
+    expect(toTelegramPayload(exited, '1').text).toBe(`<b>${title}</b>\n${text}\n${WHEN}`);
+    expect(toGoogleChatPayload(exited).text).toBe(`*${title}*\n${text}\n${WHEN}`);
+    expect(toNtfyPayload(exited, 't')).toMatchObject({ title, message: `${text}\n${WHEN}` });
     expect(toTeamsPayload(exited).attachments[0]!.content.body[0]).toMatchObject({
       text: title,
       color: 'Warning',
@@ -271,9 +380,40 @@ describe('describeEvent com serviço', () => {
     );
     const fine = toDiscordPayload({ ...exited, currentState: 'OPERATIONAL' }).embeds[0]!;
     expect(fine).toMatchObject({
-      title: '🟢 Saiu de contingência',
+      title: '🟢 Saiu da contingência',
       description: 'NF-e saiu da contingência em SP',
     });
+  });
+});
+
+describe('hora da ocorrência no Telegram, no Google Chat e no ntfy', () => {
+  const messages = (event: NotificationEventDTO) => ({
+    telegram: toTelegramPayload(event, '1').text,
+    googleChat: toGoogleChatPayload(event).text,
+    ntfy: toNtfyPayload(event, 't').message,
+  });
+
+  it('continua no fim de uma mensagem cortada, dentro do limite do canal', () => {
+    // O título mais comprido, com um texto que passa do limite em caracteres e em bytes.
+    const long: NotificationEventDTO = {
+      ...down,
+      type: 'CONTINGENCY_EXITED',
+      payload: { authorizer: 'é&'.repeat(5000) },
+    };
+    const { telegram, googleChat, ntfy } = messages(long);
+    for (const text of [telegram, googleChat, ntfy]) {
+      expect(text.endsWith(`…\n${WHEN}`)).toBe(true);
+    }
+    // O Telegram conta caracteres; o Google Chat e o ntfy, bytes.
+    expect(telegram.length).toBeLessThanOrEqual(4096);
+    expect(utf8Bytes(googleChat)).toBeLessThanOrEqual(4096);
+    expect(utf8Bytes(ntfy)).toBeLessThanOrEqual(4096);
+  });
+
+  it('sem data válida, a mensagem sai sem a linha da hora', () => {
+    for (const text of Object.values(messages({ ...down, occurredAt: 'ontem' }))) {
+      expect(text.endsWith('NF-e fora do ar em SP')).toBe(true);
+    }
   });
 });
 
@@ -293,9 +433,9 @@ describe('voltar pela contingência', () => {
       color: 0xf1_74_25,
     });
     expect(toSlackPayload(back).attachments[0]).toMatchObject({ title, text, color: '#f17425' });
-    expect(toTelegramPayload(back, '1').text).toBe(`<b>${title}</b>\n${text}`);
-    expect(toGoogleChatPayload(back).text).toBe(`*${title}*\n${text}`);
-    expect(toNtfyPayload(back, 't')).toMatchObject({ title, message: text });
+    expect(toTelegramPayload(back, '1').text).toBe(`<b>${title}</b>\n${text}\n${WHEN}`);
+    expect(toGoogleChatPayload(back).text).toBe(`*${title}*\n${text}\n${WHEN}`);
+    expect(toNtfyPayload(back, 't')).toMatchObject({ title, message: `${text}\n${WHEN}` });
     expect(toTeamsPayload(back).attachments[0]!.content.body[0]).toMatchObject({
       text: title,
       color: 'Warning',

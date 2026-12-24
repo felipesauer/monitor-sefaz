@@ -209,6 +209,9 @@ export type SummaryDTO = z.infer<typeof summarySchema>;
  *   nova há tempo demais. `payload.minutesSince` e, quando se sabe,
  *   `payload.lastCollectionAt` dizem desde quando; o self-host manda também
  *   `payload.environment`.
+ * - COLLECTION_RECOVERED: a coleta voltou depois de parar. `payload.lastCollectionAt` é a
+ *   última rodada antes da parada, quando houve uma, e `payload.minutes`, quanto tempo ela
+ *   durou; o self-host manda também `payload.environment`.
  * - BRAZIL_PROBE_STALE: a medida de latência feita de São Paulo parou de chegar.
  *   `payload.lastMeasuredAt`, `payload.minutesSince` e `payload.reason` dizem
  *   desde quando e o último erro.
@@ -229,6 +232,7 @@ export const notificationEventTypeSchema = z.enum([
   'SOURCE_RECOVERED',
   'DAILY_DIGEST',
   'COLLECTION_STALE',
+  'COLLECTION_RECOVERED',
   'BRAZIL_PROBE_STALE',
   'NFSE_DOWN',
   'NFSE_RECOVERED',
@@ -274,7 +278,7 @@ export const technicalNoteSchema = z.object({
 });
 export type TechnicalNoteDTO = z.infer<typeof technicalNoteSchema>;
 
-/** Arquivo versionado com as NTs já vistas (fonte da dedup). */
+/** Arquivo com as NTs já vistas (fonte da dedup), que passa de uma coleta à outra no cache do Actions. */
 export const technicalNotesFileSchema = z.object({
   updatedAt: z.string(),
   notes: z.array(technicalNoteSchema),
@@ -282,7 +286,7 @@ export const technicalNotesFileSchema = z.object({
 export type TechnicalNotesFileDTO = z.infer<typeof technicalNotesFileSchema>;
 
 /**
- * Estado persistido do notificador entre execuções do collector (versionado).
+ * Estado persistido do notificador entre execuções do collector (no cache do Actions).
  * Hoje guarda só a data (YYYY-MM-DD UTC) do último resumo diário enviado, para
  * o digest ser idempotente por dia mesmo com o cron irregular do Actions.
  */
@@ -317,7 +321,7 @@ export const historyResponseSchema = z.object({
 export type HistoryResponseDTO = z.infer<typeof historyResponseSchema>;
 
 /**
- * Arquivo de histórico estático versionado (gerado pelo GitHub Actions e lido
+ * Arquivo de histórico estático (gerado pelo GitHub Actions e lido
  * pela SPA no modo estático). Mapeia o id do serviço para sua série de pontos.
  */
 export const historyFileSchema = z.object({

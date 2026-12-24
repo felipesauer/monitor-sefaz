@@ -91,7 +91,8 @@ const DATA_FILES = [
   {
     path: 'openapi.json',
     title: 'OpenAPI',
-    description: 'Especificação da API pública do monitor (status, histórico e incidentes).',
+    description:
+      'Especificação da API pública do monitor (status, resumo, histórico, selos e servidor MCP).',
   },
   {
     path: 'data/status.json',
@@ -101,7 +102,7 @@ const DATA_FILES = [
   {
     path: 'data/history.json',
     title: 'history.json',
-    description: 'Histórico recente de disponibilidade e latência, em formato compacto.',
+    description: 'Histórico dos últimos 7 dias de cada serviço, com o tempo de resposta.',
   },
   {
     path: 'feed.xml',

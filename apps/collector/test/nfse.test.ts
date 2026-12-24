@@ -188,6 +188,43 @@ describe('quedas e avisos da NFS-e Nacional', () => {
     expect(nfseIncidents(w).map((x) => [x.id, x.end])).toEqual([['sefin', null]]);
   });
 
+  it('duas falhas isoladas, com a coleta parada no meio, não são uma queda', () => {
+    let w = parseNfseWindow(null);
+    w = recordNfse(w, at(0), [down('sefin')]);
+    w = recordNfse(w, at(300), [down('sefin')]);
+    expect(nfseIncidents(w)).toEqual([]);
+    // A segunda abre a contagem dela, e a rodada seguinte confirma a partir dali.
+    w = recordNfse(w, at(305), [down('sefin')]);
+    expect(nfseIncidents(w).map((x) => x.start)).toEqual([at(300)]);
+    // Uma queda que já vale continua a mesma depois de uma parada.
+    w = recordNfse(w, at(600), [down('sefin')]);
+    expect(nfseIncidents(w).map((x) => [x.start, x.end])).toEqual([[at(300), null]]);
+  });
+
+  it('a queda de mais de 7 dias mantém o começo, também depois de terminar', () => {
+    const day = 24 * 60;
+    let w = parseNfseWindow(null);
+    w = recordNfse(w, at(0), [ok('sefin')]);
+    for (const m of [5, 10]) w = recordNfse(w, at(m), [down('sefin')]);
+    for (let d = 1; d <= 9; d++) w = recordNfse(w, at(d * day), [down('sefin')]);
+    // Passa pelo arquivo, como entre duas coletas.
+    w = parseNfseWindow(JSON.parse(JSON.stringify(w)));
+    const start = { id: 'sefin', name: 'Sefin Nacional', start: at(5), detail: 'ECONNREFUSED' };
+    expect(w.rounds[0]!.at).toBe(at(2 * day));
+    expect(nfseIncidents(w)).toEqual([{ ...start, end: null }]);
+    expect(nfseFile(w, [down('sefin')], at(9 * day)).services[0]!.since).toBe(at(5));
+
+    const back = recordNfse(w, at(9 * day + 5), [ok('sefin')]);
+    const [event] = nfseEvents(w, back, at(9 * day + 5));
+    expect(event).toMatchObject({ type: 'NFSE_RECOVERED', payload: { minutes: 9 * day } });
+    const later = recordNfse(back, at(12 * day), [ok('sefin')]);
+    expect(nfseIncidents(later)).toEqual([{ ...start, end: at(9 * day + 5) }]);
+    // Quando a última rodada dela sai da janela, ela sai junto.
+    const gone = recordNfse(later, at(17 * day), [ok('sefin')]);
+    expect(nfseIncidents(gone)).toEqual([]);
+    expect(gone.began).toBeUndefined();
+  });
+
   it('avisa a queda na segunda rodada fora, e uma vez só', () => {
     const w = rounds(['o', 'x', 'x', 'x']);
     expect(nfseEvents(w[1]!, w[2]!, at(5))).toEqual([]);

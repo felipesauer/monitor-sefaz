@@ -5,6 +5,7 @@ import type {
   MonthlyReport,
   NewsFile,
   NewsItem,
+  NfseFile,
   PlannedOutage,
   StatusSnapshot,
   UptimeDaily,
@@ -232,6 +233,62 @@ export const OUTAGE: PlannedOutage = {
   end: '2026-12-20T12:00:00.000Z',
 };
 
+/** A Sefin no ar e o ADN fora, com uma queda já encerrada da Sefin. */
+export const NFSE: NfseFile = {
+  measuredAt: '2026-12-16T15:58:00.000Z',
+  services: [
+    {
+      id: 'sefin',
+      name: 'Sefin Nacional',
+      environment: 'producao',
+      status: 'online',
+      unread: false,
+      detail: null,
+      since: '2026-12-15T12:30:00.000Z',
+      uptime24h: 0.99826,
+      uptime7d: 1,
+    },
+    {
+      id: 'adn',
+      name: 'ADN (Ambiente de Dados Nacional)',
+      environment: 'producao',
+      status: 'offline',
+      unread: false,
+      detail: 'HTTP 503',
+      since: '2026-12-16T15:30:00.000Z',
+      uptime24h: 0.98,
+      uptime7d: null,
+    },
+    {
+      id: 'sefin-restrita',
+      name: 'Sefin Nacional',
+      environment: 'producao-restrita',
+      status: 'slow',
+      unread: false,
+      detail: null,
+      since: null,
+      uptime24h: null,
+      uptime7d: null,
+    },
+  ],
+  incidents: [
+    {
+      id: 'adn',
+      name: 'ADN (Ambiente de Dados Nacional)',
+      start: '2026-12-16T15:30:00.000Z',
+      end: null,
+      detail: 'HTTP 503',
+    },
+    {
+      id: 'sefin',
+      name: 'Sefin Nacional',
+      start: '2026-12-15T12:00:00.000Z',
+      end: '2026-12-15T12:30:00.000Z',
+      detail: null,
+    },
+  ],
+};
+
 export function fakeData(overrides: Partial<DataSource> = {}): DataSource {
   return {
     siteUrl: 'https://monitor.example/',
@@ -241,6 +298,7 @@ export function fakeData(overrides: Partial<DataSource> = {}): DataSource {
     uptimeDaily: async () => UPTIME_DAILY,
     monthlyReports: async () => MONTHLY_REPORTS,
     maintenance: async () => MAINTENANCE,
+    nfse: async () => NFSE,
     ...overrides,
   };
 }

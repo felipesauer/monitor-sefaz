@@ -125,8 +125,8 @@ const CTE_ENDPOINTS: DocumentEndpoints = {
 };
 
 /**
- * Endpoints MDF-e (`MDFeStatusServico`, v3.00). O MDF-e é centralizado: a
- * maioria das UFs é atendida pelo SVRS, além do ambiente nacional.
+ * Endpoints MDF-e (`MDFeStatusServico`, v3.00). O MDF-e é centralizado: todas
+ * as UFs são atendidas pelo SVRS.
  */
 const MDFE_ENDPOINTS: DocumentEndpoints = {
   production: {

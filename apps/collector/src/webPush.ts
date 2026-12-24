@@ -10,7 +10,7 @@ import {
   type PushSubscriptionDTO,
   type VapidKeysDTO,
 } from '@monitor-sefaz/contracts';
-import type { KvRestConfig } from './kvHistory.js';
+import { withKvTimeout, type KvRestConfig } from './kvHistory.js';
 
 /**
  * Entrega dos avisos no navegador (Web Push). O Worker guarda as assinaturas
@@ -263,7 +263,8 @@ export async function ensureVapidKeys(
 }
 
 /** O KV pela API REST do Cloudflare (o mesmo token da gravação da rodada). */
-export function kvPushStore(config: KvRestConfig, fetchImpl: typeof fetch = fetch): PushStore {
+export function kvPushStore(config: KvRestConfig, baseFetch: typeof fetch = fetch): PushStore {
+  const fetchImpl = withKvTimeout(baseFetch);
   const ns =
     `https://api.cloudflare.com/client/v4/accounts/${config.accountId}` +
     `/storage/kv/namespaces/${config.namespaceId}`;
@@ -352,6 +353,8 @@ export interface PushDeliveryResult {
  */
 export const MAX_PUSH_SUBSCRIPTIONS = 5000;
 const BATCH_SIZE = 20;
+/** Quantas das recusadas de vez saem por coleta: o KV Free tem 1.000 exclusões por dia. */
+export const MAX_REJECTED_REMOVALS = 100;
 /** Tentativas de ler um lote, e a espera entre elas. */
 const READ_ATTEMPTS = 3;
 const READ_RETRY_MS = 2_000;
@@ -381,10 +384,19 @@ function readSubscription(raw: string): PushRecordDTO | 'invalid' | null {
   return parsed.data;
 }
 
+const hostOf = (endpoint: string): string => new URL(endpoint).host;
+
+/** O endereço do serviço de push não existe. `EAI_AGAIN`, por exemplo, é só uma falha de DNS. */
+const isUnknownHost = (err: unknown): boolean =>
+  (err as { code?: unknown } | null)?.code === 'ENOTFOUND';
+
 /**
  * Entrega os avisos desta coleta. Sem transição que interesse, não toca o KV.
  * Assinatura que o serviço de push dá como inexistente (404/410), ou com chave que
- * não serve para cifrar, é apagada. A que não deu para ler do KV é contada em `unread`,
+ * não serve para cifrar, é apagada. A recusada de outro jeito (400, 403 ou endereço que não
+ * existe) só sai quando a mesma coleta mostra que o defeito é dela, e não nosso: outra entrega
+ * no mesmo serviço deu certo ou, para o endereço, algum serviço respondeu. Quem ainda usa o
+ * site volta a se cadastrar na visita seguinte. A que não deu para ler do KV é contada em `unread`,
  * e o motivo vai para o log, sem a chave nem o endereço dela.
  */
 export async function deliverPush(
@@ -392,19 +404,27 @@ export async function deliverPush(
   store: PushStore,
   send: PushSender,
   log: (line: string) => void = () => {},
-  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+  random: () => number = Math.random
 ): Promise<PushDeliveryResult> {
   const messages = messagesByUf(events);
   const empty = { subscriptions: 0, sent: 0, failed: 0, removed: 0, unread: 0 };
   if (messages.size === 0) return empty;
 
-  const keys = await store.listKeys(PUSH_KEY_PREFIX);
+  const listed = await store.listKeys(PUSH_KEY_PREFIX);
+  // Acima do teto, começa num ponto sorteado: a sobra não cai sempre nas mesmas pessoas.
+  const first = listed.length > MAX_PUSH_SUBSCRIPTIONS ? Math.floor(random() * listed.length) : 0;
+  const keys = [...listed.slice(first), ...listed.slice(0, first)];
   let subscriptions = 0;
   let sent = 0;
   let failed = 0;
   let removed = 0;
   let unread = 0;
   let attempts = READ_ATTEMPTS;
+  /** Serviços que responderam, e os que aceitaram ao menos um aviso, nesta coleta. */
+  const answered = new Set<string>();
+  const accepted = new Set<string>();
+  const rejected: { key: string; host: string; unknownHost: boolean }[] = [];
 
   const read = async (batch: readonly string[]): Promise<ReadonlyMap<string, string>> => {
     for (let attempt = 1; ; attempt++) {
@@ -436,20 +456,34 @@ export async function deliverPush(
       return;
     }
     subscriptions++;
+    const host = hostOf(record.subscription.endpoint);
     for (const topic of record.ufs) {
       const message = messages.get(topic);
       if (!message) continue;
       try {
         const status = await send(record.subscription, JSON.stringify(message));
+        answered.add(host);
         if (status === 404 || status === 410) {
           await store.delete(key);
           removed++;
           return;
         }
-        if (status >= 200 && status < 300) sent++;
-        else failed++;
+        if (status >= 200 && status < 300) {
+          sent++;
+          accepted.add(host);
+          continue;
+        }
+        failed++;
+        if (status === 400 || status === 403) {
+          rejected.push({ key, host, unknownHost: false });
+          return;
+        }
       } catch (err) {
         failed++;
+        if (isUnknownHost(err)) {
+          rejected.push({ key, host, unknownHost: true });
+          return;
+        }
         log(`push: falha ao enviar (${err instanceof Error ? err.message : String(err)})`);
       }
     }
@@ -462,6 +496,25 @@ export async function deliverPush(
       await Promise.all(found.slice(i, i + size).map(([key, raw]) => deliver(key, raw)));
       i += size;
     }
+  }
+
+  const theirFault = rejected
+    .filter(({ host, unknownHost }) => (unknownHost ? answered.size > 0 : accepted.has(host)))
+    .slice(0, MAX_REJECTED_REMOVALS);
+  for (const { key } of theirFault) {
+    try {
+      await store.delete(key);
+      removed++;
+    } catch (err) {
+      log(`push: assinatura recusada não apagada (${String(err)})`);
+      break; // a cota de exclusões do dia acabou: a próxima coleta continua
+    }
+  }
+  if (rejected.length > 0) log(`push: ${rejected.length} assinaturas recusadas de vez`);
+  if (listed.length > MAX_PUSH_SUBSCRIPTIONS) {
+    log(
+      `push: ${listed.length} assinaturas, acima do teto de ${MAX_PUSH_SUBSCRIPTIONS} por coleta`
+    );
   }
 
   return { subscriptions, sent, failed, removed, unread };

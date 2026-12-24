@@ -54,6 +54,8 @@ describe('LatencyChart', () => {
 
   it('avisa quando há menos de dois pontos', () => {
     render(<LatencyChart points={[point('2026-11-10T10:00:00Z', 120)]} />);
-    expect(screen.getByText('Dados insuficientes para o gráfico de latência.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Ainda não há medidas suficientes para o gráfico.')
+    ).toBeInTheDocument();
   });
 });

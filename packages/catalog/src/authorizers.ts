@@ -8,7 +8,7 @@ import { ALL_UFS } from './uf-info.js';
  * - SVAN (Sefaz Virtual do Ambiente Nacional): MA (apenas NF-e modelo 55).
  * - SVRS (Sefaz Virtual do RS): a grande maioria dos demais.
  *
- * O mapeamento VARIA por documento: e até por modelo: NF-e (55) e NFC-e (65)
+ * O mapeamento VARIA por documento e até por modelo: NF-e (55) e NFC-e (65)
  * divergem (ex: BA e PE têm ambiente próprio só na NF-e; MA usa SVAN na NF-e e
  * SVRS na NFC-e). Fonte: nfephp-org/sped-nfe (storage/autorizadores.json).
  */
@@ -208,7 +208,7 @@ export const UFS_WITHOUT_EPEC: Readonly<Partial<Record<DocumentType, readonly UF
 
 /**
  * UFs cujo SVC fica ativo por tempo indeterminado, por documento: a contingência
- * não espera a SEFAZ ativar. No PR, a Receita Estadual deixou a SVC-RS da NF-e
+ * não espera a SEFAZ ativar. No PR, a Receita Estadual deixou o SVC-RS da NF-e
  * assim quando o EPEC acabou. Conferido em 2026-12-23.
  */
 export const UFS_WITH_SVC_ALWAYS_ACTIVE: Readonly<Partial<Record<DocumentType, readonly UF[]>>> = {

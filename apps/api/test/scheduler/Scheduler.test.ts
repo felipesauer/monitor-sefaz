@@ -6,7 +6,8 @@ import type {
 } from '@monitor-sefaz/contracts';
 import { Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 import { RESTORE_MAX_AGE_MS, Scheduler, STALE_SERVICE_MS } from '../../src/scheduler/Scheduler.js';
-import type { DailyDigest } from '../../src/services/DailyDigest.js';
+import { DailyDigest } from '../../src/services/DailyDigest.js';
+import { SummaryService } from '../../src/services/SummaryService.js';
 import type { StatusStore } from '../../src/store/StatusStore.js';
 import type { StatusSource } from '../../src/sources/StatusSource.js';
 
@@ -191,7 +192,7 @@ describe('Scheduler', () => {
 
   describe('aviso que não chegou a um canal', () => {
     /** Discord que falha enquanto `up` for falso, e um webhook que sempre recebe. */
-    function setup(states: ServiceStatusDTO['state'][]) {
+    function setup(states: ServiceStatusDTO['state'][], digestHour: number | null = null) {
       const t = {
         up: false,
         at: Date.parse('2026-12-23T12:00:00.000Z'),
@@ -209,7 +210,9 @@ describe('Scheduler', () => {
             fetchImpl: async (url, init) => {
               if (url.includes('discord') && !t.up) return { ok: false, status: 503 };
               const body = JSON.parse(init.body);
-              t.delivered.push(body.embeds ? `discord ${body.embeds[0].title}` : body.type);
+              t.delivered.push(
+                body.embeds?.[0]?.title ? `discord ${body.embeds[0].title}` : body.type
+              );
               return { ok: true, status: 200 };
             },
           }
@@ -222,7 +225,13 @@ describe('Scheduler', () => {
         opts,
         { info: log, error: log },
         notifier,
-        () => t.at
+        () => t.at,
+        new DailyDigest(
+          digestHour,
+          notifier,
+          { getLastDate: async () => null, setLastDate: async () => {} },
+          new SummaryService()
+        )
       );
       const round = async (minutes = 5) => {
         t.at += minutes * 60_000;
@@ -241,6 +250,17 @@ describe('Scheduler', () => {
       await round();
       expect(t.delivered).toEqual(['SERVICE_DOWN', 'discord 🔴 Serviço fora do ar']);
       expect(t.lines.join('\n')).toContain('0 eventos e 1 da rodada anterior, 1 ok, 0 falha');
+    });
+
+    it('o resumo do dia também sai depois, só no canal que falhou', async () => {
+      const { t, round } = setup(['OPERATIONAL'], 12);
+      await round();
+      expect(t.delivered).toEqual(['DAILY_DIGEST']);
+      t.up = true;
+      await round();
+      await round();
+      expect(t.delivered).toHaveLength(2);
+      expect(t.delivered[1]).toMatch(/^discord .*Resumo/);
     });
 
     it('é descartado com registro no log quando o serviço já voltou', async () => {
@@ -373,7 +393,8 @@ describe('Scheduler', () => {
     expect(sendIfDue).toHaveBeenLastCalledWith(
       'production',
       [service('OPERATIONAL')],
-      new Date(at)
+      new Date(at),
+      expect.any(Function)
     );
   });
 

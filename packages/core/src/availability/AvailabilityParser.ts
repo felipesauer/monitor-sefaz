@@ -159,7 +159,7 @@ export class AvailabilityParser {
 
   /**
    * @param layout colunas do documento. Aceita um `ColumnLayout` explícito, um
-   * `DocumentType` (resolve via `DOCUMENT_COLUMNS`), ou: por compatibilidade,
+   * `DocumentType` (resolve via `DOCUMENT_COLUMNS`) ou, por compatibilidade,
    * um índice numérico de status. Padrão: layout NF-e.
    */
   constructor(layout: ColumnLayout | DocumentType | number = DocumentType.NFe) {

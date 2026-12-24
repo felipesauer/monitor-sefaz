@@ -44,9 +44,13 @@ const archive: IncidentArchiveDTO = {
   ],
 };
 
-const source = vi.hoisted(() => ({ get: vi.fn(), nfse: vi.fn() }));
+const source = vi.hoisted(() => ({ get: vi.fn(), nfse: vi.fn(), status: vi.fn() }));
 vi.mock('../src/api/index.js', () => ({
-  dataSource: { getIncidentArchive: source.get, getNfse: source.nfse },
+  dataSource: {
+    getIncidentArchive: source.get,
+    getNfse: source.nfse,
+    getStatus: source.status,
+  },
 }));
 
 /** Abre a página no endereço da ocorrência e, sem `waiting`, espera a leitura terminar. */
@@ -69,7 +73,14 @@ const field = (label: string) =>
   screen.getByText(label, { selector: 'dt' }).parentElement!.querySelector('dd')!;
 
 describe('IncidentPage', () => {
-  beforeEach(() => source.get.mockReset().mockResolvedValue(archive));
+  beforeEach(() => {
+    source.get.mockReset().mockResolvedValue(archive);
+    source.status.mockReset().mockResolvedValue({
+      environment: 'production',
+      generatedAt: archive.updatedAt,
+      services: [],
+    });
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it('mostra serviço, estado, tipo, início, fim, duração, fonte e leitura', async () => {
@@ -87,6 +98,17 @@ describe('IncidentPage', () => {
     expect(field('Última leitura do monitor')).toHaveTextContent('15/12/2026 às 15:00');
     expect(screen.queryByRole('table')).toBeNull();
     expect(document.title).toBe('Ocorrência CT-e SEFAZ-MT 15-12-2026 | Monitor SEFAZ');
+  });
+
+  it('acha a queda que só o status ao vivo tem, como a lista que leva até aqui', async () => {
+    source.status.mockResolvedValue({
+      environment: 'production',
+      generatedAt: '2026-12-15T18:05:00.000Z',
+      services: [{ id: 'NFe:MT', uf: 'MT', document: 'NFe', authorizer: 'MT', state: 'DOWN' }],
+    });
+    await open('NFe-MT-20261215T1805Z');
+    expect(field('Serviço')).toHaveTextContent('NF-e');
+    expect(field('Fim')).toHaveTextContent('Em andamento');
   });
 
   it('traz a ressalva sem prometer validade e o endereço para o papel', async () => {

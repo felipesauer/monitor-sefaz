@@ -104,7 +104,7 @@ export function BrazilLatencyCard({
         className="rounded-2xl border p-5 sm:p-6"
         style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
       >
-        <h2 className="text-lg font-semibold">Latência medida do Brasil {ofUf(uf)}</h2>
+        <h2 className="text-lg font-semibold">Tempo de resposta dos servidores {ofUf(uf)}</h2>
         <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--text-dim)' }}>
           A medida feita de São Paulo parou de chegar
           {Number.isFinite(at) ? `: a última é de ${formatDay(at)}, ${formatTime(at)}` : ''}{' '}
@@ -121,7 +121,7 @@ export function BrazilLatencyCard({
       className="rounded-2xl border p-5 sm:p-6"
       style={{ background: 'var(--surface)', boxShadow: 'var(--shadow)' }}
     >
-      <h2 className="text-lg font-semibold">Latência medida do Brasil {ofUf(uf)}</h2>
+      <h2 className="text-lg font-semibold">Tempo de resposta dos servidores {ofUf(uf)}</h2>
       <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--text-dim)' }}>
         Tempo até a primeira resposta do servidor de autorização, medido a partir de São Paulo (é o
         número dos cards), ao lado da medida da coleta, que roda fora do Brasil.
@@ -157,7 +157,7 @@ export function BrazilLatencyCard({
                   <span
                     className="ml-1 text-xs"
                     style={{ color: 'var(--text-dim)' }}
-                    title="O servidor pede certificado de cliente e não deixa testar o TLS; uma sonda Globalping no Brasil mediu a conexão TCP, e o número vem dela, na proporção dos outros servidores."
+                    title="O servidor pede certificado digital. Um computador da rede Globalping no Brasil mediu só a conexão, e o número é calculado a partir dela."
                   >
                     (estimado, Globalping)
                   </span>
@@ -166,7 +166,7 @@ export function BrazilLatencyCard({
                   <span
                     className="ml-1 text-xs"
                     style={{ color: 'var(--text-dim)' }}
-                    title="O servidor aceita a conexão de São Paulo mas não responde ao teste de TLS; o número vem do tempo da conexão."
+                    title="O servidor aceita a conexão de São Paulo, mas não responde ao teste. O número é calculado a partir do tempo da conexão."
                   >
                     (estimado)
                   </span>
@@ -175,7 +175,7 @@ export function BrazilLatencyCard({
                   <span
                     className="ml-1 text-xs"
                     style={{ color: 'var(--text-dim)' }}
-                    title="O servidor recusa a Cloudflare; o número vem de uma sonda da rede Globalping no Brasil, com a conexão e o TLS completos."
+                    title="O servidor recusa o teste feito de São Paulo. O número vem de um computador da rede Globalping no Brasil."
                   >
                     (Globalping)
                   </span>
@@ -191,14 +191,12 @@ export function BrazilLatencyCard({
       <p className="mt-3 text-xs leading-relaxed" style={{ color: 'var(--text-dim)' }}>
         Medido às {formatTime(Date.parse(file.measuredAt))} (horário de Brasília)
         {file.colo ? `, pelo datacenter ${file.colo} da Cloudflare` : ''}. "Sem resposta" quer dizer
-        que o servidor não respondeu à conexão de teste a tempo, em geral por bloquear os endereços
-        da Cloudflare; não indica que a SEFAZ esteja fora do ar. "Estimado" quer dizer que o
-        servidor aceitou a conexão mas não respondeu ao teste, e o número vem do tempo da conexão,
-        na proporção dos outros servidores. "Globalping" quer dizer que o servidor recusa a
-        Cloudflare e foi medido por uma sonda da rede aberta Globalping no Brasil, da conexão ao fim
-        do TLS, um pouco acima da medida do Worker; nos que pedem certificado de cliente, a sonda
-        mede só a conexão, e o número sai estimado por ela. Nos documentos sem leitura de status, a
-        resposta mostra que o servidor está acessível, não que esteja autorizando notas.
+        que o servidor não respondeu ao teste a tempo, em geral por recusar os endereços de onde ele
+        sai; não indica que a SEFAZ esteja fora do ar. "Estimado" quer dizer que o servidor aceitou
+        a conexão, mas não respondeu ao teste: o número é calculado a partir do tempo da conexão.
+        "Globalping" quer dizer que o servidor recusa esse teste e foi medido por um computador da
+        rede Globalping no Brasil, com um número um pouco mais alto. Nos documentos sem leitura de
+        status, a resposta mostra que o servidor está acessível, não que esteja autorizando notas.
       </p>
       <BrazilHistory file={file} rows={rows} />
     </section>

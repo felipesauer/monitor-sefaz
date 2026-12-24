@@ -7,7 +7,10 @@ coverage/
 *.tsbuildinfo
 *.log
 .env
-.env.local
+.env.*
+!.env.example
+*.pem
+*.key
 .DS_Store
 .vite/
 
@@ -33,3 +36,8 @@ packages/core/test-*.mjs
 # Saída dos testes no navegador (Playwright)
 playwright-report/
 test-results/
+
+# Certificado A1 do modo SOAP: leva a chave privada da empresa
+certs/
+*.pfx
+*.p12

@@ -19,7 +19,7 @@ import {
 /**
  * Fração mínima padrão do catálogo que uma coleta precisa cobrir para ser
  * considerada confiável. Override por env onde aplicável (ex.: MIN_COVERAGE_RATIO
- * no collector). Compartilhado para collector e worker usarem o MESMO piso.
+ * no collector). Compartilhado para collector e API usarem o MESMO piso.
  */
 export const DEFAULT_MIN_COVERAGE_RATIO = 0.75;
 
@@ -118,9 +118,9 @@ export class Catalog {
 
   /**
    * Uma coleta cobre o catálogo o bastante para ser confiável? Abaixo do piso
-   * (fração do total esperado), presume-se falha das fontes: não uma queda real
+   * (fração do total esperado), presume-se falha das fontes, e não uma queda real
    * da SEFAZ, que ainda retorna os serviços com state DOWN/ERROR. Compartilhado
-   * entre collector (aborta a publicação) e worker (responde 502).
+   * entre collector (aborta a publicação) e API (não grava a rodada).
    */
   public meetsCoverageFloor(
     collectedCount: number,

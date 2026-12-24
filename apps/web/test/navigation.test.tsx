@@ -196,6 +196,38 @@ describe('Root', () => {
     expect(loadFully).toHaveBeenCalledTimes(1);
   });
 
+  it('um # malformado não apaga a página', async () => {
+    window.history.replaceState(null, '', '/integracoes/');
+    const page: Page = { kind: 'integrations' };
+    render(<Root page={page} View={await loadPageView(page)} />);
+    await act(async () => {
+      window.history.pushState(null, '', '/integracoes/#50%');
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Página integrations');
+  });
+
+  it('um erro ao desenhar vira aviso com "Recarregar", e outra página volta a abrir', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    window.history.replaceState(null, '', '/');
+    const Broken = (): never => {
+      throw new Error('defeito');
+    };
+    render(<Root page={{ kind: 'home' }} View={Broken} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível abrir esta página.');
+    loadFully.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Recarregar' }));
+    expect(loadFully).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      window.history.pushState(null, '', '/sefaz-mt/');
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    });
+    expect(await screen.findByRole('heading', { name: 'Estado MT' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    vi.mocked(console.error).mockRestore();
+  });
+
   it('num link da própria página, só rola: o que a pessoa escolheu fica', async () => {
     window.history.replaceState(null, '', '/integracoes/');
     const page: Page = { kind: 'integrations' };

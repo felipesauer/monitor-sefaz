@@ -19,7 +19,7 @@ export interface FormatOptions {
   now?: number;
 }
 
-function paint(text: string, state: State, opts: FormatOptions): string {
+export function paint(text: string, state: State, opts: FormatOptions): string {
   return opts.color ? `${COLOR[state]}${text}${RESET}` : text;
 }
 
@@ -67,9 +67,10 @@ function unreadText(gaps: readonly UnreadGap[], emptyUfs: readonly string[]): st
   return [...(emptyUfs.length ? [`nenhum documento ${where(emptyUfs)}`] : []), ...parts].join('; ');
 }
 
-function header(title: string, snapshot: StatusSnapshot, opts: FormatOptions): string[] {
-  const stamp = updatedAt(snapshot.generatedAt);
-  const note = opts.now === undefined ? null : staleNote(snapshot.generatedAt, opts.now);
+/** O título do quadro com a data da leitura, e o aviso quando ela é velha. */
+export function header(title: string, readAt: string, opts: FormatOptions): string[] {
+  const stamp = updatedAt(readAt);
+  const note = opts.now === undefined ? null : staleNote(readAt, opts.now);
   return [`${title}${stamp ? ` · ${stamp}` : ''}`, ...(note ? [`  ${note}`] : [])];
 }
 
@@ -81,7 +82,7 @@ function filterDoc(snapshot: StatusSnapshot, doc?: string): StatusSnapshot {
 /** Quadro de uma UF: uma linha por documento. */
 export function formatUf(snapshot: StatusSnapshot, uf: string, opts: FormatOptions): string {
   const services = servicesOf(filterDoc(snapshot, opts.doc), uf);
-  const lines = header(`SEFAZ-${uf}`, snapshot, opts);
+  const lines = header(`SEFAZ-${uf}`, snapshot.generatedAt, opts);
   if (services.length === 0) {
     lines.push(
       opts.doc ? `  Sem leitura de ${docLabel(opts.doc)} nesta UF.` : '  Sem leitura para esta UF.'
@@ -106,7 +107,7 @@ export function formatUf(snapshot: StatusSnapshot, uf: string, opts: FormatOptio
 /** Visão geral: só as UFs com algum serviço fora do normal, e o que não teve leitura. */
 export function formatOverview(snapshot: StatusSnapshot, opts: FormatOptions): string {
   const view = filterDoc(snapshot, opts.doc);
-  const lines = header('SEFAZ, todas as UFs', snapshot, opts);
+  const lines = header('SEFAZ, todas as UFs', snapshot.generatedAt, opts);
   const byUf = UFS.map((uf) => ({ uf, services: servicesOf(view, uf) }));
   const read = byUf.filter(({ services }) => services.length > 0);
   const problems = read.flatMap(({ uf, services }) => {

@@ -61,9 +61,9 @@ async function main(): Promise<void> {
     .start()
     .catch((err: Error) => logError(`Tempo real sem assinatura no Redis: ${err.message}`));
 
-  // Seleciona a fonte de status. Padrão: consenso multi-fonte (SVRS e página
-  // oficial, as duas oficiais, com o IntegraNotas preenchendo lacunas), o MESMO motor
-  // do collector e do worker, assim os números batem entre as três pontas.
+  // Seleciona a fonte de status. Padrão: consenso multi-fonte (as quatro fontes
+  // oficiais, com o IntegraNotas preenchendo lacunas), o MESMO motor do collector,
+  // para os números baterem entre os dois.
   // Opt-in: 'soap' (consulta direta, exige cert A1) ou 'availability' (só
   // scraping da página oficial).
   let source: StatusSource;

@@ -92,6 +92,44 @@ describe('parseNotifierConfig', () => {
     }
   });
 
+  it.each([
+    ['NOTIFY_DISCORD_WEBHOOK_URL', 'discord.com/api/webhooks/1/segredo', 'começa com https://'],
+    ['NOTIFY_SLACK_WEBHOOK_URL', '"https://hooks.slack.com/segredo"', 'entre aspas'],
+    ['NOTIFY_TEAMS_WEBHOOK_URL', "'https://teams/segredo'", 'entre aspas'],
+    ['NOTIFY_GOOGLE_CHAT_WEBHOOK_URL', 'localhost:8080/segredo', 'começa com https://'],
+    ['NOTIFY_WEBHOOK_URL', '  ', 'só tem espaços'],
+    ['NOTIFY_NTFY_URL', 'ntfy.sh/segredo', 'começa com https://'],
+    ['NOTIFY_NTFY_URL', 'https://segredo.ntfy.sh', 'não tem o tópico'],
+    ['NOTIFY_NTFY_URL', 'https://segredo.ntfy.sh//', 'não tem o tópico'],
+  ])('avisa do endereço errado em %s (%s), sem mostrar o valor', (name, value, problem) => {
+    const { warnings } = parseNotifierConfig({ [name]: value });
+    expect(warnings).toHaveLength(1);
+    expect(warnings![0]).toContain(`${name} `);
+    expect(warnings![0]).toContain(problem);
+    expect(warnings![0]).not.toContain('segredo');
+  });
+
+  it('avisa do NOTIFY_TELEGRAM_CHAT_ID só com espaços, sem mostrar o token', () => {
+    const { warnings } = parseNotifierConfig({
+      NOTIFY_TELEGRAM_BOT_TOKEN: 'segredo',
+      NOTIFY_TELEGRAM_CHAT_ID: '  ',
+    });
+    expect(warnings).toEqual([
+      'NOTIFY_TELEGRAM_CHAT_ID só tem espaços. Nenhum aviso vai sair por esse canal',
+    ]);
+  });
+
+  it('endereço completo não gera aviso, nem com espaço em volta ou http na rede local', () => {
+    const { warnings } = parseNotifierConfig({
+      NOTIFY_DISCORD_WEBHOOK_URL: ' https://discord.com/api/webhooks/1/x\n',
+      NOTIFY_WEBHOOK_URL: 'http://10.0.0.5:3000/hook',
+      NOTIFY_NTFY_URL: 'https://meu.servidor/ntfy/topico/',
+      NOTIFY_TELEGRAM_BOT_TOKEN: 'T',
+      NOTIFY_TELEGRAM_CHAT_ID: '-100123',
+    });
+    expect(warnings).toEqual([]);
+  });
+
   it('não repete no aviso uma URL posta por engano no filtro', () => {
     const { warnings } = parseNotifierConfig({
       NOTIFY_EVENTS: 'https://discord.com/api/webhooks/1/segredo',

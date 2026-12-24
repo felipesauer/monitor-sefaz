@@ -1,7 +1,8 @@
-import { ALL_UFS, DocumentType } from '@monitor-sefaz/catalog';
+import { DocumentType } from '@monitor-sefaz/catalog';
 import type { KvRoundText, ServiceStateValue } from '@monitor-sefaz/contracts';
 import { STALE_AFTER_MS } from '@monitor-sefaz/mcp';
 import { safeDecode } from './decode.js';
+import { findDocument, findUf } from './serviceFilter.js';
 
 /**
  * Selo SVG do status, servido pelo próprio Worker com a rodada do KV:
@@ -82,11 +83,11 @@ export interface BadgeRequest {
 export function parseBadgePath(pathname: string): BadgeRequest | string | null {
   const match = /\/badge\/(?:([^/]+)\/)?([^/]+)\.svg$/i.exec(pathname);
   if (!match) return null;
-  const uf = (safeDecode(match[2]!) ?? match[2]!).toUpperCase();
-  if (!(ALL_UFS as readonly string[]).includes(uf)) return `UF desconhecida: ${uf}`;
+  const askedUf = safeDecode(match[2]!) ?? match[2]!;
+  const uf = findUf(askedUf);
+  if (!uf) return `UF desconhecida: ${askedUf.toUpperCase()}`;
   if (match[1] === undefined) return { uf };
-  const raw = (safeDecode(match[1]) ?? match[1]).replace(/-/g, '').toLowerCase();
-  const document = Object.values(DocumentType).find((d) => d.toLowerCase() === raw);
+  const document = findDocument(safeDecode(match[1]) ?? match[1]);
   if (!document) return `documento desconhecido: ${match[1]}`;
   return { uf, document };
 }

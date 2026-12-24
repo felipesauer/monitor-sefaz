@@ -1,7 +1,8 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
 import { backViaContingency, exitedWithProblem, isSlowdown, labelForEvent } from './labels.js';
-import { eventText, markdownLink, renderText } from './link.js';
+import { eventText, markdownLink, plainMarkdown, renderText } from './link.js';
 import { fitText, type TextLimit, utf8Bytes } from './text.js';
+import { brasiliaTime } from './time.js';
 
 /** Um bloco de texto de Adaptive Card. */
 interface TeamsTextBlock {
@@ -50,6 +51,7 @@ function teamsColor(event: NotificationEventDTO): TeamsTextBlock['color'] {
     case 'CONTINGENCY_EXITED':
     case 'NFSE_RECOVERED':
     case 'SOURCE_RECOVERED':
+    case 'COLLECTION_RECOVERED':
       return 'Good';
     case 'TECHNICAL_NOTE':
     case 'OFFICIAL_PUBLICATION':
@@ -60,23 +62,9 @@ function teamsColor(event: NotificationEventDTO): TeamsTextBlock['color'] {
   }
 }
 
-/** Hora do evento no fuso de Brasília, como no site; vazio se a data não vale. */
-function brasiliaTime(iso: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  const text = at.toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'America/Sao_Paulo',
-  });
-  return `${text} (Brasília)`;
-}
-
 /** Uma linha por bloco: o Teams não respeita a quebra simples dentro do texto. */
 function textBlocks(text: string): TeamsTextBlock[] {
-  return renderText(text, markdownLink)
+  return renderText(text, markdownLink, plainMarkdown)
     .split('\n')
     .map((line) => ({ type: 'TextBlock', text: line, wrap: true, spacing: 'None' }));
 }

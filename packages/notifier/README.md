@@ -1,7 +1,7 @@
 # @monitor-sefaz/notifier
 
 Detecção de transições de estado e entrega de notificações para o
-[Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz), Discord, Slack,
+[Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz), por Discord, Slack,
 Telegram, Microsoft Teams, Google Chat, ntfy ou webhook genérico.
 
 Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
@@ -23,6 +23,7 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 | `SOURCE_RECOVERED`                           | A fonte degradada voltou ao normal        |
 | `DAILY_DIGEST`                               | Resumo diário de saúde                    |
 | `COLLECTION_STALE`                           | A coleta parou há tempo demais            |
+| `COLLECTION_RECOVERED`                       | A coleta voltou depois de parar           |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou   |
 | `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN caiu / voltou   |
 
@@ -63,11 +64,12 @@ outros passam sempre. O webhook genérico também segue os filtros.
 
 ## Erro de configuração e falha de entrega
 
-O que está configurado errado e deixaria os avisos calados (um tipo que não existe em
-`NOTIFY_EVENTS`, uma UF que não existe em `NOTIFY_UFS`, o token do Telegram sem o chat, o segredo do
-webhook sem a URL, uma `NOTIFY_DIGEST_HOUR` que não é um número de 0 a 23) vem em
-`notifier.warnings`. O `notify` devolve quantos avisos saíram (`sent`) e quantos se perderam
-(`failed`) e, quando algo falhou, `failures`: o canal, o motivo e o código HTTP.
+O que está configurado errado e deixaria os avisos calados (um endereço sem o `https://` ou entre
+aspas, o ntfy sem o tópico, um tipo que não existe em `NOTIFY_EVENTS`, uma UF que não existe em
+`NOTIFY_UFS`, o token do Telegram sem o chat, o segredo do webhook sem a URL, uma
+`NOTIFY_DIGEST_HOUR` que não é um número de 0 a 23) vem em `notifier.warnings`. O `notify` devolve
+quantos avisos saíram (`sent`) e quantos se perderam (`failed`) e, quando algo falhou, `failures`: o
+canal, o motivo e o código HTTP.
 
 ```ts
 import { describeFailures } from '@monitor-sefaz/notifier';

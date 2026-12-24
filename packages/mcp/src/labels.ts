@@ -92,6 +92,11 @@ export function parseDoc(input: string): Doc | null {
   return DOCS.find((d) => d.toLowerCase() === text) ?? null;
 }
 
+/** A pessoa pediu a NFS-e ("NFS-e", "nfse")? Ela não passa pela SEFAZ e não está em `DOCS`. */
+export function isNfse(input: string): boolean {
+  return fold(input).replace(/[\s-]/g, '') === 'nfse';
+}
+
 const dateTimeFmt = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: '2-digit',

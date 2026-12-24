@@ -5,7 +5,6 @@ import { GitHubStarButton } from './GitHubStarButton.js';
 import { SiteNav, type SiteTab } from './SiteNav.js';
 import { UfSearch } from './UfSearch.js';
 
-/** Modos de layout do painel (espelha o monitorsefaz). */
 interface HeaderProps {
   onToggleTheme: () => void;
   /** Hora da leitura: a faixa do topo de cada página já mostra, o cabeçalho não. */
@@ -45,7 +44,7 @@ export function Header({ onToggleTheme, homeHref, currentTab }: HeaderProps) {
   }, []);
   const brand = (
     <>
-      {/* Quadrado escuro com o pulso verde: a marca nova (rodada 9). Fica escuro
+      {/* Quadrado escuro com o pulso verde: a marca do site. Fica escuro
           também no tema escuro, com uma borda para não sumir no fundo. */}
       <div
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border"
@@ -136,7 +135,7 @@ export function Header({ onToggleTheme, homeHref, currentTab }: HeaderProps) {
           </span>
 
           {/* A página busca os dados novos sozinha a cada minuto: sem botões de atualizar
-              ou pausar (rodada 10). */}
+              ou pausar. */}
           <button
             type="button"
             onClick={onToggleTheme}

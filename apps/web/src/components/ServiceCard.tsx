@@ -117,9 +117,9 @@ export function ServiceCard({ service, spark = [], onSelect }: ServiceCardProps)
             <p
               className={`${LINE_CLASS} cursor-help`}
               style={{ color: 'var(--text-dim)' }}
-              title="Horário em que o próprio autorizador (SVRS) verificou o serviço, o frescor do dado oficial."
+              title="Horário em que o próprio SVRS verificou o serviço."
             >
-              ✓ aferido pela SEFAZ às {service.sourceCheckedAt.slice(0, 5)}
+              ✓ verificado pela SEFAZ às {service.sourceCheckedAt.slice(0, 5)}
             </p>
           ) : (
             // A linha fica reservada mesmo sem horário: todos os cards (e o de

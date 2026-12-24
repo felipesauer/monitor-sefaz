@@ -25,7 +25,7 @@ import { MaintenanceBanners } from '../components/MaintenanceNotice.js';
 import { IncidentList } from '../components/IncidentList.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import { BrazilLatencyCard } from '../components/BrazilLatencyCard.js';
-import { filterIncidents } from '../lib/incidentArchive.js';
+import { archiveWithLiveStatus, filterIncidents } from '../lib/incidentArchive.js';
 import { feedPath } from '../lib/feed.js';
 import { ButtonLink } from '../components/ButtonLink.js';
 import { UfChipLinks } from '../components/UfChipLinks.js';
@@ -102,7 +102,11 @@ function NfeSharing({ uf }: { uf: UF }) {
 function NfeFallback({ uf, svc }: { uf: UF; svc: AuthorizerCode }) {
   const label = authorizerLabel(svc);
   const tpEmis = SVC_TP_EMIS[DocumentType.NFe]?.[svc];
-  const fsda = <span className="whitespace-nowrap">FS-DA</span>;
+  const fsda = (
+    <>
+      <span className="whitespace-nowrap">FS-DA</span> (formulário de segurança)
+    </>
+  );
   const blocked = epecBlocked(DocumentType.NFe, uf);
   if (svcAlwaysActive(DocumentType.NFe, uf)) {
     return (
@@ -116,11 +120,11 @@ function NfeFallback({ uf, svc }: { uf: UF; svc: AuthorizerCode }) {
   return (
     <>
       Numa paralisação longa, a SEFAZ ativa a emissão pelo {label} (tpEmis {tpEmis}): acompanhe o
-      aviso e ajuste o emissor. Sem SVC ativa,{' '}
+      aviso e ajuste o emissor. Sem SVC ativo,{' '}
       {blocked ? (
         <>a saída é o {fsda}: o EPEC não é aceito no estado.</>
       ) : (
-        <>dá para emitir em EPEC ou {fsda}.</>
+        <>dá para emitir em EPEC (registro prévio da nota) ou {fsda}.</>
       )}
     </>
   );
@@ -145,15 +149,19 @@ export function UfPage({ uf }: { uf: UF }) {
   const archive = useIncidentArchive();
   const brazilLatency = useBrazilLatency();
   const clock = useNow();
-  const archiveNow = archive.data ? Date.parse(archive.data.updatedAt) : 0;
+  const archived = useMemo(
+    () => archiveWithLiveStatus(archive.data, status.data),
+    [archive.data, status.data]
+  );
+  const archiveNow = archived ? Date.parse(archived.updatedAt) : 0;
   const ufIncidents = useMemo(
     () =>
-      archive.data && archiveNow > 0
-        ? filterIncidents(incidentsFromArchive(archive.data, 0, uf), {
+      archived && archiveNow > 0
+        ? filterIncidents(incidentsFromArchive(archived, 0, uf), {
             since: archiveNow - 90 * 86_400_000,
           })
         : [],
-    [archive.data, archiveNow, uf]
+    [archived, archiveNow, uf]
   );
 
   const services = useMemo(
@@ -189,7 +197,7 @@ export function UfPage({ uf }: { uf: UF }) {
   const cteSvc = cteContingency(uf);
   // A última queda é a que começou por último; sem o arquivo ainda, fica em aberto.
   const lastIncidentAt =
-    archive.data && archiveNow > 0
+    archived && archiveNow > 0
       ? ufIncidents.reduce<number | null>((m, i) => (m === null || i.start > m ? i.start : m), null)
       : undefined;
   const lastIncident =
@@ -229,8 +237,8 @@ export function UfPage({ uf }: { uf: UF }) {
           <>
             A SEFAZ {ofUf(uf)} está fora do ar ou instável? Acompanhe ao vivo a disponibilidade da{' '}
             <DocNames names={ALL_DOC_NAMES} /> {inUf(uf)}, com o status lido das fontes públicas da
-            SEFAZ (sem certificado digital) e atualizado a cada minuto. Quando um documento não tem
-            leitura no estado, a tabela abaixo avisa.
+            SEFAZ (sem certificado digital) e atualizado a cada 5 minutos. Quando um documento não
+            tem leitura no estado, a tabela abaixo avisa.
           </>
         }
         services={services}
@@ -357,7 +365,7 @@ export function UfPage({ uf }: { uf: UF }) {
                     No CT-e, a contingência {ofUf(uf)} é o {authorizerLabel(cteSvc)}
                   </strong>{' '}
                   (tpEmis {SVC_TP_EMIS[DocumentType.CTe]?.[cteSvc]}), quando a SEFAZ a ativa. Sem
-                  SVC ativa, o CT-e sai em EPEC ou <span className="whitespace-nowrap">FS-DA</span>.
+                  SVC ativo, o CT-e sai em EPEC ou <span className="whitespace-nowrap">FS-DA</span>.
                 </li>
               )}
               <li>

@@ -4,6 +4,8 @@ import {
   agendaNotes,
   daysBefore,
   noteEntries,
+  olderDateTag,
+  olderDateText,
   partsText,
   type AgendaEntry,
 } from './agenda.js';
@@ -55,15 +57,18 @@ const icsDate = (day: string, add = 0): string => daysBefore(day, -add).replace(
 const icsStamp = (ms: number): string =>
   `${new Date(ms).toISOString().slice(0, 19).replace(/[-:]/g, '')}Z`;
 
-function renderEvent({ note, kind, date, until, parts }: AgendaEntry, page: string): string[] {
+function renderEvent(entry: AgendaEntry, page: string): string[] {
+  const { note, kind, date, until, parts, older } = entry;
   const { item, notice } = note;
   const summary = [
     `${note.name}: ${AGENDA_KIND_LABEL[kind].toLowerCase()}`,
     until ? ' (até este dia)' : '',
+    older ? olderDateTag(entry) : '',
     notice ? ' (confira: há aviso posterior)' : '',
   ].join('');
   const description = [
     partsText(parts),
+    older ? olderDateText(entry) : '',
     'Data prevista na própria Nota Técnica; o portal pode adiar por aviso.',
     notice ? `Aviso posterior sobre as datas: ${notice.title} ${notice.link ?? ''}`.trim() : '',
     item.link ? `Nota Técnica: ${item.link}` : '',

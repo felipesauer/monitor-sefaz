@@ -134,7 +134,7 @@ export function nfseFeedItems(file: NfseFileDTO | null | undefined, siteUrl: str
       const since = `Desde ${formatFeedTime(start)} (horário de Brasília)`;
       const until =
         end === null ? ', ainda sem normalizar.' : `, normalizado às ${formatFeedTime(end)}.`;
-      const why = x.detail ? ` Erro na primeira rodada fora: ${x.detail}.` : '';
+      const why = x.detail ? ` Erro na primeira leitura fora do ar: ${x.detail}.` : '';
       return {
         at: start,
         xml: [

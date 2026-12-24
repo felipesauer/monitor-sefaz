@@ -12,8 +12,12 @@ export const CGIBS_SITE = 'https://www.cgibs.gov.br';
 /** O JSON da lista de notícias: `id=104` é a página `/noticias`. */
 export const CGIBS_NEWS = `${CGIBS_SITE}/_service/conteudo/pagedlistfilho?id=104&templatename=pagina.listanoticias.cards&currentPage=1&pageSize=20`;
 
+/** O pedido traz 20 itens. Os limites são para uma resposta malformada não travar a leitura. */
+const MAX_ITEMS = 100;
+const MAX_ITEM_CHARS = 20_000;
+
 function text(raw: string): string {
-  return decodeEntities(raw.replace(/<[^>]*>/g, ' '))
+  return decodeEntities(raw.replace(/<[^<>]*>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -28,15 +32,17 @@ export function parseCgibsNews(body: string): SourceEntry[] {
   }
   if (typeof html !== 'string') return [];
   const entries: SourceEntry[] = [];
-  for (const block of html.split(/class="artigo__listapaginas__item__corpo"/).slice(1)) {
+  const blocks = html.split(/class="artigo__listapaginas__item__corpo"/).slice(1, MAX_ITEMS + 1);
+  for (const item of blocks) {
+    const block = item.slice(0, MAX_ITEM_CHARS);
     const anchor =
-      /<h3 class="artigo__listapaginas__item__titulo">\s*<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(
+      /<h3 class="artigo__listapaginas__item__titulo">\s*<a href="([^"<>]+)"[^<>]*>([\s\S]*?)<\/a>/i.exec(
         block
       );
     if (!anchor) continue;
     const title = text(anchor[2] ?? '');
     if (!title) continue;
-    const date = /<time[^>]*datetime="(\d{4}-\d{2}-\d{2})/i.exec(block)?.[1] ?? null;
+    const date = /<time[^<>]*datetime="(\d{4}-\d{2}-\d{2})/i.exec(block)?.[1] ?? null;
     const summary = /<p class="artigo__listapaginas__item__descricao">([\s\S]*?)<\/p>/i.exec(block);
     const href = decodeEntities(anchor[1] ?? '').trim();
     entries.push({

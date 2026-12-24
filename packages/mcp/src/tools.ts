@@ -3,6 +3,7 @@ import type {
   IncidentRun,
   Maintenance,
   NewsItem,
+  NfseService,
   PlannedOutage,
   ServiceStatus,
   State,
@@ -18,6 +19,7 @@ import {
   docRank,
   duration,
   fold,
+  isNfse,
   isUp,
   parseDoc,
   parseUf,
@@ -170,6 +172,12 @@ function optionalDoc(args: Record<string, unknown>): Doc | null {
   if (raw === undefined || raw === null || raw === '') return null;
   if (typeof raw !== 'string') throw new ToolInputError('"document" precisa ser um texto.');
   const doc = parseDoc(raw);
+  if (!doc && isNfse(raw)) {
+    throw new ToolInputError(
+      'A NFS-e não passa pela SEFAZ e não está nesta ferramenta. Use get_nfse_status para saber ' +
+        'se a NFS-e Nacional está no ar.'
+    );
+  }
   if (!doc)
     throw new ToolInputError(`Documento desconhecido: "${raw}". Use um de: ${DOCS.join(', ')}.`);
   return doc;
@@ -369,7 +377,7 @@ const getStatus: Tool = {
     'Diz se a SEFAZ está no ar agora: o estado de cada documento fiscal (NF-e, NFC-e, CT-e, MDF-e, ' +
     'DC-e, BP-e, NFCom, NF3e) numa UF, ou, sem UF, quais serviços do Brasil estão fora do normal. ' +
     'Dados do Monitor SEFAZ, lidos a cada 5 minutos. Estados: Operacional; Contingência (a SEFAZ ' +
-    'autoriza pela SVC, a nota sai); Instável (lenta ou com falhas); Indisponível (fora do ar); ' +
+    'autoriza pelo SVC, a nota sai); Instável (lenta ou com falhas); Indisponível (fora do ar); ' +
     'Sem dados (o monitor não conseguiu ler a fonte).',
   inputSchema: {
     type: 'object',
@@ -402,7 +410,7 @@ const getStatus: Tool = {
         lines.push(
           doc
             ? `Sem leitura de ${docLabel(doc)} em ${uf} agora: não dá para dizer se está no ar.`
-            : `O monitor não tem leitura para ${uf} nesta rodada.`
+            : `O monitor não tem leitura de ${uf} agora.`
         );
       } else {
         lines.push(...services.map(serviceLine));
@@ -421,7 +429,7 @@ const getStatus: Tool = {
       const scope = doc ? `${docLabel(doc)} no Brasil` : 'Brasil';
       const count =
         known.length === 0
-          ? 'nenhum serviço com leitura nesta rodada'
+          ? 'nenhum serviço com leitura'
           : `${up} de ${known.length} serviços no ar`;
       lines.push(`${scope}, leitura de ${stamp}: ${count}.`);
       const problems = known.filter((s) => s.state !== 'OPERATIONAL');
@@ -482,15 +490,24 @@ interface IncidentGroup {
   state: State;
   start: string;
   end: string | null;
+  /** Desde quando o serviço não é lido: ninguém viu se ele voltou. */
+  lastReadAt?: string;
   ufs: string[];
 }
 
-/** Junta os trechos do mesmo autorizador e documento que caíram e voltaram juntos. */
+/** Junta os trechos do mesmo autorizador e documento que caíram e voltaram (ou sumiram) juntos. */
 export function groupIncidents(runs: readonly IncidentRun[]): IncidentGroup[] {
   const groups = new Map<string, IncidentGroup>();
   for (const run of runs) {
     const { document, uf } = splitId(run.id);
-    const key = [run.authorizer, document, run.state, run.start, run.end ?? ''].join('|');
+    const key = [
+      run.authorizer,
+      document,
+      run.state,
+      run.start,
+      run.end ?? '',
+      run.lastReadAt ?? '',
+    ].join('|');
     const group = groups.get(key);
     if (group) group.ufs.push(uf);
     else
@@ -500,12 +517,25 @@ export function groupIncidents(runs: readonly IncidentRun[]): IncidentGroup[] {
         state: run.state,
         start: run.start,
         end: run.end,
+        ...(run.lastReadAt !== undefined ? { lastReadAt: run.lastReadAt } : {}),
         ufs: [uf],
       });
   }
   return [...groups.values()]
     .map((g) => ({ ...g, ufs: [...g.ufs].sort() }))
     .sort((a, b) => b.start.localeCompare(a.start));
+}
+
+/**
+ * "sem leitura desde 09:20 (20 min até ali)": o serviço sumiu da leitura no meio da queda,
+ * então nem "em andamento" nem a hora da volta seriam verdade. O dia só vai quando não é o
+ * do começo.
+ */
+function unreadSince(start: number, lastReadAt: string): string {
+  const at = Date.parse(lastReadAt);
+  const [day, hour] = brasilia(at).split(', ');
+  const when = brasilia(start).startsWith(`${day},`) ? hour : brasilia(at);
+  return `sem leitura desde ${when}${at > start ? ` (${duration(at - start)} até ali)` : ''}`;
 }
 
 const MAX_INCIDENTS = 40;
@@ -517,7 +547,9 @@ const listIncidents: Tool = {
   description:
     'Lista as quedas e instabilidades da SEFAZ registradas pelo Monitor SEFAZ, com início, fim e ' +
     'duração, das mais recentes para as mais antigas. Filtra por UF, documento e período (até 90 ' +
-    'dias). Serve para "a SEFAZ-MT caiu hoje?" ou "quanto tempo a NF-e de SP ficou fora esta semana?".',
+    'dias). "Sem leitura desde" quer dizer que o monitor deixou de ler o serviço durante a queda e ' +
+    'não sabe se ele voltou. ' +
+    'Serve para "a SEFAZ-MT caiu hoje?" ou "quanto tempo a NF-e de SP ficou fora esta semana?".',
   inputSchema: {
     type: 'object',
     properties: {
@@ -607,7 +639,9 @@ const listIncidents: Tool = {
       const title = ongoingOnly
         ? `Em andamento${where}`
         : `Quedas e instabilidades${where} ${period}`;
-      lines.push(`${title}: ${groups.length} ocorrência(s), da mais recente para a mais antiga.`);
+      lines.push(
+        `${title}: ${groups.length} ${groups.length === 1 ? 'ocorrência' : 'ocorrências'}, da mais recente para a mais antiga.`
+      );
       for (const g of groups.slice(0, MAX_INCIDENTS)) {
         const start = Date.parse(g.start);
         // "no MT (MT)" repetia a UF: os estados só vão entre parênteses quando o
@@ -617,7 +651,9 @@ const listIncidents: Tool = {
             ? g.authorizer
             : `${g.authorizer} (${g.ufs.join(', ')})`;
         const what = `${docLabel(g.document)} ${STATE_LABEL[g.state]} no ${where}`;
-        if (g.end === null) {
+        if (g.lastReadAt !== undefined) {
+          lines.push(`- ${what}: desde ${brasilia(start)}, ${unreadSince(start, g.lastReadAt)}`);
+        } else if (g.end === null) {
           const state =
             staleNote && !Number.isNaN(lastRead)
               ? `sem fim registrado até a última leitura (${duration(lastRead - start)})`
@@ -1275,6 +1311,98 @@ const getMaintenance: Tool = {
   },
 };
 
+const NFSE_STATUS_LABEL: Record<NfseService['status'], string> = {
+  online: 'No ar',
+  slow: 'Lenta',
+  offline: 'Fora do ar',
+};
+
+/** "99,82%", arredondado para baixo, como na página da NFS-e. */
+function ratioText(ratio: number): string {
+  const pct = Math.floor(ratio * 10_000) / 100;
+  return `${pct.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+}
+
+function nfseLine(s: NfseService): string {
+  const uptime = [
+    ...(s.uptime24h === null ? [] : [`${ratioText(s.uptime24h)} em 24 h`]),
+    ...(s.uptime7d === null ? [] : [`${ratioText(s.uptime7d)} em 7 dias`]),
+  ];
+  const tail = uptime.length > 0 ? `. Disponibilidade: ${uptime.join(', ')}` : '';
+  if (s.unread) {
+    return `- ${s.name}: Sem leitura na última medição (a falha foi na rede da coleta; não dá para dizer se está no ar)${tail}`;
+  }
+  const since = s.since === null ? '' : ` desde ${brasilia(Date.parse(s.since))}`;
+  const why = s.status !== 'online' && s.detail ? ` (${s.detail})` : '';
+  return `- ${s.name}: ${NFSE_STATUS_LABEL[s.status]}${since}${why}${tail}`;
+}
+
+const getNfse: Tool = {
+  name: 'get_nfse_status',
+  title: 'Status da NFS-e Nacional',
+  description:
+    'Diz se as APIs da NFS-e Nacional (nota fiscal de serviço, padrão nacional) estão no ar: a ' +
+    'Sefin Nacional, que emite, e o ADN, que guarda e distribui as notas, com a disponibilidade ' +
+    'e as quedas dos últimos 7 dias. Traz também a produção restrita (o ambiente de testes). ' +
+    'Não cobre os sistemas próprios das prefeituras.',
+  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  annotations: { title: 'Status da NFS-e Nacional', ...READ_ONLY },
+  async run(_args, ctx) {
+    const file = await ctx.data.nfse();
+    const now = ctx.now();
+    const page = `${ctx.data.siteUrl}nfse-nacional/`;
+    const production = file.services.filter((s) => s.environment === 'producao');
+    const restricted = file.services.filter((s) => s.environment === 'producao-restrita');
+    const lines = [`NFS-e Nacional, leitura de ${readingDate(file.measuredAt)} (Brasília):`];
+    lines.push(
+      ...(production.length > 0
+        ? production.map(nfseLine)
+        : ['Sem leitura das APIs de produção: não dá para dizer se estão no ar.'])
+    );
+    if (restricted.length > 0) {
+      lines.push('Produção restrita (ambiente de testes):', ...restricted.map(nfseLine));
+    }
+    if (file.incidents?.length === 0) {
+      lines.push('Nenhuma queda registrada em produção nos últimos 7 dias.');
+    } else if (file.incidents) {
+      lines.push('Quedas em produção nos últimos 7 dias:');
+      for (const i of file.incidents) {
+        const start = Date.parse(i.start);
+        const span =
+          i.end === null
+            ? 'sem fim registrado até a última leitura'
+            : `até ${brasilia(Date.parse(i.end))} (${duration(Date.parse(i.end) - start)})`;
+        lines.push(`- ${i.name}: de ${brasilia(start)} ${span}${i.detail ? `: ${i.detail}` : ''}`);
+      }
+    }
+    const late = freshnessNote(file.measuredAt, now);
+    if (late) lines.push(late);
+    lines.push(
+      'O monitor mede se as APIs respondem e não emite nota. Os sistemas próprios das ' +
+        'prefeituras não entram nesta leitura.',
+      `Mais detalhes: ${page}`
+    );
+    return text(lines.join('\n'), {
+      measuredAt: file.measuredAt,
+      stale: late !== null,
+      services: file.services.map((s) => ({
+        id: s.id,
+        name: s.name,
+        environment: s.environment,
+        // Sem leitura não é fora do ar: a falha foi na rede da coleta.
+        status: s.unread ? null : s.status,
+        up: s.unread ? null : s.status !== 'offline',
+        since: s.unread ? null : s.since,
+        detail: s.unread ? null : s.detail,
+        uptime24h: s.uptime24h,
+        uptime7d: s.uptime7d,
+      })),
+      incidents: file.incidents,
+      page,
+    });
+  },
+};
+
 /** Até quantos dias atrás a linha do tempo olha, sem o parâmetro. */
 const TIMELINE_DAYS = 90;
 
@@ -1434,4 +1562,5 @@ export const TOOLS: readonly Tool[] = [
   getTimeline,
   listNews,
   getMaintenance,
+  getNfse,
 ];

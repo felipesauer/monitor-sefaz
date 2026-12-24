@@ -87,8 +87,8 @@ export class ConsensusCollector implements StatusCollectorLike {
    * Consenso padrão para Node, em ordem de precedência:
    * SVRS (oficial) → página oficial da Receita (oficial) → SEFA-PR (oficial, só os
    * autorizadores próprios do BP-e e da NF3e) → SEFAZ-MS (oficial, só os documentos
-   * de MS com autorizador próprio) → IntegraNotas (terceiro, mais completo). Mesmo motor para api, collector (Actions) e: quando portado,
-   * o Worker.
+   * de MS com autorizador próprio) → IntegraNotas (terceiro, mais completo). O mesmo
+   * motor serve a API e o collector (Actions).
    */
   public static createForNode(
     catalog = new Catalog(),
@@ -152,8 +152,8 @@ export class ConsensusCollector implements StatusCollectorLike {
 
   /**
    * Como `collect()`, mas também devolve a saúde por fonte (cobertura + `degraded`),
-   * o sinal de drift do portal. A API/worker/collector usam `collect()`; quem
-   * quer o diagnóstico (o `summary.json`) chama este método.
+   * o sinal de drift do portal. A API usa `collect()`; o collector e o
+   * `drift-check`, que querem o diagnóstico (o `summary.json`), chamam este método.
    */
   public async collectWithDiagnostics(): Promise<ConsensusResult> {
     const settled = await Promise.allSettled(this.sources.map((s) => s.collector.collect()));

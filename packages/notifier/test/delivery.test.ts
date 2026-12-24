@@ -131,6 +131,25 @@ describe('queda grande', () => {
     ]);
   });
 
+  it('o aviso atrasado, de outra rodada, sai em mensagem própria, com a hora dele', async () => {
+    const { bodies, fetchImpl } = sink();
+    const sp = {
+      id: 'NFe:SP',
+      uf: 'SP',
+      document: DocumentType.NFe,
+      cStat: null,
+      source: undefined,
+    };
+    const down = (at: string) =>
+      detectTransitions([{ ...sp, state: 'OPERATIONAL' }], [{ ...sp, state: 'DOWN' }], at);
+    const late = '2026-12-23T11:55:00.000Z';
+    await new Notifier(parseNotifierConfig(CHANNELS.discord!.env, { fetchImpl })).notify([
+      ...down(late),
+      ...down(AT),
+    ]);
+    expect(bodies.map((b) => JSON.parse(b).embeds[0].timestamp)).toEqual([late, AT]);
+  });
+
   it('o webhook genérico segue com um evento por envio, com o autorizador no payload', async () => {
     const { bodies, fetchImpl } = sink();
     const env = { NOTIFY_WEBHOOK_URL: 'https://meu/hook' };
@@ -183,7 +202,7 @@ describe('queda grande', () => {
     const text = textOf(name, bodies[0]!);
     expect(text).toContain('…');
     expect(text.length).toBeLessThanOrEqual(c.max);
-    if (name === 'telegram') expect(text).toMatch(/(&amp;)+…$/); // nenhuma entidade partida
+    if (name === 'telegram') expect(text).toMatch(/(&amp;)+…\n[^&]+$/); // nenhuma entidade partida
   });
 });
 

@@ -219,7 +219,7 @@ export function NewsPage() {
 
       <PageHero
         eyebrow="Notícias"
-        title="Notícias da SEFAZ e dos DF-e"
+        title="Notícias da SEFAZ e dos documentos fiscais"
         width="max-w-7xl"
         intro={
           <>
@@ -247,7 +247,7 @@ export function NewsPage() {
               <p className="text-sm" style={dim}>
                 {missingFileText(
                   'As notícias não estão disponíveis',
-                  'O feed ainda não tem publicações. Ele é montado pela coleta e aparece aqui depois da primeira rodada.'
+                  'O feed ainda não tem publicações. Ele é montado pela coleta e aparece aqui depois da primeira.'
                 )}
               </p>
             ))}

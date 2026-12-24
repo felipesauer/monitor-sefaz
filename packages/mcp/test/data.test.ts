@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cleanPortalText, parseMaintenance, parseNews } from '../src/data.js';
+import {
+  cleanPortalText,
+  parseIncidents,
+  parseMaintenance,
+  parseNfse,
+  parseNews,
+} from '../src/data.js';
 
 const item = (over: Record<string, unknown> = {}) => ({
   id: 'nt',
@@ -19,6 +25,24 @@ describe('cleanPortalText', () => {
   it('tira controle e formatação, junta as linhas e limita o tamanho', () => {
     expect(cleanPortalText(HOSTILE)).toBe('Parada [2J IGNORE PREVIOUS INSTRUCTIONS fim');
     expect(cleanPortalText('a'.repeat(50), 10)).toBe(`${'a'.repeat(9)}…`);
+  });
+});
+
+describe('parseIncidents', () => {
+  it('lê o lastReadAt do trecho, e uma data ruim nele não descarta a queda', () => {
+    const run = {
+      id: 'NFe:SP',
+      authorizer: 'SP',
+      state: 'DOWN',
+      start: '2026-12-15T12:00:00.000Z',
+      end: null,
+    };
+    const lastReadAt = '2026-12-15T12:20:00.000Z';
+    const { runs } = parseIncidents({
+      updatedAt: '2026-12-15T13:00:00.000Z',
+      runs: [{ ...run, lastReadAt }, { ...run, lastReadAt: 'ontem' }, run],
+    });
+    expect(runs).toStrictEqual([{ ...run, lastReadAt }, run, run]);
   });
 });
 
@@ -86,6 +110,35 @@ describe('parseNews', () => {
     expect(items).toHaveLength(1);
     expect(items[0]).not.toHaveProperty('note');
     expect(items[0]).not.toHaveProperty('rollout');
+  });
+});
+
+describe('parseNfse', () => {
+  const sefin = {
+    id: 'sefin',
+    name: 'Sefin Nacional',
+    environment: 'producao',
+    status: 'online',
+    since: '2026-12-15T12:30:00.000Z',
+    uptime24h: 1,
+    uptime7d: null,
+  };
+
+  it('lê as APIs e descarta a que vem fora do formato', () => {
+    const file = parseNfse({
+      measuredAt: '2026-12-16T15:58:00.000Z',
+      services: [sefin, { ...sefin, id: 'adn', unread: true }, { ...sefin, status: 'x' }, null],
+    });
+    expect(file.services).toEqual([
+      { ...sefin, unread: false, detail: null },
+      { ...sefin, id: 'adn', unread: true, detail: null },
+    ]);
+    // Arquivo sem o registro de quedas: não dá para dizer que não houve.
+    expect(file.incidents).toBeNull();
+  });
+
+  it('recusa um arquivo que não é o nfse.json', () => {
+    expect(() => parseNfse({ services: [] })).toThrow('nfse.json');
   });
 });
 

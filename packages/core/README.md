@@ -59,8 +59,11 @@ const collector = new ConsensusCollector([
 
 const status = await collector.collect();
 // [{ document: 'NFe', uf: 'SP', authorizer: 'SP', state: 'OPERATIONAL',
-//    cStat: 107, latencyMs: 412, source: 'svrs', sourceCheckedAt: '...' }, ...]
+//    cStat: 107, latencyMs: 412, source: 'availability' }, ...]
 ```
+
+`ConsensusCollector.createForNode()` já vem com as cinco fontes que o monitor usa: SVRS, Receita,
+SEFA-PR, SEFAZ-MS e IntegraNotas. A lista à mão, como acima, serve para escolher quais entram.
 
 Os _fetchers_ são injetados: em Node use os `createHttp*` prontos, e em runtimes
 sem `Buffer` (Cloudflare Workers) passe o seu, feito com `fetch` nativo. É o que
@@ -72,11 +75,11 @@ deixa o mesmo motor rodar em qualquer runtime.
 catálogo, ela distingue os dois casos que um monitor não pode confundir: "o
 serviço da SEFAZ caiu" e "a nossa fonte parou de responder ou mudou o HTML".
 
-A cobertura de cada fonte é medida sobre os documentos que ela publica: um coletor
-que implementa `supportedDocuments()` (os três do consenso padrão implementam) tem
-o `expected` contado só nesses documentos, e um documento que só parte das fontes
-publica não derruba as demais abaixo do piso. Sem o método, o coletor é medido
-sobre o catálogo inteiro.
+A cobertura de cada fonte é medida sobre o que ela publica. Se o coletor tem
+`expectedServices()`, vale esse número (a SEFA-PR e a SEFAZ-MS, que só cobrem algumas UFs);
+se tem só `supportedDocuments()`, contam as 27 UFs desses documentos (SVRS, Receita e
+IntegraNotas). Assim, um documento que só parte das fontes publica não derruba as demais
+abaixo do piso. Sem nenhum dos dois, o coletor é medido sobre o catálogo inteiro.
 
 ```ts
 const { services, sources } = await collector.collectWithDiagnostics();
@@ -120,7 +123,7 @@ if (target) {
 ```
 
 Erros de rede e de parse viram `ServiceState.Error` no resultado, em vez de
-exceção, uma UF fora do ar não interrompe a varredura das outras.
+exceção: uma UF fora do ar não interrompe a varredura das outras.
 
 ## Notas Técnicas
 

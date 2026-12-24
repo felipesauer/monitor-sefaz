@@ -7,12 +7,14 @@ import {
 import {
   deliverPush,
   MAX_PUSH_SUBSCRIPTIONS,
+  MAX_REJECTED_REMOVALS,
   ensureVapidKeys,
   KV_BULK_GET_MAX,
   kvPushStore,
   messagesByUf,
   ntMessage,
   pushableEvents,
+  type PushSender,
   type PushStore,
 } from '../src/webPush.js';
 
@@ -294,6 +296,78 @@ describe('deliverPush com assinaturas que não servem', () => {
     }
     const result = await deliverPush([event({})], memoryStore(entries), vi.fn());
     expect(result.subscriptions).toBe(MAX_PUSH_SUBSCRIPTIONS);
+  });
+});
+
+describe('deliverPush com assinaturas recusadas de vez', () => {
+  const fcm = (id: string) => `https://fcm.googleapis.com/fcm/send/${id}`;
+  const windows = 'https://nao-existe.notify.windows.com/w/x';
+  const notFound = () => Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' });
+  const noWait = async () => {};
+  const deliver = (endpoints: Record<string, string>, send: PushSender, random = () => 0) => {
+    const store = memoryStore(
+      Object.fromEntries(
+        Object.entries(endpoints).map(([k, url]) => [PUSH_KEY_PREFIX + k, record(url, ['MT'])])
+      )
+    );
+    const log = vi.fn();
+    return deliverPush([event({})], store, send, log, noWait, random).then((result) => ({
+      result,
+      deleted: store.deleted.map((k) => k.slice(PUSH_KEY_PREFIX.length)).sort(),
+      log: log.mock.calls.map(([line]) => String(line)),
+    }));
+  };
+
+  it('apaga a que o serviço recusa ou cujo endereço não existe, se as outras funcionam', async () => {
+    const { result, deleted } = await deliver(
+      { a: fcm('ok'), b: fcm('400'), c: fcm('403'), d: fcm('500'), e: windows },
+      async ({ endpoint }) => {
+        if (endpoint === windows) throw notFound();
+        return Number(endpoint.split('/').at(-1)) || 201;
+      }
+    );
+    expect(deleted).toEqual(['b', 'c', 'e']);
+    expect(result).toMatchObject({ subscriptions: 5, sent: 1, failed: 4, removed: 3 });
+  });
+
+  it('não apaga ninguém quando o defeito pode ser nosso', async () => {
+    // Todas recusadas: pode ser a nossa chave. Nada responde: pode ser o DNS da coleta.
+    const refused = await deliver({ a: fcm('a'), b: fcm('b') }, async () => 403);
+    expect(refused.deleted).toEqual([]);
+    const offline = await deliver({ a: fcm('a'), e: windows }, async () => {
+      throw notFound();
+    });
+    expect(offline.deleted).toEqual([]);
+    // Falha passageira de DNS não é "o endereço não existe".
+    const flaky = await deliver({ a: fcm('a'), e: windows }, async ({ endpoint }) => {
+      if (endpoint === windows) throw Object.assign(new Error('dns'), { code: 'EAI_AGAIN' });
+      return 201;
+    });
+    expect(flaky.deleted).toEqual([]);
+  });
+
+  it('apaga até o limite por coleta', async () => {
+    const endpoints: Record<string, string> = { ok: fcm('ok') };
+    for (let i = 0; i < MAX_REJECTED_REMOVALS + 20; i++) endpoints[`x${i}`] = fcm(`x${i}`);
+    const { result } = await deliver(endpoints, async ({ endpoint }) =>
+      endpoint.endsWith('/ok') ? 201 : 400
+    );
+    expect(result.removed).toBe(MAX_REJECTED_REMOVALS);
+  });
+
+  it('acima do teto, começa num ponto sorteado e avisa no log', async () => {
+    const endpoints = Object.fromEntries(
+      Array.from({ length: MAX_PUSH_SUBSCRIPTIONS + 10 }, (_, i) => [i, fcm(String(i))])
+    );
+    const seen = new Set<string>();
+    const { result, log } = await deliver(
+      endpoints,
+      async ({ endpoint }) => (seen.add(endpoint), 201),
+      () => 0.999
+    );
+    expect(result.subscriptions).toBe(MAX_PUSH_SUBSCRIPTIONS);
+    expect(seen.has(fcm(String(MAX_PUSH_SUBSCRIPTIONS + 9)))).toBe(true);
+    expect(log).toEqual(['push: 5010 assinaturas, acima do teto de 5000 por coleta']);
   });
 });
 

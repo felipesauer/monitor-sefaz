@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { serviceStateSchema, type HistoryPointDTO, type ServiceStateValue } from './schemas.js';
 
 /**
- * Histórico COMPACTO: o formato que o Worker acumula em KV e serve à SPA.
+ * Histórico COMPACTO: o formato que a coleta acumula no KV e o Worker serve à SPA.
  *
  * Por que não reusar `historyFileSchema` (um ponto por checagem)?
  * Com a coleta de 5 em 5 minutos, 72h de janela dariam 864 pontos × 135
@@ -14,7 +14,7 @@ import { serviceStateSchema, type HistoryPointDTO, type ServiceStateValue } from
  *
  * - `segments`: run-length do ESTADO. Um segmento novo só nasce quando o
  *   estado (ou o cStat) muda. Isso preserva o instante EXATO de cada queda
- *   com a precisão da coleta: que é justamente o dado que o uptime precisa.
+ *   com a precisão da coleta, que é justamente o dado que o uptime precisa.
  * - `latency`: média da latência por bucket de 1h. O gráfico não distingue
  *   resolução mais fina que isso, e agregar corta o volume em ~12×.
  *
@@ -57,6 +57,8 @@ export const compactHistorySchema = z.object({
   segments: z.record(z.string(), z.array(historySegmentSchema)),
   /** `{ "NFe:SP": [[ms, 1517], ...] }`, em ordem crescente. */
   latency: z.record(z.string(), z.array(latencyBucketSchema)),
+  /** Os serviços que não vieram na última rodada, com a hora (ms) da última leitura de cada um. */
+  unread: z.record(z.string(), z.number()).optional(),
 });
 export type CompactHistoryDTO = z.infer<typeof compactHistorySchema>;
 
@@ -71,6 +73,12 @@ export interface HistoryObservation {
   readonly latencyMs: number;
 }
 
+/**
+ * Quantas rodadas um serviço pode ficar sem leitura com o estado anterior ainda valendo. Uma
+ * ou duas perdidas não dizem nada; mais que isso, o trecho fica "sem dados".
+ */
+export const UNREAD_TOLERANCE_ROUNDS = 3;
+
 /** Histórico compacto vazio, ancorado em `at`. */
 export function emptyCompactHistory(at: string, stepMs: number): CompactHistoryDTO {
   return { v: 1, updatedAt: at, from: at, stepMs, segments: {}, latency: {} };
@@ -82,6 +90,9 @@ export function emptyCompactHistory(at: string, stepMs: number): CompactHistoryD
  * O estado só vira segmento novo quando MUDA: é isso que mantém a estrutura
  * pequena mesmo com coleta a cada 5 minutos. A latência é acumulada como média
  * móvel dentro do bucket da hora corrente, sem guardar as amostras.
+ *
+ * O serviço que não veio na rodada mantém o estado por `UNREAD_TOLERANCE_ROUNDS`; depois,
+ * fica "sem dados" desde a última leitura. Vale igual para a coleta inteira parada.
  */
 export function appendObservations(
   history: CompactHistoryDTO,
@@ -91,6 +102,18 @@ export function appendObservations(
   const segments: CompactHistoryDTO['segments'] = { ...history.segments };
   const latency: CompactHistoryDTO['latency'] = { ...history.latency };
   const bucketStart = Math.floor(atMs / LATENCY_BUCKET_MS) * LATENCY_BUCKET_MS;
+
+  const observed = new Set(observations.map((o) => o.id));
+  const previousRoundMs = Date.parse(history.updatedAt);
+  const unread: Record<string, number> = {};
+  for (const [id, prior] of Object.entries(segments)) {
+    const lastReadMs = history.unread?.[id] ?? previousRoundMs;
+    const isUnread = atMs - lastReadMs > UNREAD_TOLERANCE_ROUNDS * history.stepMs;
+    if (isUnread && prior.length > 0 && prior[prior.length - 1]![1] !== 'ERROR') {
+      segments[id] = [...prior, [lastReadMs + history.stepMs, 'ERROR', null]];
+    }
+    if (!observed.has(id)) unread[id] = lastReadMs;
+  }
 
   for (const obs of observations) {
     const prior = segments[obs.id] ?? [];
@@ -116,12 +139,18 @@ export function appendObservations(
     }
   }
 
-  return {
-    ...history,
-    updatedAt: new Date(atMs).toISOString(),
-    segments,
-    latency,
-  };
+  return withUnread(
+    { ...history, updatedAt: new Date(atMs).toISOString(), segments, latency },
+    unread
+  );
+}
+
+/** O histórico com os ausentes; sem nenhum, o campo não vai no arquivo. */
+function withUnread(
+  { unread: _, ...history }: CompactHistoryDTO,
+  unread: Record<string, number>
+): CompactHistoryDTO {
+  return Object.keys(unread).length > 0 ? { ...history, unread } : history;
 }
 
 /**
@@ -131,7 +160,7 @@ export function appendObservations(
  * jogado fora, porque é ele que descreve o estado vigente no início da janela.
  * Sem isso, um serviço estável há dias apareceria como "sem dados" no começo
  * do gráfico. Nesse caso o segmento é preservado, com o início deslocado para
- * a borda da janela.
+ * a borda da janela. O serviço que passou a janela inteira sem leitura sai de vez.
  */
 export function pruneCompactHistory(
   history: CompactHistoryDTO,
@@ -141,22 +170,29 @@ export function pruneCompactHistory(
   const segments: CompactHistoryDTO['segments'] = {};
   const latency: CompactHistoryDTO['latency'] = {};
 
+  const gone = (id: string): boolean => (history.unread?.[id] ?? cutoff) < cutoff;
+
   for (const [id, list] of Object.entries(history.segments)) {
+    if (gone(id)) continue;
     const kept = list.filter((s) => s[0] >= cutoff);
     const carried = [...list].reverse().find((s) => s[0] < cutoff);
-    segments[id] = carried ? [[cutoff, carried[1], carried[2]], ...kept] : kept;
+    // Um trecho que começa na própria borda já diz o estado de lá.
+    segments[id] =
+      carried && kept[0]?.[0] !== cutoff ? [[cutoff, carried[1], carried[2]], ...kept] : kept;
   }
   for (const [id, list] of Object.entries(history.latency)) {
-    latency[id] = list.filter((b) => b[0] >= cutoff);
+    if (!gone(id)) latency[id] = list.filter((b) => b[0] >= cutoff);
   }
 
-  return {
-    ...history,
-    from: new Date(Math.max(cutoff, Date.parse(history.from))).toISOString(),
-    segments,
-    latency,
-  };
+  const unread = Object.fromEntries(
+    Object.entries(history.unread ?? {}).filter(([id]) => !gone(id))
+  );
+  const from = new Date(Math.max(cutoff, Date.parse(history.from))).toISOString();
+  return withUnread({ ...history, from, segments, latency }, unread);
 }
+
+/** Até quando vale uma leitura: além de `maxGapMs` até a seguinte, "sem dados" desde `untilMs`. */
+export type ReadingValidity = (readMs: number) => { maxGapMs: number; untilMs: number };
 
 /**
  * Converte séries de pontos (o `history.json`) para o formato compacto, para o
@@ -165,15 +201,18 @@ export function pruneCompactHistory(
  * Diferente de `appendObservations`, aqui temos todas as amostras de uma vez,
  * então a latência de cada hora é a média exata dos pontos daquela hora.
  *
- * Com `maxGapMs`, um intervalo maior que ele entre dois pontos vira "sem dados": sem isso,
- * o estado de antes vale até o ponto seguinte, mesmo que ninguém tenha medido por horas.
+ * Com `gap` em ms, um intervalo maior que ele entre dois pontos vira "sem dados": sem isso,
+ * o estado de antes vale até o ponto seguinte, mesmo que ninguém tenha medido por horas. Uma
+ * `ReadingValidity` faz o mesmo para séries com mais de uma resolução.
  */
 export function compactFromSeries(
   series: Readonly<Record<string, readonly HistoryPointDTO[]>>,
   updatedAt: string,
   stepMs: number,
-  maxGapMs = Number.POSITIVE_INFINITY
+  gap: number | ReadingValidity = Number.POSITIVE_INFINITY
 ): CompactHistoryDTO {
+  const validity: ReadingValidity =
+    typeof gap === 'number' ? (ms) => ({ maxGapMs: gap, untilMs: ms + stepMs }) : gap;
   const segments: CompactHistoryDTO['segments'] = {};
   const latency: CompactHistoryDTO['latency'] = {};
   let first = Date.parse(updatedAt);
@@ -190,7 +229,8 @@ export function compactFromSeries(
     const sums = new Map<number, { total: number; count: number }>();
     let previousMs = points[0]!.ms;
     for (const { ms, p } of points) {
-      if (ms - previousMs > maxGapMs) segs.push([previousMs + stepMs, 'ERROR', null]);
+      const valid = validity(previousMs);
+      if (ms - previousMs > valid.maxGapMs) segs.push([valid.untilMs, 'ERROR', null]);
       previousMs = ms;
       const last = segs[segs.length - 1];
       if (!last || last[1] !== p.state || last[2] !== p.cStat) segs.push([ms, p.state, p.cStat]);

@@ -552,8 +552,8 @@ function HowItWorks({ report }: { report?: MonthlyReportDTO | null }) {
           A coleta lê o status de cada webservice de 5 em 5 minutos. A disponibilidade do mês é a
           parcela dessas leituras em que o serviço estava no ar, somando todos os documentos medidos
           no estado. Uma ocorrência é um trecho fora do ar ou instável de um autorizador num
-          documento; uma queda do SVRS que atinge vários estados conta uma vez para cada estado.
-          Leituras sem dados da fonte não contam.
+          documento; uma queda do SVRS que atinge vários estados conta uma vez no total do mês e uma
+          vez em cada estado da tabela. Leituras sem dados da fonte não contam.
           {report?.nfse?.length
             ? ' A NFS-e Nacional não passa pela SEFAZ dos estados, então fica fora dessas contas e tem a sua própria parte.'
             : ''}

@@ -22,10 +22,6 @@ import {
   type StatusSnapshotDTO,
   type SummaryDTO,
   type TechnicalNoteDTO,
-  compactFromSeries,
-  COMPACT_HISTORY_STEP_MS,
-  PERIOD_MS,
-  pruneCompactHistory,
   summarizeServices,
   uptimeDay,
 } from '@monitor-sefaz/contracts';
@@ -38,6 +34,7 @@ import {
   buildDigestEvent,
   parseDigestHour,
 } from '@monitor-sefaz/notifier';
+import { collectionRecoveredEvent } from './collectionRecovered.js';
 import { buildTransitionEvents } from './notifyEvents.js';
 import { notifyWithPending, saveNotifierState } from './notifierState.js';
 import { sendRoundAlerts } from './roundAlerts.js';
@@ -55,7 +52,7 @@ import {
   technicalNoteEvents,
 } from './technicalNotes.js';
 import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
-import { downsampleHistory } from './historyDownsample.js';
+import { compactHistoryFile, downsampleHistory } from './historyDownsample.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
 import { loadIncidentArchive, updateIncidentArchive } from './incidentArchive.js';
 import { loadMonthlyReports, updateMonthlyReports } from './monthlyReports.js';
@@ -118,14 +115,14 @@ const HISTORY_MAX_BYTES = Number(process.env.HISTORY_MAX_BYTES ?? DEFAULT_HISTOR
 
 /**
  * Fração mínima do catálogo que uma coleta precisa cobrir para ser publicada.
- * Default compartilhado com o worker via @monitor-sefaz/catalog; ajustável por env.
+ * Default compartilhado com a API via @monitor-sefaz/catalog; ajustável por env.
  */
 const MIN_COVERAGE_RATIO = Number(process.env.MIN_COVERAGE_RATIO ?? DEFAULT_MIN_COVERAGE_RATIO);
 
 /**
  * Converte a saúde por fonte do consenso (core) para o DTO do contrato. O `source`
  * do core é o rótulo livre da fonte; no consenso padrão coincide com o enum
- * `statusSource` (svrs/availability/integranotas). Fontes com rótulo fora do enum
+ * `statusSource` (`STATUS_SOURCES`). Fontes com rótulo fora do enum
  * são descartadas do diagnóstico (não quebram o summary).
  */
 function toSourceHealthDTOs(sources: SourceHealth[]): SourceHealthDTO[] {
@@ -187,28 +184,41 @@ function readJsonOrNull(path: string): unknown {
  * em `KV_WRITTEN_FILE` para o passo `kv-history` não gravar de novo. Sem as
  * variáveis do KV, ou se falhar, não faz nada além do aviso: o passo seguinte
  * do collect.yml grava a rodada como antes.
+ *
+ * Se a rodada anterior era de uma coleta parada, devolve o aviso da volta.
  */
-async function writeRoundToKvNow(snapshot: StatusSnapshotDTO, summary: SummaryDTO): Promise<void> {
+async function writeRoundToKvNow(
+  snapshot: StatusSnapshotDTO,
+  summary: SummaryDTO
+): Promise<NotificationEventDTO | null> {
   const config = kvConfigFromEnv(process.env);
-  if (!config) return;
+  if (!config) return null;
   try {
-    const history = await putRound(kvRestStore(config), summary, snapshot, (reason) =>
-      console.warn(`KV: histórico gravado inválido (${reason}); recomeçando a janela.`)
+    let previousAt: string | null = null;
+    const history = await putRound(
+      kvRestStore(config),
+      summary,
+      snapshot,
+      (reason) => console.warn(`KV: histórico gravado inválido (${reason}); recomeçando a janela.`),
+      (at) => (previousAt = at)
     );
+    const recovered = collectionRecoveredEvent(previousAt, Date.now());
     const marker = process.env.KV_WRITTEN_FILE;
     if (marker) writeFileSync(marker, snapshot.generatedAt);
     console.log(
       `KV: rodada de ${snapshot.generatedAt} gravada logo após o status; ${Object.keys(history.segments).length} séries.`
     );
+    return recovered;
   } catch (err) {
     console.warn(
       `KV: gravação na coleta falhou (${err instanceof Error ? err.message : String(err)}); o passo seguinte tenta de novo.`
     );
+    return null;
   }
 }
 
 /**
- * Coleta as Notas Técnicas e reconcilia com o arquivo versionado, devolvendo as
+ * Coleta as Notas Técnicas e reconcilia com o arquivo da coleta anterior, devolvendo as
  * NTs novas para notificar. Tolerante a falha: se a coleta de NTs falhar, NÃO
  * derruba a coleta de status: apenas não há NT nova nesta rodada.
  */
@@ -343,10 +353,10 @@ async function main(): Promise<void> {
   });
   const probeSecs = (Date.now() - probeStart) / 1000;
 
-  // Guarda de piso: se a coleta veio muito abaixo do catálogo, ambas as fontes
-  // provavelmente falharam. Abortar com erro (sem escrever) faz o git não ver
-  // diff, o último snapshot bom permanece, e o GitHub Actions falha visível,
-  // em vez de publicar services:[] / availability:0 silenciosamente.
+  // Guarda de piso: se a coleta veio muito abaixo do catálogo, as fontes
+  // provavelmente falharam. Abortar com erro, sem escrever, mantém no ar o último
+  // snapshot bom e faz o GitHub Actions falhar visível, em vez de publicar
+  // services:[] / availability:0 silenciosamente.
   if (!catalog.meetsCoverageFloor(collected.length, Environment.Production, MIN_COVERAGE_RATIO)) {
     const expected = catalog.listAll(Environment.Production).length;
     console.error(
@@ -576,12 +586,7 @@ async function main(): Promise<void> {
   // feed e o painel de detalhe.
   writeFileSync(
     join(outDir, 'history-compact.json'),
-    JSON.stringify(
-      pruneCompactHistory(
-        compactFromSeries(history.series, generatedAt, COMPACT_HISTORY_STEP_MS),
-        PERIOD_MS['72h']
-      )
-    )
+    JSON.stringify(compactHistoryFile(history, generatedAt))
   );
 
   // Disponibilidade por dia, para o relatório mensal: o history.json só guarda
@@ -629,11 +634,11 @@ async function main(): Promise<void> {
   // com o detalhe e as Notas Técnicas, e não depois deles: com o portal nacional
   // lento, esses dois levavam até 3 minutos e a rodada chegava atrasada ao site.
   // Detalhe e Notas Técnicas também rodam juntos: um não depende do outro.
-  const [, , freshNotes] = await Promise.all([
+  const [collectionRecovered, , freshNotes] = await Promise.all([
     writeRoundToKvNow(snapshot, summary),
     writeDetails(outDir, pages, catalog, generatedAt),
     // Notas Técnicas: coleta própria (não afeta o piso de status). Atualiza o
-    // technical-notes.json versionado e devolve as NTs novas para notificar.
+    // technical-notes.json e devolve as NTs novas para notificar.
     collectTechnicalNotes(outDir, generatedAt),
   ]);
   if (freshNotes.length > 0) {
@@ -688,6 +693,7 @@ async function main(): Promise<void> {
         ...transitions,
         ...technicalNoteAlerts(freshNotes, generatedAt),
         ...nfseNotifications,
+        ...(collectionRecovered ? [collectionRecovered] : []),
       ];
       const { state, result, retried } = await notifyWithPending(
         notifier,
@@ -712,7 +718,8 @@ async function main(): Promise<void> {
             summary,
             parseDigestHour(process.env.NOTIFY_DIGEST_HOUR),
             now,
-            state.lastDigestDate
+            state.lastDigestDate,
+            services
           ),
           brazilStale: brazilFailure
             ? brazilProbeStaleEvent(
