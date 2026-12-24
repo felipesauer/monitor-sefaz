@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Select, type SelectOption } from '../src/components/Select.js';
@@ -70,6 +70,60 @@ describe('Select', () => {
     fireEvent.keyDown(box(), { key: 's' });
     fireEvent.keyDown(box(), { key: 'Enter' });
     expect(onChange).toHaveBeenLastCalledWith('SP');
+  });
+
+  describe('espaço', () => {
+    const STATES: SelectOption[] = [
+      { value: 'ALL', label: 'Todos' },
+      { value: 'MT', label: 'Mato Grosso (MT)' },
+      { value: 'MS', label: 'Mato Grosso do Sul (MS)' },
+      { value: 'RJ', label: 'Rio de Janeiro (RJ)' },
+      { value: 'RS', label: 'Rio Grande do Sul (RS)' },
+    ];
+    const type = (text: string) => {
+      for (const key of text) fireEvent.keyDown(box(), { key });
+    };
+    const setup = () => {
+      const onChange = vi.fn();
+      render(<Select label="Estado" value="ALL" options={STATES} onChange={onChange} />);
+      return onChange;
+    };
+
+    afterEach(() => vi.useRealTimers());
+
+    it.each([
+      ['rio grande do sul', 'RS'],
+      ['mato grosso do sul', 'MS'],
+    ])('no meio de "%s", faz parte do nome', (name, uf) => {
+      const onChange = setup();
+      type(name);
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.keyDown(box(), { key: 'Enter' });
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(uf);
+    });
+
+    it('sem texto digitado, abre e confirma', () => {
+      const onChange = setup();
+      type(' ');
+      expect(box()).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.keyDown(box(), { key: 'ArrowDown' });
+      type(' ');
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('MT');
+      expect(box()).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('confirma depois de uma pausa ou de uma seta', () => {
+      vi.useFakeTimers();
+      const onChange = setup();
+      type('r');
+      vi.advanceTimersByTime(600);
+      type(' ');
+      expect(onChange).toHaveBeenLastCalledWith('RJ');
+      type('r');
+      fireEvent.keyDown(box(), { key: 'ArrowDown' });
+      type(' ');
+      expect(onChange).toHaveBeenLastCalledWith('RS');
+    });
   });
 
   it('fecha ao clicar fora, sem mudar o valor', () => {
