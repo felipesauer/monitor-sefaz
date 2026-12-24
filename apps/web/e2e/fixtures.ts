@@ -145,13 +145,17 @@ export function monthlyReportsFixture() {
 
 /**
  * `page` com o status fixo e com a lista de erros de JavaScript não tratados da
- * página, que todo teste confere no fim: nenhuma tela pode quebrar.
+ * página, que todo teste confere no fim: nenhuma tela pode quebrar. O que a política de
+ * conteúdo (`scripts/csp.js`) bloquear entra na mesma lista.
  */
 export const test = base.extend<{ pageErrors: Error[] }>({
   pageErrors: [
     async ({ page }, use) => {
       const errors: Error[] = [];
       page.on('pageerror', (err) => errors.push(err));
+      page.on('console', (message) => {
+        if (/Content Security Policy/i.test(message.text())) errors.push(new Error(message.text()));
+      });
       // A mesma hora nos dois, como numa coleta: com o status mais novo que o arquivo, o site
       // soma a leitura dele, e o CT-e de MT apareceria caindo de novo.
       const now = new Date();
