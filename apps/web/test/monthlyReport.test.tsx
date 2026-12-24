@@ -56,6 +56,16 @@ describe('formatos', () => {
     expect(formatUptime(100)).toBe('100,00%');
     expect(formatUptime(98.6111)).toBe('98,61%');
   });
+
+  it.each([
+    [2_496, 2_500, '99,84%'],
+    [9_999, 10_000, '99,99%'],
+    [99_999, 100_000, '99,99%'],
+    [7, 25, '28,00%'],
+    [2, 3, '66,66%'],
+  ])('%i leituras no ar de %i são %s', (up, total, expected) => {
+    expect(formatUptime((up / total) * 100)).toBe(expected);
+  });
 });
 
 describe('MonthlyUptimeTable', () => {

@@ -66,9 +66,14 @@ const PERCENT_2 = new Intl.NumberFormat('pt-BR', {
 /**
  * Disponibilidade com duas casas, sem arredondar para cima: 99,996% vira
  * "99,99%", porque "100,00%" num mês com queda seria mentira.
+ *
+ * A conta em ponto flutuante dá 99,83999999999999 para 2.496 leituras de 2.500, e o corte
+ * direto levaria o centésimo embora. O `toFixed` desfaz só esse erro, que é muito menor
+ * que o peso de uma leitura.
  */
 export function formatUptime(percent: number): string {
-  return `${PERCENT_2.format(Math.floor(percent * 100) / 100)}%`;
+  const hundredths = Math.floor(Number((percent * 100).toFixed(8)));
+  return `${PERCENT_2.format(hundredths / 100)}%`;
 }
 
 /**

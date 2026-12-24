@@ -107,6 +107,8 @@ describe('NFS-e Nacional', () => {
   it('formata o uptime e avisa da medida velha', () => {
     expect(formatNfseUptime(0.99876)).toBe('99,87%');
     expect(formatNfseUptime(1)).toBe('100,00%');
+    expect(formatNfseUptime(2_496 / 2_500)).toBe('99,84%');
+    expect(formatNfseUptime(9_999 / 10_000)).toBe('99,99%');
     expect(formatNfseUptime(null)).toBeNull();
     const f = file([]);
     expect(isNfseStale(f, Date.parse('2026-12-16T10:20:00.000Z'))).toBe(false);
