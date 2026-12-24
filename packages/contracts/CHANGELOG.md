@@ -1,5 +1,20 @@
 # @monitor-sefaz/contracts
 
+## 0.27.0
+
+### Minor Changes
+
+- bf241dc: Novo evento `BRAZIL_PROBE_RECOVERED`: a medida de latência feita de São Paulo voltou depois de um `BRAZIL_PROBE_STALE`. Ele traz o tempo em que ela não chegou, e vai aos mesmos canais.
+- dc9523e: Evento novo, `COLLECTION_RECOVERED`: a coleta voltou depois de parar. `payload.minutes` traz quanto tempo ela ficou parada e `payload.lastCollectionAt`, a última rodada antes disso.
+- ef91151: O histórico compacto mostra "sem dados" para o serviço que ficou mais de três rodadas sem leitura, em vez de repetir o último estado. O `CompactHistoryDTO` ganha `unread`, opcional, e o `compactFromSeries` aceita uma `ReadingValidity`. No arquivo de ocorrências, a queda aberta termina na última rodada quando a coleta inteira para por mais de 24 horas.
+
+### Patch Changes
+
+- d5c32b4: A média de tempo por hora do histórico dá o mesmo peso a cada leitura; antes, a última valia metade. O `CompactHistoryDTO` ganha `latencySamples`, opcional, com quantas leituras a hora em curso já juntou.
+- 24d6963: Textos mais claros nos avisos ("Fonte oficial com falha", "Saiu da contingência"), nas respostas do MCP, nos READMEs e na documentação do código.
+- Updated dependencies [24d6963]
+  - @monitor-sefaz/catalog@0.8.1
+
 ## 0.26.0
 
 ### Minor Changes

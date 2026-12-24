@@ -1,5 +1,29 @@
 # @monitor-sefaz/notifier
 
+## 0.11.0
+
+### Minor Changes
+
+- bf241dc: Novo evento `BRAZIL_PROBE_RECOVERED`: a medida de latência feita de São Paulo voltou depois de um `BRAZIL_PROBE_STALE`. Ele traz o tempo em que ela não chegou, e vai aos mesmos canais.
+- dc9523e: Evento novo, `COLLECTION_RECOVERED`: a coleta voltou depois de parar. `payload.minutes` traz quanto tempo ela ficou parada e `payload.lastCollectionAt`, a última rodada antes disso.
+- af03aa0: O resumo diário (`DAILY_DIGEST`) diz quais serviços estão fora do ar ou instáveis, por documento e autorizador, como nos avisos de queda. Com muitos, traz os primeiros e conta o resto. O percentual sai com vírgula. O `buildDigestEvent` aceita os serviços da leitura num quinto argumento, opcional, e sem ele o resumo sai só com os números.
+- 0f8cd9b: Os avisos do Telegram, do Google Chat e do ntfy terminam com a hora da ocorrência ("23/12, 14:05 (Brasília)"), como os do Discord, do Slack e do Teams. Um aviso tentado de novo chega até 1 hora depois, e sem ela parecia uma queda de agora.
+
+### Patch Changes
+
+- fed3505: Os avisos de coleta parada, de medida de São Paulo parada e da volta da NFS-e dizem a duração em dias, horas e minutos ("3 dias", "26 h 15 min", "40 min"). Antes, uma parada longa saía como "há 4350 min".
+- 78499e3: O aviso que chega atrasado sai em mensagem própria, com a hora dele, em vez de entrar na de outra rodada. A volta e a saída da contingência atrasadas não são mais reescritas com o estado de agora, o que repetia o aviso novo.
+- 57c8a3e: O endereço errado de um canal (sem o `https://`, entre aspas, só com espaços, ou o do ntfy sem o tópico) e o `NOTIFY_TELEGRAM_CHAT_ID` só com espaços aparecem em `warnings` ao iniciar, sem mostrar o valor. Antes, o erro só era descoberto no primeiro aviso perdido.
+- 8c02932: No Discord, no Teams e no Google Chat, um título de publicação com marcação de link sai como texto, e não como link.
+- 24d6963: Textos mais claros nos avisos ("Fonte oficial com falha", "Saiu da contingência"), nas respostas do MCP, nos READMEs e na documentação do código.
+- Updated dependencies [bf241dc]
+- Updated dependencies [dc9523e]
+- Updated dependencies [d5c32b4]
+- Updated dependencies [24d6963]
+- Updated dependencies [ef91151]
+  - @monitor-sefaz/contracts@0.27.0
+  - @monitor-sefaz/catalog@0.8.1
+
 ## 0.10.1
 
 ### Patch Changes

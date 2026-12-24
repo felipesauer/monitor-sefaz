@@ -1,5 +1,16 @@
 # @monitor-sefaz/mcp
 
+## 0.9.0
+
+### Minor Changes
+
+- 0c37b3a: Ferramenta nova, `get_nfse_status`: diz se a Sefin Nacional e o ADN da NFS-e Nacional estão no ar, com a disponibilidade e as quedas dos últimos 7 dias. Uma medição sem leitura aparece como "sem leitura", e não como queda. Pedir "NFS-e" nas outras ferramentas agora aponta para ela. Quem implementa a própria `DataSource` precisa do novo método `nfse()`.
+
+### Patch Changes
+
+- fd8dcd8: A lista de ocorrências diz "sem leitura desde 09:20" quando o monitor deixou de ler o serviço no meio da queda. Antes ela dizia que ele tinha voltado, ou que a queda seguia em andamento. O `structuredContent` traz a hora em `lastReadAt`.
+- 24d6963: Textos mais claros nos avisos ("Fonte oficial com falha", "Saiu da contingência"), nas respostas do MCP, nos READMEs e na documentação do código.
+
 ## 0.8.0
 
 ### Minor Changes

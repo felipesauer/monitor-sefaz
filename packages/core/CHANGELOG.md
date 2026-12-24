@@ -1,5 +1,21 @@
 # @monitor-sefaz/core
 
+## 0.14.0
+
+### Minor Changes
+
+- da0b480: O `error` do `SourceHealth` diz também por que cada documento não foi lido ("NFe, CTe: timeout; BPe: HTTP 403"), e não só quando a fonte inteira falha. Uma página do SVRS com HTTP diferente de 200 mostra o código dela.
+
+### Patch Changes
+
+- 24d6963: Textos mais claros nos avisos ("Fonte oficial com falha", "Saiu da contingência"), nas respostas do MCP, nos READMEs e na documentação do código.
+- eac0e52: As leituras dos portais desistem de uma resposta maior que 10 MB, e uma página da SEFAZ-MS malformada não trava mais a leitura.
+- de90f81: As listas do SVRS trazem também a Nota Técnica de título abreviado, como a "NT 2024.001 v1.40" da DC-e.
+- e7ec9d5: Com o certificado A1 (`STATUS_SOURCE=soap`), a consulta de status do CT-e e da DC-e usa os elementos dos schemas oficiais, `consStatServCTe` e `consStatServDCe`, e lê a resposta com o nome certo. Antes, os dois documentos ficavam sem leitura.
+- ef91151: Um webservice que o SVRS parou de conferir há mais de 15 minutos não decide mais o estado do autorizador: parado no vermelho, ele punha 16 estados fora do ar com os outros em dia.
+- Updated dependencies [24d6963]
+  - @monitor-sefaz/catalog@0.8.1
+
 ## 0.13.1
 
 ### Patch Changes

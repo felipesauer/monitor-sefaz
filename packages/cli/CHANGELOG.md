@@ -1,5 +1,17 @@
 # @monitor-sefaz/cli
 
+## 0.7.0
+
+### Minor Changes
+
+- 06e3ac6: Na contingência, o quadro diz qual SVC atende o estado ("Contingência (SVC-AN)"). A opção nova `--accept-contingency` conta a contingência como no ar, no código de saída e no `watch --until-ok`.
+- 39a806e: `status --doc nfse` mostra se a Sefin Nacional e o ADN da NFS-e Nacional estão no ar, com o mesmo código de saída dos outros documentos: `0` no ar, `2` com problema, sem leitura ou leitura velha, `1` erro. Aceita `--json` e `--url`.
+
+### Patch Changes
+
+- a0fd3dd: `status MT --doc cte --doc nfe` agora dá erro (código 1) e diz o que fazer. Antes, o CLI ficava só com o último documento e podia sair com 0 com o primeiro fora do ar. Vale para toda opção com valor.
+- 24d6963: Textos mais claros nos avisos ("Fonte oficial com falha", "Saiu da contingência"), nas respostas do MCP, nos READMEs e na documentação do código.
+
 ## 0.6.1
 
 ### Patch Changes

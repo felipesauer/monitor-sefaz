@@ -1,5 +1,11 @@
 # @monitor-sefaz/catalog
 
+## 0.8.1
+
+### Patch Changes
+
+- 24d6963: Textos mais claros nos avisos ("Fonte oficial com falha", "Saiu da contingência"), nas respostas do MCP, nos READMEs e na documentação do código.
+
 ## 0.8.0
 
 ### Minor Changes
