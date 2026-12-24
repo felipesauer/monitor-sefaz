@@ -52,6 +52,7 @@ function teamsColor(event: NotificationEventDTO): TeamsTextBlock['color'] {
     case 'NFSE_RECOVERED':
     case 'SOURCE_RECOVERED':
     case 'COLLECTION_RECOVERED':
+    case 'BRAZIL_PROBE_RECOVERED':
       return 'Good';
     case 'TECHNICAL_NOTE':
     case 'OFFICIAL_PUBLICATION':

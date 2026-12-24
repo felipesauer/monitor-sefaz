@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotificationEventDTO, SourceHealthDTO } from '@monitor-sefaz/contracts';
 import { Notifier, type Channel } from '@monitor-sefaz/notifier';
-import { brazilProbeStaleEvent } from '../src/brazilLatency.js';
+import { brazilProbeRecoveredEvent, brazilProbeStaleEvent } from '../src/brazilLatency.js';
 import { loadNotifierState, notifyWithPending, saveNotifierState } from '../src/notifierState.js';
 import { sendRoundAlerts } from '../src/roundAlerts.js';
 import { planSourceAlerts, SOURCE_CONFIRM_ROUNDS } from '../src/sourceAlerts.js';
@@ -52,7 +52,7 @@ function setup() {
   /** Uma coleta, montada como a do collect.ts; devolve o que chegou nela. */
   const round = async (
     minutes: number,
-    { digest = false, probeStopped = false, sources = [] as SourceHealthDTO[] }
+    { digest = false, probeStopped = false, probeBack = false, sources = [] as SourceHealthDTO[] }
   ) => {
     delivered.length = 0;
     const now = at(minutes);
@@ -73,9 +73,11 @@ function setup() {
       (events) => notifier.notify(events),
       {
         digest: digest && state.lastDigestDate !== now.slice(0, 10) ? digestEvent : null,
-        brazilStale: probeStopped
+        brazilProbe: probeStopped
           ? brazilProbeStaleEvent(at(-60), now, state.brazilProbeAlertedAt, 'HTTP 500')
-          : null,
+          : probeBack
+            ? brazilProbeRecoveredEvent(at(-60), now, state.brazilProbeAlertedAt)
+            : null,
         sources: planSourceAlerts(
           sources,
           state.sourceDegradedAlertedAt ?? {},
@@ -95,12 +97,13 @@ function setup() {
 const cases = [
   { type: 'DAILY_DIGEST', input: { digest: true } },
   { type: 'BRAZIL_PROBE_STALE', input: { probeStopped: true } },
+  { type: 'BRAZIL_PROBE_RECOVERED', input: { probeBack: true }, then: {} },
   { type: 'SOURCE_DEGRADED', input: { sources: [svrs(true)] } },
   { type: 'SOURCE_RECOVERED', input: { sources: [svrs(false)] } },
 ];
 
 describe('sendRoundAlerts', () => {
-  describe.each(cases)('$type', ({ type, input }) => {
+  describe.each(cases)('$type', ({ type, input, then = input }) => {
     const start = () => {
       const t = setup();
       if (type === 'SOURCE_RECOVERED') {
@@ -108,6 +111,9 @@ describe('sendRoundAlerts', () => {
           lastDigestDate: null,
           sourceDegradedAlertedAt: { svrs: at(-30) },
         });
+      }
+      if (type === 'BRAZIL_PROBE_RECOVERED') {
+        saveNotifierState(t.path, { lastDigestDate: null, brazilProbeAlertedAt: at(-30) });
       }
       if (type === 'SOURCE_DEGRADED') saveNotifierState(t.path, almostConfirmed);
       return t;
@@ -118,8 +124,8 @@ describe('sendRoundAlerts', () => {
       t.failing.add('b');
       expect(await t.round(0, input)).toEqual([`a ${type}`]);
       t.failing.clear();
-      expect(await t.round(5, input)).toEqual([`b ${type}`]);
-      expect(await t.round(10, input)).toEqual([]);
+      expect(await t.round(5, then)).toEqual([`b ${type}`]);
+      expect(await t.round(10, then)).toEqual([]);
       expect(loadNotifierState(t.path).pending).toBeUndefined();
     });
 
@@ -128,8 +134,8 @@ describe('sendRoundAlerts', () => {
       t.failing.add('a').add('b');
       expect(await t.round(0, input)).toEqual([]);
       t.failing.clear();
-      expect((await t.round(5, input)).sort()).toEqual([`a ${type}`, `b ${type}`]);
-      expect(await t.round(10, input)).toEqual([]);
+      expect((await t.round(5, then)).sort()).toEqual([`a ${type}`, `b ${type}`]);
+      expect(await t.round(10, then)).toEqual([]);
     });
   });
 
@@ -150,7 +156,7 @@ describe('sendRoundAlerts', () => {
 
   it('o resumo que nenhum canal quer conta como feito, sem aviso de falha', async () => {
     const digest: NotificationEventDTO = { type: 'DAILY_DIGEST', occurredAt: at(0), payload: {} };
-    const alerts = { digest, brazilStale: null, sources: planSourceAlerts([], {}, {}, at(0)) };
+    const alerts = { digest, brazilProbe: null, sources: planSourceAlerts([], {}, {}, at(0)) };
     const state = { lastDigestDate: null };
     const next = await sendRoundAlerts(async () => ({ sent: 0, failed: 0 }), alerts, state, at(0));
     expect(next.lastDigestDate).toBe('2026-12-23');
@@ -168,7 +174,7 @@ describe('sendRoundAlerts', () => {
     const state = { lastDigestDate: null };
     const none = {
       digest: null,
-      brazilStale: null,
+      brazilProbe: null,
       sources: { events: [], recovered: [], rounds: {} },
     };
     const notify = vi.fn();

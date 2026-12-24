@@ -25,6 +25,7 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 | `COLLECTION_STALE`                           | A coleta parou há tempo demais            |
 | `COLLECTION_RECOVERED`                       | A coleta voltou depois de parar           |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou   |
+| `BRAZIL_PROBE_RECOVERED`                     | A medida de São Paulo voltou              |
 | `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN caiu / voltou   |
 
 Contingência é tratada à parte de queda de propósito: em SVC o serviço continua

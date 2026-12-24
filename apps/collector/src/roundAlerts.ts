@@ -7,24 +7,27 @@ import type { SourceAlertPlan } from './sourceAlerts.js';
 export interface RoundAlerts {
   /** O resumo diário, quando chegou a hora dele. */
   readonly digest: NotificationEventDTO | null;
-  /** A sonda de São Paulo parada. */
-  readonly brazilStale: NotificationEventDTO | null;
+  /** A sonda de São Paulo, que parou ou voltou. */
+  readonly brazilProbe: NotificationEventDTO | null;
   /** As fontes oficiais que degradaram ou voltaram. */
   readonly sources: SourceAlertPlan;
 }
 
+/** Os avisos que a próxima coleta não monta de novo. */
+const SENT_ONCE = new Set<string>(['SOURCE_RECOVERED', 'BRAZIL_PROBE_RECOVERED']);
+
 /**
- * Envia o resumo diário, a sonda parada e as fontes, um por vez, para saber se CADA um foi
+ * Envia o resumo diário, a sonda e as fontes, um por vez, para saber se CADA um foi
  * entregue, e devolve o estado a gravar (o mesmo objeto, se nada mudou).
  *
  * O canal que falhou fica em `pending`, para a próxima coleta tentar só nele. O aviso que não
  * chegou a NENHUM canal não entra ali: ele não é marcado como enviado, a próxima coleta o monta
- * de novo, e guardá-lo também o mandaria em dobro. A exceção é o SOURCE_RECOVERED, que sai uma
- * vez só, porque a fonte deixa o estado na volta.
+ * de novo, e guardá-lo também o mandaria em dobro. A exceção são as voltas (`SENT_ONCE`), que
+ * saem uma vez só, porque a coleta seguinte já não vê a parada.
  */
 export async function sendRoundAlerts(
   notify: (events: readonly NotificationEventDTO[]) => Promise<NotifyResult>,
-  { digest, brazilStale, sources }: RoundAlerts,
+  { digest, brazilProbe, sources }: RoundAlerts,
   state: CollectorNotifierState,
   now: string
 ): Promise<CollectorNotifierState> {
@@ -33,7 +36,7 @@ export async function sendRoundAlerts(
   /** `true` se algum canal recebeu, ou se nenhum o quer (`NOTIFY_EVENTS`): não há o que repetir. */
   const deliver = async (event: NotificationEventDTO): Promise<boolean> => {
     const { sent, failed, undelivered = [] } = await notify([event]);
-    if (sent > 0 || event.type === 'SOURCE_RECOVERED') pending.push(...undelivered);
+    if (sent > 0 || SENT_ONCE.has(event.type)) pending.push(...undelivered);
     return sent > 0 || failed === 0;
   };
 
@@ -49,8 +52,8 @@ export async function sendRoundAlerts(
     }
   }
 
-  // Sonda de São Paulo parada: avisa uma vez por parada (e lembra a cada 6 h).
-  if (brazilStale && (await deliver(brazilStale))) {
+  // Sonda de São Paulo: avisa uma vez por parada (e lembra a cada 6 h) e uma vez na volta.
+  if (brazilProbe && (await deliver(brazilProbe)) && brazilProbe.type === 'BRAZIL_PROBE_STALE') {
     next = { ...next, brazilProbeAlertedAt: now };
   }
 

@@ -26,6 +26,7 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   COLLECTION_STALE: { title: '⏸️ Coleta parada', color: 0xf1_74_25 },
   COLLECTION_RECOVERED: { title: '🟢 Coleta normalizada', color: 0x2e_ca_8b },
   BRAZIL_PROBE_STALE: { title: '📡 Medida de São Paulo parada', color: 0xf1_74_25 },
+  BRAZIL_PROBE_RECOVERED: { title: '🟢 Medida de São Paulo normalizada', color: 0x2e_ca_8b },
   NFSE_DOWN: { title: '🔴 NFS-e Nacional fora do ar', color: 0xe4_3f_52 },
   NFSE_RECOVERED: { title: '🟢 NFS-e Nacional normalizada', color: 0x2e_ca_8b },
 };
@@ -247,6 +248,12 @@ export function describeEvent(event: NotificationEventDTO): string {
     const since = minutes === null ? 'há tempo demais' : `há ${durationText(minutes)}`;
     const reason = typeof p.reason === 'string' && p.reason ? ` (último erro: ${p.reason})` : '';
     return `A medida do tempo de resposta feita de São Paulo não chega ${since}${reason}`;
+  }
+  if (event.type === 'BRAZIL_PROBE_RECOVERED') {
+    const { minutes } = event.payload ?? {};
+    const span =
+      typeof minutes === 'number' ? `, depois de ${durationText(minutes)} sem chegar` : '';
+    return `A medida do tempo de resposta feita de São Paulo voltou${span}`;
   }
   if (event.type === 'NFSE_DOWN' || event.type === 'NFSE_RECOVERED') {
     const p = event.payload ?? {};
