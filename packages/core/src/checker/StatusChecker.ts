@@ -6,7 +6,7 @@ import type { SoapClient } from './SoapClient.js';
 import type { StatusClassifier } from './StatusClassifier.js';
 
 export interface StatusCheckerOptions {
-  /** Prazo de cada requisição sem receber nada. Padrão 15s (igual ao protótipo). */
+  /** Prazo de cada requisição sem receber nada. Padrão 15s. */
   readonly timeoutMs?: number;
   /** Função de tempo, injetável para testes. */
   readonly now?: () => number;

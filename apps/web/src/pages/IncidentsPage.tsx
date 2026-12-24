@@ -58,7 +58,7 @@ type Kind = (typeof KINDS)[number]['value'];
 const DAYS = PERIODS.map((p) => String(p.days));
 const KIND_VALUES = KINDS.map((k) => k.value);
 
-/** Quantas ocorrências a lista mostra de cada vez, como no protótipo. */
+/** Quantas ocorrências a lista mostra de cada vez. */
 const PAGE_SIZE = 40;
 
 /** Baixa o texto como arquivo, sem passar por servidor. */

@@ -149,7 +149,7 @@ export function Header({ onToggleTheme, homeHref, currentTab }: HeaderProps) {
             <Sun className="hidden h-4 w-4 dark:block" />
             <Moon className="h-4 w-4 dark:hidden" />
           </button>
-          {/* O botão de destaque do protótipo: liga os avisos de qualquer estado
+          {/* O botão de destaque: liga os avisos de qualquer estado
               sem precisar abrir a página dele. */}
           <AlertsMenu />
         </div>

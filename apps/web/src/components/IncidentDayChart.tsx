@@ -5,7 +5,7 @@ const SLOW = 'var(--slow)';
 
 /**
  * "Ocorrências por dia": uma coluna por dia, empilhando quedas e
- * instabilidades, como no protótipo. A altura é relativa ao dia com mais.
+ * instabilidades. A altura é relativa ao dia com mais.
  */
 export function IncidentDayChart({ days }: { days: readonly IncidentDay[] }) {
   const max = Math.max(1, ...days.map((d) => d.down + d.slow));

@@ -31,7 +31,7 @@ describe('PageHero', () => {
     expect(container.querySelector('dl')).toBeNull();
   });
 
-  it('abre com o caminho de volta ao painel, como no protótipo', () => {
+  it('abre com o caminho de volta ao painel', () => {
     render(<PageHero eyebrow="Ocorrências" title="Ocorrências da SEFAZ" intro="Texto" />);
     const caminho = screen.getByRole('navigation', { name: 'Caminho' });
     expect(caminho).toHaveTextContent('Painel / Ocorrências');

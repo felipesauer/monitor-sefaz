@@ -6,8 +6,7 @@ import { STATE_META } from './serviceState.js';
 
 /**
  * Botões com a bandeira e a sigla de cada UF, que levam à página do estado.
- * Com `stateOf`, cada um ganha a bolinha do pior estado da UF agora, como os
- * "outros estados" do protótipo.
+ * Com `stateOf`, cada um ganha a bolinha do pior estado da UF agora.
  */
 export function UfChipLinks({
   ufs,

@@ -221,7 +221,7 @@ export function PortalText({ window, now }: { window: SundayWindow; now: number 
   );
 }
 
-/** Na manutenção, quem emite pelo SVRS recorre à contingência: o atalho do protótipo. */
+/** Na manutenção, quem emite pelo SVRS recorre à contingência: o atalho para ela. */
 function ContingencyLink() {
   return (
     <a

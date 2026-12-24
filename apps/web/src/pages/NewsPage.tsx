@@ -155,9 +155,9 @@ function AgendaCard() {
 }
 
 /**
- * "Receba as ocorrências", como no protótipo: o RSS geral das quedas e
- * instabilidades e o caminho para o RSS e os alertas de cada estado. O e-mail
- * do protótipo fica para quando o site tiver como enviar.
+ * "Receba as ocorrências": o RSS geral das quedas e
+ * instabilidades e o caminho para o RSS e os alertas de cada estado. O aviso
+ * por e-mail fica para quando o site tiver como enviar.
  */
 export function FeedCard() {
   const href = collectedFileHref(feedPath());

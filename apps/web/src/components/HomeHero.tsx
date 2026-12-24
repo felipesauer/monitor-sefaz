@@ -112,7 +112,7 @@ function headline(
 }
 
 /**
- * A frase sob o título, como no protótipo: diz o que o título quer dizer para
+ * A frase sob o título: diz o que o título quer dizer para
  * quem emite. Elas têm tamanho parecido, para a faixa não pular quando o
  * status chega.
  */
@@ -253,7 +253,7 @@ export function HomeHero({ services, error = false, generatedAt, tv, series }: H
               </p>
             )}
           </div>
-          {/* A hora da leitura e, logo abaixo, de onde vêm os números (protótipo). */}
+          {/* A hora da leitura e, logo abaixo, de onde vêm os números. */}
           <div className="flex flex-col gap-1.5 sm:items-end">
             {!(error && !counts) && <UpdateInfo generatedAt={generatedAt} />}
             <a

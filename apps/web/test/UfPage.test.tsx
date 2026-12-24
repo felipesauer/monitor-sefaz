@@ -59,7 +59,7 @@ describe('UfPage', () => {
     expect(within(sp).queryByText('Carregando…')).toBeNull();
   });
 
-  it('abre com o caminho do protótipo, o botão de alerta e os outros estados em bandeiras', () => {
+  it('abre com o caminho, o botão de alerta e os outros estados em bandeiras', () => {
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
     const down: ServiceStatusDTO = {
       ...service(DocumentType.NFe),

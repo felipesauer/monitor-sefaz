@@ -30,7 +30,7 @@ interface UfCard {
 }
 
 /**
- * A grade "Todos os estados" da home, como no protótipo: um cartão por UF com
+ * A grade "Todos os estados" da home: um cartão por UF com
  * a bandeira, o pior estado, um chip por documento e o tempo médio de acesso.
  * Cada cartão leva à página do estado, e a grade vai no HTML pré-renderizado
  * (com "Carregando…" no lugar do estado), então é também o caminho do

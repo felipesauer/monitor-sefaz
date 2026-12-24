@@ -128,7 +128,7 @@ body {
 }
 
 /*
- * Números em JetBrains Mono (OFL, public/fonts), como no protótipo. Sem ela o
+ * Números em JetBrains Mono (OFL, public/fonts). Sem ela o
  * navegador caía no monoespaçado do sistema (Courier em muitos Linux e
  * Android), que deixava os cards tortos.
  */
@@ -244,7 +244,7 @@ p a[href] {
 }
 
 /* Faixas que rolam de lado (as abas do cabeçalho no celular): rolam com o
-   dedo, mas sem a barra de rolagem por baixo, como no protótipo. */
+   dedo, mas sem a barra de rolagem por baixo. */
 .no-scrollbar {
   scrollbar-width: none;
 }
