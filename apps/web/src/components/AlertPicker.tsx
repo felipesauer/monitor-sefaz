@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { Bus, Check, FileText, Globe, Hash, MapPin, Receipt, type LucideIcon } from 'lucide-react';
 import { ALERT_THEMES, chosenFeeds, findByPush, type AlertTheme } from '../lib/alerts.js';
+import { joinList } from '../lib/list.js';
 import { useHydrated } from '../hooks/useHydrated.js';
 import { CodeBlock } from './CodeBlock.js';
 import { PushToggle } from './PushToggle.js';
@@ -270,7 +271,7 @@ export function AlertPicker({ theme: initial = 'uf', active = [], preselect = fa
             {picked.map((s) => s.push && <PushToggle key={s.push.topic} {...s.push} />)}
             {withoutPush.length > 0 && (
               <p className="text-sm" style={dim}>
-                {withoutPush.map((s) => s.label).join(' e ')}: só no Slack, por enquanto.
+                {joinList(withoutPush.map((s) => s.label))}: só no Slack, por enquanto.
               </p>
             )}
           </div>

@@ -4,6 +4,7 @@ import type {
   NfseStatus,
   ServiceStateValue,
 } from '@monitor-sefaz/contracts';
+import { joinList } from './list.js';
 import { isStale } from './time.js';
 
 /** O estado da NFS-e nas cores e rótulos dos selos do resto do site. */
@@ -66,7 +67,7 @@ export function nfseGroups(file: NfseFileDTO): {
   };
 }
 
-const names = (services: readonly NfseServiceDTO[]) => services.map(shortName).join(' e ');
+const names = (services: readonly NfseServiceDTO[]) => joinList(services.map(shortName));
 
 /** O pior estado de produção, para a frase do topo. */
 export function nfseHeadline(file: NfseFileDTO): { status: NfseStatus | 'unread'; text: string } {
