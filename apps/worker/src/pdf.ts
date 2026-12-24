@@ -4,12 +4,12 @@
  * `Content-Disposition: attachment` e sem CORS, então o site não consegue
  * mostrá-los num visualizador direto da fonte.
  *
- * Só aceita os portais oficiais de onde vêm as NTs do feed, e só responde se o
- * arquivo for mesmo um PDF (começa com `%PDF`). Qualquer outra coisa volta com
- * erro, para a rota não virar um repasse aberto.
+ * Só aceita endereços de arquivo (`isPortalFileLink`) dos portais oficiais de onde vêm
+ * as NTs do feed, com limite por IP, e só responde se o arquivo for mesmo um PDF (começa
+ * com `%PDF`). Qualquer outra coisa volta com erro, para a rota não virar um repasse aberto.
  */
 
-import { PORTAL_FILE_HOSTS } from '@monitor-sefaz/contracts';
+import { isPortalFileLink, PORTAL_FILE_HOSTS } from '@monitor-sefaz/contracts';
 import { safeDecode } from './decode.js';
 
 /** Portais de onde vêm os PDFs das Notas Técnicas. */
@@ -17,6 +17,12 @@ export const PDF_HOSTS: ReadonlySet<string> = new Set(PORTAL_FILE_HOSTS);
 
 /** Limite de tamanho: as NTs têm de algumas centenas de KB a poucos MB. */
 export const PDF_MAX_BYTES = 25 * 1024 * 1024;
+
+/** Prazo até o primeiro pedaço do arquivo; depois dele, um arquivo grande leva o que precisar. */
+export const PDF_FIRST_BYTE_MS = 15_000;
+
+/** Quantos redirecionamentos são seguidos, cada um conferido antes. */
+const MAX_REDIRECTS = 3;
 
 /** Um dia: uma NT publicada não muda de arquivo. */
 export const PDF_CACHE_SECONDS = 86_400;
@@ -56,6 +62,29 @@ function fileName(url: URL, upstream: Response): string {
   return clean.toLowerCase().endsWith('.pdf') ? clean : `${clean}.pdf`;
 }
 
+/** Busca seguindo só redirecionamentos para os portais aceitos; `null` se ele leva para fora. */
+async function fetchInsidePortals(
+  target: string,
+  fetchImpl: typeof fetch,
+  signal: AbortSignal
+): Promise<Response | null> {
+  let next = target;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const res = await fetchImpl(next, {
+      redirect: 'manual',
+      signal,
+      cf: { cacheTtl: PDF_CACHE_SECONDS, cacheEverything: true },
+    } as RequestInit);
+    const location = res.status >= 300 && res.status < 400 ? res.headers.get('Location') : null;
+    if (!location) return res;
+    await res.body?.cancel().catch(() => undefined);
+    const destination = new URL(location, next);
+    if (!allowedPdfUrl(destination.href)) return null;
+    next = destination.href;
+  }
+  return null;
+}
+
 export interface PdfError {
   readonly status: number;
   readonly message: string;
@@ -68,19 +97,33 @@ export interface PdfError {
 export async function fetchPdf(
   raw: string | null,
   cors: Record<string, string>,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  firstByteMs: number = PDF_FIRST_BYTE_MS
 ): Promise<Response | PdfError> {
   const url = allowedPdfUrl(raw);
-  if (!url) return { status: 400, message: 'endereço fora dos portais aceitos' };
+  if (!url || !isPortalFileLink(url.href)) {
+    return { status: 400, message: 'o endereço não é um arquivo dos portais aceitos' };
+  }
 
-  const get = (target: string) =>
-    fetchImpl(target, {
-      redirect: 'follow',
-      cf: { cacheTtl: PDF_CACHE_SECONDS, cacheEverything: true },
-    } as RequestInit);
-  let upstream: Response;
+  // O prazo vale para as duas tentativas e é desligado quando o arquivo começa a chegar.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), firstByteMs);
   try {
-    upstream = await get(url.href);
+    return await openPdf(url, cors, fetchImpl, abort.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function openPdf(
+  url: URL,
+  cors: Record<string, string>,
+  fetchImpl: typeof fetch,
+  signal: AbortSignal
+): Promise<Response | PdfError> {
+  let upstream: Response | null;
+  try {
+    upstream = await fetchInsidePortals(url.href, fetchImpl, signal);
   } catch {
     // O portal da NF-e passou a usar uma raiz (ISRG Root YR) que o fetch do
     // Worker ainda não reconhece, e o https falha antes de qualquer resposta.
@@ -88,17 +131,14 @@ export async function fetchPdf(
     try {
       const plain = new URL(url.href);
       plain.protocol = 'http:';
-      upstream = await get(plain.href);
+      upstream = await fetchInsidePortals(plain.href, fetchImpl, signal);
     } catch {
       return { status: 502, message: 'o portal não respondeu' };
     }
   }
+  if (!upstream) return { status: 502, message: 'o portal redirecionou para outro endereço' };
   if (!upstream.ok || !upstream.body) {
     return { status: 502, message: `o portal respondeu ${upstream.status}` };
-  }
-  // Um redirecionamento para fora dos portais não é seguido adiante.
-  if (upstream.url && !allowedPdfUrl(upstream.url)) {
-    return { status: 502, message: 'o portal redirecionou para outro endereço' };
   }
   const length = Number(upstream.headers.get('Content-Length') ?? 0);
   if (length > PDF_MAX_BYTES) return { status: 413, message: 'arquivo grande demais' };

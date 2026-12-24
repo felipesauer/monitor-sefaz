@@ -35,8 +35,8 @@ type RoundService = Pick<ServiceStatusDTO, 'id' | 'state' | 'authorizer'>;
  * Soma uma rodada ao arquivo: abre um trecho para o serviço que saiu do ar,
  * guarda o pior estado de um trecho aberto e fecha o trecho do serviço que
  * voltou. "Sem dados" não abre nem fecha nada, até o serviço passar
- * `UNREAD_INCIDENT_LIMIT_MS` sem leitura: aí o trecho termina na última. Devolve um
- * objeto novo.
+ * `UNREAD_INCIDENT_LIMIT_MS` sem leitura: aí o trecho termina na última. Com a coleta inteira
+ * parada por mais que isso, todos terminam na última rodada. Devolve um objeto novo.
  */
 export function recordIncidentRound(
   archive: IncidentArchiveDTO,
@@ -45,7 +45,17 @@ export function recordIncidentRound(
 ): IncidentArchiveDTO {
   const runs = archive.runs.map((r) => ({ ...r }));
   const open = new Map<string, IncidentRunDTO>();
-  for (const r of runs) if (r.end === null) open.set(r.id, r);
+  const stopped =
+    Date.parse(generatedAt) - Date.parse(archive.updatedAt) > UNREAD_INCIDENT_LIMIT_MS;
+  for (const r of runs) {
+    if (r.end !== null) continue;
+    if (stopped) {
+      r.lastReadAt ??= archive.updatedAt;
+      r.end = r.lastReadAt;
+    } else {
+      open.set(r.id, r);
+    }
+  }
 
   const read = new Set<string>();
   for (const s of services) {

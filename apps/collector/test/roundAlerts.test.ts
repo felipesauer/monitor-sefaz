@@ -148,6 +148,22 @@ describe('sendRoundAlerts', () => {
     ]);
   });
 
+  it('o resumo que nenhum canal quer conta como feito, sem aviso de falha', async () => {
+    const digest: NotificationEventDTO = { type: 'DAILY_DIGEST', occurredAt: at(0), payload: {} };
+    const alerts = { digest, brazilStale: null, sources: planSourceAlerts([], {}, at(0)) };
+    const state = { lastDigestDate: null };
+    const next = await sendRoundAlerts(async () => ({ sent: 0, failed: 0 }), alerts, state, at(0));
+    expect(next.lastDigestDate).toBe('2026-12-23');
+    expect(console.warn).not.toHaveBeenCalled();
+    const failed = await sendRoundAlerts(
+      async () => ({ sent: 0, failed: 1 }),
+      alerts,
+      state,
+      at(0)
+    );
+    expect(failed.lastDigestDate).toBeNull();
+  });
+
   it('sem nada a enviar, devolve o mesmo estado', async () => {
     const state = { lastDigestDate: null };
     const none = {

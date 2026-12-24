@@ -39,7 +39,7 @@ function Uptime({ value }: { value: UptimeCell | null }) {
   return (
     <span
       style={{ color: uptimeColor(value.percent) }}
-      title={`${value.days} dia(s) com leitura no mês`}
+      title={`${value.days} ${value.days === 1 ? 'dia' : 'dias'} com leitura no mês`}
     >
       {formatUptime(value.percent)}
     </span>
@@ -180,7 +180,7 @@ export function RankingPage() {
     const diff = average - prevAverage;
     const name = formatMonth(previousMonth);
     if (Math.abs(diff) < 0.005) return { text: `igual a ${name}`, tone: 'neutral' as const };
-    const amount = `${PP.format(Math.abs(diff))} pp`;
+    const amount = `${PP.format(Math.abs(diff))} ${Math.abs(diff) >= 2 ? 'pontos' : 'ponto'}`;
     return diff > 0
       ? { text: `${amount} acima de ${name}`, tone: 'ok' as const }
       : { text: `${amount} abaixo de ${name}`, tone: 'bad' as const };
@@ -500,8 +500,8 @@ export function RankingPage() {
             <h2 className="text-xl font-semibold">Como medimos</h2>
             <p style={dim}>
               A cada 5 minutos a coleta lê o status que cada autorizador publica, sem certificado
-              digital, e soma um par de contadores por serviço e por dia: quantas leituras vieram e
-              em quantas o serviço estava no ar. O ranking é a conta desses contadores no mês.
+              digital, e conta, por serviço e por dia, quantas leituras vieram e em quantas o
+              serviço estava no ar. O ranking sai dessa conta no mês.
             </p>
             <a
               href="https://github.com/felipesauer/monitor-sefaz#como-obt%C3%A9m-os-dados"

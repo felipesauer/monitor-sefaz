@@ -28,9 +28,9 @@ import { isFailing } from '../lib/summary.js';
 import { bpeObligations, bpeSchedule, isBpe, type BpeNote, type RolloutPhase } from '../lib/bpe.js';
 import {
   ARCHIVE_DAYS,
+  archiveWithLiveStatus,
   filterIncidents,
   incidentPeriod,
-  recordedArchive,
 } from '../lib/incidentArchive.js';
 import { incidentsFromArchive } from '../lib/incidents.js';
 import { AUTHORIZER_NAME, authorizerLabel, NO_DATA } from '../lib/labels.js';
@@ -258,7 +258,10 @@ export function BpePage() {
   const schedule = useMemo(() => (today ? bpeSchedule(items, today) : []), [items, today]);
   const clock = useNow();
   const stale = !!status.data && isStale(Date.parse(status.data.generatedAt), clock);
-  const archived = recordedArchive(archive.data);
+  const archived = useMemo(
+    () => archiveWithLiveStatus(archive.data, status.data),
+    [archive.data, status.data]
+  );
   const now = archived ? Math.max(Date.parse(archived.updatedAt), 0) || Date.now() : 0;
   const incidents = useMemo(
     () =>

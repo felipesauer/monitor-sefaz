@@ -283,9 +283,9 @@ export function NfsePage() {
         title="A NFS-e Nacional está no ar?"
         intro={
           <>
-            Se a emissão (Sefin Nacional) e a consulta (ADN) do Sistema Nacional da NFS-e estão
-            respondendo, com o tempo de resposta e as últimas 24 horas. A NFS-e não passa pela SEFAZ
-            dos estados, por isso fica numa página própria. Veja também se{' '}
+            Se a emissão (Sefin Nacional) e a consulta (ADN, o Ambiente de Dados Nacional) da NFS-e
+            estão respondendo, com o tempo de resposta e as últimas 24 horas. A NFS-e não passa pela
+            SEFAZ dos estados, por isso fica numa página própria. Veja também se{' '}
             <a
               className="underline decoration-1 underline-offset-2"
               href="#municipios"
@@ -442,12 +442,12 @@ export function NfsePage() {
               documentação de cada API, no mesmo servidor que recebe as notas, e mede a conexão, o
               TLS e a resposta. Resposta abaixo de HTTP 500 conta como no ar; acima de 5 segundos,
               como lenta; erro 5xx, recusa ou 15 segundos sem resposta, como fora do ar. O ADN pede
-              certificado digital já na conexão: quando ele responde ao handshake recusando a
-              conexão sem certificado, o servidor está de pé e conta como no ar. Quando a coleta não
-              consegue nem abrir a conexão, uma sonda da Globalping no Brasil confere: se ela
-              alcança o servidor, a falha é da nossa rede, e a API fica sem leitura naquela medição,
-              sem contar como queda. Nenhuma nota é emitida: as chamadas da API exigem certificado
-              digital, então uma falha só na emissão com certificado não aparece aqui.
+              certificado digital já na conexão: quando ele recusa a conexão sem certificado, o
+              servidor está respondendo e conta como no ar. Quando a coleta não consegue nem abrir a
+              conexão, uma sonda da Globalping no Brasil confere: se ela alcança o servidor, a falha
+              é da nossa rede, e a API fica sem leitura naquela medição, sem contar como queda.
+              Nenhuma nota é emitida: as chamadas da API exigem certificado digital, então uma falha
+              só na emissão com certificado não aparece aqui.
             </p>
             <p style={dim}>
               Os sistemas próprios das prefeituras não são medidos aqui, mesmo os que enviam as

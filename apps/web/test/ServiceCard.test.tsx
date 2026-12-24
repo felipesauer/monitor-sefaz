@@ -48,14 +48,14 @@ describe('ServiceCard', () => {
     expect(onSelect).toHaveBeenCalledOnce();
   });
 
-  it('mostra o frescor "aferido pela SEFAZ" quando há sourceCheckedAt (HH:MM)', () => {
+  it('mostra o frescor "verificado pela SEFAZ" quando há sourceCheckedAt (HH:MM)', () => {
     render(<ServiceCard service={service({ sourceCheckedAt: '17:33:53' })} onSelect={() => {}} />);
-    expect(screen.getByText(/aferido pela SEFAZ às 17:33/)).toBeInTheDocument();
+    expect(screen.getByText(/verificado pela SEFAZ às 17:33/)).toBeInTheDocument();
   });
 
   it('omite o frescor quando a fonte não publica sourceCheckedAt', () => {
     render(<ServiceCard service={service()} onSelect={() => {}} />);
-    expect(screen.queryByText(/aferido pela SEFAZ/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/verificado pela SEFAZ/)).not.toBeInTheDocument();
   });
 
   it('reserva a linha do frescor mesmo sem sourceCheckedAt, para os cards terem a mesma altura', () => {

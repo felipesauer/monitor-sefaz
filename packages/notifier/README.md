@@ -1,7 +1,7 @@
 # @monitor-sefaz/notifier
 
 Detecção de transições de estado e entrega de notificações para o
-[Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz), Discord, Slack,
+[Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz), por Discord, Slack,
 Telegram, Microsoft Teams, Google Chat, ntfy ou webhook genérico.
 
 Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
@@ -23,6 +23,7 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 | `SOURCE_RECOVERED`                           | A fonte degradada voltou ao normal        |
 | `DAILY_DIGEST`                               | Resumo diário de saúde                    |
 | `COLLECTION_STALE`                           | A coleta parou há tempo demais            |
+| `COLLECTION_RECOVERED`                       | A coleta voltou depois de parar           |
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou   |
 | `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN caiu / voltou   |
 

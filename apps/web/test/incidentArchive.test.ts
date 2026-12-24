@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { IncidentArchiveDTO } from '@monitor-sefaz/contracts';
+import type { IncidentArchiveDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
 import { incidentsFromArchive, incidentStatsByUf } from '../src/lib/incidents.js';
 import {
   archiveCoversMonth,
+  archiveWithLiveStatus,
   filterIncidents,
   incidentPeriod,
   incidentsCsv,
@@ -222,5 +223,58 @@ describe('ocorrências de um estado só', () => {
     expect(ids).toHaveLength(2);
     expect(new Set(ids).size).toBe(1);
     expect(incidentsFromArchive(twice)).toHaveLength(1);
+  });
+});
+
+describe('archiveWithLiveStatus', () => {
+  const baseTime = at('2026-12-15T15:00:00.000Z');
+  const iso = (offsetMin: number) => new Date(baseTime + offsetMin * 60_000).toISOString();
+  const makeStatus = (
+    offsetMin: number,
+    state: 'OPERATIONAL' | 'DOWN' | 'SLOWDOWN'
+  ): StatusSnapshotDTO => ({
+    environment: 'production',
+    generatedAt: iso(offsetMin),
+    services: [
+      {
+        id: 'NFe:MT',
+        document: 'NFe',
+        uf: 'MT',
+        authorizer: 'MT',
+        environment: 'production',
+        state,
+        cStat: state === 'OPERATIONAL' ? 107 : null,
+        xMotivo: null,
+        latencyMs: 120,
+        error: null,
+        checkedAt: iso(offsetMin),
+      },
+    ],
+  });
+
+  it('devolve undefined sem arquivo gravado e mantém o arquivo sem status', () => {
+    const empty: IncidentArchiveDTO = {
+      v: 1,
+      since: '1970-01-01T00:00:00.000Z',
+      updatedAt: iso(0),
+      runs: [],
+    };
+    expect(archiveWithLiveStatus(undefined, makeStatus(5, 'DOWN'))).toBeUndefined();
+    expect(archiveWithLiveStatus(empty, makeStatus(5, 'DOWN'))).toBeUndefined();
+    expect(archiveWithLiveStatus(archive, undefined)).toBe(archive);
+  });
+
+  it('soma o status mais novo quando o arquivo não está parado', () => {
+    const merged = archiveWithLiveStatus(archive, makeStatus(5, 'DOWN'));
+    expect(merged?.updatedAt).toBe(iso(5));
+    expect(
+      incidentsFromArchive(merged!).find((i) => i.authorizer === 'MT' && i.end === null)
+    ).toMatchObject({ document: 'NFe', ufs: ['MT'], state: 'DOWN', start: at(iso(5)) });
+  });
+
+  it('mantém o arquivo quando o status não é mais novo ou o arquivo já passou de 30 min', () => {
+    expect(archiveWithLiveStatus(archive, makeStatus(0, 'DOWN'))).toBe(archive);
+    expect(archiveWithLiveStatus(archive, makeStatus(-5, 'DOWN'))).toBe(archive);
+    expect(archiveWithLiveStatus(archive, makeStatus(30, 'DOWN'))).toBe(archive);
   });
 });

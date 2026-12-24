@@ -153,7 +153,9 @@ describe('quedas da NFS-e Nacional no RSS', () => {
     const minute = `${at(1.5).slice(0, 16).replace(/[-:]/g, '')}Z`;
     expect(xml).toContain(`<link>${SITE}ocorrencia/#NFSe-sefin-${minute}</link>`);
     expect(xml).toContain('<guid isPermaLink="false">NFSe:sefin:' + at(1.5) + '</guid>');
-    expect(xml).toContain('ainda sem normalizar. Erro na primeira rodada fora: ECONNREFUSED.');
+    expect(xml).toContain(
+      'ainda sem normalizar. Erro na primeira leitura fora do ar: ECONNREFUSED.'
+    );
   });
 
   it('ficam fora do feed de cada UF', () => {

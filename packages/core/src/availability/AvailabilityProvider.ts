@@ -14,8 +14,8 @@ export { backoffMs, type Sleeper };
  * tenta a próxima quando a anterior falha ou não traz dados.
  *
  * IMPORTANTE: só entram aqui fontes de **produção**. Os portais `hom.` mostram
- * a disponibilidade do ambiente de HOMOLOGAÇÃO: status independente do de
- * produção: e por isso NÃO servem como fallback (reportariam o ambiente errado).
+ * a disponibilidade do ambiente de HOMOLOGAÇÃO, que independe do de produção,
+ * e por isso NÃO servem como fallback (reportariam o ambiente errado).
  * Quando a fonte de produção falha (ex.: `erro.aspx` intermitente da SEFAZ), o
  * documento fica ausente do snapshot e o front o exibe como "Sem dados".
  */

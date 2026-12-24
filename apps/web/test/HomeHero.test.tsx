@@ -107,7 +107,7 @@ describe('HomeHero', () => {
       screen.getByRole('img', { name: 'Pior estado de cada hora nas últimas 24 horas' })
     ).toBeInTheDocument();
     const availability = screen.getByText('Disponibilidade agora').parentElement!;
-    expect(availability).toHaveTextContent('Hoje 100%, 50 pp acima de ontem');
+    expect(availability).toHaveTextContent('Hoje 100%, 50 pontos acima de ontem');
     const latency = screen.getByText('Tempo médio de acesso').parentElement!;
     expect(latency).toHaveTextContent('3 dias: 480 ms');
   });
@@ -193,6 +193,6 @@ describe('HomeHero', () => {
       '1 estado com algum documento fora do normal. Nos demais, a autorização segue funcionando.'
     );
     expect(heroText('bad', 9)).toMatch(/^Falhas em 9 estados ao mesmo tempo\./);
-    expect(heroText('loading', 0)).toMatch(/^Acompanhe em tempo real/);
+    expect(heroText('loading', 0)).toMatch(/^Acompanhe ao vivo/);
   });
 });

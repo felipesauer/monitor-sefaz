@@ -100,8 +100,11 @@ describe('textos de contexto', () => {
 
   it('compara com ontem em pontos percentuais', () => {
     expect(compareWithYesterday(99.9, 99.92)).toEqual({ text: 'igual a ontem', tone: 'neutral' });
-    expect(compareWithYesterday(99.5, 99.8)?.text).toBe('0,3 pp abaixo de ontem');
-    expect(compareWithYesterday(100, 99.8)).toEqual({ text: '0,2 pp acima de ontem', tone: 'ok' });
+    expect(compareWithYesterday(99.5, 99.8)?.text).toBe('0,3 ponto abaixo de ontem');
+    expect(compareWithYesterday(100, 99.8)).toEqual({
+      text: '0,2 ponto acima de ontem',
+      tone: 'ok',
+    });
     expect(compareWithYesterday(null, 99)).toBeNull();
   });
 

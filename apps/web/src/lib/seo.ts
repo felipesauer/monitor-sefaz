@@ -55,13 +55,13 @@ export function homeMeta(siteUrl: string): PageMeta {
     title:
       'Monitor SEFAZ | Status em Tempo Real (NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom, NF3e)',
     description:
-      'A SEFAZ está fora do ar? Veja o status em tempo real dos webservices de NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e nas 27 UFs. Monitor open-source, gratuito e sem necessidade de certificado digital.',
+      'A SEFAZ está fora do ar? Veja o status ao vivo dos webservices de NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e nas 27 UFs. Monitor open-source, gratuito e sem necessidade de certificado digital.',
     url: siteUrl,
     ogTitle,
     ogDescription:
-      'Status em tempo real dos webservices da SEFAZ: NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e nas 27 UFs. Open-source e sem certificado digital.',
+      'Status ao vivo dos webservices da SEFAZ: NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e nas 27 UFs. Open-source e sem certificado digital.',
     twitterDescription:
-      'Status em tempo real dos webservices da SEFAZ: NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e nas 27 UFs.',
+      'Status ao vivo dos webservices da SEFAZ: NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e nas 27 UFs.',
     // Ajuda o buscador a entender que isto é uma ferramenta de consulta, e não
     // uma página institucional qualquer.
     jsonLd: {
@@ -82,8 +82,8 @@ export function homeMeta(siteUrl: string): PageMeta {
 }
 
 /**
- * Página de uma UF. Título e descrição miram como a busca acontece: "sefaz sp
- * fora do ar", "status nfe sefaz mg", "sefaz rs instável hoje": e cabem no
+ * Página de uma UF. Título e descrição miram como a busca acontece ("sefaz sp
+ * fora do ar", "status nfe sefaz mg", "sefaz rs instável hoje"), e cabem no
  * que o Google exibe (~60 e ~160 caracteres).
  */
 export function ufMeta(uf: UF, siteUrl: string, lastmod: string): PageMeta {
@@ -190,8 +190,8 @@ export function newsMeta(siteUrl: string, lastmod: string): PageMeta {
   return tabMeta({ kind: 'news' }, siteUrl, lastmod, {
     title: 'Notícias da SEFAZ: Notas Técnicas, Informes e Ajustes SINIEF',
     description:
-      'Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita, Fazenda e CGIBS sobre NF-e, NFC-e, CT-e, MDF-e e outros DF-e, de hora em hora.',
-    ogTitle: 'Notícias da SEFAZ e dos DF-e | Monitor SEFAZ',
+      'Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias da Receita, da Fazenda e do Comitê Gestor do IBS sobre NF-e, NFC-e, CT-e e MDF-e.',
+    ogTitle: 'Notícias da SEFAZ e dos documentos fiscais | Monitor SEFAZ',
     crumb: 'Notícias',
   });
 }
@@ -316,10 +316,10 @@ export function authorizerMeta(
   lastmod: string
 ): PageMeta {
   const ufs = new Set(authorizerCoverage(code).flatMap((c) => c.ufs)).size;
-  const states = ufs === 1 ? 'o estado que cai' : `os ${ufs} estados que caem`;
+  const states = ufs === 1 ? 'o estado que ele atende' : `os ${ufs} estados que ele atende`;
   return tabMeta(authorizerPage(code), siteUrl, lastmod, {
     title: `${code} fora do ar? Status da ${AUTHORIZER_SHORT[code]}`,
-    description: `Se o ${code} (${AUTHORIZER_NAME[code]}) está no ar agora, por documento, ${states} junto com ele e as quedas dos últimos 90 dias.`,
+    description: `O ${code} (${AUTHORIZER_NAME[code]}) está no ar? Veja o status por documento, ${states} e as quedas dos últimos 90 dias.`,
     ogTitle: `${code}: ${AUTHORIZER_NAME[code]} | Monitor SEFAZ`,
     crumb: code,
   });
@@ -447,7 +447,7 @@ export function renderHead(
     `<meta property="og:image" content="${escapeHtml(image)}" />`,
     '<meta property="og:image:width" content="1200" />',
     '<meta property="og:image:height" content="630" />',
-    '<meta property="og:image:alt" content="Monitor SEFAZ: 216 serviços, 27 UFs, cadência de 5 minutos." />',
+    '<meta property="og:image:alt" content="Monitor SEFAZ: 216 serviços, 27 UFs, uma leitura a cada 5 minutos." />',
     '<meta name="twitter:card" content="summary_large_image" />',
     `<meta name="twitter:title" content="${escapeHtml(meta.ogTitle)}" />`,
     `<meta name="twitter:description" content="${escapeHtml(meta.twitterDescription)}" />`,

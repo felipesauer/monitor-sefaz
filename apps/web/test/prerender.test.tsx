@@ -47,7 +47,7 @@ describe('prerender', () => {
     const html = file(files, 'index.html');
     expect(html).not.toContain('<!--app-html-->');
     expect(html).toMatch(/<h1 class="[^"]*">\s*Monitor SEFAZ\s*<\/h1>/);
-    expect(html).toContain('Acompanhe em tempo real a autorização de NF-e');
+    expect(html).toContain('Acompanhe ao vivo a autorização de NF-e');
     // O status ao vivo ainda depende do fetch: no HTML vai o estado de espera.
     expect(html).toContain('Carregando…');
   });
@@ -187,7 +187,7 @@ describe('prerender', () => {
     expect(html).toContain(
       '<link rel="canonical" href="https://exemplo.com.br/monitor/noticias/" />'
     );
-    expect(html).toContain('Notícias da SEFAZ e dos DF-e');
+    expect(html).toContain('Notícias da SEFAZ e dos documentos fiscais');
     expect(html).toContain('Carregando as publicações…');
   });
 

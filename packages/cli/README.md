@@ -16,7 +16,7 @@ O status dos webservices da SEFAZ no terminal, lido do
       Sem leitura: NF3e.
 
 O que o monitor não leu aparece em "Sem leitura": não dá para dizer se está no ar. A NF3e
-do MT, por exemplo, não tem fonte pública. Quando a leitura tem mais de 20 minutos, o
+de MT, por exemplo, não tem fonte pública. Quando a leitura tem mais de 20 minutos, o
 quadro avisa que a coleta pode estar parada.
 
 Também aceita o nome do estado (com ou sem acento) e o prefixo `SEFAZ-`:
@@ -34,6 +34,18 @@ com ou sem hífen):
 
     npx @monitor-sefaz/cli status MT --doc nfe
 
+A NFS-e Nacional não passa pela SEFAZ e é uma só para o país. Peça sem a UF:
+
+    npx @monitor-sefaz/cli status --doc nfse
+
+    NFS-e Nacional · atualizado em 15/12/2026 às 13:00 (Brasília)
+      ● Sefin Nacional                    No ar
+      ● ADN (Ambiente de Dados Nacional)  Fora do ar  HTTP 503
+
+A Sefin Nacional emite, e o ADN guarda e distribui as notas. O quadro e o código de saída olham só
+a produção; o `--json` traz também a produção restrita, que é o ambiente de testes. Os sistemas
+próprios das prefeituras não entram, e o `watch` ainda não cobre a NFS-e.
+
 ## Vigiando
 
 `watch` lê o status de novo a cada minuto e fica esperando. A primeira leitura mostra o
@@ -45,7 +57,7 @@ a coleta e não a SEFAZ), e na hora, se já estiver assim:
 
     SEFAZ-MT · atualizado em 15/12/2026 às 13:00 (Brasília)
       ● NF-e  Operacional
-    SEFAZ-MT NF-e: Operacional → Indisponível (cStat 108) · atualizado em 15/12/2026 às 13:20 (Brasília)
+    SEFAZ-MT NF-e: Operacional → Indisponível (cStat 109) · atualizado em 15/12/2026 às 13:20 (Brasília)
 
 Com `--until-ok`, faz o contrário: espera tudo voltar ao normal e sai com `0`. Só vale uma
 leitura de menos de 20 minutos e com todos os serviços que ele já viu: se a NF-e cai e some da
@@ -69,7 +81,7 @@ mudanças, para o stdout.
 
 | Opção               | O que faz                                    |
 | ------------------- | -------------------------------------------- |
-| `--doc <documento>` | Só um documento                              |
+| `--doc <documento>` | Só um documento, ou `nfse` sem a UF          |
 | `--json`            | Imprime os serviços em JSON (só no `status`) |
 | `--url <site>`      | Lê de outra instância do Monitor SEFAZ       |
 | `-h`, `--help`      | Ajuda                                        |
@@ -89,7 +101,7 @@ de emissão:
 | `2`    | Algum serviço fora do normal (queda, contingência ou instabilidade), sem leitura, ou a leitura é velha |
 | `1`    | Erro de uso ou o site não respondeu                                                                    |
 
-Se falta na leitura um serviço que tem fonte pública, o código é `2`. Só a NF3e do MT não tem: a
+Se falta na leitura um serviço que tem fonte pública, o código é `2`. Só a NF3e de MT não tem: a
 falta dela aparece em "Sem leitura" e não muda o código, a não ser que você peça só ela
 (`status MT --doc nf3e`).
 

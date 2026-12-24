@@ -1,8 +1,11 @@
 import { z } from 'zod';
 import {
   compactHistorySchema,
+  documentTypeSchema,
   historyPeriodSchema,
   historyResponseSchema,
+  incidentArchiveSchema,
+  newsFileSchema,
   statusSnapshotSchema,
   summarySchema,
 } from '@monitor-sefaz/contracts';
@@ -14,6 +17,22 @@ const badgeUf = {
   required: true,
   description: 'Sigla da UF (MT, SP...).',
   schema: { type: 'string', pattern: '^[A-Za-z]{2}$', examples: ['MT'] },
+} as const;
+
+/** Os filtros por estado e por documento, na query. */
+const ufFilter = {
+  name: 'uf',
+  in: 'query',
+  required: false,
+  description: 'Só os serviços deste estado (MT, sp...).',
+  schema: { type: 'string', pattern: '^[A-Za-z]{2}$', examples: ['MT'] },
+} as const;
+const documentFilter = {
+  name: 'document',
+  in: 'query',
+  required: false,
+  description: 'Só este documento, sem diferenciar maiúsculas nem hífen (NFe, nf-e...).',
+  schema: { type: 'string', examples: documentTypeSchema.options },
 } as const;
 
 /** Resposta do selo: uma imagem SVG. */
@@ -59,9 +78,14 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
     paths: {
       '/status': {
         get: {
-          summary: 'Snapshot atual de todos os serviços',
+          summary: 'Snapshot atual dos serviços',
+          description:
+            'Todos os serviços, ou só os do estado e do documento pedidos. Um documento que não ' +
+            'tem fonte pública naquele estado vem com a lista `services` vazia.',
+          parameters: [ufFilter, documentFilter],
           responses: {
             '200': json('Estado de cada serviço na última coleta.', 'StatusSnapshot'),
+            '400': failure('Estado ou documento que não existe.'),
             '503': failure('Ainda não há coleta gravada.'),
           },
         },
@@ -74,6 +98,34 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
           responses: {
             '200': json('Resumo da última coleta.', 'Summary'),
             '503': failure('Ainda não há coleta gravada.'),
+          },
+        },
+      },
+      '/incidents': {
+        get: {
+          summary: 'Quedas e instabilidades de até 90 dias',
+          description:
+            'Cada item de `runs` é um trecho seguido de leituras com problema de um serviço. ' +
+            'Quando um autorizador atende vários estados, a mesma queda aparece uma vez por ' +
+            'estado. `end` nulo: ainda não voltou. `lastReadAt`: o serviço deixou de ser lido ' +
+            'no meio, e ninguém viu a volta. `since` diz desde quando há registro.',
+          parameters: [ufFilter, documentFilter],
+          responses: {
+            '200': json('As ocorrências registradas.', 'IncidentArchive'),
+            '400': failure('Estado ou documento que não existe.'),
+            '502': failure('O arquivo publicado no site não pôde ser lido agora.'),
+          },
+        },
+      },
+      '/news': {
+        get: {
+          summary: 'Notas Técnicas, Informes Técnicos e outras publicações oficiais',
+          description: 'Da mais recente à mais antiga, com o link da fonte oficial.',
+          parameters: [documentFilter],
+          responses: {
+            '200': json('As publicações.', 'NewsFile'),
+            '400': failure('Documento que não existe, ou filtro por estado.'),
+            '502': failure('O arquivo publicado no site não pôde ser lido agora.'),
           },
         },
       },
@@ -174,10 +226,10 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
           summary: 'Servidor MCP (Model Context Protocol)',
           description:
             'Endpoint MCP no transporte HTTP (Streamable HTTP, sem sessão e sem autenticação). ' +
-            'Recebe mensagens JSON-RPC 2.0 e oferece sete ferramentas só de leitura: status ' +
+            'Recebe mensagens JSON-RPC 2.0 e oferece oito ferramentas só de leitura: status ' +
             'e disponibilidade por UF e documento, ocorrências recentes, mudanças previstas ' +
-            'do BP-e, linha do tempo de um assunto, notícias e a ' +
-            'manutenção do SVRS. ' +
+            'de cada documento, linha do tempo de um assunto, notícias, a ' +
+            'manutenção do SVRS e o estado da NFS-e Nacional. ' +
             'Para conectar no ' +
             'Claude Code: `claude mcp add --transport http monitor-sefaz <URL do Worker>/mcp`.',
           requestBody: {
@@ -214,6 +266,8 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
         Summary: schema(summarySchema),
         CompactHistory: schema(compactHistorySchema),
         HistoryResponse: schema(historyResponseSchema),
+        IncidentArchive: schema(incidentArchiveSchema),
+        NewsFile: schema(newsFileSchema),
         Error: {
           type: 'object',
           properties: { error: { type: 'string' } },

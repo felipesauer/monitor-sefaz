@@ -8,6 +8,7 @@ import { toGoogleChatPayload } from '../src/format/googleChat.js';
 import { toNtfyPayload } from '../src/format/ntfy.js';
 import { describeEvent } from '../src/format/labels.js';
 import { utf8Bytes } from '../src/format/text.js';
+import { buildDigestEvent, type DigestService } from '../src/digest.js';
 
 const AT = '2026-07-10T00:00:00.000Z';
 /** `AT` em Brasília, a última linha das mensagens de texto. */
@@ -167,9 +168,70 @@ describe('formatters', () => {
       },
     };
     const desc = toDiscordPayload(digest).embeds[0]!.description;
-    expect(desc).toContain('96.3%');
+    expect(desc).toContain('96,3%');
     expect(desc).toContain('130/135');
     expect(desc).toContain('availability'); // fonte degradada listada
+    expect(desc).not.toContain('\n'); // sem problema, uma linha só
+  });
+
+  describe('DAILY_DIGEST com serviços com problema', () => {
+    const digestWith = (services: readonly DigestService[]): NotificationEventDTO =>
+      buildDigestEvent(
+        {
+          environment: 'production',
+          generatedAt: AT,
+          total: 135,
+          operational: 130,
+          failing: 5,
+          availability: 96.3,
+          avgLatencyMs: 200,
+          byDocument: [],
+          byAuthorizer: [],
+        },
+        0,
+        new Date(AT),
+        null,
+        services
+      )!;
+    const service = (
+      document: DigestService['document'],
+      uf: DigestService['uf'],
+      authorizer: DigestService['authorizer'],
+      state: DigestService['state']
+    ): DigestService => ({ document, uf, authorizer, state });
+
+    it('diz quais estão fora do ar e instáveis, por autorizador', () => {
+      const digest = digestWith([
+        service('CTe', 'SP', 'SP', 'SLOWDOWN'),
+        service('NFe', 'MT', 'MT', 'DOWN'),
+        service('NFe', 'AC', 'SVRS', 'DOWN'),
+        service('NFe', 'AL', 'SVRS', 'DOWN'),
+        service('NFe', 'BA', 'BA', 'OPERATIONAL'),
+        service('NFe', 'PR', 'PR', 'CONTINGENCY'),
+        service('NFe', 'PE', 'PE', 'ERROR'),
+      ]);
+      expect(describeEvent(digest).split('\n')).toEqual([
+        'Disponibilidade 96,3% · 130/135 no ar',
+        'SVRS: NF-e fora do ar em AC, AL',
+        'NF-e fora do ar em MT',
+        'CT-e instável em SP',
+      ]);
+      expect(toTeamsPayload(digest).attachments[0]!.content.body).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ text: expect.stringContaining('NF-e fora do ar em MT') }),
+        ])
+      );
+    });
+
+    it('com muitos, mostra os primeiros e conta o resto', () => {
+      const ufs = ['AM', 'BA', 'GO', 'MG', 'MS', 'MT', 'PE', 'PR', 'RS', 'SP'] as const;
+      const lines = describeEvent(
+        digestWith(ufs.map((uf) => service('NFe', uf, uf, 'DOWN')))
+      ).split('\n');
+      expect(lines).toHaveLength(10);
+      expect(lines[8]).toBe('NF-e fora do ar em PR');
+      expect(lines[9]).toBe('e mais 2 serviços');
+    });
   });
 
   it('COLLECTION_STALE diz há quantos minutos não chega coleta nova', () => {
@@ -186,6 +248,23 @@ describe('formatters', () => {
   it('COLLECTION_STALE sem os minutos ainda descreve o problema', () => {
     const stale: NotificationEventDTO = { type: 'COLLECTION_STALE', occurredAt: AT };
     expect(toDiscordPayload(stale).embeds[0]!.description).toContain('há tempo demais');
+  });
+
+  it('COLLECTION_RECOVERED diz quanto tempo a coleta ficou parada, em verde', () => {
+    const back: NotificationEventDTO = {
+      type: 'COLLECTION_RECOVERED',
+      occurredAt: AT,
+      payload: { minutes: 130 },
+    };
+    expect(toDiscordPayload(back).embeds[0]).toMatchObject({
+      title: '🟢 Coleta normalizada',
+      description: 'A coleta voltou, depois de 2 h 10 min parada: o painel e a API estão em dia',
+      color: 0x2e_ca_8b,
+    });
+    expect(toTeamsPayload(back).attachments[0]!.content.body[0]!.color).toBe('Good');
+    expect(describeEvent({ ...back, payload: {} })).toBe(
+      'A coleta voltou: o painel e a API estão em dia'
+    );
   });
 
   it('BRAZIL_PROBE_STALE diz desde quando e o último erro', () => {
@@ -252,7 +331,7 @@ describe('formatters', () => {
       `Nenhuma coleta nova há ${text}: o painel e a API mostram dados antigos`
     );
     expect(describe('BRAZIL_PROBE_STALE', { minutesSince: minutes })).toBe(
-      `O Worker de São Paulo não entrega medida de latência há ${text}`
+      `A medida do tempo de resposta feita de São Paulo não chega há ${text}`
     );
     expect(describe('NFSE_RECOVERED', { name: 'ADN', minutes })).toBe(
       `ADN voltou a responder, depois de ${text} fora`
@@ -281,7 +360,7 @@ describe('describeEvent com serviço', () => {
       type: 'CONTINGENCY_EXITED',
       previousState: 'CONTINGENCY',
     };
-    const title = '🟠 Saiu de contingência sem voltar ao normal';
+    const title = '🟠 Saiu da contingência sem voltar ao normal';
     const text = 'NF-e saiu da contingência e está fora do ar em SP';
     expect(toDiscordPayload(exited).embeds[0]).toMatchObject({
       title,
@@ -301,7 +380,7 @@ describe('describeEvent com serviço', () => {
     );
     const fine = toDiscordPayload({ ...exited, currentState: 'OPERATIONAL' }).embeds[0]!;
     expect(fine).toMatchObject({
-      title: '🟢 Saiu de contingência',
+      title: '🟢 Saiu da contingência',
       description: 'NF-e saiu da contingência em SP',
     });
   });

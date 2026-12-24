@@ -283,7 +283,7 @@ function parseNews(raw: unknown): NewsItemDTO[] {
   if (raw === undefined) return [];
   const parsed = newsFileSchema.safeParse(raw);
   if (parsed.success) return parsed.data.items;
-  console.warn('prerender: news.json inválido; RSS das publicações ficam de fora');
+  console.warn('prerender: news.json inválido; o RSS das publicações fica de fora');
   return [];
 }
 

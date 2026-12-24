@@ -30,7 +30,7 @@ describe('AuthorizerOperations', () => {
     expect(screen.getByText('· 01:30:12')).toBeInTheDocument();
     expect(screen.getByText('Autorizacao').closest('li')).toHaveAttribute(
       'title',
-      'cStat 225 na aferição da fonte'
+      'cStat 225 na verificação da fonte'
     );
     expect(screen.getByText(/portal do SVRS · atende 3 UFs/)).toBeInTheDocument();
   });

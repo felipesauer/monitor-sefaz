@@ -5,7 +5,10 @@ import {
   PERIOD_MS,
   type CompactHistoryDTO,
   type HistoryResponseDTO,
+  type IncidentArchiveDTO,
   type KvRoundText,
+  type NewsFileDTO,
+  type StatusSnapshotDTO,
 } from '@monitor-sefaz/contracts';
 import {
   BADGE_MAX_AGE_SECONDS,
@@ -18,8 +21,17 @@ import { safeDecode } from './decode.js';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
 import { handleMcp, type McpEnv } from './mcp.js';
 import { fetchPdf } from './pdf.js';
-import { publicKey, subscribe, unsubscribe, type PushEnv, type PushResult } from './push.js';
+import {
+  clientOf,
+  publicKey,
+  subscribe,
+  unsubscribe,
+  type PushEnv,
+  type PushResult,
+} from './push.js';
 import { readRound } from './round.js';
+import { isFiltering, matchesService, parseServiceFilter } from './serviceFilter.js';
+import { readSiteFile, type SiteFile } from './siteFiles.js';
 import { checkFreshness, type WatchdogEnv } from './watchdog.js';
 
 /** O runtime procura a classe do Durable Object nas exportações do Worker. */
@@ -29,6 +41,8 @@ export { PushQuota } from './pushQuota.js';
 export interface Env extends DispatchEnv, WatchdogEnv, PushEnv, McpEnv {
   /** KV com a rodada e o histórico. Ausente em dev sem `--kv`. */
   HISTORY?: KVNamespace;
+  /** Limite por IP do `/pdf` (`[[ratelimits]]` no wrangler.toml). Ausente em dev e nos testes. */
+  PDF_LIMITER?: RateLimit;
 }
 
 const CORS = {
@@ -108,6 +122,66 @@ async function handleLatest(part: 'status' | 'summary' | 'history', env: Env): P
   const body = await readPart(env.HISTORY, part);
   if (body === null) return error(NO_ROUND, 503);
   return jsonText(body);
+}
+
+/**
+ * `/status?uf=&document=`: só os serviços pedidos. O `JSON.parse` do snapshot (~60 KB) é o
+ * mesmo do selo e do `/mcp`, e cabe com folga nos 10 ms de CPU do plano Free.
+ */
+async function handleStatus(url: URL, env: Env): Promise<Response> {
+  const filter = parseServiceFilter(url.searchParams);
+  if (typeof filter === 'string') return error(filter, 400);
+  if (!isFiltering(filter)) return handleLatest('status', env);
+  if (!env.HISTORY) return noKv();
+  const body = await readPart(env.HISTORY, 'status');
+  if (body === null) return error(NO_ROUND, 503);
+  const snapshot = JSON.parse(body) as StatusSnapshotDTO;
+  const services = snapshot.services.filter((s) => matchesService(s.id, filter));
+  return jsonText(JSON.stringify({ ...snapshot, services }));
+}
+
+/** O arquivo do site, passado por `pick` quando há filtro; sem ele, sai como foi publicado. */
+async function siteJson(
+  env: Env,
+  file: SiteFile,
+  pick: ((text: string) => string) | null
+): Promise<Response> {
+  try {
+    const text = await readSiteFile(env, file);
+    return jsonText(pick ? pick(text) : text);
+  } catch (err) {
+    console.error(`${file} do site: ${err instanceof Error ? err.message : String(err)}`);
+    return error(`não deu para ler o ${file} do site; tente de novo em instantes`, 502);
+  }
+}
+
+/** `/incidents`: as ocorrências de até 90 dias, com os filtros do `/status`. */
+async function handleIncidents(url: URL, env: Env): Promise<Response> {
+  const filter = parseServiceFilter(url.searchParams);
+  if (typeof filter === 'string') return error(filter, 400);
+  if (!isFiltering(filter)) return siteJson(env, 'incidents.json', null);
+  return siteJson(env, 'incidents.json', (text) => {
+    const archive = JSON.parse(text) as IncidentArchiveDTO;
+    const runs = archive.runs.filter((run) => matchesService(run.id, filter));
+    const readSince = Object.fromEntries(
+      Object.entries(archive.readSince ?? {}).filter(([id]) => matchesService(id, filter))
+    );
+    return JSON.stringify({ ...archive, runs, ...(archive.readSince ? { readSince } : {}) });
+  });
+}
+
+/** `/news`: as publicações oficiais. Elas são nacionais: só o documento filtra. */
+async function handleNews(url: URL, env: Env): Promise<Response> {
+  if (url.searchParams.has('uf')) return error('as notícias são nacionais: não há filtro uf', 400);
+  const filter = parseServiceFilter(url.searchParams);
+  if (typeof filter === 'string') return error(filter, 400);
+  const { document } = filter;
+  if (!document) return siteJson(env, 'news.json', null);
+  return siteJson(env, 'news.json', (text) => {
+    const file = JSON.parse(text) as NewsFileDTO;
+    const items = file.items.filter((item) => item.documents.includes(document));
+    return JSON.stringify({ ...file, items });
+  });
 }
 
 /**
@@ -203,6 +277,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   // PDF de Nota Técnica para abrir na página (ver pdf.ts).
   if (pathname.endsWith('/pdf')) {
     if (request.method !== 'GET') return error('use GET', 405);
+    const limited = await env.PDF_LIMITER?.limit({ key: clientOf(request) });
+    if (limited?.success === false) return error('muitos pedidos; tente em um minuto', 429);
     const pdf = await fetchPdf(url.searchParams.get('url'), CORS);
     return pdf instanceof Response ? pdf : error(pdf.message, pdf.status);
   }
@@ -217,8 +293,10 @@ async function route(request: Request, env: Env): Promise<Response> {
     return handleMcp(request, env, async () => (kv ? readPart(kv, 'status') : null));
   }
 
-  if (pathname.endsWith('/status')) return handleLatest('status', env);
+  if (pathname.endsWith('/status')) return handleStatus(url, env);
   if (pathname.endsWith('/summary')) return handleLatest('summary', env);
+  if (pathname.endsWith('/incidents')) return handleIncidents(url, env);
+  if (pathname.endsWith('/news')) return handleNews(url, env);
 
   const single = /\/services\/([^/]+)\/history$/.exec(pathname);
   if (single) {

@@ -55,6 +55,16 @@ const snapshot = (generatedAt: string, state: 'OPERATIONAL' | 'DOWN'): StatusSna
 });
 
 describe('kvRestStore', () => {
+  it('desiste de uma API que não responde', async () => {
+    const mute = ((_url: string, init: RequestInit) =>
+      new Promise((_, reject) => {
+        init.signal!.addEventListener('abort', () => reject(init.signal!.reason as Error));
+      })) as unknown as typeof fetch;
+    const store = kvRestStore({ accountId: 'a', namespaceId: 'n', token: 't' }, mute, 10);
+    await expect(store.get('x')).rejects.toThrow(/timeout/i);
+    await expect(store.put('x', 'y')).rejects.toThrow(/timeout/i);
+  });
+
   it('lê e grava na chave do histórico, com o token e a chave codificada', async () => {
     const { fetchImpl, calls } = fakeApi();
     const store = kvRestStore(config, fetchImpl);
@@ -150,6 +160,24 @@ describe('putRound', () => {
     expect(kv.reads).toEqual([KV_ROUND_KEY]);
     expect(kv.writes).toEqual([KV_ROUND_KEY]);
     expect(after.segments['NFe:SP']!.map((s) => s[1])).toEqual(['OPERATIONAL', 'DOWN']);
+  });
+
+  it('diz a hora da rodada que estava gravada, sem outra leitura', async () => {
+    const kv = memoryKv();
+    const seen: string[] = [];
+    const put = (generatedAt: string) =>
+      putRound(
+        kv.store,
+        { ...summary, generatedAt },
+        snapshot(generatedAt, 'OPERATIONAL'),
+        undefined,
+        (at) => seen.push(at)
+      );
+    await put('2026-12-12T12:00:00Z');
+    expect(seen).toEqual([]);
+    await put('2026-12-12T13:00:00Z');
+    expect(seen).toEqual(['2026-12-12T12:00:00Z']);
+    expect(kv.reads).toHaveLength(2);
   });
 
   it('não lê mais a chave antiga: sem rodada gravada, o histórico começa vazio', async () => {

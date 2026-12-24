@@ -6,12 +6,18 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-136 em vigor, 6 substituídas.
+142 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-148](adr-148.md) | "Meus estados" na home filtra só a grade, a lista e o modo TV, pelo endereço (`?ufs=SP,MG`); o topo, o mapa e as ocorrências continuam do país todo, e a tela diz isso | 2026-12-24 |
+| [ADR-147](adr-147.md) | No site, o serviço que passa três rodadas sem leitura fica sem dados no histórico de 72 horas, em vez de repetir o último estado | 2026-12-24 |
+| [ADR-146](adr-146.md) | Um webservice que o SVRS não confere há mais de 15 minutos não decide o estado do autorizador | 2026-12-24 |
+| [ADR-145](adr-145.md) | O /pdf do Worker só busca endereço de arquivo dos portais, com limite por IP e prazo até o começo da resposta | 2026-12-24 |
+| [ADR-144](adr-144.md) | Apagar a assinatura de push recusada quando outra do mesmo serviço funciona na mesma coleta | 2026-12-24 |
+| [ADR-143](adr-143.md) | A volta da coleta gera COLLECTION_RECOVERED: no self-host, só se a parada foi avisada; no site público, quando a rodada anterior no KV tem 30 minutos ou mais | 2026-12-23 |
 | [ADR-142](adr-142.md) | A volta que acontece pela contingência diz "voltou a autorizar pela contingência", em laranja, e não "voltou ao normal" | 2026-12-23 |
 | [ADR-141](adr-141.md) | A API do self-host não sobe com variável de ambiente numérica, de fonte ou de cron inválida, e o erro diz o nome, o valor e um exemplo | 2026-12-23 |
 | [ADR-140](adr-140.md) | Numa instalação própria, os links de RSS e do calendário levam ao site público, e o endereço que não existe responde 404 | 2026-12-23 |

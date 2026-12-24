@@ -77,7 +77,7 @@ export function MapDetail({ uf, services, documents, loading }: MapDetailProps) 
           <h3 className="text-[15px] font-bold leading-snug">{name}</h3>
           <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
             {uf}
-            {latency !== null && ` · acesso mediano ${Math.round(latency)} ms`}
+            {latency !== null && ` · tempo de acesso ${Math.round(latency)} ms`}
           </p>
         </div>
         {!loading && worst && (

@@ -1,12 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { App } from './App.js';
 import { loadPageView, type PageView } from './pageViews.js';
+import { PageBoundary } from './components/PageFailure.js';
 import {
+  anchorId,
   internalLink,
   linkPage,
   loadFully,
   navigate,
   setNavigationListener,
+  takeOverScroll,
 } from './lib/navigation.js';
 import { pageFromKnownPath, pagePath, type Page } from './lib/pages.js';
 
@@ -38,7 +41,7 @@ export function Root({ page, View }: { page: Page; View: PageView }) {
       canonical && canonical.endsWith(own)
         ? canonical.slice(0, canonical.length - own.length)
         : `${window.location.origin}${base}`;
-    if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+    const releaseScroll = takeOverScroll();
 
     const show = (next: Page, hash: string, y: number) => {
       const n = ++seq.current;
@@ -95,6 +98,7 @@ export function Root({ page, View }: { page: Page; View: PageView }) {
     window.addEventListener('popstate', onPop);
     return () => {
       stop();
+      releaseScroll();
       document.removeEventListener('click', onClick);
       document.removeEventListener('pointerover', onIntent);
       document.removeEventListener('focusin', onIntent);
@@ -106,9 +110,7 @@ export function Root({ page, View }: { page: Page; View: PageView }) {
   useLayoutEffect(() => {
     const scroll = shown.scroll;
     if (!scroll) return;
-    const target = scroll.hash
-      ? document.getElementById(decodeURIComponent(scroll.hash.slice(1)))
-      : null;
+    const target = scroll.hash ? document.getElementById(anchorId(scroll.hash)) : null;
     if (target) target.scrollIntoView();
     else window.scrollTo(0, scroll.y);
     // Leitor de tela e teclado começam pelo título da página nova. Também quando o `#`
@@ -122,7 +124,11 @@ export function Root({ page, View }: { page: Page; View: PageView }) {
     }
   }, [shown]);
 
-  return <App page={shown.page} View={shown.View} />;
+  return (
+    <PageBoundary pageKey={pagePath(shown.page)}>
+      <App page={shown.page} View={shown.View} />
+    </PageBoundary>
+  );
 }
 
 /** Título, descrição, canonical e Open Graph da página nova, como o prerender os escreve. */

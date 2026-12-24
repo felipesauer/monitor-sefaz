@@ -3,6 +3,7 @@ import {
   type NotificationEventDTO,
   type NotificationEventType,
 } from '@monitor-sefaz/contracts';
+import type { DigestProblem } from '../digest.js';
 
 /** Aparência de um tipo de evento, compartilhada pelos formatters de canal. */
 export interface EventLabel {
@@ -16,13 +17,14 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   SERVICE_DOWN: { title: '🔴 Serviço fora do ar', color: 0xe4_3f_52 },
   SERVICE_RECOVERED: { title: '🟢 Serviço normalizado', color: 0x2e_ca_8b },
   CONTINGENCY_ENTERED: { title: '🟠 Entrou em contingência', color: 0xf1_74_25 },
-  CONTINGENCY_EXITED: { title: '🟢 Saiu de contingência', color: 0x2e_ca_8b },
+  CONTINGENCY_EXITED: { title: '🟢 Saiu da contingência', color: 0x2e_ca_8b },
   TECHNICAL_NOTE: { title: '📄 Nova Nota Técnica', color: 0x00_99_ff },
   OFFICIAL_PUBLICATION: { title: '📰 Nova publicação oficial', color: 0x00_99_ff },
-  SOURCE_DEGRADED: { title: '⚠️ Fonte oficial degradada', color: 0xf1_74_25 },
+  SOURCE_DEGRADED: { title: '⚠️ Fonte oficial com falha', color: 0xf1_74_25 },
   SOURCE_RECOVERED: { title: '🟢 Fonte oficial normalizada', color: 0x2e_ca_8b },
   DAILY_DIGEST: { title: '📊 Resumo diário', color: 0x00_99_ff },
   COLLECTION_STALE: { title: '⏸️ Coleta parada', color: 0xf1_74_25 },
+  COLLECTION_RECOVERED: { title: '🟢 Coleta normalizada', color: 0x2e_ca_8b },
   BRAZIL_PROBE_STALE: { title: '📡 Medida de São Paulo parada', color: 0xf1_74_25 },
   NFSE_DOWN: { title: '🔴 NFS-e Nacional fora do ar', color: 0xe4_3f_52 },
   NFSE_RECOVERED: { title: '🟢 NFS-e Nacional normalizada', color: 0x2e_ca_8b },
@@ -33,7 +35,7 @@ const UNSTABLE: EventLabel = { title: '🟡 Serviço instável', color: 0xf5_c5_
 
 /** CONTINGENCY_EXITED de um serviço que não voltou: saiu da contingência já com problema. */
 const EXITED_WITH_PROBLEM: EventLabel = {
-  title: '🟠 Saiu de contingência sem voltar ao normal',
+  title: '🟠 Saiu da contingência sem voltar ao normal',
   color: 0xf1_74_25,
 };
 
@@ -96,7 +98,7 @@ export function isSlowdown(event: NotificationEventDTO): boolean {
   return event.type === 'SERVICE_DOWN' && event.currentState === 'SLOWDOWN';
 }
 
-/** Saiu de contingência e está fora do ar ou lento? Não é boa notícia. */
+/** Saiu da contingência e está fora do ar ou lento? Não é boa notícia. */
 export function exitedWithProblem(event: NotificationEventDTO): boolean {
   return (
     event.type === 'CONTINGENCY_EXITED' &&
@@ -155,18 +157,45 @@ export function serviceChange(event: NotificationEventDTO): { what: string; uf: 
   return { what: `${shared ? `${authorizer}: ` : ''}${doc} ${change} em `, uf };
 }
 
+/** Quantas linhas de serviços com problema o resumo diário traz. */
+const MAX_DIGEST_PROBLEMS = 8;
+
 /**
- * Linha descritiva de um evento, comum a todos os canais. Para eventos de serviço
- * traz "NF-e fora do ar em SP"; para os demais, usa o título/payload.
+ * Os serviços com problema do resumo diário, uma linha por documento e autorizador, como nos
+ * avisos de queda: "SVRS: NF-e fora do ar em AC, AL". O que passa do limite sai contado.
+ */
+function digestProblemLines(problems: unknown): string[] {
+  if (!Array.isArray(problems)) return [];
+  const lines = (problems as DigestProblem[]).flatMap(({ document, authorizer, state, ufs }) => {
+    const change = serviceChange({
+      type: 'SERVICE_DOWN',
+      serviceId: `${document}:${ufs[0]}`,
+      currentState: state,
+      occurredAt: '',
+      payload: { authorizer },
+    });
+    return change ? [{ text: change.what + ufs.join(', '), services: ufs.length }] : [];
+  });
+  const hidden = lines.slice(MAX_DIGEST_PROBLEMS).reduce((sum, l) => sum + l.services, 0);
+  return [
+    ...lines.slice(0, MAX_DIGEST_PROBLEMS).map((l) => l.text),
+    ...(hidden > 0 ? [`e mais ${hidden} ${hidden === 1 ? 'serviço' : 'serviços'}`] : []),
+  ];
+}
+
+/**
+ * Descrição de um evento, comum a todos os canais. Para eventos de serviço traz
+ * "NF-e fora do ar em SP"; para os demais, usa o título/payload. Só o resumo diário tem
+ * mais de uma linha.
  */
 export function describeEvent(event: NotificationEventDTO): string {
   const change = serviceChange(event);
   if (change) return change.what + change.uf;
   if (event.type === 'SOURCE_DEGRADED' && event.source) {
-    return `Fonte ${event.source} abaixo do piso de cobertura`;
+    return `A fonte ${event.source} trouxe menos serviços do que o esperado`;
   }
   if (event.type === 'SOURCE_RECOVERED' && event.source) {
-    return `Fonte ${event.source} voltou a cobrir o esperado`;
+    return `A fonte ${event.source} voltou a trazer os serviços esperados`;
   }
   if (event.type === 'TECHNICAL_NOTE') {
     const title = typeof event.payload?.title === 'string' ? event.payload.title : 'Nota Técnica';
@@ -188,14 +217,18 @@ export function describeEvent(event: NotificationEventDTO): string {
   }
   if (event.type === 'DAILY_DIGEST') {
     const p = event.payload ?? {};
-    const avail = typeof p.availability === 'number' ? `${p.availability}%` : 'n/d';
+    const avail =
+      typeof p.availability === 'number' ? `${p.availability.toLocaleString('pt-BR')}%` : 'n/d';
     const op = typeof p.operational === 'number' ? p.operational : 'n/d';
     const total = typeof p.total === 'number' ? p.total : 'n/d';
     const degraded = Array.isArray(p.degradedSources) ? p.degradedSources : [];
-    const degradedTxt = degraded.length > 0 ? ` · fontes degradadas: ${degraded.join(', ')}` : '';
+    const degradedTxt = degraded.length > 0 ? ` · fontes com falha: ${degraded.join(', ')}` : '';
     const unreadTxt =
       typeof p.unread === 'number' && p.unread > 0 ? ` · ${p.unread} sem leitura` : '';
-    return `Disponibilidade ${avail} · ${op}/${total} no ar${unreadTxt}${degradedTxt}`;
+    return [
+      `Disponibilidade ${avail} · ${op}/${total} no ar${unreadTxt}${degradedTxt}`,
+      ...digestProblemLines(p.problems),
+    ].join('\n');
   }
   if (event.type === 'COLLECTION_STALE') {
     const p = event.payload ?? {};
@@ -203,12 +236,17 @@ export function describeEvent(event: NotificationEventDTO): string {
     const since = minutes === null ? 'há tempo demais' : `há ${durationText(minutes)}`;
     return `Nenhuma coleta nova ${since}: o painel e a API mostram dados antigos`;
   }
+  if (event.type === 'COLLECTION_RECOVERED') {
+    const { minutes } = event.payload ?? {};
+    const span = typeof minutes === 'number' ? `, depois de ${durationText(minutes)} parada` : '';
+    return `A coleta voltou${span}: o painel e a API estão em dia`;
+  }
   if (event.type === 'BRAZIL_PROBE_STALE') {
     const p = event.payload ?? {};
     const minutes = typeof p.minutesSince === 'number' ? p.minutesSince : null;
     const since = minutes === null ? 'há tempo demais' : `há ${durationText(minutes)}`;
     const reason = typeof p.reason === 'string' && p.reason ? ` (último erro: ${p.reason})` : '';
-    return `O Worker de São Paulo não entrega medida de latência ${since}${reason}`;
+    return `A medida do tempo de resposta feita de São Paulo não chega ${since}${reason}`;
   }
   if (event.type === 'NFSE_DOWN' || event.type === 'NFSE_RECOVERED') {
     const p = event.payload ?? {};

@@ -191,27 +191,35 @@ function readFailure(err: unknown, url: URL, timeoutMs: number): Error {
   return err instanceof Error ? err : new Error(String(err));
 }
 
-/** Lê e valida o mínimo do `status.json` publicado. */
-export async function fetchStatus(
+/** Baixa um arquivo do site (`data/status.json`, por exemplo), com o erro em português. */
+export async function fetchSiteText(
   siteUrl: string,
+  path: string,
   fetchImpl: typeof fetch = fetch,
   timeoutMs: number = FETCH_TIMEOUT_MS
-): Promise<StatusSnapshot> {
+): Promise<string> {
   const { url: site, authorization } = splitCredentials(siteUrl);
   const base = site.endsWith('/') ? site : `${site}/`;
-  const url = new URL('data/status.json', base);
-  let text: string;
+  const url = new URL(path, base);
   try {
     const res = await fetchImpl(url, {
       headers: { accept: 'application/json', ...(authorization ? { authorization } : {}) },
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) throw new Error(`o site respondeu HTTP ${res.status}`);
-    text = await res.text();
+    return await res.text();
   } catch (err) {
     throw readFailure(err, url, timeoutMs);
   }
-  return parseStatus(text);
+}
+
+/** Lê e valida o mínimo do `status.json` publicado. */
+export async function fetchStatus(
+  siteUrl: string,
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs: number = FETCH_TIMEOUT_MS
+): Promise<StatusSnapshot> {
+  return parseStatus(await fetchSiteText(siteUrl, 'data/status.json', fetchImpl, timeoutMs));
 }
 
 function parseStatus(text: string): StatusSnapshot {

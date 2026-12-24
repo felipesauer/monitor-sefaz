@@ -111,7 +111,7 @@ export function heroText(
   unread = 0
 ): string {
   if (tone === 'loading') {
-    return 'Acompanhe em tempo real a autorização de NF-e, NFC-e, CT-e, MDF-e e demais documentos fiscais em todas as UFs.';
+    return 'Acompanhe ao vivo a autorização de NF-e, NFC-e, CT-e, MDF-e e demais documentos fiscais em todas as UFs.';
   }
   if (tone === 'unknown') {
     return 'O painel tenta de novo sozinho a cada minuto.';

@@ -4,7 +4,7 @@ Schemas [Zod](https://zod.dev) e DTOs compartilhados do
 [Monitor SEFAZ](https://github.com/felipesauer/monitor-sefaz): status de
 serviço, resumo agregado, histórico, incidentes e eventos de notificação.
 
-É o contrato entre o coletor, a API, o Cloudflare Worker e o dashboard, quem
+É o contrato entre o coletor, a API, o Cloudflare Worker e o dashboard: quem
 consome a API pública do monitor pode validar as respostas com os mesmos
 schemas que o servidor usa para produzi-las.
 
@@ -58,7 +58,7 @@ const grosso = expandCompactHistory(history, 'NFe:SP', { stepMs: LATENCY_BUCKET_
 ```
 
 Como a grade de saída é regular, "operacionais / total de pontos" já é a fração
-de **tempo** no ar, o uptime sai correto por construção.
+de **tempo** no ar: não é preciso ponderar os intervalos.
 
 Numa grade grossa, uma queda curta pode cair entre dois pontos. Com `worstState: true`, cada
 ponto traz também o `worstState`, o pior estado até o ponto seguinte, para um gráfico não a
@@ -106,9 +106,17 @@ import { isUp, PERIOD_MS, expandAllSeries, uptimeDay } from '@monitor-sefaz/cont
 Ela traz `isUp`, `averageLatency`, `compareTechnicalNotes`, `technicalNoteSortKey`,
 `PERIOD_MS`, `LATENCY_BUCKET_MS`, `expandCompactHistory`, `expandAllSeries`, `uptimeDay`,
 `UPTIME_DAILY_TIME_ZONE`, `emptyUptimeDaily`, `monthlyUptime`, `emptyIncidentArchive`,
-`recordIncidentRound`, as funções das publicações (`newsYear`, `newsSortKey`, `latestNotes`,
-`isPortalFileLink`) e os enums `DocumentType` e `Environment`. Os schemas e os tipos continuam na entrada
-principal.
+`recordIncidentRound` e os enums `DocumentType` e `Environment`. E também:
+
+- o resumo da leitura: `isFailing` e `summarizeServices`;
+- as fontes: `STATUS_SOURCES` e `isKnownStatusSource`;
+- as publicações: `newsYear`, `newsSortKey`, `isPortalFileLink`, `latestNotes`, `noteKey`,
+  `noteNumber`, `noteVersion`, `NOTE_DATES_MAX_AGE_MS`, `CLASS_TRIB_NEWS_PREFIX` e
+  `CLASS_TRIB_PAGE_URL`;
+- as paradas previstas: `SVRS_WINDOW`, `brasiliaDay`, `freshWindow`, `isWindowClear`,
+  `nextSvrsWindow`, `outageSpan` e `upcomingOutages`.
+
+Os schemas e os tipos continuam na entrada principal.
 
 ## Licença
 

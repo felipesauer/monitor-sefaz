@@ -22,7 +22,7 @@ export const monthlyReportUfSchema = z.object({
   uf: z.string(),
   /** Todas as leituras da UF no mês, somando os documentos. */
   uptime: uptimeCountSchema,
-  /** Por documento (`NFE`, `CTE`…), só os que tiveram leitura na UF. */
+  /** Por documento (`NFe`, `CTe`…), só os que tiveram leitura na UF. */
   documents: z.record(z.string(), uptimeCountSchema),
   /** Ocorrências que começaram no mês e atingiram a UF. */
   incidents: z.number().int().nonnegative(),

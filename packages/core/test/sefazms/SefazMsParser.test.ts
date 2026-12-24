@@ -51,6 +51,13 @@ describe('SefazMsParser', () => {
     ]);
   });
 
+  it('uma página com quadros que não fecham não trava a leitura', () => {
+    const payload = JSON.stringify('{"endpoint":'.repeat(50_000));
+    const started = performance.now();
+    expect(() => parser.parse(`self.__next_f.push([1,${payload}])`)).toThrow('quadro de produção');
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it('lança quando a página não traz o quadro de produção', () => {
     expect(() => parser.parse('<html><div class="spinner s3"></div></html>')).toThrow(
       'sem o quadro de produção'

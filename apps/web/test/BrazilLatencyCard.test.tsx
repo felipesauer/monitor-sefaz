@@ -57,7 +57,7 @@ describe('BrazilLatencyCard', () => {
       />
     );
     const label = screen.getByText('(estimado, Globalping)');
-    expect(label.getAttribute('title')).toContain('certificado de cliente');
+    expect(label.getAttribute('title')).toContain('pede certificado digital');
     expect(screen.queryByText('(estimado)')).toBeNull();
     expect(screen.queryByText('(Globalping)')).toBeNull();
   });

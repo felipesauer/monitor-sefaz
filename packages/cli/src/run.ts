@@ -1,4 +1,5 @@
 import { formatOverview, formatUf, staleNote } from './format.js';
+import { fetchNfse, formatNfse, isNfse, isNfseOk, unreadNfse } from './nfse.js';
 import {
   DEFAULT_SITE_URL,
   DOC_LABELS,
@@ -49,11 +50,12 @@ Exemplos:
   npx @monitor-sefaz/cli status MT             estado dos documentos de MT
   npx @monitor-sefaz/cli status "Mato Grosso"  também aceita o nome do estado
   npx @monitor-sefaz/cli status                UFs com algum serviço fora do normal
+  npx @monitor-sefaz/cli status --doc nfse     estado da NFS-e Nacional (Sefin e ADN)
   npx @monitor-sefaz/cli watch MT --doc nfe    vigia a NF-e de MT e sai com 2 se cair
   npx @monitor-sefaz/cli watch SP --until-ok   espera a SEFAZ-SP voltar e sai com 0
 
 Opções:
-  --doc <documento>  só um documento (nfe, nfce, cte, mdfe...)
+  --doc <documento>  só um documento (nfe, nfce, cte, mdfe...), ou nfse, sem a UF
   --json             imprime os serviços em JSON (só no status)
   --url <site>       lê de outra instância do Monitor SEFAZ
   -h, --help         esta ajuda
@@ -149,6 +151,30 @@ export function hasProblem(scope: readonly ServiceStatus[]): boolean {
   return scope.some((s) => s.state !== 'OPERATIONAL');
 }
 
+function readError(err: unknown): string {
+  return `Não foi possível ler o status: ${err instanceof Error ? err.message : String(err)}`;
+}
+
+/** `status --doc nfse`: a NFS-e é nacional, sem UF, e vem de outro arquivo do site. */
+async function runNfse(args: Args, io: RunIO): Promise<number> {
+  let snapshot;
+  try {
+    snapshot = await fetchNfse(args.url, io.fetch);
+  } catch (err) {
+    io.stderr(readError(err));
+    return EXIT_ERROR;
+  }
+  const now = (io.now ?? Date.now)();
+  if (args.json) {
+    io.stdout(JSON.stringify({ ...snapshot, unread: unreadNfse(snapshot) }, null, 2));
+    const note = staleNote(snapshot.measuredAt, now);
+    if (note) io.stderr(note);
+  } else {
+    io.stdout(formatNfse(snapshot, { color: io.color, now }));
+  }
+  return isNfseOk(snapshot, now) ? EXIT_OK : EXIT_PROBLEM;
+}
+
 export async function run(argv: readonly string[], io: RunIO): Promise<number> {
   const args = parseArgs(argv);
   if (typeof args === 'string') {
@@ -181,11 +207,20 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     io.stderr(`UF inválida: ${args.uf}. Use a sigla ou o nome do estado, por exemplo MT.`);
     return EXIT_ERROR;
   }
+  const nfse = args.doc !== undefined && isNfse(args.doc);
+  if (nfse && args.command === 'watch') {
+    io.stderr('A NFS-e ainda não entra no watch. Use: status --doc nfse.');
+    return EXIT_ERROR;
+  }
+  if (nfse && uf) {
+    io.stderr('A NFS-e Nacional é uma só para o país todo. Use sem a UF: status --doc nfse.');
+    return EXIT_ERROR;
+  }
   let doc: string | undefined;
-  if (args.doc !== undefined) {
+  if (args.doc !== undefined && !nfse) {
     const key = docKey(args.doc);
     if (!key) {
-      io.stderr(`Documento inválido: ${args.doc}. Use um destes: ${DOC_LABELS.join(', ')}.`);
+      io.stderr(`Documento inválido: ${args.doc}. Use um destes: ${DOC_LABELS.join(', ')}, NFS-e.`);
       return EXIT_ERROR;
     }
     doc = key;
@@ -223,11 +258,13 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     );
   }
 
+  if (nfse) return runNfse(args, io);
+
   let snapshot;
   try {
     snapshot = await fetchStatus(args.url, io.fetch);
   } catch (err) {
-    io.stderr(`Não foi possível ler o status: ${err instanceof Error ? err.message : String(err)}`);
+    io.stderr(readError(err));
     return EXIT_ERROR;
   }
 

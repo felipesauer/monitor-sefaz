@@ -86,7 +86,7 @@ export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
         (request.method === 'GET' || request.method === 'HEAD') &&
         !/^\/(api|data)(\/|$)|\.|%2e/i.test(path);
       if (!isPage) {
-        return reply.code(404).send({ message: 'Not found' });
+        return reply.code(404).send({ message: 'endereço não encontrado' });
       }
       return reply.sendFile('index.html');
     });

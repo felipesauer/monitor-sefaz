@@ -10,7 +10,13 @@ import axios, { AxiosError, type AxiosInstance, type CreateAxiosDefaults } from 
 const RESPONSE_DEADLINE_FACTOR = 2;
 
 /**
- * `axios.create` com um prazo para a resposta inteira. Depois que ela começa, o `timeout`
+ * O maior corpo aceito, já descompactado: a maior página lida tem poucas centenas de KB, e o
+ * axios não tem limite. Quem lê páginas ou PDFs maiores passa o seu na própria requisição.
+ */
+export const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
+
+/**
+ * `axios.create` com um limite de tamanho e um prazo para a resposta inteira. Depois que ela começa, o `timeout`
  * do axios só conta o tempo parado: um servidor que manda um byte por vez nunca o
  * estoura, e a coleta ficava presa até reiniciarem o processo.
  *
@@ -19,7 +25,7 @@ const RESPONSE_DEADLINE_FACTOR = 2;
  * Uma requisição que já traz o seu `signal` fica com ele.
  */
 export function createHttpClient(defaults: CreateAxiosDefaults): AxiosInstance {
-  const client = axios.create(defaults);
+  const client = axios.create({ maxContentLength: MAX_RESPONSE_BYTES, ...defaults });
   const send = axios.getAdapter(client.defaults.adapter);
   client.defaults.adapter = async (config) => {
     if (!config.timeout || config.signal) return send(config);

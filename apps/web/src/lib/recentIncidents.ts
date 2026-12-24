@@ -1,6 +1,6 @@
 import type { IncidentArchiveDTO, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
-import { recordIncidentRound } from '@monitor-sefaz/contracts/lite';
 import type { HistorySeries } from '../api/DataSource.js';
+import { archiveWithLiveStatus } from './incidentArchive.js';
 import { deriveIncidents, incidentsFromArchive, type Incident } from './incidents.js';
 import { isStale } from './time.js';
 
@@ -24,10 +24,8 @@ export function recentIncidents(
 ): Incident[] | undefined {
   const end = Date.parse(status.generatedAt);
   const since = end - RECENT_MS;
-  const updatedAt = Date.parse(archive.updatedAt);
-  if (Date.parse(archive.since) > 0 && !isStale(updatedAt, end)) {
-    const current =
-      updatedAt < end ? recordIncidentRound(archive, status.services, status.generatedAt) : archive;
+  const current = archiveWithLiveStatus(archive, status);
+  if (current && !isStale(Date.parse(archive.updatedAt), end)) {
     // O corte vem depois da junção: tirar antes o estado que já voltou mudaria o começo da
     // ocorrência que ele divide com os outros.
     return incidentsFromArchive(current).filter(

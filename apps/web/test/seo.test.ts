@@ -231,7 +231,7 @@ describe('metadados dos ambientes virtuais', () => {
       expect(JSON.stringify(meta.jsonLd)).toContain('"@type":"BreadcrumbList"');
     }
     expect(authorizerMeta('SVAN', 'https://exemplo.com.br/', '').description).toContain(
-      'o estado que cai junto'
+      'o estado que ele atende'
     );
   });
 });

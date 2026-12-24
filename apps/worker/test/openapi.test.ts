@@ -6,7 +6,9 @@ import {
   emptyCompactHistory,
   encodeKvRound,
   historyResponseSchema,
+  incidentArchiveSchema,
   KV_ROUND_KEY,
+  newsFileSchema,
   statusSnapshotSchema,
   summarySchema,
 } from '@monitor-sefaz/contracts';
@@ -36,6 +38,8 @@ const SCHEMAS: Record<string, (body: unknown) => unknown> = {
   Summary: (body) => summarySchema.parse(body),
   CompactHistory: (body) => compactHistorySchema.parse(body),
   HistoryResponse: (body) => historyResponseSchema.parse(body),
+  IncidentArchive: (body) => incidentArchiveSchema.parse(body),
+  NewsFile: (body) => newsFileSchema.parse(body),
   Error: (body) => expect(body).toEqual({ error: expect.any(String) }),
 };
 
@@ -88,11 +92,31 @@ const failing = () =>
     throw new Error('KV GET failed: 429');
   });
 
+/** O KV com a rodada e o site com os arquivos (`siteFiles.ts` guarda por endereço). */
+const onSite = (host: string) => (): Env => ({ ...withRound(), SITE_URL: `https://${host}/` });
+const site = onSite('site.example');
+const siteDown = onSite('down.example');
+const FILES: Record<string, unknown> = {
+  'https://site.example/data/incidents.json': { v: 1, since: AT, updatedAt: AT, runs: [] },
+  'https://site.example/data/news.json': { updatedAt: AT, items: [] },
+};
+
 /** Rota do documento, endereço pedido, o KV e o status esperado. */
 const CASES: [route: string, url: string, env: () => Env, status: number][] = [
   ['/status', '/status', withRound, 200],
   ['/status', '/status', empty, 503],
   ['/status', '/status', failing, 503],
+  ['/status', '/status?uf=sp&document=nf-e', withRound, 200],
+  ['/status', '/status?uf=XX', withRound, 400],
+  ['/status', '/status?uf=SP', empty, 503],
+  ['/incidents', '/incidents', site, 200],
+  ['/incidents', '/incidents?uf=SP', site, 200],
+  ['/incidents', '/incidents?document=rps', site, 400],
+  ['/incidents', '/incidents', siteDown, 502],
+  ['/news', '/news', site, 200],
+  ['/news', '/news?document=NFe', site, 200],
+  ['/news', '/news?uf=SP', site, 400],
+  ['/news', '/news', siteDown, 502],
   ['/summary', '/summary', withRound, 200],
   ['/summary', '/summary', empty, 503],
   ['/history', '/history', withRound, 200],
@@ -116,7 +140,13 @@ const CASES: [route: string, url: string, env: () => Env, status: number][] = [
 ];
 
 describe('respostas do Worker contra o openapi.json', () => {
-  beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => {}));
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const file = FILES[String(url)];
+      return file ? Response.json(file) : new Response('fora', { status: 503 });
+    });
+  });
   afterAll(() => void vi.restoreAllMocks());
 
   it.each(CASES)('%s: GET %s', async (route, url, env, expected) => {
