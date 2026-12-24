@@ -5,6 +5,7 @@ import type {
   UptimeCountDTO,
 } from '@monitor-sefaz/contracts';
 import { formatUptime } from './monthlyReport.js';
+import { rankExtremes, tiedLabel } from './ranking.js';
 import { dayKey } from './time.js';
 import { pagePath, reportPage, REPORTS } from './pages.js';
 
@@ -124,22 +125,36 @@ function ocorrencias(n: number): string {
       : `${COUNT.format(n)} ocorrências`;
 }
 
+type ReportUf = MonthlyReportDTO['ufs'][number];
+
+/** Os estados no primeiro e no último lugar do mês, com quem empatou. */
+export function reportExtremes(report: MonthlyReportDTO): { best: ReportUf[]; worst: ReportUf[] } {
+  return rankExtremes(report.ufs, (row) => uptimePercent(row.uptime));
+}
+
+/** A sigla de quem ficou sozinho no lugar, ou quantos estados empataram nele. */
+export function ufOrTie(rows: readonly ReportUf[]): string {
+  return rows.length === 1 ? rows[0]!.uf : tiedLabel(rows.length);
+}
+
 /**
  * A frase do mês: "Em novembro de 2026, os webservices da SEFAZ ficaram
  * 99,87% do tempo no ar, com 42 ocorrências. A UF mais disponível foi SP e a
- * menos, MT."
+ * menos, MT." Num empate, diz quantos: "Mais disponível: 26 estados empatados.
+ * Menos disponível: MT."
  */
 export function reportHeadline(report: MonthlyReportDTO): string {
   const overall = uptimePercent(report.uptime);
-  const best = report.ufs[0];
-  const worst = report.ufs.length > 1 ? report.ufs.at(-1) : undefined;
+  const { best, worst } = reportExtremes(report);
   const parts = [
     `Em ${monthName(report.month)}, os webservices da SEFAZ ficaram ` +
       `${overall === null ? 'sem leitura' : `${formatUptime(overall)} do tempo no ar`}, ` +
       `com ${ocorrencias(report.incidentCount)}.`,
   ];
-  if (best && worst) {
-    parts.push(`A UF mais disponível foi ${best.uf} e a menos, ${worst.uf}.`);
+  if (best.length === 1 && worst.length === 1) {
+    parts.push(`A UF mais disponível foi ${best[0]!.uf} e a menos, ${worst[0]!.uf}.`);
+  } else if (worst.length > 0) {
+    parts.push(`Mais disponível: ${ufOrTie(best)}. Menos disponível: ${ufOrTie(worst)}.`);
   }
   return parts.join(' ');
 }

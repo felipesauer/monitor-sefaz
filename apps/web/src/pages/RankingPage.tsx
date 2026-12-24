@@ -12,7 +12,14 @@ import { DOC_LABEL, UF_NAME, NO_DATA } from '../lib/labels.js';
 import { HOME, pageHref } from '../lib/pages.js';
 import { DOCUMENTS } from '../lib/ufFacts.js';
 import { formatMonth, formatUptime, uptimeColor } from '../lib/monthlyReport.js';
-import { buildRanking, uptimeBarFloor, type RankingRow, type UptimeCell } from '../lib/ranking.js';
+import {
+  buildRanking,
+  rankExtremes,
+  tiedLabel,
+  uptimeBarFloor,
+  type RankingRow,
+  type UptimeCell,
+} from '../lib/ranking.js';
 import { incidentsFromArchive, incidentStatsByUf, type UfIncidentStats } from '../lib/incidents.js';
 import { INCIDENTS } from '../lib/pages.js';
 import { formatDuration } from '../lib/time.js';
@@ -125,9 +132,7 @@ export function RankingPage() {
   const daily = useUptimeDaily();
   const rankingLoading = !daily.data && !daily.isError;
   const ranking = daily.data ? buildRanking(daily.data, DOCUMENTS, month) : null;
-  // As linhas vêm da mais para a menos disponível.
-  const best = ranking?.rows[0];
-  const worst = ranking && ranking.rows.length > 1 ? ranking.rows.at(-1) : undefined;
+  const { best, worst } = rankExtremes(ranking?.rows ?? [], (row) => row.overall.percent);
   const average = ranking?.rows.length
     ? ranking.rows.reduce((sum, r) => sum + r.overall.percent, 0) / ranking.rows.length
     : 0;
@@ -187,9 +192,17 @@ export function RankingPage() {
       ? { text: `${amount} acima de ${name}`, tone: 'ok' as const }
       : { text: `${amount} abaixo de ${name}`, tone: 'bad' as const };
   }, [previousMonth, daily.data, ranking, average]);
-  const ufContext = (row: RankingRow): string => {
+  const ufName = (rows: readonly RankingRow[]): string => {
+    const [row] = rows;
+    if (!row) return NO_DATA;
+    return rows.length > 1 ? tiedLabel(rows.length) : (UF_NAME[row.uf] ?? row.uf);
+  };
+  const ufContext = (rows: readonly RankingRow[]): string => {
+    const [row] = rows;
+    if (!row) return '';
     const percent = formatUptime(row.overall.percent);
-    if (!covered) return `${percent} no mês`;
+    // As quedas são de cada estado: num empate, fica só o número que eles dividem.
+    if (!covered || rows.length > 1) return `${percent} no mês`;
     const n = outages.get(row.uf)?.count ?? 0;
     return `${percent}, ${n === 0 ? 'nenhuma queda' : n === 1 ? '1 queda' : `${n} quedas`}`;
   };
@@ -246,25 +259,25 @@ export function RankingPage() {
               </>
             }
           >
-            {best ? formatUptime(average) : NO_DATA}
+            {best.length > 0 ? formatUptime(average) : NO_DATA}
           </Kpi>
           <Kpi
             label="Mais disponível"
             small
             text
             loading={rankingLoading}
-            context={best && <span>{ufContext(best)}</span>}
+            context={<span>{ufContext(best)}</span>}
           >
-            {best ? (UF_NAME[best.uf] ?? best.uf) : NO_DATA}
+            {ufName(best)}
           </Kpi>
           <Kpi
             label="Menos disponível"
             small
             text
             loading={rankingLoading}
-            context={worst && <span>{ufContext(worst)}</span>}
+            context={<span>{ufContext(worst)}</span>}
           >
-            {worst ? (UF_NAME[worst.uf] ?? worst.uf) : NO_DATA}
+            {ufName(worst)}
           </Kpi>
         </KpiStrip>
       </PageHero>
@@ -354,10 +367,10 @@ export function RankingPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {ranking.rows.map((row, i) => (
+                  {ranking.rows.map((row) => (
                     <tr key={row.uf} className="border-t">
                       <td className="py-2.5 pr-3">
-                        <Position n={i + 1} />
+                        <Position n={row.position} />
                       </td>
                       <th scope="row" className="py-2.5 pr-4 font-semibold">
                         <a

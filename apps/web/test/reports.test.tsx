@@ -35,6 +35,13 @@ function renderPage(month: string | null, file: MonthlyReportsFileDTO | null) {
   );
 }
 
+/** AC e SP em 100,00% e MT atrás. */
+function tiedReport() {
+  const report = reportFixture();
+  const [sp, mt] = report.ufs;
+  return { ...report, ufs: [{ ...sp!, uf: 'AC' as const }, sp!, mt!] };
+}
+
 describe('lib/reports', () => {
   it('escreve o mês por extenso', () => {
     expect(monthName('2026-11')).toBe('novembro de 2026');
@@ -91,6 +98,12 @@ describe('lib/reports', () => {
     );
   });
 
+  it('num empate, diz quantos estados em vez de citar o primeiro', () => {
+    expect(reportHeadline(tiedReport())).toBe(
+      'Em novembro de 2026, os webservices da SEFAZ ficaram 99,90% do tempo no ar, com 2 ocorrências. Mais disponível: 2 estados empatados. Menos disponível: MT.'
+    );
+  });
+
   it('gera o feed dos relatórios, do mais recente ao mais antigo, escapando o texto', () => {
     const xml = renderReportsFeed(
       reportsFileFixture(['2026-11', '2026-12']),
@@ -136,6 +149,20 @@ describe('ReportsPage', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('com empate no primeiro lugar, dá a mesma posição e conta os empatados', () => {
+    renderPage('2026-11', { v: 1, months: [tiedReport()] });
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getAllByRole('cell')[0]!.textContent)).toEqual([
+      '1',
+      '1',
+      '3',
+    ]);
+    const kpi = (label: string) => screen.getByText(label).parentElement!;
+    expect(kpi('Mais disponível')).toHaveTextContent('2 estados empatados');
+    expect(kpi('Mais disponível')).toHaveTextContent('100,00%');
+    expect(kpi('Menos disponível')).toHaveTextContent('Mato Grosso');
   });
 
   it('mostra o mês: geral, por documento, por estado e as ocorrências mais longas', () => {

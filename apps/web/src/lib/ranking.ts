@@ -1,6 +1,6 @@
 import { ALL_UFS, type UF } from '@monitor-sefaz/catalog';
 import type { UptimeDailyDTO } from '@monitor-sefaz/contracts';
-import { REPORT_MONTHS } from './monthlyReport.js';
+import { formatUptime, REPORT_MONTHS } from './monthlyReport.js';
 
 /** Disponibilidade de um conjunto de leituras: parcela no ar e quantos dias têm leitura. */
 export interface UptimeCell {
@@ -10,6 +10,8 @@ export interface UptimeCell {
 
 export interface RankingRow {
   readonly uf: UF;
+  /** Lugar no ranking, a partir de 1; quem empata divide o mesmo (veja `rankPositions`). */
+  readonly position: number;
   /** Todas as leituras da UF no mês, somando os documentos. */
   readonly overall: UptimeCell;
   /** Por documento; `null` quando o documento não teve leitura na UF no mês. */
@@ -23,7 +25,7 @@ export interface Ranking {
   readonly month: string | null;
   /** Meses com leitura, do mais recente ao mais antigo (no máximo `REPORT_MONTHS`). */
   readonly months: string[];
-  /** Da UF mais disponível para a menos; empate fica na ordem alfabética da sigla. */
+  /** Da UF mais disponível para a menos; o empate exato fica na ordem alfabética da sigla. */
   readonly rows: RankingRow[];
   /** Cada documento somando todas as UFs; `null` sem leitura no mês. */
   readonly byDocument: Readonly<Record<string, UptimeCell | null>>;
@@ -33,6 +35,30 @@ interface Acc {
   up: number;
   total: number;
   days: Set<string>;
+}
+
+/**
+ * Lugares de uma lista já ordenada da mais para a menos disponível. Empata quem
+ * mostra o mesmo número na tela, e o seguinte pula os empatados: 1º, 1º, 3º.
+ */
+export function rankPositions(percents: readonly (number | null)[]): number[] {
+  const shown = percents.map((p) => (p === null ? null : formatUptime(p)));
+  return shown.map((text) => shown.indexOf(text) + 1);
+}
+
+/** As linhas empatadas no primeiro e no último lugar; sem `worst` com menos de duas linhas. */
+export function rankExtremes<T>(
+  rows: readonly T[],
+  percentOf: (row: T) => number | null
+): { best: T[]; worst: T[] } {
+  const positions = rankPositions(rows.map(percentOf));
+  const at = (position: number | undefined) => rows.filter((_, i) => positions[i] === position);
+  return { best: at(1), worst: rows.length > 1 ? at(positions.at(-1)) : [] };
+}
+
+/** "26 estados empatados", para o destaque de um lugar dividido. */
+export function tiedLabel(count: number): string {
+  return `${count} estados empatados`;
 }
 
 const cell = (acc: Acc): UptimeCell => ({
@@ -93,7 +119,7 @@ export function buildRanking(
     (_, i) => `${chosen}-${String(i + 1).padStart(2, '0')}`
   );
 
-  const rows = [...overall.entries()]
+  const sorted = [...overall.entries()]
     .map(([uf, acc]) => ({
       uf,
       overall: cell(acc),
@@ -109,6 +135,8 @@ export function buildRanking(
       ),
     }))
     .sort((a, b) => b.overall.percent - a.overall.percent || a.uf.localeCompare(b.uf));
+  const positions = rankPositions(sorted.map((row) => row.overall.percent));
+  const rows = sorted.map((row, i) => ({ ...row, position: positions[i]! }));
   const byDocument = Object.fromEntries(
     documents.map((document) => {
       const acc = docTotal.get(document);
