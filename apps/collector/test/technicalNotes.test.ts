@@ -102,6 +102,26 @@ describe('reconcileTechnicalNotes', () => {
     expect(file.notes[2]).toMatchObject({ firstSeenAt: AT, publishedAt: '2020-01-01' });
   });
 
+  it('a NT antiga que só agora apareceu entra no arquivo, sem aviso', () => {
+    const known: TechnicalNotesFileDTO = {
+      updatedAt: AT,
+      notes: [{ title: 'NT-1', link: null, firstSeenAt: AT }],
+    };
+    const day = (days: number) =>
+      new Date(Date.parse(LATER) - days * 86_400_000).toISOString().slice(0, 10);
+    const { file, fresh } = reconcileTechnicalNotes(
+      known,
+      [
+        note('NT 2015.002', 'a', DocumentType.NFe, '2016-03-23'),
+        note('Há 32 dias', 'b', DocumentType.NFe, day(32)),
+        note('Há 22 dias', 'c', DocumentType.NFe, day(22)),
+      ],
+      LATER
+    );
+    expect(fresh.map((n) => n.title)).toEqual(['Há 22 dias']);
+    expect(file.notes).toHaveLength(4);
+  });
+
   it('coleta seguinte: só a NT inédita é nova, e preserva firstSeenAt das antigas', () => {
     const known: TechnicalNotesFileDTO = {
       updatedAt: AT,

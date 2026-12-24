@@ -78,6 +78,9 @@ export function isLinkWithoutPlus(saved: string | null, scraped: string | null):
   );
 }
 
+/** Publicada há mais tempo que isto, a NT que só agora apareceu não vira aviso. */
+const MAX_ANNOUNCE_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
 /** Resultado do reconcile: arquivo atualizado + as NTs realmente novas. */
 export interface TechnicalNotesDiff {
   readonly file: TechnicalNotesFileDTO;
@@ -92,7 +95,8 @@ export interface TechnicalNotesDiff {
  *
  * A primeira leitura de um documento (nenhuma NT dele no arquivo) só semeia: as
  * notas entram no arquivo mas não contam como novas, senão a lista inteira do
- * portal viraria uma rajada de notificações. Daí em diante, o que aparecer é novo.
+ * portal viraria uma rajada de notificações. Daí em diante, o que aparecer é novo, menos
+ * a NT publicada há mais de 30 dias: é antiga, e só a leitura ou o portal mudou.
  */
 export function reconcileTechnicalNotes(
   known: TechnicalNotesFileDTO,
@@ -138,7 +142,9 @@ export function reconcileTechnicalNotes(
       publishedAt: s.publishedAt,
     };
     knownByKey.set(key, dto);
-    if (knownDocuments.has(s.document)) {
+    const old =
+      s.publishedAt !== null && Date.parse(now) - Date.parse(s.publishedAt) > MAX_ANNOUNCE_AGE_MS;
+    if (knownDocuments.has(s.document) && !old) {
       fresh.push(dto);
     }
   }

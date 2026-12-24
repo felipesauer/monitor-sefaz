@@ -207,6 +207,12 @@ export function parseSvrsMaintenanceWindow(html: string): string | null {
 }
 
 /**
+ * O título é de uma NT: "Nota Técnica" por extenso, ou "NT" e o número logo no começo.
+ * "Schemas NT 2024.001" é o pacote de arquivos da NT, e não ela.
+ */
+const NOTE_TITLE = /nota\s+t[ée]cnica|^NT\s+\d{4}\.\d{3}/i;
+
+/**
  * Parser da página de documentos do portal DF-e do SVRS (`/<Doc>/Documentos`).
  * Cada documento é um `article.conteudo-lista__item`, com a data num `<time>` e o
  * título no `h2`. A página mistura manuais, esquemas e NTs: só as NTs ficam.
@@ -222,7 +228,7 @@ export function parseSvrsTechnicalNotes(html: string): ParsedTechnicalNote[] {
     const title = ($anchor.text() || $article.find('.conteudo-lista__item__titulo').text())
       .trim()
       .replace(/\s+/g, ' ');
-    if (!/nota\s+t[ée]cnica/i.test(title)) return;
+    if (!NOTE_TITLE.test(title)) return;
 
     const link = svrsLink($anchor.attr('href'), $anchor.attr('onclick'));
     const date = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(
