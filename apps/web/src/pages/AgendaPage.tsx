@@ -14,6 +14,7 @@ import {
   agendaDateLabel,
   buildAgenda,
   daysUntilLabel,
+  olderDateText,
   type AgendaEntry,
   type AgendaNote,
   type UnreadReason,
@@ -117,8 +118,7 @@ function EntryItem({ entry, today }: { entry: AgendaEntry; today: string }) {
       )}
       {older && (
         <p className="text-[13px] leading-snug" style={dim}>
-          Data da linha da versão {[...new Set(parts.map((p) => p.version))].join(' e ')}, que a
-          tabela da versão atual mantém.
+          {olderDateText(entry)}
         </p>
       )}
       {note.notice && <NoticeWarning notice={note.notice} />}

@@ -283,6 +283,21 @@ export function daysUntilLabel(date: string, today: string): string | null {
   return days === 1 ? 'amanhã' : `em ${days} dias`;
 }
 
+/** "1.00 e 1.01": as versões das linhas que trazem a data. */
+const partVersions = (parts: readonly AgendaPart[]): string =>
+  [...new Set(parts.map((p) => p.version))].join(' e ');
+
+/**
+ * A data é de uma linha de versão anterior. Pode ser de uma parte da NT que não mudou, ou uma
+ * que a versão nova trocou: a tabela não diz qual, então quem mostra a data avisa.
+ */
+export const olderDateText = ({ parts }: Pick<AgendaEntry, 'parts'>): string =>
+  `Data da linha da versão ${partVersions(parts)}, que a tabela da versão atual mantém.`;
+
+/** O mesmo aviso, curto, para o título do calendário e do RSS. */
+export const olderDateTag = ({ parts }: Pick<AgendaEntry, 'parts'>): string =>
+  ` (data da versão ${partVersions(parts)})`;
+
 /** O que muda na data, para o RSS e o calendário: "v1.00: regra NB01-30; v1.02". */
 export function partsText(parts: readonly AgendaPart[]): string {
   return parts.map((p) => `v${p.version}${p.scope ? `: ${p.scope}` : ''}`).join('; ');
