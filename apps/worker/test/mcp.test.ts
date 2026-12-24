@@ -88,6 +88,27 @@ describe('Worker /mcp', () => {
     fetchSpy.mockRestore();
   });
 
+  it('com o KV fora do ar, o status vem do site', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response(JSON.stringify(status)));
+    const get = vi.fn(async () => Promise.reject(new Error('KV fora do ar')));
+    const res = await mcpPost(
+      {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'get_sefaz_status', arguments: { uf: 'MT' } },
+      },
+      { HISTORY: { get } as unknown as KVNamespace, GITHUB_REPOSITORY: 'dono/kv-fora' }
+    );
+    const body = (await res.json()) as { result: { content: { text: string }[] } };
+    expect(body.result.content[0]?.text).toContain('- NF-e: Indisponível');
+    expect(String(fetchSpy.mock.calls[0]?.[0])).toContain('https://dono.github.io/kv-fora/');
+    vi.restoreAllMocks();
+  });
+
   it('devolve 202 para notificação e 405 para GET', async () => {
     const env = envWithRound();
     expect(

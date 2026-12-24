@@ -40,6 +40,11 @@ export class PendingNotices {
     await this.attempt(() => store.save(env, pending));
   }
 
+  /** Guarda mais avisos, junto dos que já esperam. */
+  public add(env: EnvironmentValue, pending: readonly PendingDelivery[]): Promise<void> {
+    return this.replace(env, [...this.get(env), ...pending]);
+  }
+
   /** Tira o que um canal acabou de receber, para um reinício agora não o repetir nele. */
   public async delivered(
     env: EnvironmentValue,
