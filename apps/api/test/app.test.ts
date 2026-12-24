@@ -86,6 +86,18 @@ describe('buildApp (rate limit)', () => {
     }
   });
 
+  it('o site e a API saem com os cabeçalhos de segurança, e o quadro abre em outras páginas', async () => {
+    writeFileSync(join(webDistDir, 'embed.html'), '<!doctype html><html><body>ok</body></html>');
+    app = await buildApp({ store: createEmptyStore(), webDistDir });
+    for (const url of ['/', '/embed.html', '/assets/app.js', '/api/v1/health', '/nao-existe.js']) {
+      const { headers } = await app.inject(url);
+      expect(headers['x-content-type-options'], url).toBe('nosniff');
+      expect(headers['referrer-policy'], url).toBe('strict-origin-when-cross-origin');
+      expect(headers['x-frame-options'], url).toBeUndefined();
+      expect(headers['content-security-policy'], url).toBeUndefined();
+    }
+  });
+
   it('só GET e HEAD abrem o site; as páginas seguem abrindo', async () => {
     app = await buildApp({ store: createEmptyStore(), webDistDir });
     for (const url of ['/mcp', '/', '/sefaz-sp']) {

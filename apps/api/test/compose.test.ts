@@ -46,6 +46,14 @@ describe('docker-compose.yml', () => {
     expect(compose).toMatch(/- '127\.0\.0\.1:\$\{REDIS_PORT:-6379\}:6379'/);
   });
 
+  it('a API roda sem gravar no disco da imagem e sem permissões de sobra', () => {
+    const app = compose.slice(compose.indexOf('\n  app:'));
+    expect(app).toMatch(/^ {4}read_only: true$/m);
+    expect(app).toMatch(/^ {4}tmpfs: \['\/tmp'\]$/m);
+    expect(app).toMatch(/^ {4}cap_drop: \['ALL'\]$/m);
+    expect(app).toMatch(/^ {4}security_opt: \['no-new-privileges:true'\]$/m);
+  });
+
   it('sobe todos os serviços de novo quando o servidor reinicia', () => {
     const services = compose.match(/^ {4}container_name:/gm) ?? [];
     const restarts = compose.match(/^ {4}restart: unless-stopped$/gm) ?? [];

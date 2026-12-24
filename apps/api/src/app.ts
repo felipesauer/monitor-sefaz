@@ -43,6 +43,13 @@ export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: deps.logger ?? false, trustProxy: deps.trustProxy ?? false });
   await app.register(cors, { origin: true });
 
+  // A política de conteúdo (CSP) já vem no HTML. Nenhum destes impede o /embed.html de abrir
+  // dentro de outras páginas, que é para o que ele serve.
+  app.addHook('onRequest', async (_request, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  });
+
   // Parâmetro recusado pelos schemas é erro de quem pediu (400), não da API. Os
   // outros erros seguem para o tratamento padrão do Fastify.
   app.setErrorHandler((error, _request, reply) => {
