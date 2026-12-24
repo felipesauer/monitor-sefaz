@@ -27,6 +27,7 @@ import {
   authorizerLabel,
   formatLatency,
 } from '../lib/labels.js';
+import { joinList } from '../lib/list.js';
 import { formatDay, isStale } from '../lib/time.js';
 import {
   CONTINGENCY,
@@ -74,12 +75,6 @@ function latencyText(ms: number | null): string {
   if (ms === null) return NO_DATA;
   const { value, unit } = formatLatency(ms);
   return unit ? `${value} ${unit}` : value;
-}
-
-/** "NF-e, NFC-e e CT-e". */
-function joinList(items: readonly string[]): string {
-  if (items.length <= 1) return items.join('');
-  return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
 }
 
 /**

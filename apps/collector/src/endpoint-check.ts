@@ -3,6 +3,7 @@ import https from 'node:https';
 import { URL } from 'node:url';
 import { Catalog, DocumentType, Environment, type CatalogEntry } from '@monitor-sefaz/catalog';
 import { verdictForErrorCode, verdictForStatus, type Probe } from './endpointCheck.js';
+import { envNumber } from './envNumber.js';
 
 /**
  * Sanidade dos endpoints SOAP do catálogo.
@@ -38,8 +39,8 @@ import { verdictForErrorCode, verdictForStatus, type Probe } from './endpointChe
  * que é justamente o que ele existe para verificar.
  */
 
-const TIMEOUT_MS = Number(process.env.ENDPOINT_CHECK_TIMEOUT_MS ?? 15_000);
-const CONCURRENCY = Number(process.env.ENDPOINT_CHECK_CONCURRENCY ?? 6);
+const TIMEOUT_MS = envNumber('ENDPOINT_CHECK_TIMEOUT_MS', 15_000);
+const CONCURRENCY = envNumber('ENDPOINT_CHECK_CONCURRENCY', 6);
 
 /** Um endereço serve para os dois ambientes; testamos cada URL uma vez só. */
 function uniqueEndpoints(catalog: Catalog): Map<string, CatalogEntry[]> {

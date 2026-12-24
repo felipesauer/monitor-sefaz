@@ -49,7 +49,7 @@ export const incidentArchiveSchema = z.object({
 export type IncidentArchiveDTO = z.infer<typeof incidentArchiveSchema>;
 
 export { emptyIncidentArchive } from './incident-archive-empty.js';
-export { countsAsIncident, recordIncidentRound } from './incident-round.js';
+export { SEVERITY, countsAsIncident, recordIncidentRound } from './incident-round.js';
 
 /**
  * Começa o arquivo a partir do history.json (7 dias), para ele não nascer

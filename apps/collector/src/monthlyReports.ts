@@ -1,6 +1,7 @@
 import {
   countsAsIncident,
   monthlyReportSchema,
+  SEVERITY,
   uptimeDay,
   type IncidentArchiveDTO,
   type MonthlyReportDTO,
@@ -26,14 +27,6 @@ import { keepValid, loadStateFile, type Warn } from './stateFile.js';
 export const LONGEST_INCIDENTS = 10;
 /** Dois trechos do mesmo autorizador separados por menos que isso são a mesma ocorrência. */
 const MERGE_MS = 15 * 60 * 1000;
-
-const SEVERITY: Record<ServiceStateValue, number> = {
-  DOWN: 4,
-  SLOWDOWN: 3,
-  ERROR: 2,
-  CONTINGENCY: 1,
-  OPERATIONAL: 0,
-};
 
 export function emptyMonthlyReports(): MonthlyReportsFileDTO {
   return { v: 1, months: [] };

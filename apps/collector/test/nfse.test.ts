@@ -150,7 +150,7 @@ describe('janela e arquivo', () => {
     expect(sefin.strip.slice(-4)).toBe('-oxo');
     expect(sefin.uptime24h).toBe(0.8);
     expect(sefin.since).toBe(at(25));
-    expect(sefin.latency.slice(-4)).toEqual([null, 300, 250, 260]);
+    expect(sefin.latency.slice(-4)).toEqual([null, 250, 250, 260]);
     expect(file.services[1]?.since).toBe(at(0));
     expect(file.services[1]?.uptime7d).toBe(1);
   });

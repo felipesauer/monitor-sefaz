@@ -11,7 +11,6 @@ import {
 } from './agenda.js';
 import { bpeSchedule, isBpe, rolloutDate, type BpeNote } from './bpe.js';
 import {
-  escapeXml,
   FEED_MAX_ITEMS,
   formatFeedTime,
   incidentFeedItems,
@@ -22,6 +21,7 @@ import { TOPIC_FEEDS } from './feedPaths.js';
 import { formatNewsDate, NEWS_CATEGORY_LABEL, safeNewsLink } from './news.js';
 import { AGENDA, BPE, NEWS, pagePath } from './pages.js';
 import { dayKey } from './time.js';
+import { escapeXml } from './xml.js';
 
 const bpe = pagePath(BPE);
 

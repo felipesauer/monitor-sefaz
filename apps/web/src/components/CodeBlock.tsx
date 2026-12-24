@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, X } from 'lucide-react';
+import { COPY_FAILED, useCopy } from '../lib/useCopy.js';
 
 /**
  * Um trecho de código para copiar: o texto em fonte mono, quebrado em várias
@@ -9,18 +9,9 @@ import { Check, Copy } from 'lucide-react';
  * transferência (página fora de HTTPS, navegador antigo), o botão não aparece.
  */
 export function CodeBlock({ code, label }: { code: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  const [canCopy, setCanCopy] = useState(false);
-  useEffect(() => setCanCopy(typeof navigator !== 'undefined' && !!navigator.clipboard), []);
-
-  const copy = () => {
-    void navigator.clipboard?.writeText(code).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    });
-  };
-
-  const Icon = copied ? Check : Copy;
+  const { state, supported, copy } = useCopy();
+  const Icon = { idle: Copy, copied: Check, failed: X }[state];
+  const text = { idle: 'Copiar', copied: 'Copiado', failed: COPY_FAILED }[state];
   return (
     <div
       className="relative min-w-0 rounded-xl border"
@@ -33,10 +24,10 @@ export function CodeBlock({ code, label }: { code: string; label: string }) {
       >
         <code>{code}</code>
       </pre>
-      {canCopy && (
+      {supported && (
         <button
           type="button"
-          onClick={copy}
+          onClick={() => copy(code)}
           className="absolute right-2 top-2 inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors hover:brightness-95"
           style={{
             background: 'var(--surface)',
@@ -45,7 +36,7 @@ export function CodeBlock({ code, label }: { code: string; label: string }) {
           }}
         >
           <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-          <span aria-live="polite">{copied ? 'Copiado' : 'Copiar'}</span>
+          <span aria-live="polite">{text}</span>
           <span className="sr-only">{label}</span>
         </button>
       )}

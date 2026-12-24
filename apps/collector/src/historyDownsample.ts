@@ -3,13 +3,14 @@ import {
   compactFromSeries,
   PERIOD_MS,
   pruneCompactHistory,
+  SEVERITY,
   UNREAD_TOLERANCE_ROUNDS,
   type CompactHistoryDTO,
   type HistoryFileDTO,
   type HistoryPointDTO,
   type ReadingValidity,
-  type ServiceStateValue,
 } from '@monitor-sefaz/contracts';
+import { medianMs } from './median.js';
 
 /** Janela recente que fica sempre com a resolução cheia da coleta (um ponto a cada 5 min). */
 export const FULL_RESOLUTION_MS = 60 * 60 * 1000;
@@ -17,28 +18,16 @@ export const FULL_RESOLUTION_MS = 60 * 60 * 1000;
 /** Um ponto por este intervalo no que é mais antigo que a janela recente. */
 export const DOWNSAMPLE_STEP_MS = 60 * 60 * 1000;
 
-/** Pior estado primeiro: uma queda dentro da hora não some na redução. */
-const SEVERITY: Record<ServiceStateValue, number> = {
-  DOWN: 4,
-  SLOWDOWN: 3,
-  ERROR: 2,
-  CONTINGENCY: 1,
-  OPERATIONAL: 0,
-};
-
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
-}
-
-/** Um ponto representando a hora: o de pior estado, com a latência mediana da hora. */
+/**
+ * Um ponto representando a hora: o de pior estado, para uma queda não sumir na redução, com a
+ * latência mediana da hora.
+ */
 function summarize(points: HistoryPointDTO[]): HistoryPointDTO {
   const worst = points.reduce((w, p) => (SEVERITY[p.state] > SEVERITY[w.state] ? p : w));
   const latencies = points.map((p) => p.latencyMs).filter((v) => v >= 0);
   return {
     ...worst,
-    latencyMs: latencies.length ? Math.round(median(latencies)) : worst.latencyMs,
+    latencyMs: medianMs(latencies) ?? worst.latencyMs,
   };
 }
 

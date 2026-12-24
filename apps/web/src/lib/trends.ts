@@ -2,6 +2,7 @@ import type { ServiceStateValue } from '@monitor-sefaz/contracts';
 import { isUp, uptimeDay } from '@monitor-sefaz/contracts/lite';
 import type { HistorySeries } from '../api/DataSource.js';
 import { STATE_SEVERITY } from '../components/serviceState.js';
+import { joinList } from './list.js';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -149,8 +150,6 @@ export function compareWithYesterday(
  * Uma lista curta de nomes: "BA", "BA e MT", "BA, MT e SP", "BA, MT e mais 3".
  */
 export function shortList(items: readonly string[], max = 3): string {
-  if (items.length === 0) return '';
-  if (items.length === 1) return items[0]!;
-  if (items.length <= max) return `${items.slice(0, -1).join(', ')} e ${items.at(-1)}`;
-  return `${items.slice(0, max - 1).join(', ')} e mais ${items.length - (max - 1)}`;
+  if (items.length <= max) return joinList(items);
+  return joinList([...items.slice(0, max - 1), `mais ${items.length - (max - 1)}`]);
 }

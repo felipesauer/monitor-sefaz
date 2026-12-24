@@ -1,5 +1,6 @@
 import type { BrazilLatencyDTO, NotificationEventDTO } from '@monitor-sefaz/contracts';
 import type { GlobalpingMeasure } from './globalping.js';
+import { medianMs } from './median.js';
 
 /**
  * A latência medida pelo Worker posicionado perto de São Paulo
@@ -97,12 +98,6 @@ function describeError(err: unknown): string {
   const cause = err.cause as { code?: string; message?: string } | undefined;
   const detail = cause ? [cause.code, cause.message].filter(Boolean).join(' ') : '';
   return detail ? `${err.message} (${detail})` : err.message;
-}
-
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)]!;
 }
 
 /** Hosts com as duas medidas que bastam para confiar na razão entre elas. */
@@ -256,9 +251,9 @@ export function describeComparison(
         ? `, ${globalping} ${globalping === 1 ? 'medido' : 'medidos'} por uma sonda Globalping`
         : '') +
       `; mediana até o 1º byte ` +
-      `${median(ok.map(([, m]) => m.firstByteMs!)) ?? 'n/d'} ms. Nos ${both.length} hosts ` +
-      `medidos pelos dois: Brasil ${median(both.map(([, m]) => m.firstByteMs!)) ?? 'n/d'} ms ` +
-      `até o 1º byte × Actions ${median(both.map(([h]) => actions.get(h)!)) ?? 'n/d'} ms só de TLS`,
+      `${medianMs(ok.map(([, m]) => m.firstByteMs!)) ?? 'n/d'} ms. Nos ${both.length} hosts ` +
+      `medidos pelos dois: Brasil ${medianMs(both.map(([, m]) => m.firstByteMs!)) ?? 'n/d'} ms ` +
+      `até o 1º byte × Actions ${medianMs(both.map(([h]) => actions.get(h)!)) ?? 'n/d'} ms só de TLS`,
   ];
   for (const [host, m] of entries.sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(

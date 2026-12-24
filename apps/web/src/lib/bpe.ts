@@ -1,12 +1,11 @@
 import type { NewsItemDTO, RolloutRowDTO } from '@monitor-sefaz/contracts';
 import { DocumentType } from '@monitor-sefaz/contracts/lite';
+import { MONTH_ABBREVIATIONS } from './months.js';
 
 /** O que é do BP-e: as publicações dele no feed e o cronograma das Notas Técnicas. */
 
 export const isBpe = (item: Pick<NewsItemDTO, 'documents'>): boolean =>
   item.documents.includes(DocumentType.BPe);
-
-const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 /**
  * A data como a NT a escreve ("14/12/2026", "04 maio 2026" ou só "03/2027") em
@@ -18,7 +17,7 @@ export function rolloutDate(text: string | null): string | null {
   const full = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(text);
   if (full) return `${full[3]}-${full[2]!.padStart(2, '0')}-${full[1]!.padStart(2, '0')}`;
   const named = /(\d{1,2}) (?:de )?(\p{L}{3})\p{L}* (?:de )?(\d{4})/u.exec(text);
-  const month = named ? MONTHS.indexOf(named[2]!.toLowerCase()) + 1 : 0;
+  const month = named ? MONTH_ABBREVIATIONS.indexOf(named[2]!.toLowerCase()) + 1 : 0;
   if (named && month > 0) {
     return `${named[3]}-${String(month).padStart(2, '0')}-${named[1]!.padStart(2, '0')}`;
   }

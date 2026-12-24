@@ -11,6 +11,7 @@ import { authorizerLabel, DOC_LABEL } from './labels.js';
 import { feedPath, NFSE_FEED_PATH } from './feedPaths.js';
 import { nfseIncidentPath } from './incidentRecord.js';
 import { NFSE, pagePath } from './pages.js';
+import { escapeXml } from './xml.js';
 
 import { reportFeedItem } from './reports.js';
 
@@ -20,23 +21,6 @@ export { feedPath, NFSE_FEED_PATH };
 export const FEED_WINDOW_MS = 7 * 24 * 3_600_000;
 /** Teto de itens: leitores de RSS não precisam de mais que isso. */
 export const FEED_MAX_ITEMS = 50;
-
-/**
- * Escapa um texto para o XML do RSS. Tira antes os caracteres que o XML 1.0 não
- * aceita nem escapados (controle, exceto tab e quebras de linha, e U+FFFE/U+FFFF):
- * um só deles, vindo de texto de portal, invalidava o feed inteiro.
- */
-export function escapeXml(value: string): string {
-  return (
-    value
-      // eslint-disable-next-line no-control-regex -- os caracteres de controle são o alvo
-      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-  );
-}
 
 export function formatFeedTime(ms: number): string {
   return new Date(ms).toLocaleString('pt-BR', {

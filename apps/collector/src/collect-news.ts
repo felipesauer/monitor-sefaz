@@ -25,11 +25,11 @@ import {
 import { addRollouts } from './rollout.js';
 import { stringOr, keepValid, loadStateFile } from './stateFile.js';
 import { loadTechnicalNotes } from './technicalNotes.js';
+import { envNumber } from './envNumber.js';
 import { describeFailures, Notifier, parseNotifierConfig } from '@monitor-sefaz/notifier';
 
 /** Minutos entre duas atualizações do feed; ajustável por env. */
-const REFRESH_MS =
-  Number(process.env.NEWS_REFRESH_MINUTES ?? DEFAULT_NEWS_REFRESH_MS / 60_000) * 60_000;
+const REFRESH_MS = envNumber('NEWS_REFRESH_MINUTES', DEFAULT_NEWS_REFRESH_MS / 60_000) * 60_000;
 
 function loadNews(path: string): NewsFileDTO {
   const epoch = new Date(0).toISOString();

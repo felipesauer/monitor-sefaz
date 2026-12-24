@@ -218,7 +218,10 @@ describe('NewsList', () => {
 });
 
 describe('FeedCard ("Receba as ocorrências")', () => {
+  afterEach(() => Reflect.deleteProperty(navigator, 'clipboard'));
+
   it('aponta o RSS geral das ocorrências e oferece copiar o endereço', async () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {} });
     const { FeedCard } = await import('../src/pages/NewsPage.js');
     render(<FeedCard />);
     const card = screen.getByRole('region', { name: 'Receba as ocorrências' });
