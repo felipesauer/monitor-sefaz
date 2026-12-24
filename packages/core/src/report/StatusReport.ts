@@ -19,7 +19,7 @@ export interface StatusSummary {
   readonly unread: number;
   /** Percentual no ar (operacional ou contingência) entre os lidos, 0–100, 1 casa. */
   readonly availability: number;
-  /** Latência média (ms) considerando serviços no ar; inclui medições de 0ms. */
+  /** Latência média (ms) dos serviços no ar com o tempo medido; 0 é "não medido". */
   readonly avgLatencyMs: number | null;
 }
 
@@ -33,12 +33,12 @@ export class StatusReport {
     const failing = read - operational;
     const availability = read === 0 ? 0 : Number(((operational / read) * 100).toFixed(1));
 
-    // Espelha averageLatency de @monitor-sefaz/contracts: inclui 0 (medição
-    // legítima) e ignora negativos (ausência). Duplicado para não acoplar o core.
+    // Espelha averageLatency de @monitor-sefaz/contracts: 0 é "não medido" e não
+    // entra na média. Duplicado para não acoplar o core.
     const latencies = results
       .filter((r) => isUp(r.state))
       .map((r) => r.latencyMs)
-      .filter((ms) => ms >= 0);
+      .filter((ms) => ms > 0);
     const avgLatencyMs =
       latencies.length === 0
         ? null

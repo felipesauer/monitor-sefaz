@@ -46,6 +46,16 @@ describe('StatusReport', () => {
     expect(summary.avgLatencyMs).toBe(150);
   });
 
+  it('serviço sem o tempo medido (0) não muda a média', () => {
+    const summary = report.summarize([
+      result(ServiceState.Operational, 2000),
+      result(ServiceState.Operational, 0),
+      result(ServiceState.Contingency, 2200),
+    ]);
+    expect(summary).toMatchObject({ operational: 3, avgLatencyMs: 2100 });
+    expect(report.summarize([result(ServiceState.Operational, 0)]).avgLatencyMs).toBeNull();
+  });
+
   it('fonte fora do ar não vira falha da SEFAZ', () => {
     const summary = report.summarize([
       result(ServiceState.Operational, 100),

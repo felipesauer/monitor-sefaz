@@ -158,13 +158,11 @@ export function formatPercent(value: number): string {
 /**
  * Formata latência em ms para exibição (ex: 1500 → "1,5 s", 240 → "240 ms").
  *
- * `0` é uma medição LEGÍTIMA: o "tempo médio" da SEFAZ vem em segundos inteiros
- * e 0 significa resposta sub-segundo (rápida), não "sem dado". Só valores não
- * numéricos ou negativos (ausência de medição) viram "n/d".
+ * `0` é "não medido", como manda a fonte que não mede o tempo, e vira "n/d", igual a
+ * um valor negativo ou não numérico.
  */
 export function formatLatency(ms: number): { value: string; unit: string } {
-  if (!Number.isFinite(ms) || ms < 0) return { value: NO_DATA, unit: '' };
-  if (ms === 0) return { value: '<1', unit: 's' };
+  if (!Number.isFinite(ms) || ms <= 0) return { value: NO_DATA, unit: '' };
   // Vírgula decimal, como se escreve em português: "1,8 s".
   if (ms >= 1000) return { value: DECIMAL_1.format(ms / 1000), unit: 's' };
   return { value: String(ms), unit: 'ms' };
