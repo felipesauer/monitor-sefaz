@@ -79,3 +79,14 @@ describe('fazenda-noticias', () => {
     ]);
   });
 });
+
+describe('página malformada', () => {
+  it('não trava a leitura', () => {
+    const page = JSON.stringify({
+      body: `class="artigo__listapaginas__item__corpo"${'<h3 class="artigo__listapaginas__item__titulo"><a href="x"'.repeat(20_000)}${'<time'.repeat(200_000)}`,
+    });
+    const started = performance.now();
+    expect(parseCgibsNews(page)).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+});

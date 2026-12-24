@@ -35,8 +35,12 @@ export function govBrMonthUrl(base: string, now: Date, monthsBack = 0): string {
   return `${base}/${year}/${MONTHS[index % 12]}`;
 }
 
+/** Folga larga sobre um mês cheio e sobre o maior item: uma página malformada não trava a leitura. */
+const MAX_ITEMS = 300;
+const MAX_ITEM_CHARS = 20_000;
+
 function text(raw: string): string {
-  return decodeEntities(raw.replace(/<[^>]*>/g, ' '))
+  return decodeEntities(raw.replace(/<[^<>]*>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -46,10 +50,13 @@ function text(raw: string): string {
  * (`DD/MM/AAAA`) do `span.data` e o resumo que vem depois dela.
  */
 export function parseGovBrListing(html: string): SourceEntry[] {
-  const blocks = html.split(/<h2 class="titulo">/i).slice(1);
+  const blocks = html
+    .split(/<h2 class="titulo">/i)
+    .slice(1, MAX_ITEMS + 1)
+    .map((block) => block.slice(0, MAX_ITEM_CHARS));
   const entries: SourceEntry[] = [];
   for (const block of blocks) {
-    const anchor = /<a\s[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(block);
+    const anchor = /<a\s[^<>]*href="([^"<>]+)"[^<>]*>([\s\S]*?)<\/a>/i.exec(block);
     if (!anchor) continue;
     const title = text(anchor[2] ?? '');
     if (!title) continue;

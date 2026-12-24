@@ -68,6 +68,17 @@ const reads: [string, (url: string) => Promise<unknown>, number][] = [
   ['PDF', createHttpPdfFetcher(TIMEOUT_MS), 1],
 ];
 
+describe('tamanho da resposta', () => {
+  it('desiste de um corpo maior que 10 MB, também sem Content-Length', async () => {
+    const url = await serve((_req, res) => {
+      const chunk = Buffer.alloc(1024 * 1024, 'a');
+      for (let i = 0; i < 11; i++) res.write(chunk);
+      res.end();
+    });
+    await expect(createHttpSvrsFetcher(5_000)(url)).rejects.toThrow('maxContentLength');
+  });
+});
+
 describe('prazo da resposta inteira', { timeout: 2_000 }, () => {
   it.each(reads)('não espera para sempre quem pinga bytes: %s', async (_name, read, attempts) => {
     const url = await serve(drip());
