@@ -153,7 +153,38 @@ describe('fetchPdf com resposta fora do comum', () => {
     );
     const res = (await fetchPdf(NT, CORS, fetchImpl as unknown as typeof fetch)) as Response;
     expect(res.status).toBe(200);
-    expect(res.headers.get('Content-Disposition')).toBe('inline; filename="NT_100_.pdf"');
+    expect(res.headers.get('Content-Disposition')).toBe(
+      `inline; filename="NT_100_.pdf"; filename*=UTF-8''NT_100%25.pdf`
+    );
+  });
+
+  it('nome com acento: manda a versão sem acento e a certa', async () => {
+    const expected = `inline; filename="Nota Tecnica.pdf"; filename*=UTF-8''Nota%20T%C3%A9cnica.pdf`;
+    const dispositions = [
+      'attachment; filename="Nota Técnica.pdf"',
+      "attachment; filename*=UTF-8''Nota%20T%C3%A9cnica.pdf",
+    ];
+    for (const disposition of dispositions) {
+      const fetchImpl = vi.fn(async () =>
+        pdfResponse('%PDF-1.7', { headers: { 'Content-Disposition': disposition } })
+      );
+      const res = (await fetchPdf(NT, CORS, fetchImpl as unknown as typeof fetch)) as Response;
+      expect(res.headers.get('Content-Disposition')).toBe(expected);
+    }
+  });
+
+  it('nome com aspas, barras e quebra de linha: ficam de fora dos dois nomes', async () => {
+    const fetchImpl = vi.fn(async () =>
+      pdfResponse('%PDF-1.7', {
+        headers: {
+          'Content-Disposition': "attachment; filename*=UTF-8''NT%20%22um%22%2F%5C%0D%0Adois's.pdf",
+        },
+      })
+    );
+    const res = (await fetchPdf(NT, CORS, fetchImpl as unknown as typeof fetch)) as Response;
+    expect(res.headers.get('Content-Disposition')).toBe(
+      `inline; filename="NT _um_dois_s.pdf"; filename*=UTF-8''NT%20_um_dois%27s.pdf`
+    );
   });
 
   it('conexão que cai antes do primeiro pedaço: 502', async () => {
