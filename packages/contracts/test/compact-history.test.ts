@@ -69,6 +69,37 @@ describe('appendObservations', () => {
     expect(h.latency['NFe:SP']).toEqual([[T0, 150]]);
   });
 
+  it('a média da hora dá o mesmo peso a cada leitura, como no arquivo do site', () => {
+    const readings = [...Array.from({ length: 11 }, () => 100), 2_000];
+    const h = readings.reduce(
+      (acc, ms, i) => appendObservations(acc, obs('OPERATIONAL', ms), T0 + i * STEP),
+      emptyCompactHistory(new Date(T0).toISOString(), STEP)
+    );
+    expect(h.latency['NFe:SP']).toEqual([[T0, 258]]);
+    const points = readings.map((latencyMs, i) => ({
+      timestamp: new Date(T0 + i * STEP).toISOString(),
+      state: 'OPERATIONAL' as const,
+      cStat: 107,
+      latencyMs,
+    }));
+    const file = compactFromSeries({ 'NFe:SP': points }, h.updatedAt, STEP);
+    expect(file.latency).toEqual(h.latency);
+
+    // O gravado antes não tem a contagem: vale uma leitura por rodada desde o começo da hora.
+    const { latencySamples, ...legacy } = appendObservations(
+      runRounds(Array.from({ length: 11 }, () => 'OPERATIONAL')),
+      [],
+      T0 + 10 * STEP
+    );
+    expect(latencySamples).toEqual({ 'NFe:SP': 11 });
+    const next = appendObservations(
+      compactHistorySchema.parse(legacy),
+      obs('OPERATIONAL', 2_000),
+      T0 + 11 * STEP
+    );
+    expect(next.latency['NFe:SP']).toEqual([[T0, 258]]);
+  });
+
   it('abre bucket novo quando vira a hora', () => {
     let h = appendObservations(
       emptyCompactHistory(new Date(T0).toISOString(), STEP),
