@@ -2,9 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Root } from './Root.js';
-import { loadPageView } from './pageViews.js';
+import { PageFailure } from './components/PageFailure.js';
+import { loadPageView, type PageView } from './pageViews.js';
 import { pageFromId, pageFromPath } from './lib/pages.js';
 import { REPORTS_SEED_ID } from './lib/reports.js';
+import { retryOnce } from './lib/retry.js';
 import './styles.css';
 
 /** Espera a página assentar antes de renovar os avisos, para não disputar com ela. */
@@ -38,7 +40,7 @@ const page =
 
 // Só o código da página aberta é baixado; o HTML pré-renderizado já pede esse
 // arquivo com <link rel="modulepreload">, então ele chega junto com o principal.
-void loadPageView(page).then((View) => {
+const open = (View: PageView): void => {
   const app = (
     <StrictMode>
       <QueryClientProvider client={queryClient}>
@@ -52,6 +54,13 @@ void loadPageView(page).then((View) => {
   } else {
     createRoot(rootElement).render(app);
   }
+};
+
+retryOnce(() => loadPageView(page)).then(open, () => {
+  // O HTML pré-renderizado continua na tela, com o que não muda; o aviso vai em cima.
+  const notice = document.createElement('div');
+  document.body.prepend(notice);
+  createRoot(notice).render(<PageFailure />);
 });
 
 // Quem tem avisos ligados renova a assinatura no Worker, em segundo plano.

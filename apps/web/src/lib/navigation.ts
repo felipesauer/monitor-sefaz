@@ -29,6 +29,39 @@ export function rememberScroll(): void {
   );
 }
 
+/** O texto da âncora de um `#`. Um `#50%` não é um código válido: vale como veio. */
+export function anchorId(hash: string): string {
+  const raw = hash.slice(1);
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/**
+ * Com o site aberto, é ele que rola a página ao voltar e avançar (o conteúdo chega depois do
+ * endereço). Ao sair, devolve o controle ao navegador, que guarda o modo junto com a rolagem:
+ * recarregar, ou voltar de outro site, cai no mesmo ponto. O controle só é tomado no
+ * `pageshow`, depois que o navegador já rolou. Devolve a função que desfaz.
+ */
+export function takeOverScroll(): () => void {
+  if (!('scrollRestoration' in window.history)) return () => {};
+  const take = (): void => {
+    window.history.scrollRestoration = 'manual';
+  };
+  const release = (): void => {
+    window.history.scrollRestoration = 'auto';
+  };
+  if (document.readyState === 'complete') take();
+  window.addEventListener('pageshow', take);
+  window.addEventListener('pagehide', release);
+  return () => {
+    window.removeEventListener('pageshow', take);
+    window.removeEventListener('pagehide', release);
+  };
+}
+
 /**
  * Vai para uma página do site. Sem o Root ouvindo (ainda hidratando, ou em
  * teste), cai na navegação normal do navegador.

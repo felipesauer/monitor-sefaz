@@ -351,3 +351,26 @@ test('o filtro das ocorrências fica no endereço e abre igual pelo link', async
   await expect(page.getByRole('combobox', { name: 'Documento' })).toHaveText('CT-e');
   await expect(state).toHaveText('Mato Grosso (MT)');
 });
+
+test('recarregar, ou sair do site e voltar, cai no mesmo ponto da página', async ({ page }) => {
+  const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
+  await page.goto('sefaz-mt/');
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await expect.poll(scrollY).toBeGreaterThan(500);
+  await page.reload();
+  await expect.poll(scrollY).toBeGreaterThan(500);
+  // Um arquivo do próprio servidor faz o papel da página de fora: é carga completa.
+  await page.goto('openapi.json');
+  await page.goBack();
+  await expect.poll(scrollY).toBeGreaterThan(500);
+});
+
+test('sem o código da página, avisa e oferece recarregar', async ({ page }) => {
+  await page.route('**/assets/UfPage-*.js', (route) => route.fulfill({ status: 404 }));
+  await page.goto('sefaz-mt/');
+  await expect(page.getByRole('alert')).toContainText('Não foi possível abrir esta página.');
+  await page.unroute('**/assets/UfPage-*.js');
+  await page.getByRole('button', { name: 'Recarregar' }).click();
+  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
