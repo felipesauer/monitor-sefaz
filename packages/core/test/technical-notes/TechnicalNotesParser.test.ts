@@ -138,8 +138,23 @@ describe('cleanHref', () => {
 describe('parseSvrsTechnicalNotes', () => {
   it('extrai só as NTs da página de documentos do MDF-e, com data e link de download', () => {
     const notes = parseSvrsTechnicalNotes(mdfeFixture);
-    expect(notes.length).toBeGreaterThan(5);
-    expect(notes.every((n) => /nota t[ée]cnica/i.test(n.title))).toBe(true);
+    expect(notes.map((n) => n.title)).toEqual([
+      'NT 2015.002 - Distribuição aos Atores (v1.00b)',
+      'Nota Técnica 2026.001',
+      'Nota Técnica 2022.002 v1.02 - PAA',
+      'Nota Técnica 2025.001 v1.03',
+      'Nota Técnica DFe Conjunta - CNPJ Alfanumérico v1.00',
+      'Nota Técnica 2024.002 v1.01',
+      'Nota Técnica 2024.001 v1.02',
+      'Nota Técnica 2023.002 - Integração com InfraSA',
+      'Nota Técnica 2023.001',
+      'Nota Técnica 2015.002 - WS Distribuição Interessados - 1.03',
+      'Nota Técnica 2022.001 v1.00',
+      'Nota Técnica 2020.002 NFF (Versão 1.05)',
+      'Nota Técnica 2021.001 [v1.02]',
+      'Nota Técnica 2021.002 (V1.03)',
+      'Nota Técnica 2020.001 - MDF-e Integrado (v 1.04)',
+    ]);
     const nt = notes.find((n) => n.title === 'Nota Técnica 2025.001 v1.03')!;
     expect(nt.publishedAt).toBe('2025-08-21');
     expect(nt.link).toBe(
@@ -147,10 +162,12 @@ describe('parseSvrsTechnicalNotes', () => {
     );
   });
 
-  it('lê a página do DC-e', () => {
+  it('na página do DC-e, lê também a NT de título abreviado, e não o pacote de schemas dela', () => {
     const notes = parseSvrsTechnicalNotes(dceFixture);
-    expect(notes.length).toBeGreaterThan(0);
-    expect(notes.every((n) => n.publishedAt !== null)).toBe(true);
+    expect(notes.map((n) => [n.title, n.publishedAt])).toEqual([
+      ['NT 2024.001 v1.40', '2026-12-02'],
+      ['Nota Técnica DFe Conjunta - CNPJ Alfanumérico v1.00', expect.any(String)],
+    ]);
   });
 
   it('ignora itens que não são NT (manuais, esquemas)', () => {
