@@ -1,4 +1,15 @@
-import type { HistoryFileDTO, HistoryPointDTO, ServiceStateValue } from '@monitor-sefaz/contracts';
+import {
+  COMPACT_HISTORY_STEP_MS,
+  compactFromSeries,
+  PERIOD_MS,
+  pruneCompactHistory,
+  UNREAD_TOLERANCE_ROUNDS,
+  type CompactHistoryDTO,
+  type HistoryFileDTO,
+  type HistoryPointDTO,
+  type ReadingValidity,
+  type ServiceStateValue,
+} from '@monitor-sefaz/contracts';
 
 /** Janela recente que fica sempre com a resolução cheia da coleta (um ponto a cada 5 min). */
 export const FULL_RESOLUTION_MS = 60 * 60 * 1000;
@@ -31,6 +42,52 @@ function summarize(points: HistoryPointDTO[]): HistoryPointDTO {
   };
 }
 
+/** O começo da hora em que a janela recente começa: ela ainda não saiu inteira. */
+function recentFrom(
+  now: number,
+  fullResolutionMs = FULL_RESOLUTION_MS,
+  stepMs = DOWNSAMPLE_STEP_MS
+): number {
+  return Math.floor((now - fullResolutionMs) / stepMs) * stepMs;
+}
+
+/**
+ * O `history-compact.json`: as 72 h do `history.json` já reduzido. Um trecho sem leitura sai
+ * "sem dados", com a tolerância de cada resolução: algumas rodadas na parte recente, e uma
+ * hora inteira sem nenhum ponto na que já tem um por hora.
+ */
+export function compactHistoryFile(
+  history: HistoryFileDTO,
+  generatedAt: string
+): CompactHistoryDTO {
+  const now = Date.parse(generatedAt);
+  const boundary = recentFrom(now);
+  const validity: ReadingValidity = (ms) =>
+    ms < boundary
+      ? {
+          maxGapMs: 2 * DOWNSAMPLE_STEP_MS,
+          untilMs: (Math.floor(ms / DOWNSAMPLE_STEP_MS) + 1) * DOWNSAMPLE_STEP_MS,
+        }
+      : {
+          maxGapMs: UNREAD_TOLERANCE_ROUNDS * COMPACT_HISTORY_STEP_MS,
+          untilMs: ms + COMPACT_HISTORY_STEP_MS,
+        };
+  const compact = compactFromSeries(history.series, generatedAt, COMPACT_HISTORY_STEP_MS, validity);
+  const oldest = now - PERIOD_MS['72h'];
+  for (const [id, segments] of Object.entries(compact.segments)) {
+    // O estado do último trecho vale até o fim: quem sumiu da leitura termina "sem dados".
+    const lastMs = Math.max(...history.series[id]!.map((p) => Date.parse(p.timestamp)));
+    const { maxGapMs, untilMs } = validity(lastMs);
+    if (lastMs < oldest) {
+      delete compact.segments[id];
+      delete compact.latency[id];
+    } else if (now - lastMs > maxGapMs && segments.at(-1)![1] !== 'ERROR') {
+      segments.push([untilMs, 'ERROR', null]);
+    }
+  }
+  return pruneCompactHistory(compact, PERIOD_MS['72h']);
+}
+
 /**
  * Reduz o `history.json` a um ponto por hora no que é mais antigo que a última
  * hora (ADR-22). Com a coleta a cada 5 minutos, 7 dias de resolução cheia não
@@ -47,8 +104,7 @@ export function downsampleHistory(
   fullResolutionMs = FULL_RESOLUTION_MS,
   stepMs = DOWNSAMPLE_STEP_MS
 ): HistoryFileDTO {
-  // O começo da hora em que a janela recente começa: ela ainda não saiu inteira.
-  const boundary = Math.floor((now - fullResolutionMs) / stepMs) * stepMs;
+  const boundary = recentFrom(now, fullResolutionMs, stepMs);
   const series: HistoryFileDTO['series'] = {};
   for (const [id, points] of Object.entries(history.series)) {
     const recent: HistoryPointDTO[] = [];

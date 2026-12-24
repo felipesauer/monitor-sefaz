@@ -7,7 +7,12 @@ import {
 import { stateToCStat } from '../domain/cstat.js';
 import type { CollectedStatus } from '../availability/AvailabilityCollector.js';
 import type { SvrsProvider } from './SvrsProvider.js';
-import type { SvrsAuthorizer, SvrsAuthorizerStatus } from './SvrsParser.js';
+import {
+  aggregateState,
+  representativeCStat,
+  type SvrsAuthorizer,
+  type SvrsAuthorizerStatus,
+} from './SvrsParser.js';
 
 /**
  * Leitura do SVRS mais velha que isto fica de fora: se o robô dele travar com a página
@@ -102,6 +107,19 @@ export class SvrsCollector {
     return latest;
   }
 
+  /**
+   * O estado e o `cStat` só com os webservices conferidos há pouco: um que parou no vermelho
+   * deixaria todas as UFs do SVRS fora do ar com os outros em dia. A linha sem horário conta.
+   */
+  private freshStatus({ webServices }: SvrsAuthorizerStatus) {
+    const now = this.now();
+    const fresh = webServices.filter(({ lastCheckTime: time }) => {
+      const age = time === null ? null : clockAge(time, now);
+      return age === null || age <= this.maxAgeMs;
+    });
+    return { state: aggregateState(fresh), cStat: representativeCStat(fresh) };
+  }
+
   /** Expande o status por-autorizador do SVRS para status por-UF. */
   private expand(
     document: DocumentType,
@@ -117,13 +135,14 @@ export class SvrsCollector {
       if (check && check.age > this.maxAgeMs) {
         continue; // robô do SVRS parado: o consenso usa a próxima fonte
       }
+      const { state, cStat } = this.freshStatus(status);
       out.push({
         document: entry.document,
         uf: entry.uf,
         authorizer: entry.authorizer,
-        state: status.state,
+        state,
         // Preferimos o cStat REAL do SVRS; se ausente, derivamos do estado.
-        cStat: status.cStat ?? stateToCStat(status.state),
+        cStat: cStat ?? stateToCStat(state),
         // O SVRS não publica latência de rede; mantemos 0 (o consenso pode
         // herdar a latência de outra fonte). O timestamp do SVRS vira o frescor
         // exibido pelo front.

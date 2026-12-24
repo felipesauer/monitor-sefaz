@@ -78,6 +78,17 @@ describe('recordIncidentRound', () => {
       a = recordIncidentRound(a, [ac, pi], T(48 * H));
       expect(a.runs[1]).toEqual({ ...ac, start: T(48 * H), end: null });
     });
+
+    it('com a coleta inteira parada por mais de 24 horas, termina na última rodada', () => {
+      const ended = { ...ac, start: T(0), end: T(0), lastReadAt: T(0) };
+      const down = recordIncidentRound(start(), [ac], T(24 * H + 5));
+      expect(down.runs).toEqual([ended, { ...ac, start: T(24 * H + 5), end: null }]);
+      const up = recordIncidentRound(start(), [{ ...ac, state: 'OPERATIONAL' }], T(24 * H + 5));
+      expect(up.runs).toEqual([ended]);
+      // Dentro do limite, nada muda: a volta é a primeira rodada que a viu.
+      const soon = recordIncidentRound(start(), [{ ...ac, state: 'OPERATIONAL' }], T(3 * H));
+      expect(soon.runs).toEqual([{ ...ac, start: T(0), end: T(3 * H) }]);
+    });
   });
 
   it('não altera o arquivo recebido', () => {

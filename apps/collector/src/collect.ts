@@ -22,10 +22,6 @@ import {
   type StatusSnapshotDTO,
   type SummaryDTO,
   type TechnicalNoteDTO,
-  compactFromSeries,
-  COMPACT_HISTORY_STEP_MS,
-  PERIOD_MS,
-  pruneCompactHistory,
   summarizeServices,
   uptimeDay,
 } from '@monitor-sefaz/contracts';
@@ -56,7 +52,7 @@ import {
   technicalNoteEvents,
 } from './technicalNotes.js';
 import { capHistoryBytes, DEFAULT_HISTORY_MAX_BYTES } from './historyCap.js';
-import { downsampleHistory } from './historyDownsample.js';
+import { compactHistoryFile, downsampleHistory } from './historyDownsample.js';
 import { loadUptimeDaily, updateUptimeDaily } from './uptimeDaily.js';
 import { loadIncidentArchive, updateIncidentArchive } from './incidentArchive.js';
 import { loadMonthlyReports, updateMonthlyReports } from './monthlyReports.js';
@@ -590,12 +586,7 @@ async function main(): Promise<void> {
   // feed e o painel de detalhe.
   writeFileSync(
     join(outDir, 'history-compact.json'),
-    JSON.stringify(
-      pruneCompactHistory(
-        compactFromSeries(history.series, generatedAt, COMPACT_HISTORY_STEP_MS),
-        PERIOD_MS['72h']
-      )
-    )
+    JSON.stringify(compactHistoryFile(history, generatedAt))
   );
 
   // Disponibilidade por dia, para o relatório mensal: o history.json só guarda

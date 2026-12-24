@@ -102,12 +102,7 @@ describe('pruneCompactHistory', () => {
   it('PRESERVA o último segmento anterior ao corte, deslocado para a borda', () => {
     // Um serviço estável há dias tem seu único segmento muito antes do corte.
     // Se ele sumisse, o gráfico começaria "sem dados" em vez de "no ar".
-    let h = appendObservations(
-      emptyCompactHistory(new Date(T0).toISOString(), STEP),
-      obs('OPERATIONAL'),
-      T0
-    );
-    h = appendObservations(h, obs('OPERATIONAL'), T0 + 100 * STEP);
+    const h = runRounds(Array.from({ length: 101 }, () => 'OPERATIONAL'));
     const pruned = pruneCompactHistory(h, 10 * STEP);
     const cutoff = Date.parse(h.updatedAt) - 10 * STEP;
     expect(pruned.segments['NFe:SP']).toEqual([[cutoff, 'OPERATIONAL', 107]]);
@@ -297,5 +292,60 @@ describe('compactFromSeries', () => {
     const file = compactFromSeries({ 'NFe:SP': [] }, at(0), STEP);
     expect(file.segments).toEqual({});
     expect(file.from).toBe(at(0));
+  });
+});
+
+describe('serviço sem leitura', () => {
+  const both = (state = 'OPERATIONAL') => [
+    ...obs(state),
+    { id: 'NFe:AC', state: 'OPERATIONAL' as const, cStat: 107, latencyMs: 100 },
+  ];
+  const at = (round: number) => T0 + round * STEP;
+  /** O SP é lido nas duas primeiras rodadas; o AC, em todas até `rounds`. */
+  const vanished = (rounds: number, state = 'DOWN') => {
+    let h = emptyCompactHistory(new Date(T0).toISOString(), STEP);
+    for (let i = 0; i <= rounds; i++) {
+      h = appendObservations(h, i < 2 ? both(state) : both().slice(1), at(i));
+    }
+    return h;
+  };
+
+  it('mantém o estado por três rodadas; depois, fica sem dados desde a última leitura', () => {
+    expect(vanished(4).segments['NFe:SP']).toEqual([[T0, 'DOWN', 107]]);
+    const h = vanished(5);
+    expect(h.segments['NFe:SP']).toEqual([
+      [T0, 'DOWN', 107],
+      [at(2), 'ERROR', null],
+    ]);
+    expect(h.segments['NFe:AC']).toHaveLength(1);
+    expect(h.unread).toEqual({ 'NFe:SP': at(1) });
+    expect(vanished(20).segments['NFe:SP']).toHaveLength(2);
+    expect(compactHistorySchema.parse(h)).toEqual(h);
+  });
+
+  it('na volta, o trecho sem dados termina e o serviço deixa de ser contado como ausente', () => {
+    const back = appendObservations(vanished(5), both(), at(6));
+    expect(back.segments['NFe:SP']!.at(-1)).toEqual([at(6), 'OPERATIONAL', 107]);
+    expect(back).not.toHaveProperty('unread');
+    // Uma ou duas rodadas perdidas não abrem trecho nenhum.
+    expect(appendObservations(vanished(3), both('DOWN'), at(4)).segments['NFe:SP']).toHaveLength(1);
+  });
+
+  it('a coleta inteira parada também fica sem dados, com o mesmo estado na volta', () => {
+    const h = appendObservations(runRounds(['DOWN', 'DOWN']), obs('DOWN'), at(30));
+    expect(h.segments['NFe:SP']!.map(([ms, state]) => [ms, state])).toEqual([
+      [T0, 'DOWN'],
+      [at(2), 'ERROR'],
+      [at(30), 'DOWN'],
+    ]);
+  });
+
+  it('sai do histórico depois de uma janela inteira sem leitura', () => {
+    const window = 10 * STEP;
+    expect(pruneCompactHistory(vanished(11), window).segments).toHaveProperty(['NFe:SP']);
+    const gone = pruneCompactHistory(vanished(12), window);
+    expect(Object.keys(gone.segments)).toEqual(['NFe:AC']);
+    expect(Object.keys(gone.latency)).toEqual(['NFe:AC']);
+    expect(gone).not.toHaveProperty('unread');
   });
 });

@@ -181,4 +181,26 @@ describe('leitura velha do SVRS', () => {
     expect(out.length).toBeGreaterThan(0);
     expect(out[0]!.sourceCheckedAt).toBe('01:59:00');
   });
+
+  it('um webservice parado no vermelho não derruba os estados; em dia, derruba', async () => {
+    const withRed = async (redTime: string) => {
+      let row = 0;
+      const html = page(['10:00:00']).replace(/<tr[\s\S]*?<\/tr>/g, (tr) =>
+        /3c763d/i.test(tr) && row++ === 0
+          ? tr.replace(/#3c763d/gi, '#a94442').replace('10:00:00', redTime)
+          : tr
+      );
+      const provider = new SvrsProvider(
+        async (url) => {
+          if (!url.includes('/Nfe/')) throw new Error('fora do teste');
+          return html;
+        },
+        async () => {}
+      );
+      const out = await new SvrsCollector(provider, undefined, () => at('10:02:00')).collect();
+      return new Set(out.map((s) => s.state));
+    };
+    expect(await withRed('10:01:00')).toContain('DOWN');
+    expect(await withRed('01:00:00')).toEqual(new Set(['OPERATIONAL']));
+  });
 });

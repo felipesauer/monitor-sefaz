@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { HistoryFileDTO, HistoryPointDTO } from '@monitor-sefaz/contracts';
-import { downsampleHistory } from '../src/historyDownsample.js';
+import { compactHistoryFile, downsampleHistory } from '../src/historyDownsample.js';
 
 const now = Date.parse('2026-11-11T12:00:00Z');
 const pt = (
@@ -78,5 +78,39 @@ describe('downsampleHistory', () => {
     const out = downsampleHistory({ updatedAt: new Date(now).toISOString(), series }, now);
     const bytes = Buffer.byteLength(JSON.stringify(out));
     expect(bytes).toBeLessThan(5_000_000);
+  });
+});
+
+describe('compactHistoryFile', () => {
+  const at = new Date(now).toISOString();
+  const states = (points: HistoryPointDTO[]) =>
+    compactHistoryFile(downsampleHistory(file(points), now), at).segments['NFe:SP']?.map(
+      ([ms, state]) => [(now - ms) / 60_000, state]
+    );
+  /** Uma leitura a cada 5 minutos, de `from` a `to` minutos atrás. */
+  const readings = (from: number, to: number) =>
+    Array.from({ length: (from - to) / 5 + 1 }, (_, i) => pt(from - i * 5));
+
+  it('um ponto por hora na parte antiga não é buraco', () => {
+    expect(states(readings(600, 0))).toEqual([[600, 'OPERATIONAL']]);
+  });
+
+  it('mostra sem dados o trecho sem leitura, na parte antiga e na recente', () => {
+    // Sem leitura de 8 h a 4 h atrás, e de 50 a 20 minutos atrás.
+    expect(states([...readings(600, 485), ...readings(240, 50), ...readings(20, 0)])).toEqual([
+      [600, 'OPERATIONAL'],
+      [480, 'ERROR'],
+      [240, 'OPERATIONAL'],
+      [45, 'ERROR'],
+      [20, 'OPERATIONAL'],
+    ]);
+  });
+
+  it('quem sumiu da leitura termina sem dados, e sai depois das 72 horas', () => {
+    expect(states(readings(600, 30))).toEqual([
+      [600, 'OPERATIONAL'],
+      [25, 'ERROR'],
+    ]);
+    expect(states(readings(74 * 60, 73 * 60))).toBeUndefined();
   });
 });
