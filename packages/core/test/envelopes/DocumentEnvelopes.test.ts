@@ -8,14 +8,18 @@ import { NFComStatusEnvelopeBuilder } from '../../src/envelopes/NFComStatusEnvel
 import { NF3eStatusEnvelopeBuilder } from '../../src/envelopes/NF3eStatusEnvelopeBuilder.js';
 
 describe('Document envelopes', () => {
-  it('CT-e usa namespace cte, versão 4.00 e consStatServCte', () => {
+  it('CT-e usa namespace cte, versão 4.00, consStatServCTe com cUF e nenhum cabeçalho', () => {
     const xml = new CTeStatusEnvelopeBuilder().build({
       cUF: 43,
       environment: Environment.Production,
     });
-    expect(xml).toContain('http://www.portalfiscal.inf.br/cte');
-    expect(xml).toContain('consStatServCte versao="4.00"');
-    expect(xml).toContain('<tpAmb>1</tpAmb>');
+    expect(xml).toContain('http://www.portalfiscal.inf.br/cte/wsdl/CTeStatusServicoV4');
+    // A ordem e o nome dos campos são os do schema consStatServCTe_v4.00.xsd.
+    expect(xml.replace(/>\s+</g, '><')).toContain(
+      '<consStatServCTe versao="4.00" xmlns="http://www.portalfiscal.inf.br/cte">' +
+        '<tpAmb>1</tpAmb><cUF>43</cUF><xServ>STATUS</xServ></consStatServCTe>'
+    );
+    expect(xml).not.toContain('Header');
   });
 
   it('MDF-e usa namespace mdfe, versão 3.00 e consStatServMDFe', () => {
@@ -28,13 +32,15 @@ describe('Document envelopes', () => {
     expect(xml).toContain('<tpAmb>2</tpAmb>');
   });
 
-  it('DC-e usa namespace dce e xServ STATUS', () => {
+  it('DC-e usa namespace dce, versão 1.00 e consStatServDCe', () => {
     const xml = new DCeStatusEnvelopeBuilder().build({
       cUF: 90,
       environment: Environment.Production,
     });
-    expect(xml).toContain('http://www.portalfiscal.inf.br/dce');
-    expect(xml).toContain('<xServ>STATUS</xServ>');
+    expect(xml.replace(/>\s+</g, '><')).toContain(
+      '<consStatServDCe versao="1.00" xmlns="http://www.portalfiscal.inf.br/dce">' +
+        '<tpAmb>1</tpAmb><cUF>90</cUF><xServ>STATUS</xServ></consStatServDCe>'
+    );
   });
 
   it('BP-e usa namespace bpe, versão 1.00 e consStatServBPe', () => {

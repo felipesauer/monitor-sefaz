@@ -1,10 +1,10 @@
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { AbstractRetConsParser } from './AbstractRetConsParser.js';
 
-/** Parser da resposta de status CT-e (`retConsStatServCte`). */
+/** Parser da resposta de status CT-e (`retConsStatServCTe`). */
 export class CTeStatusParser extends AbstractRetConsParser {
   public readonly document = DocumentType.CTe;
-  protected readonly retNodeName = 'retConsStatServCte';
+  protected readonly retNodeName = 'retConsStatServCTe';
 }
 
 /** Parser da resposta de status MDF-e (`retConsStatServMDFe`). */
@@ -13,10 +13,10 @@ export class MDFeStatusParser extends AbstractRetConsParser {
   protected readonly retNodeName = 'retConsStatServMDFe';
 }
 
-/** Parser da resposta de status DC-e (`retConsStatServ`, padrão NF-e). */
+/** Parser da resposta de status DC-e (`retConsStatServDCe`). */
 export class DCeStatusParser extends AbstractRetConsParser {
   public readonly document = DocumentType.DCe;
-  protected readonly retNodeName = 'retConsStatServ';
+  protected readonly retNodeName = 'retConsStatServDCe';
 }
 
 /** Parser da resposta de status BP-e (`retConsStatServBPe`). */
