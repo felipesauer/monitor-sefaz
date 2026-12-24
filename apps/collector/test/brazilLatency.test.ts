@@ -62,11 +62,32 @@ describe('brazilLatency', () => {
           }),
         });
       }
-      return Response.json({ colo: 'GRU', hosts: {} });
+      return Response.json({ measuredAt: '2026-12-15T18:00:00Z', colo: 'GRU', hosts: {} });
     }) as typeof fetch;
     const result = await fetchBrazilProbe('https://w.example', 1000, flaky);
     expect(calls).toBe(3);
     expect(result.report).toMatchObject({ colo: 'GRU' });
+  });
+
+  it('uma resposta com outro formato é falha da sonda, e não derruba a coleta', async () => {
+    for (const body of [{ status: 'ok' }, null, { measuredAt: 'x', hosts: {} }]) {
+      const other = (async () => Response.json(body)) as typeof fetch;
+      expect(await fetchBrazilProbe('https://w.example', 1000, other)).toEqual({
+        report: null,
+        reason: 'https://w.example/probe/latency: resposta fora do formato',
+      });
+    }
+  });
+
+  it('o prazo esgotado não é tentado de novo, e o motivo não fala em tentativas', async () => {
+    let calls = 0;
+    const slow = (async () => {
+      calls += 1;
+      throw new DOMException('o prazo acabou', 'TimeoutError');
+    }) as typeof fetch;
+    const result = await fetchBrazilProbe('https://w.example', 1000, slow);
+    expect(calls).toBe(1);
+    expect(result.report === null && result.reason).not.toContain('tentativas');
   });
 
   it('desiste depois das tentativas e diz quantas foram', async () => {

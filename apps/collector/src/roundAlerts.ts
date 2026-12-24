@@ -30,15 +30,15 @@ export async function sendRoundAlerts(
 ): Promise<CollectorNotifierState> {
   let next = state;
   const pending: PendingDelivery[] = [];
-  /** `true` se algum canal recebeu. */
+  /** `true` se algum canal recebeu, ou se nenhum o quer (`NOTIFY_EVENTS`): não há o que repetir. */
   const deliver = async (event: NotificationEventDTO): Promise<boolean> => {
-    const { sent, undelivered = [] } = await notify([event]);
+    const { sent, failed, undelivered = [] } = await notify([event]);
     if (sent > 0 || event.type === 'SOURCE_RECOVERED') pending.push(...undelivered);
-    return sent > 0;
+    return sent > 0 || failed === 0;
   };
 
-  // Sem entrega (rede caiu, ou o NOTIFY_EVENTS o filtra), o dia não conta como enviado, e
-  // uma próxima rodada do mesmo dia tenta de novo.
+  // Se todos os canais falharam, o dia não conta como enviado, e uma próxima rodada do
+  // mesmo dia tenta de novo.
   if (digest) {
     if (await deliver(digest)) {
       next = { ...next, lastDigestDate: utcDate(new Date(now)) };

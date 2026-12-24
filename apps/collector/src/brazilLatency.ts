@@ -52,21 +52,37 @@ export async function fetchBrazilProbe(
 ): Promise<BrazilProbeResult> {
   const url = `${probeUrl.replace(/\/$/, '')}/probe/latency`;
   let reason = '';
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+  let tried = 0;
+  while (tried < attempts) {
+    tried += 1;
     try {
       const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
       if (!res.ok) {
         const body = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
         return { report: null, reason: `${url} respondeu HTTP ${res.status} ${body}`.trim() };
       }
-      return { report: (await res.json()) as BrazilProbeReport };
+      const body: unknown = await res.json();
+      if (!isProbeReport(body)) return { report: null, reason: `${url}: resposta fora do formato` };
+      return { report: body };
     } catch (err) {
       reason = `${url}: ${describeError(err)}`;
       // Só a conexão falhou (o runner às vezes não alcança o workers.dev): vale tentar de novo.
       if (!isConnectError(err)) break;
     }
   }
-  return { report: null, reason: attempts > 1 ? `${reason} [${attempts} tentativas]` : reason };
+  return { report: null, reason: tried > 1 ? `${reason} [${tried} tentativas]` : reason };
+}
+
+/** O que a coleta usa sem conferir de novo: a hora e, por host, um objeto. */
+function isProbeReport(body: unknown): body is BrazilProbeReport {
+  const { measuredAt, hosts } = (body ?? {}) as Partial<BrazilProbeReport>;
+  return (
+    typeof measuredAt === 'string' &&
+    Number.isFinite(Date.parse(measuredAt)) &&
+    typeof hosts === 'object' &&
+    hosts !== null &&
+    Object.values(hosts).every((m) => typeof m === 'object' && m !== null)
+  );
 }
 
 function isConnectError(err: unknown): boolean {

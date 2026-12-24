@@ -22,6 +22,11 @@ describe('updateIncidentArchive, readSince', () => {
     expect(first.readSince).toBeUndefined();
   });
 
+  it('com o histórico perdido ou ilegível, ninguém passa a ser serviço novo', () => {
+    const first = updateIncidentArchive(emptyIncidentArchive(), history([]), [rs], T0);
+    expect(updateIncidentArchive(first, history([]), [rs, sp], T1).readSince).toBeUndefined();
+  });
+
   it('guarda desde quando um serviço novo é lido, e mantém nas coletas seguintes', () => {
     const first = updateIncidentArchive(emptyIncidentArchive(), history([]), [rs], T0);
     const second = updateIncidentArchive(first, history(['BPe:RS']), [rs, sp], T1);

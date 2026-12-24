@@ -59,8 +59,9 @@ function stillHolds(
 /**
  * O que tentar de novo do que a rodada anterior não entregou (`NotifyResult.undelivered`),
  * para passar ao `Notifier.notify`. Cai o que é velho demais e o que já não vale, e
- * `dropped` traz uma linha de log por canal e motivo. O que ainda vale sai com o estado de
- * agora: a queda que virou lentidão é avisada como lentidão. Função pura.
+ * `dropped` traz uma linha de log por canal e motivo. A queda que virou lentidão sai como
+ * lentidão, porque essa mudança não gera aviso novo. Os outros saem como foram, com a hora
+ * deles: o que mudou depois tem o próprio aviso. Função pura.
  */
 export function pendingToRetry(
   pending: readonly PendingDelivery[],
@@ -83,7 +84,7 @@ export function pendingToRetry(
       drop(channels, `tem mais de ${maxAge.label}`);
     } else if (state && !stillHolds(event, state)) {
       drop(channels, 'o serviço já mudou de estado');
-    } else if (state && event.currentState && event.currentState !== state) {
+    } else if (event.type === 'SERVICE_DOWN' && state && event.currentState !== state) {
       retry.push({ event: { ...event, currentState: state, cStat: null }, channels });
     } else {
       retry.push({ event, channels });

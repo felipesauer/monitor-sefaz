@@ -309,6 +309,11 @@ export interface NfseWindowFile {
     /** O motivo, só das APIs fora do ar na rodada (arquivos antigos não têm). */
     d?: Record<string, string>;
   }[];
+  /**
+   * O começo da queda que atravessa a borda da janela, por API: as rodadas em que ela
+   * começou já saíram, e sem isto ela pareceria começar na rodada mais antiga que ficou.
+   */
+  began?: Record<string, { at: string; d?: string }>;
 }
 
 const CODE: Record<NfseStatus, string> = { online: 'o', slow: 's', offline: 'x' };
@@ -329,7 +334,10 @@ export function parseNfseWindow(raw: unknown): NfseWindowFile {
       r.ms &&
       typeof r.ms === 'object'
   );
-  return { v: 2, rounds };
+  const began = Object.fromEntries(
+    Object.entries(file.began ?? {}).filter(([, b]) => Number.isFinite(Date.parse(b?.at)))
+  );
+  return { v: 2, rounds, ...(Object.keys(began).length ? { began } : {}) };
 }
 
 /**
@@ -343,17 +351,22 @@ export function recordNfse(
   windowMs = NFSE_WINDOW_MS
 ): NfseWindowFile {
   const cutoff = Date.parse(at) - windowMs;
-  const rounds = file.rounds.filter((r) => Date.parse(r.at) >= cutoff && r.at !== at);
+  const all = file.rounds.filter((r) => r.at !== at);
   const read = samples.filter((x) => !x.unread);
   const down = read.filter((x) => x.status === 'offline' && x.detail);
-  rounds.push({
+  all.push({
     at,
     s: Object.fromEntries(read.map((x) => [x.id, CODE[x.status]])),
     ms: Object.fromEntries(read.map((x) => [x.id, x.status === 'offline' ? null : x.responseMs])),
     ...(down.length ? { d: Object.fromEntries(down.map((x) => [x.id, x.detail!])) } : {}),
   });
-  rounds.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  return { v: 2, rounds };
+  all.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const rounds = all.filter((r) => Date.parse(r.at) >= cutoff);
+  const edge = Date.parse(rounds[0]?.at ?? at);
+  const began = nfseIncidents({ ...file, rounds: all })
+    .filter((x) => Date.parse(x.start) < edge && (x.end === null || Date.parse(x.end) > edge))
+    .map((x) => [x.id, { at: x.start, ...(x.detail ? { d: x.detail } : {}) }]);
+  return { v: 2, rounds, ...(began.length ? { began: Object.fromEntries(began) } : {}) };
 }
 
 function median(values: number[]): number | null {
@@ -377,7 +390,7 @@ function uptime(rounds: NfseWindowFile['rounds'], id: string, from: number): num
 }
 
 /** Desde quando a API está do mesmo lado (no ar ou fora), olhando a janela. */
-function since(rounds: NfseWindowFile['rounds'], id: string): string | null {
+function since({ rounds, began }: NfseWindowFile, id: string): string | null {
   const own = rounds.filter((r) => r.s[id]);
   const last = own[own.length - 1];
   if (!last) return null;
@@ -387,7 +400,7 @@ function since(rounds: NfseWindowFile['rounds'], id: string): string | null {
     if ((own[i]!.s[id] === 'x') !== down) break;
     first = own[i]!;
   }
-  return first.at;
+  return (down && first === own[0] && began?.[id]?.at) || first.at;
 }
 
 /**
@@ -409,6 +422,12 @@ function lastStatus(rounds: NfseWindowFile['rounds'], id: string): NfseStatus {
  */
 export const NFSE_CONFIRM_ROUNDS = 2;
 
+/**
+ * Até quanto tempo entre duas rodadas elas ainda são "seguidas". Com a coleta parada no meio,
+ * duas falhas isoladas, horas uma da outra, não confirmam uma queda.
+ */
+export const NFSE_CONFIRM_GAP_MS = 15 * 60_000;
+
 /** As APIs que contam para alerta e feed: as de produção. A restrita é de testes. */
 function productionApis(apis: readonly NfseApi[]): NfseApi[] {
   return apis.filter((a) => a.environment === 'producao');
@@ -419,7 +438,8 @@ function productionApis(apis: readonly NfseApi[]): NfseApi[] {
  * seguidas ou mais fora do ar. O fim é a primeira rodada de volta; `null`, se
  * a última rodada ainda está fora. Uma rodada sem leitura não encerra a queda que
  * já vale, mas interrompe a contagem de uma que ainda não vale: nela a sonda
- * alcançou o servidor. Da mais nova à mais antiga.
+ * alcançou o servidor. Um intervalo maior que `NFSE_CONFIRM_GAP_MS` também a interrompe.
+ * Da mais nova à mais antiga.
  */
 export function nfseIncidents(
   window: NfseWindowFile,
@@ -428,11 +448,15 @@ export function nfseIncidents(
 ): NfseIncidentDTO[] {
   const out: NfseIncidentDTO[] = [];
   for (const api of productionApis(apis)) {
-    let first: NfseWindowFile['rounds'][number] | null = null;
-    let count = 0;
+    const began = window.began?.[api.id];
+    let first: { at: string; detail?: string } | null = began
+      ? { at: began.at, detail: began.d }
+      : null;
+    let count = began ? confirmRounds : 0;
+    let lastDown = NaN;
     const close = (end: string | null): void => {
       if (first && count >= confirmRounds) {
-        const detail = first.d?.[api.id];
+        const { detail } = first;
         out.push({
           id: api.id,
           name: api.name,
@@ -447,8 +471,11 @@ export function nfseIncidents(
     for (const r of window.rounds) {
       const code = r.s[api.id];
       if (code === 'x') {
-        first ??= r;
+        const at = Date.parse(r.at);
+        if (count < confirmRounds && at - lastDown > NFSE_CONFIRM_GAP_MS) close(r.at);
+        first ??= { at: r.at, detail: r.d?.[api.id] };
         count += 1;
+        lastDown = at;
       } else if (code || count < confirmRounds) {
         close(r.at);
       }
@@ -575,7 +602,7 @@ export function nfseFile(
       handshakeMs: sample.handshakeMs,
       responseMs: sample.responseMs,
       ...(sample.detail ? { detail: sample.detail } : {}),
-      since: since(window.rounds, api.id),
+      since: since(window, api.id),
       uptime24h: uptime(window.rounds, api.id, now - DAY_MS),
       uptime7d: uptime(window.rounds, api.id, now - NFSE_WINDOW_MS),
       strip: buckets.map((b) => worst(b.codes)).join(''),
