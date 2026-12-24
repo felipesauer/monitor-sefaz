@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { CalendarPlus, FileText, Rss, TriangleAlert } from 'lucide-react';
 import type { DocumentType, NewsItemDTO } from '@monitor-sefaz/contracts';
 import { useNews } from '../hooks/useStatus.js';
 import { useTheme } from '../hooks/useTheme.js';
+import { useNow } from '../hooks/useNow.js';
 import { Footer } from '../components/Footer.js';
 import { Header } from '../components/Header.js';
 import { Kpi, KpiStrip } from '../components/Kpi.js';
@@ -253,20 +254,16 @@ export function AgendaPage() {
   const { toggle } = useTheme();
   const news = useNews();
   const [document, setDocument] = useState<DocumentType | 'ALL'>('ALL');
-  // Só depois de montar: no HTML pronto, o "hoje" envelheceria.
-  const [today, setToday] = useState<string | null>(null);
-  useEffect(() => setToday(dayKey(Date.now())), []);
+  const now = useNow();
+  const today = dayKey(now);
 
   const items = news.data?.items;
-  const agenda = useMemo(
-    () => (today ? buildAgenda(items ?? [], today, document) : null),
-    [items, today, document]
-  );
-  const loading = news.isLoading || agenda === null;
+  const agenda = useMemo(() => buildAgenda(items ?? [], today, document), [items, today, document]);
+  const loading = news.isLoading;
   const next = (entries: readonly AgendaEntry[] | undefined) => entries?.[0];
-  const nextProduction = next(agenda?.production);
-  const nextHomologation = next(agenda?.homologation);
-  const undatedTotal = agenda ? agenda.undated.length + agenda.unread.length : 0;
+  const nextProduction = next(agenda.production);
+  const nextHomologation = next(agenda.homologation);
+  const undatedTotal = agenda.undated.length + agenda.unread.length;
 
   return (
     <div style={{ minHeight: '100vh' }}>
@@ -308,7 +305,7 @@ export function AgendaPage() {
             loading={loading}
             context={<span>de um PDF novo</span>}
           >
-            {agenda?.readAt ? formatNewsDate(agenda.readAt) : NO_DATA}
+            {agenda.readAt ? formatNewsDate(agenda.readAt) : NO_DATA}
           </Kpi>
         </KpiStrip>
       </PageHero>
@@ -369,14 +366,14 @@ export function AgendaPage() {
                 title="Produção"
                 hint="Quando passa a valer para as notas de verdade."
                 entries={agenda.production}
-                today={today!}
+                today={today}
               />
               <DateColumn
                 id="agenda-homologacao"
                 title="Homologação"
                 hint="Quando dá para testar no ambiente de homologação."
                 entries={agenda.homologation}
-                today={today!}
+                today={today}
               />
             </div>
 
