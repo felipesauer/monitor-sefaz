@@ -375,6 +375,10 @@ describe('ping TCP para quem pede certificado de cliente', () => {
     });
   });
 
+  it('com quantidade par de pacotes, usa a média dos dois do meio', () => {
+    expect(measureFromPingJson('am.gov.br:443', ping([40, 30])).connectMs).toBe(35);
+  });
+
   it('quem corta o TLS ganha um ping TCP na mesma rodada', async () => {
     const { impl, calls } = fakeApi({
       get: (id) =>

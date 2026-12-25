@@ -1,6 +1,6 @@
 import type { BrazilLatencyDTO, NotificationEventDTO } from '@monitor-sefaz/contracts';
 import type { GlobalpingMeasure } from './globalping.js';
-import { medianMs } from './median.js';
+import { median, medianMs } from './median.js';
 
 /**
  * A latência medida pelo Worker posicionado perto de São Paulo
@@ -116,7 +116,7 @@ export function estimateFromConnect(report: BrazilProbeReport): BrazilProbeRepor
     .filter((m) => m.outcome === 'ok' && m.firstByteMs !== null && !m.via && (m.connectMs ?? 0) > 0)
     .map((m) => m.firstByteMs! / m.connectMs!);
   if (ratios.length < MIN_RATIO_HOSTS) return report;
-  const ratio = [...ratios].sort((a, b) => a - b)[Math.floor(ratios.length / 2)]!;
+  const ratio = median(ratios)!;
   const hosts: Record<string, HostMeasure> = {};
   for (const [host, m] of Object.entries(report.hosts)) {
     hosts[host] =

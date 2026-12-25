@@ -243,6 +243,29 @@ describe('estimateFromConnect', () => {
     expect(out.hosts['a:443']).toEqual(hosts['a:443']);
   });
 
+  it('com quantidade par de hosts, usa a média das duas razões do meio sem arredondar', () => {
+    const even = {
+      ...base,
+      hosts: {
+        'a:443': ok(20, 10),
+        'b:443': ok(40, 20),
+        'c:443': ok(60, 30),
+        'd:443': ok(30, 10),
+        'e:443': ok(60, 20),
+        'f:443': ok(90, 30),
+        'ms:443': { firstByteMs: null, connectMs: 10, outcome: 'timeout' },
+      },
+    };
+    // Razões 2, 2, 2, 3, 3, 3: mediana 2,5 (o valor do meio de cima seria 3).
+    const out = estimateFromConnect(even);
+    expect(out.hosts['ms:443']).toMatchObject({
+      firstByteMs: 25,
+      outcome: 'ok',
+      estimated: true,
+      detail: 'estimada pela conexão TCP, 10 ms × 2.50',
+    });
+  });
+
   it(`sem ${MIN_RATIO_HOSTS} hosts com as duas medidas, não estima`, () => {
     const few = { ...base, hosts: { 'a:443': ok(60, 30), 'ms:443': hosts['ms:443'] } };
     expect(estimateFromConnect(few)).toBe(few);

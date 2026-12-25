@@ -10,6 +10,7 @@ import {
 } from '@monitor-sefaz/contracts/lite';
 import { bpeObligations, rolloutDate, type Obligation } from './bpe.js';
 import { DOC_LABEL } from './labels.js';
+import { joinList } from './list.js';
 import { MONTH_NAMES } from './months.js';
 
 /**
@@ -271,7 +272,7 @@ export function daysUntilLabel(date: string, today: string): string | null {
 
 /** "1.00 e 1.01": as versões das linhas que trazem a data. */
 const partVersions = (parts: readonly AgendaPart[]): string =>
-  [...new Set(parts.map((p) => p.version))].join(' e ');
+  joinList([...new Set(parts.map((p) => p.version))]);
 
 /**
  * A data é de uma linha de versão anterior. Pode ser de uma parte da NT que não mudou, ou uma
