@@ -71,10 +71,12 @@ export function renderEmbed(siteUrl: string): string {
 </style>
 </head>
 <body>
+<main aria-labelledby="titulo">
 <h1 id="titulo">Status da SEFAZ</h1>
 <p id="aviso" role="status" hidden></p>
 <ul id="lista"><li>Carregando…</li></ul>
 <footer><span id="hora"></span> · <a id="link" href="${siteUrl}" target="_blank" rel="noopener">Monitor SEFAZ</a></footer>
+</main>
 <script>
 (function () {
   var cfg = ${json};

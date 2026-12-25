@@ -129,7 +129,7 @@ export function IncidentHoursCard({
               <HourAxis />
               <span />
             </div>
-            <ul className="flex flex-col gap-1" aria-label="Quedas por hora em cada estado">
+            <ul className="flex flex-col" aria-label="Quedas por hora em cada estado">
               {rows.map(({ uf, counts, total }) => {
                 const ufPeak = peakHour(counts)!;
                 const label = `${UF_NAME[uf] ?? uf}: ${plural(total, 'queda', 'quedas')}, a maior parte às ${hourLabel(ufPeak)} (${counts[ufPeak]})`;
@@ -140,7 +140,7 @@ export function IncidentHoursCard({
                   >
                     <a
                       href={pageHref({ kind: 'uf', uf: uf as UF })}
-                      className="font-mono text-xs font-semibold hover:underline"
+                      className="flex min-h-6 items-center font-mono text-xs font-semibold hover:underline"
                       style={{ color: 'var(--link)' }}
                       title={label}
                     >
