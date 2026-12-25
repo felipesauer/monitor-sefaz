@@ -6,7 +6,7 @@ const SITE_TIMEOUT_MS = 10_000;
 const SITE_CACHE_MS = 60_000;
 
 /** Os arquivos publicados no site que a API repassa. */
-export type SiteFile = 'incidents.json' | 'news.json';
+export type SiteFile = 'incidents.json' | 'news.json' | 'nfse.json';
 
 const cache = new Map<string, { readonly at: number; readonly text: Promise<string> }>();
 

@@ -15,9 +15,11 @@ import {
   MCP_LOCAL_CONFIG,
   NPM_PACKAGES,
   SELF_HOST_ALERTS,
+  badgeAlt,
   badgeHtml,
   badgeMarkdown,
   badgeUrl,
+  NFSE_BADGE,
   cliSnippet,
   embedSnippet,
   embedUrl,
@@ -39,6 +41,7 @@ const UF_OPTIONS = [...ALL_UFS]
 const DOC_OPTIONS = [
   { value: '', label: 'Todos os documentos' },
   ...DOCUMENTS.map((d) => ({ value: d, label: DOC_LABEL[d] ?? d })),
+  { value: NFSE_BADGE, label: 'NFS-e Nacional' },
 ];
 
 const SECTIONS = [
@@ -196,7 +199,7 @@ export function IntegrationsPage() {
         <Section
           id="selo"
           title="Selo para o README"
-          intro="Uma imagem que mostra se a SEFAZ do estado está no ar e muda sozinha. Serve para o README do projeto, a wiki da equipe ou a página de status do seu sistema."
+          intro="Uma imagem que mostra se a SEFAZ do estado, ou a NFS-e Nacional, está no ar e muda sozinha. Serve para o README do projeto, a wiki da equipe ou a página de status do seu sistema."
         >
           {api ? (
             <>
@@ -207,7 +210,7 @@ export function IntegrationsPage() {
                 {/* Imagem ao vivo do Worker: muda com o estado. */}
                 <img
                   src={badgeUrl(api, uf, doc)}
-                  alt={`Selo da SEFAZ-${uf}`}
+                  alt={`Selo da ${doc === NFSE_BADGE ? badgeAlt(uf, doc) : `SEFAZ-${uf}`}`}
                   height={20}
                   className="h-5 w-auto"
                 />

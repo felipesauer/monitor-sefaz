@@ -15,7 +15,7 @@ import {
   renderIncidentFeed,
   renderNfseFeed,
 } from '../src/lib/feed.js';
-import { renderBadges } from '../src/lib/badges.js';
+import { renderBadges, renderNfseBadge } from '../src/lib/badges.js';
 import { reportFixture } from './reportsFixture.js';
 
 const NOW = '2026-12-15T12:00:00.000Z';
@@ -222,6 +222,39 @@ describe('renderBadges', () => {
 
   it('UF sem nenhum serviço na coleta fica sem selo', () => {
     expect(files.some((f) => f.path === 'badges/rr.json')).toBe(false);
+  });
+});
+
+describe('renderNfseBadge', () => {
+  type Over = { status?: 'online' | 'slow' | 'offline'; unread?: boolean; environment?: string };
+  const selo = (services: Over[], now = NOW_MS) => {
+    const file = {
+      measuredAt: NOW,
+      services: services.map((s) => ({ environment: 'producao', status: 'online', ...s })),
+    } as unknown as NfseFileDTO;
+    const { path, content } = renderNfseBadge(file, now);
+    expect(path).toBe('badges/nfse.json');
+    return JSON.parse(content) as Record<string, unknown>;
+  };
+
+  it.each([
+    ['no ar', 'brightgreen', [{}, { environment: 'producao-restrita', status: 'offline' }]],
+    ['lenta', 'yellow', [{}, { status: 'slow' }]],
+    ['fora do ar', 'red', [{ status: 'slow' }, { status: 'offline' }]],
+    ['sem dados', 'lightgrey', [{}, { unread: true }]],
+    ['sem dados', 'lightgrey', []],
+  ] as [string, string, Over[]][])('%s', (message, color, services) => {
+    expect(selo(services)).toEqual({
+      schemaVersion: 1,
+      label: 'NFS-e Nacional',
+      message,
+      color,
+      cacheSeconds: 300,
+    });
+  });
+
+  it('com a medição velha, diz que está desatualizado', () => {
+    expect(selo([{}], NOW_MS + 45 * 60_000)).toMatchObject({ message: 'desatualizado' });
   });
 });
 

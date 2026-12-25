@@ -506,7 +506,8 @@ Cada coleta publica, junto com o site:
   [felipesauer.github.io/monitor-sefaz/agenda/agenda.ics](https://felipesauer.github.io/monitor-sefaz/agenda/agenda.ics),
   com um evento de dia inteiro por data.
 - **Selos de status** no formato _endpoint_ do [shields.io](https://shields.io/badges/endpoint-badge):
-  `badges/<uf>.json` com o pior estado da UF e `badges/<documento>-<uf>.json` por serviço.
+  `badges/<uf>.json` com o pior estado da UF, `badges/<documento>-<uf>.json` por serviço e
+  `badges/nfse.json` para a NFS-e Nacional.
   Para pôr no README do seu projeto:
 
       ![SEFAZ-SP](https://img.shields.io/endpoint?url=https://felipesauer.github.io/monitor-sefaz/badges/sp.json)
@@ -522,6 +523,7 @@ Cada coleta publica, junto com o site:
 
       ![SEFAZ-MT]($API/api/v1/badge/MT.svg)
       ![NF-e MT]($API/api/v1/badge/NFe/MT.svg)
+      ![NFS-e Nacional]($API/api/v1/badge/nfse.svg)
 
 - **Quadro para sistemas** (`embed.html`): um quadro pequeno com o estado de cada documento
   de uma UF, para pôr num ERP ou emissor de notas. Se atualiza sozinho a cada 5 minutos;
@@ -731,7 +733,7 @@ O Cloudflare Worker expõe um subconjunto (`/status`, com os filtros `?uf=` e `?
 aceitam vários valores separados por vírgula, `/summary`, `/health` e o histórico acumulado em
 `/history` e `/services/:id/history`), as ocorrências de até 90 dias em `/incidents` (mesmos filtros) e as publicações oficiais em `/news`
 (filtro `?document=`), lidas do site publicado, o selo em SVG
-(`/badge/:uf.svg` e `/badge/:documento/:uf.svg`, veja [Feed RSS e selos](#feed-rss-e-selos)),
+(`/badge/:uf.svg`, `/badge/:documento/:uf.svg` e `/badge/nfse.svg`, veja [Feed RSS e selos](#feed-rss-e-selos)),
 a leitura dos PDFs das Notas Técnicas (`/pdf`), mais as rotas dos avisos no
 navegador (`GET /push/key`, `POST /push/subscribe` e `POST /push/unsubscribe`, veja
 [Avisos no navegador](#avisos-no-navegador)) e o servidor MCP em `POST /mcp` (veja

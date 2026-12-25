@@ -206,6 +206,16 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
           responses: { '200': svg, '404': failure('UF desconhecida.') },
         },
       },
+      '/badge/nfse.svg': {
+        get: {
+          summary: 'Selo SVG da NFS-e Nacional',
+          description:
+            'O pior estado entre as APIs de produção da NFS-e Nacional (a Sefin e o ADN): "no ar", ' +
+            '"lenta" ou "fora do ar". Com uma delas sem leitura, nunca diz "no ar". Desatualizado e ' +
+            'sem dados, como nos outros selos.',
+          responses: { '200': svg },
+        },
+      },
       '/badge/{documento}/{uf}.svg': {
         get: {
           summary: 'Selo SVG de um documento no estado',

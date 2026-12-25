@@ -13,9 +13,12 @@ import {
 import {
   BADGE_MAX_AGE_SECONDS,
   badgeFor,
+  isNfseBadgePath,
+  nfseBadgeFor,
   parseBadgePath,
   renderBadgeSvg,
   type BadgeRequest,
+  type BadgeState,
 } from './badge.js';
 import { safeDecode } from './decode.js';
 import { dispatchCollect, type DispatchEnv } from './dispatch.js';
@@ -239,6 +242,22 @@ async function handleBadge(request: BadgeRequest, env: Env): Promise<Response> {
     console.error(`Selo sem o KV: ${err instanceof Error ? err.message : String(err)}`);
   }
   const { label, state } = badgeFor(request, round);
+  return badgeResponse(label, state, maxAge);
+}
+
+/** `/badge/nfse.svg`: o selo da NFS-e Nacional, com a medição que a coleta publica no site. */
+async function handleNfseBadge(env: Env): Promise<Response> {
+  try {
+    const { label, state } = nfseBadgeFor(await readSiteFile(env, 'nfse.json'));
+    return badgeResponse(label, state, BADGE_MAX_AGE_SECONDS);
+  } catch (err) {
+    console.error(`Selo sem o nfse.json: ${err instanceof Error ? err.message : String(err)}`);
+    const { label, state } = nfseBadgeFor(null);
+    return badgeResponse(label, state, CACHE_TTL_SECONDS);
+  }
+}
+
+function badgeResponse(label: string, state: BadgeState, maxAge: number): Response {
   return new Response(renderBadgeSvg(label, state), {
     headers: {
       'Content-Type': 'image/svg+xml; charset=utf-8',
@@ -287,6 +306,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     return pdf instanceof Response ? pdf : error(pdf.message, pdf.status);
   }
 
+  if (isNfseBadgePath(pathname)) return handleNfseBadge(env);
   const badge = parseBadgePath(pathname);
   if (typeof badge === 'string') return error(badge, 404);
   if (badge) return handleBadge(badge, env);
