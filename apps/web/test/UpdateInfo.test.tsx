@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { UpdateInfo } from '../src/components/UpdateInfo.js';
+import { stateTextColor } from '../src/components/serviceState.js';
 import { STALE_AFTER_MS } from '../src/lib/time.js';
 
 const NOW = Date.parse('2026-12-15T12:00:00.000Z');
@@ -28,6 +29,8 @@ describe('UpdateInfo', () => {
     expect(warning).toHaveTextContent(
       'Sem coleta nova há 40 min: os status podem estar desatualizados.'
     );
+    expect(warning.getAttribute('style')).toContain(stateTextColor('var(--slow)'));
+    expect(warning.querySelector('span')?.getAttribute('style')).toContain('var(--slow)');
     expect(screen.queryByText(/próxima em/)).not.toBeInTheDocument();
   });
 

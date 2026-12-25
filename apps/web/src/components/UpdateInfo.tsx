@@ -1,5 +1,6 @@
 import { useNow } from '../hooks/useNow.js';
 import { COLLECT_INTERVAL_MS, formatAge, isStale } from '../lib/time.js';
+import { stateTextColor } from './serviceState.js';
 
 interface UpdateInfoProps {
   /** Timestamp ISO da última atualização dos dados; ausente enquanto carrega. */
@@ -43,7 +44,7 @@ export function UpdateInfo({ generatedAt }: UpdateInfoProps) {
       <p
         role="status"
         className="-mt-1 flex items-center gap-2 text-xs"
-        style={{ color: 'var(--slow)' }}
+        style={{ color: stateTextColor('var(--slow)') }}
       >
         <span
           aria-hidden

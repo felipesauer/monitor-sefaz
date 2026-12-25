@@ -14,7 +14,7 @@ import { collectedFileHref, missingFileText } from '../lib/selfHost.js';
 import { LoadNotice } from '../components/LoadNotice.js';
 import { NfseMonth } from '../components/NfseMonth.js';
 import { NfseMunicipalitySearch } from '../components/NfseMunicipalitySearch.js';
-import { STATE_META } from '../components/serviceState.js';
+import { STATE_META, stateTextColor } from '../components/serviceState.js';
 import { NO_DATA } from '../lib/labels.js';
 import { nfseIncidentHref } from '../lib/incidentRecord.js';
 import { HOME, pageHref, reportPage } from '../lib/pages.js';
@@ -368,7 +368,7 @@ export function NfsePage() {
           </p>
         )}
         {file && stale && (
-          <p className="text-sm" style={{ color: 'var(--slow)' }}>
+          <p className="text-sm" style={{ color: stateTextColor('var(--slow)') }}>
             Sem medição nova há {formatAge(now - Date.parse(file.measuredAt))}: a página pode estar
             desatualizada.
           </p>
