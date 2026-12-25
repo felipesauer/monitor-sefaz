@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { CalendarClock, ChevronRight, FileText } from 'lucide-react';
 import type { NoteImpact, ServiceStatusDTO } from '@monitor-sefaz/contracts';
 import { isUp } from '@monitor-sefaz/contracts/lite';
@@ -244,9 +244,6 @@ export function BpePage() {
   const news = useNews();
   const archive = useIncidentArchive();
   const [onlyReform, setOnlyReform] = useState(false);
-  // Só depois de montar: no HTML pronto, o "hoje" envelheceria.
-  const [today, setToday] = useState<string | null>(null);
-  useEffect(() => setToday(dayKey(Date.now())), []);
 
   const services = useMemo(
     () => (status.data?.services ?? []).filter((s) => s.document === 'BPe'),
@@ -255,8 +252,11 @@ export function BpePage() {
   const items = useMemo(() => (news.data?.items ?? []).filter(isBpe), [news.data]);
   const obligations = useMemo(() => bpeObligations(items), [items]);
   const reform = useMemo(() => items.filter((i) => i.taxReform), [items]);
-  const schedule = useMemo(() => (today ? bpeSchedule(items, today) : []), [items, today]);
+
   const clock = useNow();
+  const today = dayKey(clock);
+  const schedule = useMemo(() => bpeSchedule(items, today), [items, today]);
+
   const stale = !!status.data && isStale(Date.parse(status.data.generatedAt), clock);
   const archived = useMemo(
     () => archiveWithLiveStatus(archive.data, status.data),
@@ -281,7 +281,7 @@ export function BpePage() {
   const unread = services.filter((s) => s.state === 'ERROR');
   const allUnread = unread.length === services.length;
   const next = schedule.find((n) => n.phase === 'today' || n.phase === 'upcoming');
-  const loadingNews = news.isLoading || today === null;
+  const loadingNews = news.isLoading;
 
   return (
     <div style={{ minHeight: '100vh' }}>

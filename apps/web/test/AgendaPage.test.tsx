@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DocumentType, type NewsItemDTO } from '@monitor-sefaz/contracts';
 import { AgendaPage } from '../src/pages/AgendaPage.js';
@@ -55,7 +55,10 @@ const ITEMS = [
 const at = (url: string) => window.history.replaceState(null, '', url);
 
 describe('AgendaPage', () => {
-  afterEach(() => at('/'));
+  afterEach(() => {
+    vi.useRealTimers();
+    at('/');
+  });
 
   it('separa produção de homologação e diz quando a data foi lida', () => {
     renderPage(ITEMS);
@@ -75,6 +78,22 @@ describe('AgendaPage', () => {
     );
     const unread = screen.getByRole('region', { name: /^Sem data lida/ });
     expect(within(unread).getByText(/não achou a tabela de datas/)).toBeInTheDocument();
+  });
+
+  it('aberta de um dia para o outro, tira da lista a data que passou em Brasília', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-26T02:59:50.000Z'));
+    renderPage([
+      item('Nota Técnica 2026.011 v1.00', { rollout: [row('Implantada', '25/12/2026')] }),
+      item('Nota Técnica 2026.012 v1.00', { rollout: [row('Implantada', '10/02/2099')] }),
+    ]);
+    const dates = () =>
+      within(screen.getByRole('region', { name: /^Produção/ })).getAllByRole('listitem');
+    expect(dates()).toHaveLength(2);
+    act(() => {
+      vi.advanceTimersByTime(15_000);
+    });
+    expect(dates()).toHaveLength(1);
   });
 
   it('filtra por documento', () => {
