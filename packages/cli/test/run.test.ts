@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { UF_INFO } from '@monitor-sefaz/catalog';
-import { EXIT_ERROR, EXIT_OK, EXIT_PROBLEM, formatUf, parseArgs, run } from '../src/index.js';
+import {
+  EXIT_ERROR,
+  EXIT_OK,
+  EXIT_PROBLEM,
+  formatUf,
+  parseArgs,
+  run,
+  type StatusSnapshot,
+} from '../src/index.js';
 import { UF_NAMES, parseUf } from '../src/uf.js';
 import { ALL_OK, NO_BPE, NOW, SNAPSHOT, fakeFetch, makeIO, withService } from './helpers.js';
 
@@ -235,10 +243,107 @@ describe('run com --url inválida', () => {
   });
 });
 
+describe('run status com várias UFs e vários documentos', () => {
+  it('mostra um quadro por UF, na ordem pedida e sem repetir, só com os documentos pedidos', async () => {
+    const { io, out } = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', 'SP', 'mg', 'São Paulo', '--doc', 'nfe,ct-e,NFe'], io)).toBe(
+      EXIT_OK
+    );
+    const stamp = 'atualizado em 15/12/2026 às 13:00 (Brasília)';
+    const board = (uf: string) =>
+      `SEFAZ-${uf} · ${stamp}\n  ● NF-e  Operacional\n  ● CT-e  Operacional`;
+    expect(out.join('\n')).toBe(`${board('SP')}\n\n${board('MG')}`);
+  });
+
+  it('o código é um só: 2 se algo estiver fora em qualquer uma', async () => {
+    const down = withService('CTe:MG', { state: 'DOWN', cStat: 108 });
+    const code = (args: string[]) => run(args, makeIO(fakeFetch(down)).io);
+    expect(await code(['status', 'SP', 'MG'])).toBe(EXIT_PROBLEM);
+    expect(await code(['status', 'SP', 'RJ'])).toBe(EXIT_OK);
+    expect(await code(['status', 'SP', 'MG', '--doc', 'nfe,nfce'])).toBe(EXIT_OK);
+    expect(await code(['status', 'SP', 'MG', '--doc', 'nfe,cte'])).toBe(EXIT_PROBLEM);
+  });
+
+  it('aceita as UFs separadas por vírgula, com ou sem espaço', () => {
+    expect(parseArgs(['status', 'SP,MG'])).toMatchObject({ ufs: ['SP', 'MG'] });
+    expect(parseArgs(['status', 'SP,', 'MG'])).toMatchObject({ ufs: ['SP', 'MG'] });
+  });
+
+  it('sem UF, a visão geral fica só com os documentos da lista', async () => {
+    const down = withService('CTe:MG', { state: 'DOWN', cStat: 108 });
+    const { io, out } = makeIO(fakeFetch(down));
+    expect(await run(['status', '--doc', 'nfe,cte'], io)).toBe(EXIT_PROBLEM);
+    expect(out.join('\n')).toContain('MG  CT-e indisponível');
+    const other = makeIO(fakeFetch(NO_BPE));
+    expect(await run(['status', '--doc', 'nfe,bpe'], other.io)).toBe(EXIT_PROBLEM);
+    expect(other.out.join('\n')).toContain('Sem leitura: BP-e nas 27 UFs.');
+  });
+
+  it('diz qual documento pedido ficou sem leitura, e sai com 2 mesmo sem fonte pública', async () => {
+    const { io, out } = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', 'SP', 'MT', '--doc', 'nfe,nf3e'], io)).toBe(EXIT_PROBLEM);
+    expect(out.join('\n')).toContain('Sem leitura: NF3e.');
+  });
+
+  it('no --json, traz os serviços e o que falta de todas as pedidas', async () => {
+    const { io, out } = makeIO(fakeFetch(withService('CTe:MG', null)));
+    expect(await run(['status', 'SP', 'MG', '--doc', 'cte,nfe', '--json'], io)).toBe(EXIT_PROBLEM);
+    const body = JSON.parse(out.join('')) as StatusSnapshot & { unread: unknown };
+    expect(body.services.map((s) => `${s.document}:${s.uf}`)).toEqual([
+      'NFe:SP',
+      'CTe:SP',
+      'NFe:MG',
+    ]);
+    expect(body.unread).toEqual([{ document: 'CTe', ufs: ['MG'] }]);
+  });
+
+  it('com a leitura velha, avisa uma vez só', async () => {
+    const { io, out } = makeIO(fakeFetch(ALL_OK));
+    io.now = () => NOW + 60 * 60_000;
+    expect(await run(['status', 'SP', 'MG'], io)).toBe(EXIT_PROBLEM);
+    expect(out.join('\n').match(/Atenção/g)).toHaveLength(1);
+  });
+
+  it('nome de estado com espaço e sem aspas nunca vira outro estado', async () => {
+    for (const name of Object.values(UF_NAMES).filter((n) => n.includes(' '))) {
+      const { io, err } = makeIO(fakeFetch(ALL_OK));
+      expect(await run(['status', ...name.split(' ')], io), name).toBe(EXIT_ERROR);
+      expect(err.join('\n')).toContain('Nome com espaço vai entre aspas: "Mato Grosso".');
+    }
+  });
+
+  it('a UF vazia é erro, e não um pedido de todas', async () => {
+    for (const typed of ['', ' ', ',']) {
+      const { io, out } = makeIO(fakeFetch(ALL_OK));
+      expect(await run(['status', typed], io)).toBe(EXIT_ERROR);
+      expect(out).toEqual([]);
+    }
+  });
+
+  it('explica a lista de documentos com espaço', async () => {
+    const comma = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', 'SP', '--doc', 'nfe,', 'cte'], comma.io)).toBe(EXIT_ERROR);
+    expect(comma.err.join('\n')).toContain('Escreva a lista sem espaços: --doc nfe,cte.');
+    const space = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', 'SP', '--doc', 'nfe', 'cte'], space.io)).toBe(EXIT_ERROR);
+    expect(space.err.join('\n')).toContain('UF inválida: cte.');
+    expect(space.err.join('\n')).toContain('separados por vírgula: --doc nfe,cte.');
+  });
+
+  it('diz qual item da lista é inválido, e não mistura a NFS-e', async () => {
+    const bad = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', 'SP', '--doc', 'nfe,xyz'], bad.io)).toBe(EXIT_ERROR);
+    expect(bad.err.join('\n')).toContain('Documento inválido: xyz.');
+    const mixed = makeIO(fakeFetch(ALL_OK));
+    expect(await run(['status', '--doc', 'nfe,nfse'], mixed.io)).toBe(EXIT_ERROR);
+    expect(mixed.err.join('\n')).toContain('Peça à parte: status --doc nfse');
+  });
+});
+
 describe('parseArgs', () => {
   it('recusa a opção repetida, em vez de ficar só com a última', () => {
     expect(parseArgs(['status', 'MT', '--doc', 'cte', '--doc=nfe'])).toBe(
-      '--doc apareceu mais de uma vez: use um valor só. Para vários documentos, rode uma vez para cada um.'
+      '--doc apareceu mais de uma vez: use um valor só. Para vários documentos, separe por vírgula: --doc nfe,cte.'
     );
     expect(parseArgs(['status', '--url', 'https://a.dev', '--url', 'https://b.dev'])).toBe(
       '--url apareceu mais de uma vez: use um valor só.'

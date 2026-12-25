@@ -1,5 +1,5 @@
 export * from './status.js';
-export { formatOverview, formatUf, staleNote, updatedAt } from './format.js';
+export { formatOverview, formatStatus, formatUf, staleNote, updatedAt } from './format.js';
 export type { FormatOptions } from './format.js';
 export * from './nfse.js';
 export * from './run.js';

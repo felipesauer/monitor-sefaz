@@ -36,10 +36,25 @@ Com a contingência ativa, o quadro diz qual SVC atende o estado:
     SEFAZ-SP · atualizado em 15/12/2026 às 13:00 (Brasília)
       ● NF-e  Contingência (SVC-AN)
 
-Com `--doc`, só um documento (`nfe`, `nfce`, `cte`, `mdfe`, `dce`, `bpe`, `nfcom`, `nf3e`;
-com ou sem hífen):
+Com `--doc`, só os documentos pedidos (`nfe`, `nfce`, `cte`, `mdfe`, `dce`, `bpe`, `nfcom`,
+`nf3e`; com ou sem hífen), separados por vírgula e sem espaço:
 
-    npx @monitor-sefaz/cli status MT --doc nfe
+    npx @monitor-sefaz/cli status MT --doc nfe,cte
+
+Para mais de um estado, escreva um depois do outro. Sai um quadro para cada um, e um código de
+saída só para tudo:
+
+    npx @monitor-sefaz/cli status SP MG --doc nfe,cte
+
+    SEFAZ-SP · atualizado em 15/12/2026 às 13:00 (Brasília)
+      ● NF-e  Operacional
+      ● CT-e  Operacional
+
+    SEFAZ-MG · atualizado em 15/12/2026 às 13:00 (Brasília)
+      ● NF-e  Operacional
+      ● CT-e  Indisponível  cStat 108
+
+O `watch` aceita as mesmas listas. Nome com espaço vai entre aspas: `status SP "Mato Grosso"`.
 
 A NFS-e Nacional não passa pela SEFAZ e é uma só para o país. Peça sem a UF:
 
@@ -91,14 +106,14 @@ mudanças, para o stdout.
 
 ## Opções
 
-| Opção                  | O que faz                                          |
-| ---------------------- | -------------------------------------------------- |
-| `--doc <documento>`    | Só um documento, ou `nfse` sem a UF                |
-| `--accept-contingency` | A contingência conta como no ar no código de saída |
-| `--json`               | Imprime os serviços em JSON (só no `status`)       |
-| `--url <site>`         | Lê de outra instância do Monitor SEFAZ             |
-| `-h`, `--help`         | Ajuda                                              |
-| `-v`                   | Versão                                             |
+| Opção                  | O que faz                                                                 |
+| ---------------------- | ------------------------------------------------------------------------- |
+| `--doc <documentos>`   | Só estes, separados por vírgula (`nfe,cte`), ou `nfse` sozinha e sem a UF |
+| `--accept-contingency` | A contingência conta como no ar no código de saída                        |
+| `--json`               | Imprime os serviços em JSON (só no `status`)                              |
+| `--url <site>`         | Lê de outra instância do Monitor SEFAZ                                    |
+| `-h`, `--help`         | Ajuda                                                                     |
+| `-v`                   | Versão                                                                    |
 
 As opções `--interval`, `--until-ok` e `--max-wait` são exclusivas do `watch`; usá-las em
 `status` retorna código `1` e indica o comando correto.
@@ -115,8 +130,8 @@ de emissão:
 | `1`    | Erro de uso ou o site não respondeu                                                                    |
 
 Se falta na leitura um serviço que tem fonte pública, o código é `2`. Só a NF3e de MT não tem: a
-falta dela aparece em "Sem leitura" e não muda o código, a não ser que você peça só ela
-(`status MT --doc nf3e`).
+falta dela aparece em "Sem leitura" e não muda o código, a não ser que você peça a NF3e de MT pelo
+nome (`status MT --doc nf3e` ou `status MT --doc nfe,nf3e`).
 
 No `--json`, `unread` lista o que ficou sem leitura, e o aviso de leitura velha vai para o stderr.
 

@@ -1,17 +1,18 @@
-import { formatOverview, formatUf, staleNote } from './format.js';
+import { formatStatus, staleNote } from './format.js';
 import { fetchNfse, formatNfse, isNfse, isNfseOk, unreadNfse } from './nfse.js';
 import {
   DEFAULT_SITE_URL,
   DOC_LABELS,
   docKey,
   fetchStatus,
+  filterList,
   isSiteUrl,
   isStale,
   lacksReading,
   servicesOf,
   unreadIn,
 } from './status.js';
-import type { ServiceStatus, StatusSnapshot } from './status.js';
+import type { Filter, ServiceStatus, StatusSnapshot } from './status.js';
 import { parseUf } from './uf.js';
 import { watch } from './watch.js';
 
@@ -42,21 +43,24 @@ export interface RunIO {
 export const HELP = `Monitor SEFAZ no terminal
 
 Uso:
-  monitor-sefaz status [UF] [--doc <documento>] [--accept-contingency] [--json]
+  monitor-sefaz status [UF...] [--doc <documentos>] [--accept-contingency] [--json]
                        [--url <site>]
-  monitor-sefaz watch [UF] [--doc <documento>] [--interval <s>] [--until-ok]
+  monitor-sefaz watch [UF...] [--doc <documentos>] [--interval <s>] [--until-ok]
                       [--max-wait <min>] [--accept-contingency] [--url <site>]
 
 Exemplos:
   npx @monitor-sefaz/cli status MT             estado dos documentos de MT
   npx @monitor-sefaz/cli status "Mato Grosso"  também aceita o nome do estado
+  npx @monitor-sefaz/cli status SP MG --doc nfe,cte
+                                               a NF-e e o CT-e de SP e de MG
   npx @monitor-sefaz/cli status                UFs com algum serviço fora do normal
   npx @monitor-sefaz/cli status --doc nfse     estado da NFS-e Nacional (Sefin e ADN)
   npx @monitor-sefaz/cli watch MT --doc nfe    vigia a NF-e de MT e sai com 2 se cair
   npx @monitor-sefaz/cli watch SP --until-ok   espera a SEFAZ-SP voltar e sai com 0
 
 Opções:
-  --doc <documento>  só um documento (nfe, nfce, cte, mdfe...), ou nfse, sem a UF
+  --doc <documentos> só estes (nfe, nfce, cte, mdfe...), separados por vírgula: nfe,cte.
+                     Ou nfse, sozinha e sem a UF
   --accept-contingency
                      a contingência (SVC) conta como no ar no código de saída e no watch
   --json             imprime os serviços em JSON (só no status)
@@ -69,13 +73,15 @@ Opções do watch:
   --until-ok         em vez de esperar cair, espera tudo voltar ao normal
   --max-wait <min>   desiste depois desse tempo (0 vigiando, 2 com --until-ok)
 
-Código de saída: 0 tudo operacional; 2 algum serviço fora do normal, sem leitura ou com a
-leitura de mais de 20 minutos; 1 erro.`;
+Código de saída, um só para tudo o que foi pedido: 0 tudo operacional; 2 algum
+serviço fora do normal, sem leitura ou com a leitura de mais de 20 minutos; 1 erro.`;
 
 export interface Args {
   command?: string;
-  uf?: string;
-  doc?: string;
+  /** As UFs pedidas, como foram digitadas. Vazia = todas. */
+  ufs: string[];
+  /** Os documentos do `--doc`, como foram digitados. Vazia = todos. */
+  docs: string[];
   json: boolean;
   url: string;
   help: boolean;
@@ -90,6 +96,9 @@ export interface Args {
 /** Opções que levam um valor, nas formas `--op valor` e `--op=valor`. */
 const VALUE_OPTIONS = ['--url', '--doc', '--interval', '--max-wait'] as const;
 type ValueOption = (typeof VALUE_OPTIONS)[number];
+
+/** "nfe,cte" → ["nfe", "cte"]. */
+const splitList = (value: string): string[] => value.split(',').map((item) => item.trim());
 
 const MISSING: Record<ValueOption, string> = {
   '--url': 'faltou o endereço depois de --url',
@@ -109,6 +118,8 @@ function positiveNumber(raw: string): number | null {
 
 export function parseArgs(argv: readonly string[]): Args | string {
   const args: Args = {
+    ufs: [],
+    docs: [],
     json: false,
     url: DEFAULT_SITE_URL,
     help: false,
@@ -128,13 +139,18 @@ export function parseArgs(argv: readonly string[]): Args | string {
       if (!value) return MISSING[name];
       // Ficar com o último deixaria de olhar o que a pessoa pediu primeiro, sem dizer nada.
       if (seen.has(name)) {
-        const each = name === '--doc' ? ' Para vários documentos, rode uma vez para cada um.' : '';
+        const each =
+          name === '--doc' ? ' Para vários documentos, separe por vírgula: --doc nfe,cte.' : '';
         return `${name} apareceu mais de uma vez: use um valor só.${each}`;
       }
       seen.add(name);
       if (name === '--url') args.url = value;
-      else if (name === '--doc') args.doc = value;
-      else {
+      else if (name === '--doc') {
+        args.docs = splitList(value);
+        // Em "--doc nfe, cte", o cte viraria uma UF. Melhor dizer o que houve.
+        if (args.docs.includes(''))
+          return `--doc tem uma vírgula sobrando: "${value}". Escreva a lista sem espaços: --doc nfe,cte.`;
+      } else {
         const n = positiveNumber(value);
         if (n === null) return `${name} precisa de um número maior que zero`;
         if (name === '--interval') args.intervalS = n;
@@ -148,15 +164,22 @@ export function parseArgs(argv: readonly string[]): Args | string {
     else if (a.startsWith('-')) return `opção desconhecida: ${a}`;
     else positional.push(a);
   }
-  [args.command, args.uf] = positional;
-  if (positional.length > 2) return 'argumentos demais';
+  const [command, ...ufs] = positional;
+  args.command = command;
+  args.ufs = ufs.flatMap((typed) => {
+    const items = splitList(typed).filter((uf) => uf !== '');
+    // Uma UF vazia (uma variável sem valor no script) é erro, e não um pedido de todas.
+    return items.length ? items : [typed];
+  });
   return args;
 }
 
-/** Os serviços que o pedido cobre: a UF (ou todas) e, com `--doc`, só aquele documento. */
-export function scopeOf(snapshot: StatusSnapshot, uf?: string, doc?: string): ServiceStatus[] {
-  const services = uf ? servicesOf(snapshot, uf) : snapshot.services;
-  return doc ? services.filter((s) => s.document === doc) : services;
+/** Os serviços que o pedido cobre: as UFs (ou todas) e, com `--doc`, só aqueles documentos. */
+export function scopeOf(snapshot: StatusSnapshot, uf?: Filter, doc?: Filter): ServiceStatus[] {
+  const ufs = filterList(uf);
+  const docs = filterList(doc);
+  const services = ufs.length ? ufs.flatMap((u) => servicesOf(snapshot, u)) : snapshot.services;
+  return docs.length ? services.filter((s) => docs.includes(s.document)) : services;
 }
 
 /**
@@ -220,28 +243,43 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
       return EXIT_ERROR;
     }
   }
-  const uf = args.uf === undefined ? undefined : parseUf(args.uf);
-  if (uf === null) {
-    io.stderr(`UF inválida: ${args.uf}. Use a sigla ou o nome do estado, por exemplo MT.`);
+  const uf: string[] = [];
+  for (const typed of args.ufs) {
+    const parsed = parseUf(typed);
+    if (!parsed) {
+      const hint = docKey(typed)
+        ? ' Vários documentos vão juntos, separados por vírgula: --doc nfe,cte.'
+        : args.ufs.length > 1
+          ? ' Nome com espaço vai entre aspas: "Mato Grosso".'
+          : '';
+      io.stderr(
+        `UF inválida: ${typed.trim() || '(vazia)'}. Use a sigla ou o nome do estado, por exemplo MT.${hint}`
+      );
+      return EXIT_ERROR;
+    }
+    if (!uf.includes(parsed)) uf.push(parsed);
+  }
+  const nfse = args.docs.some(isNfse);
+  if (nfse && args.docs.some((doc) => !isNfse(doc))) {
+    io.stderr('A NFS-e não se mistura com os outros documentos. Peça à parte: status --doc nfse.');
     return EXIT_ERROR;
   }
-  const nfse = args.doc !== undefined && isNfse(args.doc);
   if (nfse && args.command === 'watch') {
     io.stderr('A NFS-e ainda não entra no watch. Use: status --doc nfse.');
     return EXIT_ERROR;
   }
-  if (nfse && uf) {
+  if (nfse && uf.length > 0) {
     io.stderr('A NFS-e Nacional é uma só para o país todo. Use sem a UF: status --doc nfse.');
     return EXIT_ERROR;
   }
-  let doc: string | undefined;
-  if (args.doc !== undefined && !nfse) {
-    const key = docKey(args.doc);
+  const doc: string[] = [];
+  for (const typed of nfse ? [] : args.docs) {
+    const key = docKey(typed);
     if (!key) {
-      io.stderr(`Documento inválido: ${args.doc}. Use um destes: ${DOC_LABELS.join(', ')}, NFS-e.`);
+      io.stderr(`Documento inválido: ${typed}. Use um destes: ${DOC_LABELS.join(', ')}, NFS-e.`);
       return EXIT_ERROR;
     }
-    doc = key;
+    if (!doc.includes(key)) doc.push(key);
   }
   if (!isSiteUrl(args.url)) {
     io.stderr(
@@ -296,8 +334,7 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     const note = staleNote(generatedAt, now);
     if (note) io.stderr(note);
   } else {
-    const opts = { color: io.color, doc, now };
-    io.stdout(uf ? formatUf(snapshot, uf, opts) : formatOverview(snapshot, opts));
+    io.stdout(formatStatus(snapshot, uf, { color: io.color, doc, now }));
   }
   const ok =
     !hasProblem(scope, args.acceptContingency) &&

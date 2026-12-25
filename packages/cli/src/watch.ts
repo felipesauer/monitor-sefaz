@@ -1,15 +1,17 @@
-import { formatOverview, formatUf, staleNote, updatedAt } from './format.js';
+import { formatStatus, staleNote, updatedAt } from './format.js';
 import { EXIT_ERROR, EXIT_OK, EXIT_PROBLEM, hasProblem, scopeOf, type RunIO } from './run.js';
-import { docLabel, fetchStatus, isStale, lacksReading, stateText } from './status.js';
-import type { ServiceStatus, StatusSnapshot } from './status.js';
+import { docLabel, fetchStatus, filterList, isStale, lacksReading, stateText } from './status.js';
+import type { Filter, ServiceStatus } from './status.js';
 
 /** Leituras seguidas que podem falhar antes de o `watch` desistir com código 1. */
 export const WATCH_MAX_FAILURES = 3;
 
 export interface WatchOptions {
   url: string;
-  uf?: string;
-  doc?: string;
+  /** Uma UF, várias, ou todas. */
+  uf?: Filter;
+  /** Um documento, vários, ou todos. */
+  doc?: Filter;
   intervalS: number;
   /** `false`: vigia até algo sair do normal. `true`: espera tudo voltar ao normal. */
   untilOk: boolean;
@@ -46,9 +48,19 @@ export function describeChanges(
   return lines;
 }
 
-function board(snapshot: StatusSnapshot, opts: WatchOptions, io: RunIO, now: number): string {
-  const format = { color: io.color, doc: opts.doc, now };
-  return opts.uf ? formatUf(snapshot, opts.uf, format) : formatOverview(snapshot, format);
+/** "SP, MG e RJ". */
+function listText(items: readonly string[]): string {
+  return items.length < 2
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
+}
+
+/** O que está sendo vigiado: "SEFAZ-MT NF-e", "SEFAZ-SP e SEFAZ-MG (NF-e e CT-e)". */
+function targetText(ufs: readonly string[], docs: readonly string[]): string {
+  const where = ufs.length ? listText(ufs.map((uf) => `SEFAZ-${uf}`)) : 'todas as UFs';
+  if (!docs.length) return where;
+  const what = listText(docs.map(docLabel));
+  return ufs.length > 1 || docs.length > 1 ? `${where} (${what})` : `${where} ${what}`;
 }
 
 /** A leitura com os serviços que já apareceram e sumiram dela, que passam a "Sem dados". */
@@ -80,11 +92,11 @@ export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
   const sleep = io.sleep ?? defaultSleep;
   const now = io.now ?? Date.now;
   const deadline = opts.maxWaitMin === undefined ? null : now() + opts.maxWaitMin * 60_000;
-  const target = opts.doc ? ` ${docLabel(opts.doc)}` : '';
-  const where = opts.uf ? `SEFAZ-${opts.uf}${target}` : `todas as UFs${target}`;
+  const ufs = filterList(opts.uf);
+  const where = targetText(ufs, filterList(opts.doc));
   io.stderr(
     opts.untilOk
-      ? `Esperando ${where} voltar ao normal, lendo a cada ${opts.intervalS} s.`
+      ? `Esperando ${where} ${ufs.length === 1 ? 'voltar' : 'voltarem'} ao normal, lendo a cada ${opts.intervalS} s.`
       : `Vigiando ${where}, lendo a cada ${opts.intervalS} s. Sai com 2 se algo sair do normal.`
   );
 
@@ -102,7 +114,7 @@ export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
       for (const s of read) seen.set(key(s), s);
       const note = staleNote(generatedAt, now());
       if (!last) {
-        io.stdout(board(snapshot, opts, io, now()));
+        io.stdout(formatStatus(snapshot, opts.uf, { color: io.color, doc: opts.doc, now: now() }));
       } else {
         if (generatedAt !== last.generatedAt) {
           const stamp = updatedAt(generatedAt);
