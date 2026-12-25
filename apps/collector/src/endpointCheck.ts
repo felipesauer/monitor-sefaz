@@ -2,6 +2,8 @@
  * Parte pura do `endpoint-check`: classifica cada resposta e decide o que fazer
  * com a issue de endpoint suspeito. Sem rede e sem GitHub, para dar para testar.
  */
+import { X509Certificate } from 'node:crypto';
+import { checkServerIdentity, type DetailedPeerCertificate } from 'node:tls';
 
 export type Verdict = 'ok' | 'suspect' | 'inconclusive';
 
@@ -16,6 +18,34 @@ export interface Probe {
    * Sem valor quando a conexão não chegou a abrir.
    */
   readonly certificate?: true | string;
+}
+
+/**
+ * Confere a cadeia que o servidor mandou, como o Node confere: nome, validade, assinaturas e
+ * uma raiz da lista no fim. Serve para quem exige certificado de cliente e corta a conexão
+ * antes de o Node dar o resultado dele. Sem certificado lido, `undefined`.
+ */
+export function checkPeerCertificate(
+  leaf: DetailedPeerCertificate,
+  host: string,
+  trusted: readonly string[],
+  now = new Date()
+): true | string | undefined {
+  // Sem certificado ainda, o Node devolve um objeto vazio.
+  if (!(leaf as Partial<DetailedPeerCertificate>).raw) return undefined;
+  if (checkServerIdentity(host, leaf)) return 'ERR_TLS_CERT_ALTNAME_INVALID';
+  for (let cert = leaf; ; cert = cert.issuerCertificate) {
+    const x509 = new X509Certificate(cert.raw);
+    if (now < new Date(x509.validFrom)) return 'CERT_NOT_YET_VALID';
+    if (now > new Date(x509.validTo)) return 'CERT_HAS_EXPIRED';
+    const issuer = cert.issuerCertificate as DetailedPeerCertificate | undefined;
+    if (!issuer) return 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY';
+    if (issuer === cert) {
+      const known = trusted.some((pem) => new X509Certificate(pem).raw.equals(x509.raw));
+      return known || 'SELF_SIGNED_CERT_IN_CHAIN';
+    }
+    if (!x509.verify(new X509Certificate(issuer.raw).publicKey)) return 'CERT_SIGNATURE_FAILURE';
+  }
 }
 
 /**

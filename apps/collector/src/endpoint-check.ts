@@ -6,6 +6,7 @@ import { Catalog, DocumentType, Environment, type CatalogEntry } from '@monitor-
 import { sefazCertificates } from '@monitor-sefaz/core';
 import {
   certificateSummary,
+  checkPeerCertificate,
   verdictForErrorCode,
   verdictForStatus,
   type Probe,
@@ -93,6 +94,12 @@ function requestStatus(
     );
     req.on('socket', (socket) => {
       const tls = socket as TLSSocket;
+      // No TLS 1.2, quem exige certificado de cliente corta antes do `secureConnect`, mas a
+      // essa altura o certificado do servidor já chegou.
+      tls.once('keylog', () => {
+        const result = checkPeerCertificate(tls.getPeerCertificate(true), target.hostname, CA);
+        if (result !== undefined) onCertificate(result);
+      });
       tls.once('secureConnect', () =>
         // Os tipos dizem `Error`, mas o Node põe aqui o código do erro, em texto.
         onCertificate(tls.authorized || String(tls.authorizationError))
