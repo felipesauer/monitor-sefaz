@@ -1,3 +1,5 @@
+import { medianMs } from './median.js';
+
 /**
  * Medida de São Paulo para os servidores que recusam a Cloudflare, pela rede
  * aberta de sondas da Globalping (https://globalping.io). O Worker de teste sai
@@ -158,9 +160,8 @@ export function measureFromPingJson(hostKey: string, json: MeasurementJson): Glo
   const probe = probeName(item);
   const rtts = (Array.isArray(result?.timings) ? result.timings : [])
     .map((t: { readonly rtt?: unknown }) => ms(t?.rtt))
-    .filter((v): v is number => v !== null)
-    .sort((a, b) => a - b);
-  const connectMs = rtts.length ? rtts[Math.floor(rtts.length / 2)]! : ms(result?.stats?.avg);
+    .filter((v): v is number => v !== null);
+  const connectMs = rtts.length ? medianMs(rtts) : ms(result?.stats?.avg);
   if (connectMs !== null && connectMs > 0) {
     return {
       host: hostKey,

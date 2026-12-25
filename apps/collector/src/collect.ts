@@ -99,6 +99,7 @@ import { medianLatencies, parseLatencyWindow, recordLatencies } from './latencyW
 import { MAINTENANCE_STATE_FILE, calendarChanges, loadMaintenanceState } from './maintenance.js';
 import { SVRS_CALENDAR_FILE, siteUrlFromRepository, svrsMaintenanceIcs } from './svrsCalendar.js';
 import { envNumber } from './envNumber.js';
+import { medianMs } from './median.js';
 
 /** Retenção do histórico estático (ms). Padrão 7 dias. */
 const RETENTION_MS = envNumber('HISTORY_RETENTION_MS', 7 * 24 * 60 * 60 * 1000);
@@ -303,9 +304,9 @@ async function main(): Promise<void> {
     measuredNow,
     medianLatencies(latencyWindow)
   );
-  const now = [...measuredNow.values()].sort((a, b) => a - b);
+  const now = [...measuredNow.values()];
   const spread = now.length
-    ? ` (mín ${now[0]} ms, mediana ${now[Math.floor(now.length / 2)]} ms, máx ${now[now.length - 1]} ms)`
+    ? ` (mín ${Math.min(...now)} ms, mediana ${medianMs(now)} ms, máx ${Math.max(...now)} ms)`
     : '';
   console.log(
     `Latência por servidor: ${measuredNow.size} de ${new Set(productionHosts).size} hosts ` +
