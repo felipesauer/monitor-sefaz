@@ -116,6 +116,15 @@ export function stateText({ state, document, uf }: ServiceStatus): string {
   return svc ? `${STATE_LABEL[state]} (${svc})` : STATE_LABEL[state];
 }
 
+/** Um filtro do pedido: um valor, vários, ou nenhum (tudo). */
+export type Filter = string | readonly string[];
+
+/** O filtro como lista, sem repetição. Vazia = tudo. */
+export function filterList(filter?: Filter): string[] {
+  if (filter === undefined) return [];
+  return [...new Set(typeof filter === 'string' ? [filter] : filter)];
+}
+
 /** Serviços de uma UF, na ordem dos documentos. */
 export function servicesOf(snapshot: StatusSnapshot, uf: string): ServiceStatus[] {
   return snapshot.services
@@ -144,34 +153,42 @@ export interface UnreadGap {
   ufs: string[];
 }
 
-/** O que falta na leitura dentro do pedido (a UF e o documento, ou todos). */
+/** O que falta na leitura dentro do pedido (as UFs e os documentos, ou todos). */
 export function unreadIn(
   services: readonly ServiceStatus[],
-  uf?: string,
-  doc?: string
+  uf?: Filter,
+  doc?: Filter
 ): UnreadGap[] {
   const read = new Set(services.map((s) => `${s.document}:${s.uf}`));
-  return (doc ? [doc] : DOC_ORDER)
+  const ufs = filterList(uf);
+  const docs = filterList(doc);
+  return (docs.length ? docs.sort((a, b) => docRank(a) - docRank(b)) : DOC_ORDER)
     .map((document) => ({
       document,
-      ufs: (uf ? [uf] : UFS).filter((u) => !read.has(`${document}:${u}`)),
+      ufs: (ufs.length ? ufs : UFS).filter((u) => !read.has(`${document}:${u}`)),
     }))
     .filter((gap) => gap.ufs.length > 0);
 }
 
 /**
  * Falta leitura para dizer que o pedido está normal? Vale quando nada foi lido, ou
- * quando não veio um serviço que tem fonte.
+ * quando não veio um serviço que tem fonte. O que foi pedido pelo nome, com a UF e o
+ * documento, conta mesmo sem fonte: quem pediu precisa saber que não há resposta.
  */
 export function lacksReading(
   services: readonly ServiceStatus[],
-  uf?: string,
-  doc?: string
+  uf?: Filter,
+  doc?: Filter
 ): boolean {
-  const scope = services.filter((s) => (!uf || s.uf === uf) && (!doc || s.document === doc));
+  const ufs = filterList(uf);
+  const docs = filterList(doc);
+  const scope = services.filter(
+    (s) => (!ufs.length || ufs.includes(s.uf)) && (!docs.length || docs.includes(s.document))
+  );
   if (scope.length === 0) return true;
-  return unreadIn(scope, uf, doc).some((gap) =>
-    gap.ufs.some((u) => !WITHOUT_SOURCE.has(`${gap.document}:${u}`))
+  const named = ufs.length > 0 && docs.length > 0;
+  return unreadIn(scope, ufs, docs).some((gap) =>
+    gap.ufs.some((u) => named || !WITHOUT_SOURCE.has(`${gap.document}:${u}`))
   );
 }
 

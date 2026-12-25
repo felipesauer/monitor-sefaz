@@ -226,6 +226,27 @@ describe('describeChanges', () => {
   });
 });
 
+describe('watch com várias UFs e vários documentos', () => {
+  it('sai com 2 quando cai um serviço pedido, e ignora a queda do que não foi pedido', async () => {
+    const other = withService('CTe:RJ', { state: 'DOWN', cStat: 108 });
+    const { io, out, err } = watchIO(sequenceFetch([other, snap(5, 'DOWN')]).fetchImpl);
+    expect(await run(['watch', 'SP', 'MT', '--doc', 'nfe,cte'], io)).toBe(EXIT_PROBLEM);
+    expect(err[0]).toContain('Vigiando SEFAZ-SP e SEFAZ-MT (NF-e e CT-e), lendo a cada 60 s.');
+    expect(out[0]).toContain('SEFAZ-SP');
+    expect(out[0]).toContain('SEFAZ-MT');
+    expect(out[1]).toContain('SEFAZ-MT CT-e: Operacional → Indisponível (cStat 108)');
+  });
+
+  it('com --until-ok, espera todas voltarem', async () => {
+    const { fetchImpl, calls } = sequenceFetch([snap(0, 'DOWN'), snap(5, 'OPERATIONAL')]);
+    const { io, out, err } = watchIO(fetchImpl);
+    expect(await run(['watch', 'SP', 'MT', '--until-ok'], io)).toBe(EXIT_OK);
+    expect(calls.count).toBe(2);
+    expect(err[0]).toContain('Esperando SEFAZ-SP e SEFAZ-MT voltarem ao normal');
+    expect(out[out.length - 1]).toBe('SEFAZ-SP e SEFAZ-MT: tudo normal.');
+  });
+});
+
 describe('--doc', () => {
   it('aceita o documento com ou sem hífen, em qualquer caixa', () => {
     expect(docKey('nfe')).toBe('NFe');

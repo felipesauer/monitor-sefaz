@@ -1,5 +1,5 @@
-import { UFS, docLabel, isStale, servicesOf, stateText, unreadIn } from './status.js';
-import type { State, StatusSnapshot, UnreadGap } from './status.js';
+import { UFS, docLabel, filterList, isStale, servicesOf, stateText, unreadIn } from './status.js';
+import type { Filter, State, StatusSnapshot, UnreadGap } from './status.js';
 
 const COLOR: Record<State, string> = {
   OPERATIONAL: '\x1b[32m',
@@ -13,8 +13,8 @@ const RESET = '\x1b[0m';
 export interface FormatOptions {
   /** Pinta os estados com cores ANSI (só quando a saída é um terminal). */
   color: boolean;
-  /** Só este documento (`NFe`, `CTe`...). */
-  doc?: string;
+  /** Só este documento (`NFe`, `CTe`...), ou só estes. */
+  doc?: Filter;
   /** Relógio: com ele, uma leitura velha sai com um aviso. */
   now?: number;
 }
@@ -74,9 +74,10 @@ export function header(title: string, readAt: string, opts: FormatOptions): stri
   return [`${title}${stamp ? ` · ${stamp}` : ''}`, ...(note ? [`  ${note}`] : [])];
 }
 
-function filterDoc(snapshot: StatusSnapshot, doc?: string): StatusSnapshot {
-  if (!doc) return snapshot;
-  return { ...snapshot, services: snapshot.services.filter((s) => s.document === doc) };
+function filterDoc(snapshot: StatusSnapshot, doc?: Filter): StatusSnapshot {
+  const docs = filterList(doc);
+  if (!docs.length) return snapshot;
+  return { ...snapshot, services: snapshot.services.filter((s) => docs.includes(s.document)) };
 }
 
 /** Quadro de uma UF: uma linha por documento. */
@@ -84,9 +85,8 @@ export function formatUf(snapshot: StatusSnapshot, uf: string, opts: FormatOptio
   const services = servicesOf(filterDoc(snapshot, opts.doc), uf);
   const lines = header(`SEFAZ-${uf}`, snapshot.generatedAt, opts);
   if (services.length === 0) {
-    lines.push(
-      opts.doc ? `  Sem leitura de ${docLabel(opts.doc)} nesta UF.` : '  Sem leitura para esta UF.'
-    );
+    const docs = filterList(opts.doc).map(docLabel).join(', ');
+    lines.push(docs ? `  Sem leitura de ${docs} nesta UF.` : '  Sem leitura para esta UF.');
     return lines.join('\n');
   }
   const width = Math.max(...services.map((s) => docLabel(s.document).length));
@@ -102,6 +102,19 @@ export function formatUf(snapshot: StatusSnapshot, uf: string, opts: FormatOptio
     lines.push(`  Sem leitura: ${gaps.map((g) => docLabel(g.document)).join(', ')}.`);
   }
   return lines.join('\n');
+}
+
+/** Um quadro por UF pedida, ou a visão geral sem nenhuma. O aviso de leitura velha sai uma vez só. */
+export function formatStatus(
+  snapshot: StatusSnapshot,
+  uf: Filter | undefined,
+  opts: FormatOptions
+): string {
+  const ufs = filterList(uf);
+  if (!ufs.length) return formatOverview(snapshot, opts);
+  return ufs
+    .map((u, i) => formatUf(snapshot, u, i === 0 ? opts : { ...opts, now: undefined }))
+    .join('\n\n');
 }
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
@@ -136,8 +149,10 @@ export function formatOverview(snapshot: StatusSnapshot, opts: FormatOptions): s
     lines.push(`  ${paint('●', 'OPERATIONAL', opts)} ${all}`);
   }
   if (gaps.length > 0) {
-    // Com um documento só, a UF sem ele não está "sem nenhum documento".
-    const emptyUfs = opts.doc ? [] : UFS.filter((uf) => !read.some((r) => r.uf === uf));
+    // Com documentos escolhidos, a UF sem eles não está "sem nenhum documento".
+    const emptyUfs = filterList(opts.doc).length
+      ? []
+      : UFS.filter((uf) => !read.some((r) => r.uf === uf));
     lines.push(`  Sem leitura: ${unreadText(gaps, emptyUfs)}.`);
   }
   return lines.join('\n');
