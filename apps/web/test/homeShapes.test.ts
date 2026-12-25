@@ -3,14 +3,12 @@ import {
   maintenanceFileSchema,
   resilientStatusSnapshotSchema,
   statusSnapshotSchema,
-  technicalNotesFileSchema,
 } from '@monitor-sefaz/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   asIncidentArchive,
   asMaintenance,
   asStatusSnapshot,
-  asTechnicalNotes,
   readStatusSnapshot,
 } from '../src/lib/homeShapes.js';
 
@@ -30,20 +28,6 @@ const service = {
   error: null,
   checkedAt: '2026-12-15T22:00:00.000Z',
   sourceCheckedAt: '18:59:00',
-};
-
-const notes = {
-  updatedAt: '2026-12-15T22:00:00.000Z',
-  notes: [
-    {
-      title: 'NT 2026.001',
-      link: null,
-      firstSeenAt: '2026-12-01T00:00:00.000Z',
-      document: 'NFe',
-      publishedAt: '2026-11-30',
-    },
-    { title: 'NT antiga', link: 'https://exemplo', firstSeenAt: '2026-01-01T00:00:00.000Z' },
-  ],
 };
 
 const notice = {
@@ -145,20 +129,6 @@ describe('conferência da home sem Zod', () => {
       resilientStatusSnapshotSchema.parse(raw).services
     );
     expect(asStatusSnapshot(raw).services[0]?.source).toBeUndefined();
-  });
-
-  it('aceita as Notas Técnicas como o schema', () => {
-    const variants = [
-      notes,
-      ...mutations(notes),
-      ...mutations(notes.notes[0]!).map((n) => ({ ...notes, notes: [n] })),
-    ];
-    for (const variant of variants) {
-      expect(
-        accepts(() => asTechnicalNotes(variant)),
-        JSON.stringify(variant)
-      ).toBe(technicalNotesFileSchema.safeParse(variant).success);
-    }
   });
 
   it('aceita as paradas anunciadas como o schema', () => {

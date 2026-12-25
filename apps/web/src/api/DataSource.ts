@@ -12,7 +12,6 @@ import type {
   NfseMunicipalitiesFileDTO,
   MonthlyReportsFileDTO,
   StatusSnapshotDTO,
-  TechnicalNotesFileDTO,
   UptimeDailyDTO,
 } from '@monitor-sefaz/contracts';
 
@@ -39,8 +38,6 @@ export interface DataSource {
   getHistory(id: string, period: HistoryPeriod): Promise<HistoryResponseDTO>;
   /** Todas as séries de uma vez (para os sparklines dos cards). */
   getHistorySeries(): Promise<HistorySeries>;
-  /** Notas Técnicas publicadas no portal (conteúdo estático versionado). */
-  getTechnicalNotes(): Promise<TechnicalNotesFileDTO>;
   /** Estado de cada operação de cada autorizador (o details.json da coleta). */
   getDetails(): Promise<DetailSnapshotDTO>;
   /** Feed da aba de notícias (o news.json que o Actions gera). */

@@ -92,7 +92,6 @@ describe('StaticDataSource: arquivo que falta e arquivo que falhou', () => {
     ['getMaintenance', 'maintenance.json'],
     ['getMonthlyReports', 'monthly-reports.json'],
     ['getBrazilLatency', 'brazil-latency.json'],
-    ['getTechnicalNotes', 'technical-notes.json'],
   ] as const;
 
   it('trata só o 404 como "ainda não existe"', async () => {

@@ -251,12 +251,7 @@ export function ContingencyPage() {
 
   return (
     <div style={{ minHeight: '100vh' }}>
-      <Header
-        homeHref={pageHref(HOME)}
-        currentTab="contingency"
-        onToggleTheme={toggle}
-        generatedAt={status.data?.generatedAt}
-      />
+      <Header homeHref={pageHref(HOME)} currentTab="contingency" onToggleTheme={toggle} />
 
       <PageHero
         eyebrow="Contingência"

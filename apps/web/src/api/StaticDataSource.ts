@@ -9,7 +9,6 @@ import type {
   HistoryResponseDTO,
   NewsFileDTO,
   StatusSnapshotDTO,
-  TechnicalNotesFileDTO,
   BrazilLatencyDTO,
   NfseFileDTO,
   NfseMunicipalitiesFileDTO,
@@ -22,12 +21,7 @@ import {
   emptyUptimeDaily,
   emptyIncidentArchive,
 } from '@monitor-sefaz/contracts/lite';
-import {
-  asIncidentArchive,
-  asMaintenance,
-  asTechnicalNotes,
-  readStatusSnapshot,
-} from '../lib/homeShapes.js';
+import { asIncidentArchive, asMaintenance, readStatusSnapshot } from '../lib/homeShapes.js';
 import { loadSchemas } from './loadSchemas.js';
 import {
   EMPTY_DETAILS,
@@ -87,14 +81,6 @@ export class StaticDataSource implements DataSource {
       );
       return file.series;
     }
-  }
-
-  public getTechnicalNotes(): Promise<TechnicalNotesFileDTO> {
-    return this.optional(
-      'technical-notes.json',
-      { updatedAt: new Date(0).toISOString(), notes: [] },
-      async (raw) => asTechnicalNotes(raw)
-    );
   }
 
   public getDetails(): Promise<DetailSnapshotDTO> {

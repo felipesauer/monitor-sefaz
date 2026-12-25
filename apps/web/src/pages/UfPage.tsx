@@ -215,7 +215,7 @@ export function UfPage({ uf }: { uf: UF }) {
 
   return (
     <div style={{ minHeight: '100vh' }}>
-      <Header homeHref={homeHref} onToggleTheme={toggle} generatedAt={status.data?.generatedAt} />
+      <Header homeHref={homeHref} onToggleTheme={toggle} />
 
       <UfHero
         uf={uf}
