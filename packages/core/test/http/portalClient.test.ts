@@ -3,8 +3,11 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createPortalClient } from '../../src/http/portalClient.js';
 
-/** Um host que nunca abre a conexão: o endereço dele não chega. */
-const unreachable = { lookup: () => {} };
+/**
+ * Um host que nunca abre a conexão: o endereço dele não chega. Sem `proxy: false`, quem
+ * tem `HTTPS_PROXY` na máquina testaria a conexão com o proxy.
+ */
+const unreachable = { lookup: () => {}, proxy: false } as const;
 
 describe('createPortalClient', () => {
   let server: Server | undefined;
