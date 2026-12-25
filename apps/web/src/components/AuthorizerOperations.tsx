@@ -26,7 +26,7 @@ function OperationList({ detail }: { detail: AuthorizerDetailDTO }) {
           >
             <span className="flex min-w-0 items-center gap-2">
               <span
-                className="inline-block h-2 w-2 shrink-0 rounded-full"
+                className="color-mark inline-block h-2 w-2 shrink-0 rounded-full"
                 style={{ background: meta.color }}
                 aria-hidden="true"
               />

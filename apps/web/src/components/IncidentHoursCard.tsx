@@ -97,7 +97,7 @@ export function IncidentHoursCard({
             <div
               role="img"
               aria-label={summary}
-              className="flex h-28 items-end gap-[2px] border-b sm:gap-1"
+              className="color-mark flex h-28 items-end gap-[2px] border-b sm:gap-1"
             >
               {HOURS.map((h) => {
                 const n = hours.national[h]!;
@@ -146,7 +146,7 @@ export function IncidentHoursCard({
                     >
                       {uf}
                     </a>
-                    <span role="img" aria-label={label} className="flex h-4 gap-px">
+                    <span role="img" aria-label={label} className="color-mark flex h-4 gap-px">
                       {counts.map((n, h) => (
                         <span
                           key={h}

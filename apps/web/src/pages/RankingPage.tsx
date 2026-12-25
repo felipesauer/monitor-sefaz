@@ -84,7 +84,7 @@ function MonthDays({ days }: { days: RankingRow['perDay'] }) {
   const bad = days.filter((d) => d.ratio !== null && d.ratio < 1).length;
   return (
     <span
-      className="flex h-[18px] w-[170px] gap-[2px]"
+      className="color-mark flex h-[18px] w-[170px] gap-[2px]"
       role="img"
       aria-label={
         bad === 0 ? 'Nenhum dia com queda' : `${bad} ${bad === 1 ? 'dia' : 'dias'} com queda`
@@ -341,7 +341,7 @@ export function RankingPage() {
                     </th>
                     <th
                       scope="col"
-                      className="sticky left-0 bg-[var(--surface)] bg-clip-padding pb-2 pr-4"
+                      className="sticky left-0 bg-[var(--surface)] bg-clip-padding print:static pb-2 pr-4"
                     >
                       Estado
                     </th>
@@ -377,7 +377,7 @@ export function RankingPage() {
                       {/* Fixa ao rolar de lado. O `bg-clip-padding` deixa à mostra o fio entre as linhas. */}
                       <th
                         scope="row"
-                        className="sticky left-0 bg-[var(--surface)] bg-clip-padding py-2.5 pr-4 font-semibold"
+                        className="sticky left-0 bg-[var(--surface)] bg-clip-padding print:static py-2.5 pr-4 font-semibold"
                       >
                         <a
                           href={pageHref({ kind: 'uf', uf: row.uf })}
@@ -482,7 +482,7 @@ export function RankingPage() {
                         </span>
                       </span>
                       <span
-                        className="flex h-1.5 overflow-hidden rounded-full"
+                        className="color-mark flex h-1.5 overflow-hidden rounded-full"
                         style={{ background: 'var(--surface-2)' }}
                         aria-hidden
                       >

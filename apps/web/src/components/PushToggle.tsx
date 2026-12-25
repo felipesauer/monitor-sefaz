@@ -246,7 +246,7 @@ export function PushToggle(props: PushToggleProps) {
             }}
           >
             <span
-              className="h-1.5 w-1.5 rounded-full"
+              className="color-mark h-1.5 w-1.5 rounded-full"
               style={{ background: badge.color }}
               aria-hidden="true"
             />

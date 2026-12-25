@@ -62,7 +62,7 @@ function DayBar({ days }: { days: DayUptime[] }) {
   const bad = days.filter((d) => d.ratio !== null && d.ratio < 1).length;
   return (
     <span
-      className="flex h-4 w-full gap-[2px]"
+      className="color-mark flex h-4 w-full gap-[2px]"
       role="img"
       aria-label={`Últimos ${days.length} dias: ${bad === 0 ? 'nenhum dia com queda' : `${bad} ${bad === 1 ? 'dia' : 'dias'} com queda ou instabilidade`}${empty ? `, ${empty} sem leitura` : ''}`}
     >
@@ -124,7 +124,10 @@ function DocCard({
             color: stateTextColor(meta.color),
           }}
         >
-          <span className="h-1.5 w-1.5 rounded-full" style={{ background: meta.color }} />
+          <span
+            className="color-mark h-1.5 w-1.5 rounded-full"
+            style={{ background: meta.color }}
+          />
           {meta.label}
         </span>
       </span>

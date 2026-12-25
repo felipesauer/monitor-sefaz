@@ -162,7 +162,7 @@ export function UfHero({
               />
               <span
                 aria-hidden
-                className="absolute -bottom-1.5 -right-1.5 h-4 w-4 rounded-full border-[3px]"
+                className="color-mark absolute -bottom-1.5 -right-1.5 h-4 w-4 rounded-full border-[3px]"
                 style={{ background: dot, borderColor: 'var(--surface)' }}
               />
             </span>

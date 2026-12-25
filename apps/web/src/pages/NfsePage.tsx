@@ -52,7 +52,7 @@ function Strip({ file, service }: { file: NfseFileDTO; service: NfseServiceDTO }
   return (
     <div className="flex flex-col gap-1.5">
       <div
-        className="flex h-8 items-stretch gap-px"
+        className="color-mark flex h-8 items-stretch gap-px"
         role="img"
         aria-label={`Últimas 24 horas de ${shortName(service)} em faixas de ${file.stepMinutes} minutos${empty ? `, ${empty} sem medida` : ''}`}
       >

@@ -18,7 +18,10 @@ export function StatusBadge({ state, label }: StatusBadgeProps) {
         color: stateTextColor(meta.color),
       }}
     >
-      <span className="inline-block h-2 w-2 rounded-full" style={{ background: meta.color }} />
+      <span
+        className="color-mark inline-block h-2 w-2 rounded-full"
+        style={{ background: meta.color }}
+      />
       {label ?? meta.label}
     </span>
   );

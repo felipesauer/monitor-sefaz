@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { UptimeDailyDTO } from '@monitor-sefaz/contracts';
 import { RankingPage } from '../src/pages/RankingPage.js';
+import { colorOnly, unmarked } from './colorOnly.js';
 
 // A disponibilidade vem pré-carregada no cache; o resto dos fetches nunca resolve.
 vi.stubGlobal(
@@ -55,6 +56,15 @@ describe('RankingPage', () => {
     ];
     // Com fundo, para as outras colunas não aparecerem por baixo.
     for (const cell of cells) expect(cell).toHaveClass('sticky', 'left-0', 'bg-[var(--surface)]');
+    // No papel nada rola, e a coluna fixa cobriria o fio entre as linhas.
+    for (const cell of cells) expect(cell).toHaveClass('print:static');
+  });
+
+  it('as barras e os quadradinhos continuam no papel e no alto contraste', () => {
+    renderPage({ 'NFe:SP': [288, 288], 'NFe:MT': [144, 288] });
+    const page = document.querySelector('main')!;
+    expect(colorOnly(page).length).toBeGreaterThan(0);
+    expect(unmarked(page)).toEqual([]);
   });
 
   it('sem empate, segue com o nome do estado', () => {
