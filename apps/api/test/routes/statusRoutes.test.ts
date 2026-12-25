@@ -29,10 +29,10 @@ const services: ServiceStatusDTO[] = [
     checkedAt: '2026-06-02T11:00:00.000Z',
   },
   {
-    id: 'NFe:RS',
+    id: 'NFe:MT',
     document: 'NFe' as ServiceStatusDTO['document'],
-    uf: 'RS',
-    authorizer: 'RS',
+    uf: 'MT',
+    authorizer: 'MT',
     environment: 'production',
     state: 'DOWN',
     cStat: 109,
@@ -87,6 +87,37 @@ describe('statusRoutes', () => {
     const parsed = statusSnapshotSchema.parse(res.json());
     expect(parsed.services).toHaveLength(1);
     expect(parsed.services[0]?.uf).toBe('SP');
+  });
+
+  it.each([
+    ['uf=mt', ['NFe:MT']],
+    ['uf=%20mt%20', ['NFe:MT']],
+    ['document=NFe', ['NFe:SP', 'NFe:MT']],
+    ['document=nfe', ['NFe:SP', 'NFe:MT']],
+    ['uf=mt&document=NF-e', ['NFe:MT']],
+    ['uf=mt&document=NFC-e', []],
+    ['uf=AC', []],
+  ])('GET /api/v1/status aceita filtro %s', async (query, expected) => {
+    const res = await app.inject(`/api/v1/status?${query}`);
+    expect(res.statusCode).toBe(200);
+    const parsed = statusSnapshotSchema.parse(res.json());
+    expect(parsed.services.map((service) => service.id).sort()).toEqual([...expected].sort());
+    expect(parsed.generatedAt).toBe(new Date(1_000_000).toISOString());
+  });
+
+  it.each([
+    ['uf=XX', 'uf', 'use a sigla do estado, como MT ou SP'],
+    ['uf=', 'uf', 'use a sigla do estado, como MT ou SP'],
+    ['uf=Brasil', 'uf', 'use a sigla do estado, como MT ou SP'],
+    ['document=', 'document', 'use NFe, NFCe'],
+    ['document=rps', 'document', 'use NFe, NFCe'],
+  ])('GET /api/v1/status recusa filtro %s com orientação', async (query, path, message) => {
+    const res = await app.inject(`/api/v1/status?${query}`);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({
+      message: 'Parâmetro inválido',
+      issues: [{ path, message: expect.stringContaining(message) }],
+    });
   });
 
   it('GET /api/v1/summary agrega disponibilidade conforme schema', async () => {

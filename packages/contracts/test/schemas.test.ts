@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
 import {
+  DocumentType,
+  documentTypeSchema,
+  statusQuerySchema,
   historyPeriodSchema,
   historyPointSchema,
   isKnownStatusSource,
@@ -28,6 +31,32 @@ function service(over: Record<string, unknown> = {}): Record<string, unknown> {
     ...over,
   };
 }
+
+describe('statusQuerySchema', () => {
+  it('mantém os filtros opcionais e o ambiente padrão', () => {
+    expect(statusQuerySchema.parse({})).toEqual({ env: 'production' });
+    expect(statusQuerySchema.parse({ env: 'homologation', uf: 'MT', document: 'NFe' })).toEqual({
+      env: 'homologation',
+      uf: 'MT',
+      document: DocumentType.NFe,
+    });
+  });
+
+  it.each(Object.values(DocumentType))('normaliza o documento %s só na query', (document) => {
+    const raw = ` ${document.slice(0, -1).toLowerCase()}-${document.slice(-1).toLowerCase()} `;
+    expect(statusQuerySchema.parse({ document: raw, uf: ' mt ' })).toEqual({
+      env: 'production',
+      document,
+      uf: 'MT',
+    });
+    expect(documentTypeSchema.safeParse(raw).success).toBe(false);
+  });
+
+  it('recusa filtros não textuais, sem ignorá-los', () => {
+    expect(statusQuerySchema.safeParse({ uf: ['MT', 'SP'] }).success).toBe(false);
+    expect(statusQuerySchema.safeParse({ document: 1 }).success).toBe(false);
+  });
+});
 
 describe('resilientStatusSnapshotSchema', () => {
   it('descarta o service inválido e mantém os válidos', () => {

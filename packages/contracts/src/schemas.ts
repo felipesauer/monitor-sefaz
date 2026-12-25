@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { DocumentType, Environment } from '@monitor-sefaz/catalog';
 import { STATUS_SOURCES, isKnownStatusSource } from './status-source.js';
+import { findDocument, findUf } from './service-filter.js';
 
 // Reexporta os enums de domínio para que o front consuma tudo de um só pacote.
 export { DocumentType, Environment } from '@monitor-sefaz/catalog';
@@ -358,11 +359,30 @@ export const incidentSchema = z.object({
 });
 export type IncidentDTO = z.infer<typeof incidentSchema>;
 
+const INVALID_UF_FILTER = 'uf inválida: use a sigla do estado, como MT ou SP';
+const INVALID_DOCUMENT_FILTER = `document inválido: use ${Object.values(DocumentType).join(', ')}`;
+
 /** Parâmetros de query do endpoint de status. */
 export const statusQuerySchema = z.object({
   env: environmentSchema.default('production'),
-  document: documentTypeSchema.optional(),
-  uf: z.string().length(2).optional(),
+  document: z
+    .string({ error: INVALID_DOCUMENT_FILTER })
+    .transform((raw, ctx) => {
+      const document = findDocument(raw);
+      if (document !== null) return document;
+      ctx.addIssue({ code: 'custom', message: INVALID_DOCUMENT_FILTER });
+      return z.NEVER;
+    })
+    .optional(),
+  uf: z
+    .string({ error: INVALID_UF_FILTER })
+    .transform((raw, ctx) => {
+      const uf = findUf(raw);
+      if (uf !== null) return uf;
+      ctx.addIssue({ code: 'custom', message: INVALID_UF_FILTER });
+      return z.NEVER;
+    })
+    .optional(),
 });
 export type StatusQuery = z.infer<typeof statusQuerySchema>;
 
