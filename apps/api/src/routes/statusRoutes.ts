@@ -46,7 +46,7 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
     const all = await store.getSnapshot(query.env);
     const services = all
       .filter((s) => (query.document ? s.document === query.document : true))
-      .filter((s) => (query.uf ? s.uf === query.uf.toUpperCase() : true));
+      .filter((s) => (query.uf ? s.uf === query.uf : true));
     return {
       environment: query.env,
       generatedAt: new Date(at).toISOString(),
