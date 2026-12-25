@@ -12,35 +12,54 @@ export function findDocument(raw: string): DocumentType | null {
   return Object.values(DocumentType).find((d) => d.toLowerCase() === name) ?? null;
 }
 
-/** O que `?uf=` e `?document=` pedem, já validado. Ausente = todos. */
+/** O que `?uf=` e `?document=` pedem, já validado. Lista vazia = todos. */
 export interface ServiceFilter {
-  readonly uf?: string;
-  readonly document?: DocumentType;
+  readonly ufs: readonly string[];
+  readonly documents: readonly DocumentType[];
+}
+
+/** Os valores de um filtro (`uf=SP,MG` ou `uf=SP&uf=MG`), ou o primeiro que não existe. */
+function readList<T>(
+  params: URLSearchParams,
+  name: string,
+  find: (raw: string) => T | null
+): readonly T[] | { readonly invalid: string } {
+  const found = new Set<T>();
+  for (const raw of params.getAll(name).flatMap((value) => value.split(','))) {
+    const value = find(raw);
+    if (value === null) return { invalid: raw.trim() || '(vazio)' };
+    found.add(value);
+  }
+  return [...found];
 }
 
 /**
- * Lê `?uf=` e `?document=`. Um valor que não existe, vazio inclusive, devolve a mensagem de
- * erro: ignorado, ele faria a resposta do Brasil inteiro passar pela do estado pedido.
+ * Lê `?uf=` e `?document=`, com um valor ou vários. Um valor que não existe, vazio inclusive,
+ * devolve a mensagem de erro, mesmo no meio de uma lista: ignorado, ele faria a resposta de
+ * outros estados, ou do Brasil inteiro, passar pela do que foi pedido.
  */
 export function parseServiceFilter(params: URLSearchParams): ServiceFilter | string {
-  const askedUf = params.get('uf');
-  const askedDocument = params.get('document');
-  const uf = askedUf === null ? undefined : findUf(askedUf);
-  if (uf === null) return `uf inválida: use a sigla do estado, como MT ou SP`;
-  const document = askedDocument === null ? undefined : findDocument(askedDocument);
-  if (document === null) {
-    return `document inválido: use ${Object.values(DocumentType).join(', ')}`;
+  const ufs = readList(params, 'uf', findUf);
+  if ('invalid' in ufs) {
+    return `uf inválida: ${ufs.invalid}. Use a sigla do estado, como MT, ou várias: SP,MG`;
   }
-  return { ...(uf ? { uf } : {}), ...(document ? { document } : {}) };
+  const documents = readList(params, 'document', findDocument);
+  if ('invalid' in documents) {
+    return `document inválido: ${documents.invalid}. Use ${Object.values(DocumentType).join(', ')}`;
+  }
+  return { ufs, documents };
 }
 
 /** O filtro pede alguma coisa? Sem ele, a resposta sai como está gravada, sem parse. */
-export function isFiltering(filter: ServiceFilter): boolean {
-  return filter.uf !== undefined || filter.document !== undefined;
+export function isFiltering({ ufs, documents }: ServiceFilter): boolean {
+  return ufs.length > 0 || documents.length > 0;
 }
 
 /** O serviço (`{document}:{uf}`) está no que o filtro pede? */
-export function matchesService(id: string, { uf, document }: ServiceFilter): boolean {
-  const [itsDocument, itsUf] = id.split(':');
-  return (uf === undefined || itsUf === uf) && (document === undefined || itsDocument === document);
+export function matchesService(id: string, { ufs, documents }: ServiceFilter): boolean {
+  const [document = '', uf = ''] = id.split(':');
+  return (
+    (ufs.length === 0 || ufs.includes(uf)) &&
+    (documents.length === 0 || (documents as readonly string[]).includes(document))
+  );
 }

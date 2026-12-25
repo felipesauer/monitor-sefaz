@@ -64,6 +64,9 @@ describe('/status com filtro', () => {
     ['?uf=sp&document=nfc-e', ['NFCe:SP']],
     ['?document=NFe', ['NFe:MT', 'NFe:SP']],
     ['?uf=MT&document=NFCe', []],
+    ['?uf=MT,sp&document=nf-e', ['NFe:MT', 'NFe:SP']],
+    ['?uf=SP&document=nfe,%20CTe,NFCe', ['NFe:SP', 'NFCe:SP']],
+    ['?uf=SP&uf=MT&document=CTe', ['CTe:MT']],
     // O site chama com `env`, que aqui não filtra nada.
     ['?env=production', ['NFe:MT', 'CTe:MT', 'NFe:SP', 'NFCe:SP']],
   ])('%s', async (query, expected) => {
@@ -72,13 +75,27 @@ describe('/status com filtro', () => {
     expect(body).toMatchObject({ environment: 'production', generatedAt: AT });
   });
 
-  it.each(['?uf=XX', '?uf=', '?document=rps', '?uf=MT&document='])(
-    'recusa %s em vez de devolver o Brasil inteiro',
-    async (query) => {
-      const { status: code, body } = await setup().get(`/status${query}`);
-      expect(code).toBe(400);
-      expect(body.error).toMatch(/inválid/);
-    }
+  it.each([
+    '?uf=XX',
+    '?uf=',
+    '?document=rps',
+    '?uf=MT&document=',
+    '?uf=MT,XX',
+    '?uf=MT,',
+    '?uf=MT&uf=',
+    '?document=nfe,rps',
+  ])('recusa %s em vez de devolver o Brasil inteiro', async (query) => {
+    const { status: code, body } = await setup().get(`/status${query}`);
+    expect(code).toBe(400);
+    expect(body.error).toMatch(/inválid/);
+  });
+});
+
+it('diz qual valor da lista não existe', async () => {
+  const { get } = setup();
+  expect((await get('/status?uf=SP,XX')).body.error).toContain('uf inválida: XX.');
+  expect((await get('/incidents?document=nfe,rps')).body.error).toContain(
+    'document inválido: rps.'
   );
 });
 
@@ -90,6 +107,9 @@ describe('/incidents', () => {
     expect(ids(body.runs!)).toEqual(['NFe:MT']);
     expect(body.readSince).toEqual({});
     expect((await get('/incidents?uf=MT')).body.readSince).toEqual({ 'BPe:MT': AT });
+    const both = (await get('/incidents?uf=MT,SP&document=NFe,BPe')).body;
+    expect(ids(both.runs!)).toEqual(['NFe:MT', 'NFe:SP']);
+    expect(both.readSince).toEqual({ 'BPe:MT': AT, 'BPe:SP': AT });
   });
 
   it('pedidos seguidos usam o mesmo download', async () => {
@@ -113,6 +133,7 @@ describe('/news', () => {
     const { get } = setup();
     expect((await get('/news')).body).toEqual(news);
     expect(ids((await get('/news?document=nfce')).body.items!)).toEqual(['a']);
+    expect(ids((await get('/news?document=nfce,cte')).body.items!)).toEqual(['a', 'b']);
     const uf = await get('/news?uf=MT');
     expect(uf).toMatchObject({ status: 400, body: { error: expect.stringMatching(/nacionais/) } });
   });
