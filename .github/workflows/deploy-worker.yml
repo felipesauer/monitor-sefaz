@@ -7,7 +7,11 @@ on:
     branches: [main]
     paths:
       - 'apps/worker/**'
-      - 'packages/**'
+      # As dependências do apps/worker, conferidas em apps/web/test/workflowPaths.test.ts.
+      - 'packages/catalog/**'
+      - 'packages/contracts/**'
+      - 'packages/mcp/**'
+      - 'packages/notifier/**'
       - '.github/workflows/deploy-worker.yml'
   workflow_dispatch: {}
 

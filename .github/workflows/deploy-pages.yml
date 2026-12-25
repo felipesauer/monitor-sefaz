@@ -11,7 +11,11 @@ on:
     branches: [main]
     paths:
       - 'apps/web/**'
-      - 'packages/**'
+      # As dependências do apps/web, conferidas em apps/web/test/workflowPaths.test.ts.
+      # Os READMEs dos outros pacotes, que o llms-full.txt copia, chegam com o deploy
+      # da coleta seguinte, que builda a main.
+      - 'packages/catalog/**'
+      - 'packages/contracts/**'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch: {}
   workflow_call:
