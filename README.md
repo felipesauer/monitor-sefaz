@@ -527,7 +527,7 @@ Cada coleta publica, junto com o site:
 
 - **Quadro para sistemas** (`embed.html`): um quadro pequeno com o estado de cada documento
   de uma UF, para pôr num ERP ou emissor de notas. Se atualiza sozinho a cada 5 minutos;
-  `tema=escuro` troca as cores:
+  `doc=nfe,cte` deixa só os documentos pedidos, e `tema=escuro` troca as cores:
 
       <iframe src="https://felipesauer.github.io/monitor-sefaz/embed.html?uf=MT"
               width="320" height="300" style="border:0" title="Status da SEFAZ-MT"></iframe>

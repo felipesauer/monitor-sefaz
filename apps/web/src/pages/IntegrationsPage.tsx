@@ -253,6 +253,10 @@ export function IntegrationsPage() {
                 Tema escuro
               </label>
               <CodeBlock label="Quadro em HTML" code={embedSnippet(site, uf, dark)} />
+              <p className="text-sm leading-relaxed" style={dim}>
+                Para mostrar só alguns documentos, acrescente <code>&amp;doc=nfe,cte</code> ao
+                endereço. Com menos linhas, dá para diminuir o <code>height</code>.
+              </p>
             </div>
           </div>
         </Section>

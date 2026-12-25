@@ -26,7 +26,7 @@ const STATE_COLOR: Record<ServiceStateValue, string> = {
  *
  * É uma página sozinha, sem React: lê o `data/status.json` publicado (o mesmo
  * do site), mostra o estado de cada documento da UF e se atualiza a cada 5
- * minutos. `?tema=escuro` troca as cores. Uma leitura com mais de 30 minutos sai
+ * minutos. `&doc=nfe,cte` deixa só os documentos pedidos, e `&tema=escuro` troca as cores. Uma leitura com mais de 30 minutos sai
  * com aviso, a data e as bolinhas apagadas: dentro de um ERP, ninguém confere a hora.
  * Os dados entram na página só como texto (`textContent`), nunca como HTML.
  */
@@ -91,6 +91,21 @@ export function renderEmbed(siteUrl: string): string {
     lista.replaceChildren(item('Informe a UF no endereço, por exemplo ?uf=MT.'));
     return;
   }
+  // Os documentos do endereço (?doc=nfe,cte), em qualquer caixa e com ou sem hífen.
+  function sigla(text) { return text.replace(/-/g, '').trim().toLowerCase(); }
+  var pedidos = (params.get('doc') || '').split(',').filter(function (d) { return sigla(d); });
+  var errado = pedidos.filter(function (d) {
+    return !cfg.documents.some(function (doc) { return sigla(doc.id) === sigla(d); });
+  })[0];
+  if (errado !== undefined) {
+    lista.replaceChildren(
+      item('Documento desconhecido: ' + errado.trim() + '. Use, por exemplo, ?uf=' + uf + '&doc=nfe,cte.')
+    );
+    return;
+  }
+  var documentos = cfg.documents.filter(function (doc) {
+    return !pedidos.length || pedidos.some(function (d) { return sigla(d) === sigla(doc.id); });
+  });
   document.getElementById('titulo').textContent = 'Status da SEFAZ-' + uf;
   document.getElementById('link').href = cfg.siteUrl + 'sefaz-' + uf.toLowerCase() + '/';
   var last = null;
@@ -106,10 +121,13 @@ export function renderEmbed(siteUrl: string): string {
   function render(snapshot) {
     last = snapshot;
     var rows = [];
-    cfg.documents.forEach(function (doc) {
+    documentos.forEach(function (doc) {
       var svc = snapshot.services.find(function (s) { return s.document === doc.id && s.uf === uf; });
-      if (!svc) return;
-      var meta = cfg.states[svc.state] || cfg.states.ERROR;
+      // Quem pediu o documento pelo nome precisa saber que ele ficou sem leitura.
+      if (!svc && !pedidos.length) return;
+      var meta = svc
+        ? cfg.states[svc.state] || cfg.states.ERROR
+        : { label: 'Sem leitura', color: cfg.states.ERROR.color };
       var li = document.createElement('li');
       var dot = document.createElement('span');
       dot.className = 'dot';

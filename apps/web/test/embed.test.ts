@@ -89,3 +89,54 @@ describe('quadro com a leitura velha', () => {
     expect((await open(30 * 60_000)).warning.hidden).toBe(false);
   });
 });
+
+describe('quadro com os documentos escolhidos', () => {
+  const SERVICES = [
+    { document: 'NFe', uf: 'MT', state: 'OPERATIONAL' },
+    { document: 'CTe', uf: 'MT', state: 'DOWN' },
+    { document: 'BPe', uf: 'MT', state: 'OPERATIONAL' },
+  ];
+
+  /** As linhas do quadro aberto com estes parâmetros. */
+  async function rows(query: string): Promise<string[]> {
+    vi.useFakeTimers({ now: Date.parse('2026-12-22T18:00:00Z') });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ generatedAt: '2026-12-22T18:00:00Z', services: SERVICES }))
+    );
+    window.history.replaceState(null, '', `/embed.html${query}`);
+    const html = renderEmbed(SITE);
+    document.body.innerHTML = /<body>([\s\S]*)<script>/.exec(html)![1]!;
+    new Function(/<script>([\s\S]*)<\/script>/.exec(html)![1]!)();
+    await vi.advanceTimersByTimeAsync(0);
+    return [...document.querySelectorAll('#lista li')].map((li) => li.textContent);
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('sem doc, ou com ele vazio, mostra todos os que têm leitura', async () => {
+    const all = ['NF-eOperacional', 'CT-eIndisponível', 'BP-eOperacional'];
+    expect(await rows('?uf=MT')).toEqual(all);
+    expect(await rows('?uf=MT&doc=')).toEqual(all);
+  });
+
+  it('com doc, mostra só os pedidos, em qualquer caixa e com ou sem hífen', async () => {
+    expect(await rows('?uf=MT&doc=nfe')).toEqual(['NF-eOperacional']);
+    expect(await rows('?uf=MT&doc=CT-e,%20NFe')).toEqual(['NF-eOperacional', 'CT-eIndisponível']);
+  });
+
+  it('o documento pedido que não foi lido aparece como sem leitura', async () => {
+    expect(await rows('?uf=MT&doc=nfe,nf3e')).toEqual(['NF-eOperacional', 'NF3eSem leitura']);
+  });
+
+  it('um documento que não existe vira uma mensagem, e não uma lista vazia', async () => {
+    expect(await rows('?uf=MT&doc=nfe,rps')).toEqual([
+      'Documento desconhecido: rps. Use, por exemplo, ?uf=MT&doc=nfe,cte.',
+    ]);
+  });
+});
