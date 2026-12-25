@@ -42,6 +42,7 @@ export type {
   AxiosSoapClientOptions,
 } from './checker/SoapClient.js';
 export { AxiosSoapClient } from './checker/SoapClient.js';
+export { sefazCertificates } from './http/trustedRoots.js';
 export { StatusClassifier } from './checker/StatusClassifier.js';
 export { StatusChecker, type StatusCheckerOptions } from './checker/StatusChecker.js';
 export { BatchChecker } from './checker/BatchChecker.js';

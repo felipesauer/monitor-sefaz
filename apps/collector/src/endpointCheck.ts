@@ -2,6 +2,8 @@
  * Parte pura do `endpoint-check`: classifica cada resposta e decide o que fazer
  * com a issue de endpoint suspeito. Sem rede e sem GitHub, para dar para testar.
  */
+import { X509Certificate } from 'node:crypto';
+import { checkServerIdentity, type DetailedPeerCertificate } from 'node:tls';
 
 export type Verdict = 'ok' | 'suspect' | 'inconclusive';
 
@@ -11,6 +13,58 @@ export interface Probe {
   readonly detail: string;
   /** Quem usa o endereço (`NFe/SP, NFCe/SP`), para apontar o que corrigir. */
   readonly users: string;
+  /**
+   * O certificado do servidor confere com a lista do modo SOAP? `true`, ou o código do erro.
+   * Sem valor quando a conexão não chegou a abrir.
+   */
+  readonly certificate?: true | string;
+}
+
+/**
+ * Confere a cadeia que o servidor mandou, como o Node confere: nome, validade, assinaturas e
+ * uma raiz da lista no fim. Serve para quem exige certificado de cliente e corta a conexão
+ * antes de o Node dar o resultado dele. Sem certificado lido, `undefined`.
+ */
+export function checkPeerCertificate(
+  leaf: DetailedPeerCertificate,
+  host: string,
+  trusted: readonly string[],
+  now = new Date()
+): true | string | undefined {
+  // Sem certificado ainda, o Node devolve um objeto vazio.
+  if (!(leaf as Partial<DetailedPeerCertificate>).raw) return undefined;
+  if (checkServerIdentity(host, leaf)) return 'ERR_TLS_CERT_ALTNAME_INVALID';
+  for (let cert = leaf; ; cert = cert.issuerCertificate) {
+    const x509 = new X509Certificate(cert.raw);
+    if (now < new Date(x509.validFrom)) return 'CERT_NOT_YET_VALID';
+    if (now > new Date(x509.validTo)) return 'CERT_HAS_EXPIRED';
+    const issuer = cert.issuerCertificate as DetailedPeerCertificate | undefined;
+    if (!issuer) return 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY';
+    if (issuer === cert) {
+      const known = trusted.some((pem) => new X509Certificate(pem).raw.equals(x509.raw));
+      return known || 'SELF_SIGNED_CERT_IN_CHAIN';
+    }
+    if (!x509.verify(new X509Certificate(issuer.raw).publicKey)) return 'CERT_SIGNATURE_FAILURE';
+  }
+}
+
+/**
+ * O resumo dos certificados, por servidor. Não muda o veredito: um que não confere continua no
+ * mesmo endereço, e o sinal aqui é de que falta uma emissora em `packages/core/src/http/icpBrasil.ts`.
+ */
+export function certificateSummary(probes: readonly Probe[]): string[] {
+  const byHost = new Map<string, true | string | undefined>();
+  for (const { url, certificate } of probes) {
+    const { host } = new URL(url);
+    byHost.set(host, byHost.get(host) ?? certificate);
+  }
+  const read = [...byHost].filter(([, c]) => c !== undefined);
+  const untrusted = read.filter(([, c]) => c !== true).sort(([a], [b]) => a.localeCompare(b));
+  return [
+    `Certificado do servidor: ${read.length - untrusted.length} de ${read.length} conferem` +
+      (read.length < byHost.size ? ` (${byHost.size - read.length} sem leitura)` : ''),
+    ...untrusted.map(([host, code]) => `  ${host}: ${code}`),
+  ];
 }
 
 /** Resposta do host, seja qual for o status, prova que o endereço existe. */

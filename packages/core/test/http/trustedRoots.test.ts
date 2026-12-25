@@ -2,7 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { X509Certificate } from 'node:crypto';
 import { rootCertificates } from 'node:tls';
 import type { Agent } from 'node:https';
-import { ISRG_ROOT_YR, trustedRootCertificates } from '../../src/http/trustedRoots.js';
+import { ICP_BRASIL_SSL_CERTIFICATES } from '../../src/http/icpBrasil.js';
+import {
+  ISRG_ROOT_YR,
+  sefazCertificates,
+  trustedRootCertificates,
+} from '../../src/http/trustedRoots.js';
 import { createPortalClient } from '../../src/http/portalClient.js';
 
 describe('trustedRootCertificates', () => {
@@ -23,11 +28,38 @@ describe('trustedRootCertificates', () => {
   });
 });
 
+describe('sefazCertificates', () => {
+  const [root, ...intermediates] = ICP_BRASIL_SSL_CERTIFICATES.map((p) => new X509Certificate(p));
+
+  it('traz a raiz SSL v10 oficial da ICP-Brasil', () => {
+    expect(root!.subject).toContain('CN=Autoridade Certificadora Raiz Brasileira v10');
+    expect(root!.verify(root!.publicKey)).toBe(true);
+    expect(root!.fingerprint256).toBe(
+      '6E:0B:FF:06:9A:26:99:4C:15:DE:2C:48:88:CC:54:AF:84:88:2E:54:95:B7:FB:F6:6B:E9:CC:FF:EC:74:89:F6'
+    );
+  });
+
+  it('as intermediárias são autoridades assinadas por essa raiz', () => {
+    expect(intermediates).toHaveLength(3);
+    for (const cert of intermediates) {
+      expect(cert.ca).toBe(true);
+      expect(cert.verify(root!.publicKey)).toBe(true);
+    }
+  });
+
+  it('soma a cadeia às dos portais, sem trocar nenhuma', () => {
+    expect(sefazCertificates()).toEqual([
+      ...trustedRootCertificates(),
+      ...ICP_BRASIL_SSL_CERTIFICATES,
+    ]);
+  });
+});
+
 describe('createPortalClient', () => {
   it('usa as raízes somadas no agente HTTPS', () => {
     const client = createPortalClient(1000);
     const agent = client.defaults.httpsAgent as Agent & { options: { ca?: string[] } };
     expect(agent.options.ca).toContain(ISRG_ROOT_YR);
-    expect(agent.options.ca?.length).toBe(rootCertificates.length + 1);
+    expect(agent.options.ca).toEqual(trustedRootCertificates());
   });
 });

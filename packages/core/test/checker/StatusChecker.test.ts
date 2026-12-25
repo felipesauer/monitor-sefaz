@@ -74,6 +74,22 @@ describe('StatusChecker', () => {
     expect(result.error).toContain('Timeout');
   });
 
+  it('diz que o certificado do servidor não confere, com o código do Node', async () => {
+    const client: SoapClient = {
+      post: async () => {
+        throw Object.assign(new Error('unable to get local issuer certificate'), {
+          code: 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+        });
+      },
+    };
+    const result = await buildChecker(client).check(target);
+
+    expect(result.state).toBe(ServiceState.Error);
+    expect(result.error).toBe(
+      'O certificado do servidor não confere (UNABLE_TO_GET_ISSUER_CERT_LOCALLY)'
+    );
+  });
+
   it('retorna Error quando o documento não tem builder/parser registrado', async () => {
     const client: SoapClient = { post: vi.fn() };
     const checker = new StatusChecker(new Map(), new Map(), client, new StatusClassifier(), {

@@ -1,8 +1,16 @@
 import { writeFileSync } from 'node:fs';
 import https from 'node:https';
+import type { TLSSocket } from 'node:tls';
 import { URL } from 'node:url';
 import { Catalog, DocumentType, Environment, type CatalogEntry } from '@monitor-sefaz/catalog';
-import { verdictForErrorCode, verdictForStatus, type Probe } from './endpointCheck.js';
+import { sefazCertificates } from '@monitor-sefaz/core';
+import {
+  certificateSummary,
+  checkPeerCertificate,
+  verdictForErrorCode,
+  verdictForStatus,
+  type Probe,
+} from './endpointCheck.js';
 import { envNumber } from './envNumber.js';
 
 /**
@@ -31,12 +39,10 @@ import { envNumber } from './envNumber.js';
  * Com `ENDPOINT_CHECK_REPORT`, grava o resultado de cada endpoint em JSON nesse
  * arquivo; o `endpoint-issue.ts` lê esse relatório para cuidar da issue.
  *
- * Usamos `node:https` com `rejectUnauthorized: false`, e não o `fetch` nativo,
- * pela mesma razão que o `AxiosSoapClient`: vários autorizadores servem cadeias
- * ICP-Brasil incompletas, e o trust store padrão as rejeita antes de qualquer
- * resposta. Sem isso, TODOS os endpoints falhariam com
- * `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` e o check não diria nada sobre o caminho,
- * que é justamente o que ele existe para verificar.
+ * Usamos `node:https` com `rejectUnauthorized: false`, e não o `fetch` nativo:
+ * um certificado que não confere não diz nada sobre o caminho, que é o que o
+ * check verifica, e nada é enviado aqui. Se ele confere com a lista que o modo
+ * SOAP usa (`sefazCertificates`) sai à parte, no log.
  */
 
 const TIMEOUT_MS = envNumber('ENDPOINT_CHECK_TIMEOUT_MS', 15_000);
@@ -55,8 +61,14 @@ function uniqueEndpoints(catalog: Catalog): Map<string, CatalogEntry[]> {
   return byUrl;
 }
 
-/** Faz um GET cru e devolve só o status, ignorando a validação de cadeia. */
-function requestStatus(url: string): Promise<number> {
+/** As mesmas CAs do modo SOAP. */
+const CA = sefazCertificates();
+
+/** Faz um GET cru e devolve só o status; `onCertificate` recebe se o certificado confere. */
+function requestStatus(
+  url: string,
+  onCertificate: (result: true | string) => void
+): Promise<number> {
   return new Promise((resolve, reject) => {
     const target = new URL(url);
     const req = https.request(
@@ -66,6 +78,7 @@ function requestStatus(url: string): Promise<number> {
         port: target.port || 443,
         path: `${target.pathname}${target.search}`,
         method: 'GET',
+        ca: CA,
         rejectUnauthorized: false,
         timeout: TIMEOUT_MS,
         headers: {
@@ -79,6 +92,19 @@ function requestStatus(url: string): Promise<number> {
         resolve(res.statusCode ?? 0);
       }
     );
+    req.on('socket', (socket) => {
+      const tls = socket as TLSSocket;
+      // No TLS 1.2, quem exige certificado de cliente corta antes do `secureConnect`, mas a
+      // essa altura o certificado do servidor já chegou.
+      tls.once('keylog', () => {
+        const result = checkPeerCertificate(tls.getPeerCertificate(true), target.hostname, CA);
+        if (result !== undefined) onCertificate(result);
+      });
+      tls.once('secureConnect', () =>
+        // Os tipos dizem `Error`, mas o Node põe aqui o código do erro, em texto.
+        onCertificate(tls.authorized || String(tls.authorizationError))
+      );
+    });
     req.on('timeout', () => req.destroy(new Error(`timeout após ${TIMEOUT_MS}ms`)));
     req.on('error', reject);
     req.end();
@@ -88,9 +114,10 @@ function requestStatus(url: string): Promise<number> {
 async function probe(url: string, entries: CatalogEntry[]): Promise<Probe> {
   // Quem usa este endereço, para o relatório apontar o que corrigir.
   const users = [...new Set(entries.map((e) => `${e.document}/${e.authorizer}`))].join(', ');
+  let certificate: true | string | undefined;
   try {
-    const status = await requestStatus(url);
-    return { url, verdict: verdictForStatus(status), detail: `HTTP ${status}`, users };
+    const status = await requestStatus(url, (result) => (certificate = result));
+    return { url, verdict: verdictForStatus(status), detail: `HTTP ${status}`, users, certificate };
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     const detail = err instanceof Error ? err.message : String(err);
@@ -99,6 +126,7 @@ async function probe(url: string, entries: CatalogEntry[]): Promise<Probe> {
       verdict: verdictForErrorCode(code),
       detail: code ? `${code}: ${detail}` : detail,
       users,
+      certificate,
     };
   }
 }
@@ -134,6 +162,8 @@ async function main(): Promise<void> {
   console.log(
     `\n${ok} respondendo · ${suspect.length} suspeitos · ${inconclusive.length} inconclusivos`
   );
+
+  console.log(`\n${certificateSummary(results).join('\n')}`);
 
   if (suspect.length > 0) {
     console.error(

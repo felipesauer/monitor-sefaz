@@ -1,5 +1,10 @@
+import { X509Certificate } from 'node:crypto';
+import type { DetailedPeerCertificate } from 'node:tls';
 import { describe, expect, it } from 'vitest';
+import { sefazCertificates } from '@monitor-sefaz/core';
 import {
+  certificateSummary,
+  checkPeerCertificate,
   planIssue,
   verdictForErrorCode,
   verdictForStatus,
@@ -26,6 +31,64 @@ const bodyFor = (...names: string[]): string =>
     null,
     RUN_URL
   ).body;
+
+describe('checkPeerCertificate', () => {
+  const CA = sefazCertificates();
+  const find = (name: string) =>
+    CA.map((pem) => new X509Certificate(pem)).find((c) => c.subject.includes(`CN=${name}`))!;
+  const root = { raw: find('Autoridade Certificadora Raiz Brasileira v10').raw } as Issued;
+  root.issuerCertificate = root;
+  type Issued = DetailedPeerCertificate;
+  /** Uma intermediária da ICP-Brasil no lugar do certificado de um servidor. */
+  const leaf = (issuerCertificate?: Issued): Issued =>
+    ({
+      raw: find('AC SOLUTI SSL EV G4').raw,
+      subject: {},
+      subjectaltname: 'DNS:nfe.example',
+      issuerCertificate,
+    }) as Issued;
+  const check = (cert: Issued, host = 'nfe.example', trusted = CA, now = '2026-12-25') =>
+    checkPeerCertificate(cert, host, trusted, new Date(now));
+
+  it('confere uma cadeia que chega a uma raiz da lista', () => {
+    expect(check(leaf(root))).toBe(true);
+  });
+
+  it('diz por que não confere, com os códigos do Node', () => {
+    expect(check(leaf())).toBe('UNABLE_TO_GET_ISSUER_CERT_LOCALLY');
+    expect(check(leaf(root), 'outro.example')).toBe('ERR_TLS_CERT_ALTNAME_INVALID');
+    expect(check(leaf(root), 'nfe.example', [])).toBe('SELF_SIGNED_CERT_IN_CHAIN');
+    expect(check(leaf(root), 'nfe.example', CA, '2040-01-01')).toBe('CERT_HAS_EXPIRED');
+    expect(check(leaf(root), 'nfe.example', CA, '2010-01-01')).toBe('CERT_NOT_YET_VALID');
+    const other = { raw: find('AC Certisign ICP-Brasil SSL EV G4').raw } as Issued;
+    expect(check(leaf(other))).toBe('CERT_SIGNATURE_FAILURE');
+  });
+
+  it('sem certificado lido, não conclui nada', () => {
+    expect(check({} as Issued)).toBeUndefined();
+  });
+});
+
+describe('certificateSummary', () => {
+  it('conta por servidor, lista os que não conferem e diz quantos ficaram sem leitura', () => {
+    const at = (url: string, certificate?: true | string): Probe => ({
+      ...probe('x', 'ok'),
+      url,
+      certificate,
+    });
+    expect(
+      certificateSummary([
+        at('https://b.example/ws/1', 'CERT_HAS_EXPIRED'),
+        at('https://a.example/ws/1'),
+        at('https://a.example/ws/2', true),
+        at('https://c.example/ws/1'),
+      ])
+    ).toEqual([
+      'Certificado do servidor: 1 de 2 conferem (1 sem leitura)',
+      '  b.example: CERT_HAS_EXPIRED',
+    ]);
+  });
+});
 
 describe('verdictForStatus', () => {
   it('só 404 e 410 são suspeitos', () => {

@@ -29,6 +29,8 @@ export interface AppConfig {
   readonly certPath: string;
   /** Senha do certificado A1. */
   readonly certPassphrase: string;
+  /** No modo `soap`, confere se quem responde é mesmo a SEFAZ. Padrão: sim. */
+  readonly verifySefazTls: boolean;
   /** Limite de requisições por janela (rate limit). */
   readonly rateLimitMax: number;
   /**
@@ -82,6 +84,16 @@ function intEnv(env: Env, name: string, fallback: number, min: number, max?: num
   return value;
 }
 
+/** `true` ou `false`. Recusa o resto, em vez de adivinhar o que um "não" quis dizer. */
+function boolEnv(env: Env, name: string, fallback: boolean): boolean {
+  const raw = readEnv(env, name)?.toLowerCase();
+  if (raw === undefined) return fallback;
+  if (raw !== 'true' && raw !== 'false') {
+    throw new Error(`${name} não aceita "${raw}": use true ou false.`);
+  }
+  return raw === 'true';
+}
+
 const STATUS_SOURCES = ['hybrid', 'availability', 'soap'] as const;
 
 function statusSourceEnv(env: Env): AppConfig['statusSource'] {
@@ -120,6 +132,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     historyRetentionMs: intEnv(env, 'HISTORY_RETENTION_MS', 72 * 60 * 60 * 1000, 60 * 60 * 1000),
     certPath: env.SEFAZ_CERT_PATH ?? '',
     certPassphrase: env.SEFAZ_CERT_PASSPHRASE ?? '',
+    verifySefazTls: boolEnv(env, 'SEFAZ_TLS_VERIFY', true),
     rateLimitMax: intEnv(env, 'RATE_LIMIT_MAX', 120, 0),
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
   };

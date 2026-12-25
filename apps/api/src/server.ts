@@ -1,7 +1,12 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { BatchChecker, CatalogAuthorizerRegistry, CheckerFactory } from '@monitor-sefaz/core';
+import {
+  AxiosSoapClient,
+  BatchChecker,
+  CatalogAuthorizerRegistry,
+  CheckerFactory,
+} from '@monitor-sefaz/core';
 import { Notifier, parseDigestHour, parseNotifierConfig } from '@monitor-sefaz/notifier';
 import { loadConfig } from './config.js';
 import { loadCertificate } from './certificate.js';
@@ -68,8 +73,13 @@ async function main(): Promise<void> {
   // scraping da página oficial).
   let source: StatusSource;
   if (config.statusSource === 'soap') {
+    if (!config.verifySefazTls) {
+      console.warn(
+        'SEFAZ_TLS_VERIFY=false: a API aceita qualquer certificado de servidor, e o status pode ser forjado no caminho.'
+      );
+    }
     const checker = CheckerFactory.create({
-      certificate,
+      client: new AxiosSoapClient({ certificate, rejectUnauthorized: config.verifySefazTls }),
       options: { timeoutMs: config.timeoutMs },
     });
     source = new SoapStatusSource(

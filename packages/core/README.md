@@ -122,6 +122,11 @@ if (target) {
 }
 ```
 
+O `AxiosSoapClient` confere se o certificado do servidor é mesmo da SEFAZ, com as raízes do
+Node, as de `NODE_EXTRA_CA_CERTS` e a cadeia SSL da ICP-Brasil, que vem no pacote. Um servidor
+que não confere vira `ServiceState.Error`, com o motivo em `error`. Para aceitar qualquer
+certificado, passe `rejectUnauthorized: false`.
+
 Erros de rede e de parse viram `ServiceState.Error` no resultado, em vez de
 exceção: uma UF fora do ar não interrompe a varredura das outras.
 
