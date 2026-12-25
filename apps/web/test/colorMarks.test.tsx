@@ -11,6 +11,13 @@ import { RecentIncidents } from '../src/components/RecentIncidents.js';
 import { UfGrid } from '../src/components/UfGrid.js';
 import { UfSections } from '../src/components/UfSections.js';
 import { UptimeBar } from '../src/components/UptimeBar.js';
+import { AuthorizerOperations } from '../src/components/AuthorizerOperations.js';
+import { IncidentHoursCard } from '../src/components/IncidentHoursCard.js';
+import { StatusBadge } from '../src/components/StatusBadge.js';
+import { UfDocCards } from '../src/components/UfDocCards.js';
+import { UpdateInfo } from '../src/components/UpdateInfo.js';
+import { UptimeMap } from '../src/components/UptimeMap.js';
+import { colorOnly, unmarked } from './colorOnly.js';
 
 const end = Date.parse('2026-12-24T12:00:00Z');
 const documents = [DocumentType.NFe, DocumentType.CTe];
@@ -42,13 +49,6 @@ const series = {
   'NFe:MT': [point(60, 'OPERATIONAL'), point(5, 'OPERATIONAL')],
   'CTe:MT': [point(60, 'OPERATIONAL'), point(30, 'DOWN')],
 };
-
-/** Os elementos sem texto que só aparecem pela cor do fundo. */
-function colorOnly(container: HTMLElement): HTMLElement[] {
-  return [...container.querySelectorAll<HTMLElement>('[style*="background"]')].filter(
-    (el) => el.textContent === '' && !el.classList.contains('skeleton')
-  );
-}
 
 describe('Marcadores de cor', () => {
   it.each([
@@ -117,10 +117,59 @@ describe('Marcadores de cor', () => {
     ],
     ['últimas 24 horas', <HourStrip states={['OPERATIONAL', 'DOWN', null]} label="24 horas" />],
     ['barra de disponibilidade', <UptimeBar points={series['CTe:MT']} period="24h" end={end} />],
+    ['escala do mapa de disponibilidade', <UptimeMap rows={[]} floor={96} />],
+    [
+      'horários das quedas',
+      <IncidentHoursCard
+        since={end - 86_400_000}
+        incidents={[
+          {
+            document: 'CTe',
+            authorizer: 'MT',
+            ufs: ['MT'],
+            state: 'DOWN',
+            start: end - 60_000,
+            end,
+          },
+        ]}
+      />,
+    ],
+    [
+      'documentos do estado',
+      <UfDocCards
+        documents={documents}
+        services={services}
+        series={series}
+        daily={{
+          v: 1,
+          updatedAt: new Date(end).toISOString(),
+          days: { '2026-12-24': { 'NFe:MT': [288, 288], 'CTe:MT': [200, 288] } },
+        }}
+        onSelect={() => {}}
+      />,
+    ],
+    [
+      'operações do autorizador',
+      <AuthorizerOperations
+        view={{
+          primary: {
+            document: DocumentType.NFe,
+            authorizer: 'SVRS',
+            environment: 'production',
+            source: 'svrs',
+            ufs: ['AC'],
+            operations: [{ operation: 'WS Status', state: 'OPERATIONAL', cStat: 107 }],
+          },
+          contingency: [],
+          homologation: null,
+        }}
+      />,
+    ],
+    ['selo de estado', <StatusBadge state="DOWN" />],
+    ['hora da leitura', <UpdateInfo generatedAt={new Date().toISOString()} />],
   ])('%s: continuam no papel e no alto contraste', (_, element) => {
     const { container } = render(element);
-    const marks = colorOnly(container);
-    expect(marks.length).toBeGreaterThan(0);
-    expect(marks.filter((el) => !el.closest('.color-mark')).map((el) => el.outerHTML)).toEqual([]);
+    expect(colorOnly(container).length).toBeGreaterThan(0);
+    expect(unmarked(container)).toEqual([]);
   });
 });

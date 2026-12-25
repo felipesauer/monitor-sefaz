@@ -68,7 +68,7 @@ export function AlertsMenu() {
         {on && (
           <span
             aria-hidden
-            className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2"
+            className="color-mark absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2"
             style={{ background: 'var(--ok)', borderColor: 'var(--surface)' }}
           />
         )}

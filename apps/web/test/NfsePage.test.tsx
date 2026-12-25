@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { MonthlyReportsFileDTO, NfseFileDTO, NfseServiceDTO } from '@monitor-sefaz/contracts';
 import { reportFixture } from './reportsFixture.js';
+import { unmarked } from './colorOnly.js';
 import { NfsePage } from '../src/pages/NfsePage.js';
 
 // O nfse.json vem pré-carregado no cache; o resto dos fetches nunca resolve.
@@ -93,6 +94,7 @@ describe('NfsePage', () => {
     expect(strip).toHaveAccessibleName(
       'Últimas 24 horas de Sefin Nacional em faixas de 15 minutos, 2 sem medida'
     );
+    expect(unmarked(document.querySelector('main')!)).toEqual([]);
     const cells = [...strip.children].map((c) => c.getAttribute('data-state'));
     expect(cells).toHaveLength(96);
     expect(cells.slice(-4)).toEqual(['EMPTY', 'EMPTY', 'SLOWDOWN', 'OPERATIONAL']);

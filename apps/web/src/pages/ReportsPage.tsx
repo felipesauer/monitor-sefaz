@@ -526,7 +526,7 @@ function LongestIncidents({ report }: { report: MonthlyReportDTO }) {
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t py-3 text-sm first:border-t-0"
               >
                 <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  className="color-mark h-2.5 w-2.5 shrink-0 rounded-full"
                   style={{ background: meta.color }}
                   aria-hidden
                 />

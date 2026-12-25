@@ -28,7 +28,7 @@ export function UpdateInfo({ generatedAt }: UpdateInfoProps) {
       <p className="-mt-1 flex items-center gap-2 text-xs" style={{ color: 'var(--text-dim)' }}>
         <span
           aria-hidden
-          className="inline-block h-2 w-2 rounded-full"
+          className="color-mark inline-block h-2 w-2 rounded-full"
           style={{ background: 'var(--border)' }}
         />
         Lendo as fontes públicas da SEFAZ…
@@ -47,7 +47,7 @@ export function UpdateInfo({ generatedAt }: UpdateInfoProps) {
       >
         <span
           aria-hidden
-          className="inline-block h-2 w-2 rounded-full"
+          className="color-mark inline-block h-2 w-2 rounded-full"
           style={{ background: 'var(--slow)' }}
         />
         Sem coleta nova há {formatAge(elapsed)}: os status podem estar desatualizados.
@@ -59,7 +59,7 @@ export function UpdateInfo({ generatedAt }: UpdateInfoProps) {
     <p className="-mt-1 flex items-center gap-2 text-xs" style={{ color: 'var(--text-dim)' }}>
       <span
         aria-hidden
-        className="animate-live inline-block h-2 w-2 rounded-full"
+        className="animate-live color-mark inline-block h-2 w-2 rounded-full"
         style={{ background: 'var(--ok)' }}
       />
       Atualizado há {formatAge(elapsed)} · {nextRound(elapsed)}

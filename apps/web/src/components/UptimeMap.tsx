@@ -92,7 +92,7 @@ export function UptimeMap({ rows, floor }: UptimeMapProps) {
       <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-dim)' }}>
         <span className="font-mono">{floorText}</span>
         <span
-          className="h-2 flex-1 rounded-full"
+          className="color-mark h-2 flex-1 rounded-full"
           aria-hidden
           style={{
             background: 'linear-gradient(90deg, var(--down), var(--slow), var(--ok))',

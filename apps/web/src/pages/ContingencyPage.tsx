@@ -529,7 +529,7 @@ export function ContingencyPage() {
                 >
                   <th
                     scope="col"
-                    className="sticky left-0 bg-[var(--surface-2)] bg-clip-padding px-3.5 py-2.5"
+                    className="sticky left-0 bg-[var(--surface-2)] bg-clip-padding print:static px-3.5 py-2.5"
                   >
                     Estado
                   </th>
@@ -546,7 +546,7 @@ export function ContingencyPage() {
                     {/* Fixa ao rolar de lado. O `bg-clip-padding` deixa à mostra o fio entre as linhas. */}
                     <th
                       scope="row"
-                      className="sticky left-0 bg-[var(--surface)] bg-clip-padding px-3.5 py-2 font-semibold"
+                      className="sticky left-0 bg-[var(--surface)] bg-clip-padding print:static px-3.5 py-2 font-semibold"
                     >
                       <a
                         href={pageHref({ kind: 'uf', uf })}

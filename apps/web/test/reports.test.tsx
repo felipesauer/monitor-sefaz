@@ -17,6 +17,7 @@ import {
   uptimePercent,
 } from '../src/lib/reports.js';
 import { ReportsPage } from '../src/pages/ReportsPage.js';
+import { unmarked } from './colorOnly.js';
 import { reportFixture, reportsFileFixture } from './reportsFixture.js';
 
 // Os relatórios vêm pré-carregados no cache; o resto dos fetches nunca resolve.
@@ -184,6 +185,7 @@ describe('ReportsPage', () => {
     expect(within(rows[1]!).getByRole('rowheader')).toHaveTextContent('São Paulo');
     expect(within(rows[2]!).getByRole('rowheader')).toHaveTextContent('Mato Grosso');
     const longest = screen.getByRole('region', { name: 'Ocorrências mais longas' });
+    expect(unmarked(longest)).toEqual([]);
     expect(within(longest).getByText(/NF-e em/)).toBeInTheDocument();
     expect(within(longest).getByText('2 h 30 min')).toBeInTheDocument();
   });

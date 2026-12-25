@@ -40,7 +40,11 @@ function Answer({ label, color, children }: { label: string; color: string; chil
         {label}
       </dt>
       <dd className="flex items-baseline gap-2 text-sm font-semibold">
-        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
+        <span
+          aria-hidden
+          className="color-mark h-2 w-2 shrink-0 rounded-full"
+          style={{ background: color }}
+        />
         {children}
       </dd>
     </div>

@@ -234,6 +234,8 @@ describe('ContingencyPage', () => {
     // Com fundo, para as outras colunas não aparecerem por baixo.
     expect(corner).toHaveClass('sticky', 'left-0', 'bg-[var(--surface-2)]');
     expect(sp).toHaveClass('sticky', 'left-0', 'bg-[var(--surface)]');
+    // No papel nada rola, e a coluna fixa cobriria o fio entre as linhas.
+    for (const cell of [corner, sp]) expect(cell).toHaveClass('print:static');
     expect(within(sp).getByText('São Paulo')).toHaveClass('max-sm:sr-only');
     expect(within(sp).getByText('SP')).toHaveClass('sm:hidden');
   });
