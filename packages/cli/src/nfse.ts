@@ -91,13 +91,33 @@ export function unreadNfse(snapshot: NfseSnapshot): string[] {
   ];
 }
 
-/** A produção está toda no ar, numa leitura recente? O ambiente de testes não conta. */
-export function isNfseOk(snapshot: NfseSnapshot, now: number): boolean {
+/** A leitura traz a produção toda, e toda no ar? O ambiente de testes não conta. */
+export function isNfseUp(snapshot: NfseSnapshot): boolean {
   return (
-    unreadNfse(snapshot).length === 0 &&
-    productionOf(snapshot).every((s) => s.status === 'online') &&
-    !isStale(snapshot.measuredAt, now)
+    unreadNfse(snapshot).length === 0 && productionOf(snapshot).every((s) => s.status === 'online')
   );
+}
+
+/** O mesmo, e numa leitura recente. */
+export function isNfseOk(snapshot: NfseSnapshot, now: number): boolean {
+  return isNfseUp(snapshot) && !isStale(snapshot.measuredAt, now);
+}
+
+/** Uma linha por API de produção que mudou de estado, ou que deixou de ser lida. */
+export function describeNfseChanges(before: NfseSnapshot, after: NfseSnapshot): string[] {
+  const labels = (snapshot: NfseSnapshot) =>
+    new Map([
+      ...productionOf(snapshot).map((s) => [s.name, NFSE_STATUS_LABEL[s.status]] as const),
+      ...unreadNfse(snapshot).map((name) => [name, 'Sem leitura'] as const),
+    ]);
+  const old = labels(before);
+  return [...labels(after)].flatMap(([name, label]) => {
+    const previous = old.get(name);
+    if (previous === undefined || previous === label) return [];
+    const detail = productionOf(after).find((s) => s.name === name && !s.unread)?.detail;
+    const why = detail && label !== NFSE_STATUS_LABEL.online ? ` (${detail})` : '';
+    return [`${name}: ${previous} → ${label}${why}`];
+  });
 }
 
 /** Quadro da NFS-e Nacional: uma linha por API de produção. */

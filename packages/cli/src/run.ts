@@ -56,6 +56,7 @@ Exemplos:
   npx @monitor-sefaz/cli status                UFs com algum serviço fora do normal
   npx @monitor-sefaz/cli status --doc nfse     estado da NFS-e Nacional (Sefin e ADN)
   npx @monitor-sefaz/cli watch MT --doc nfe    vigia a NF-e de MT e sai com 2 se cair
+  npx @monitor-sefaz/cli watch --doc nfse      vigia a NFS-e Nacional
   npx @monitor-sefaz/cli watch SP --until-ok   espera a SEFAZ-SP voltar e sai com 0
 
 Opções:
@@ -261,15 +262,16 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
   }
   const nfse = args.docs.some(isNfse);
   if (nfse && args.docs.some((doc) => !isNfse(doc))) {
-    io.stderr('A NFS-e não se mistura com os outros documentos. Peça à parte: status --doc nfse.');
-    return EXIT_ERROR;
-  }
-  if (nfse && args.command === 'watch') {
-    io.stderr('A NFS-e ainda não entra no watch. Use: status --doc nfse.');
+    io.stderr(
+      'A NFS-e não se mistura com os outros documentos. Peça à parte: ' +
+        `${args.command} --doc nfse.`
+    );
     return EXIT_ERROR;
   }
   if (nfse && uf.length > 0) {
-    io.stderr('A NFS-e Nacional é uma só para o país todo. Use sem a UF: status --doc nfse.');
+    io.stderr(
+      'A NFS-e Nacional é uma só para o país todo. Use sem a UF: ' + `${args.command} --doc nfse.`
+    );
     return EXIT_ERROR;
   }
   const doc: string[] = [];
@@ -306,6 +308,7 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
         url: args.url,
         uf,
         doc,
+        nfse,
         intervalS: args.intervalS,
         untilOk: args.untilOk,
         acceptContingency: args.acceptContingency,
