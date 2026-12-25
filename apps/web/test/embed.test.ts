@@ -32,6 +32,12 @@ describe('renderEmbed', () => {
     expect(cfg.siteUrl).toBe(SITE);
   });
 
+  it('marca o conteúdo como <main>, para o leitor de tela ir direto a ele', () => {
+    const main = new DOMParser().parseFromString(html, 'text/html').querySelector('main');
+    expect(main?.querySelector('h1')?.textContent).toBe('Status da SEFAZ');
+    expect(main?.querySelector('#lista')).toBeTruthy();
+  });
+
   it('não põe dado da coleta como HTML', () => {
     expect(html).not.toContain('innerHTML');
     expect(html).toContain('textContent');
