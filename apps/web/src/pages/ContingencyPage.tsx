@@ -439,7 +439,7 @@ export function ContingencyPage() {
                           always.length > 0 && (
                             <p key={svc} className="mt-1 text-sm leading-relaxed" style={dim}>
                               O {authorizerLabel(svc)} fica ativo por tempo indeterminado{' '}
-                              {always.map(inUf).join(' e ')}.
+                              {joinList(always.map(inUf))}.
                             </p>
                           )
                         );

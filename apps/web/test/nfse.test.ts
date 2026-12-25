@@ -81,6 +81,22 @@ describe('NFS-e Nacional', () => {
     });
   });
 
+  it('lista três APIs sem leitura com vírgula e "e" antes da última', () => {
+    expect(
+      nfseHeadline(
+        file([
+          service('sefin'),
+          service('adn', { unread: true }),
+          service('consulta', { unread: true, name: 'Consulta (homologação)' }),
+          service('emissao', { unread: true, name: 'Emissão' }),
+        ])
+      )
+    ).toEqual({
+      status: 'unread',
+      text: 'Sefin Nacional respondeu na última medição. ADN, Consulta e Emissão ficaram sem leitura.',
+    });
+  });
+
   it('desenha as 24 h com o início de cada faixa', () => {
     const f = file([service('sefin')]);
     const cells = nfseStrip(f, f.services[0]!);
