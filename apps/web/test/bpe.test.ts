@@ -92,6 +92,17 @@ describe('bpeSchedule', () => {
     );
     expect(bpeSchedule(items, '2026-12-18').map((n) => n.version)).toEqual(['1.14a']);
   });
+
+  it('lê a versão como a Agenda: "v.1.4" é mais nova que "v1.30"', () => {
+    const items = [
+      note('Nota Técnica BP-e 2026.004 v1.30 - Publicada em 30/10/2026', '16/11/2026'),
+      note('Nota Técnica BP-e 2026.004 v.1.4 - Publicada em 03/12/2026', '14/12/2026'),
+    ];
+    const schedule = bpeSchedule(items, '2026-12-01');
+    expect(schedule.map((n) => [n.version, n.current.production])).toEqual([
+      ['1.40', '14/12/2026'],
+    ]);
+  });
 });
 
 describe('renderTopicFeeds', () => {
