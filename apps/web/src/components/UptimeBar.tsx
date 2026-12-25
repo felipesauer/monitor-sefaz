@@ -33,7 +33,7 @@ export function UptimeBar({ points, period, end = Date.now(), buckets = 48 }: Up
   return (
     <div className="flex flex-col gap-1.5">
       <div
-        className="flex h-9 items-stretch gap-[2px]"
+        className="color-mark flex h-9 items-stretch gap-[2px]"
         role="img"
         aria-label={`Disponibilidade em faixas de ${Math.round(PERIOD_MS[period] / buckets / 60_000)} minutos${empty ? `, ${empty} sem leitura` : ''}`}
       >

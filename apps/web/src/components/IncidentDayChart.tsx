@@ -25,7 +25,7 @@ export function IncidentDayChart({ days }: { days: readonly IncidentDay[] }) {
       <div
         role="img"
         aria-label={summary}
-        className="flex h-32 items-end gap-[2px] border-b sm:gap-1"
+        className="color-mark flex h-32 items-end gap-[2px] border-b sm:gap-1"
       >
         {days.map((d) => {
           const n = d.down + d.slow;
@@ -71,11 +71,19 @@ export function IncidentDayLegend() {
   return (
     <div className="flex gap-3 text-xs" style={{ color: 'var(--text-dim)' }}>
       <span className="flex items-center gap-1.5">
-        <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: DOWN }} />
+        <span
+          aria-hidden
+          className="color-mark h-2.5 w-2.5 rounded-[3px]"
+          style={{ background: DOWN }}
+        />
         Fora do ar
       </span>
       <span className="flex items-center gap-1.5">
-        <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: SLOW }} />
+        <span
+          aria-hidden
+          className="color-mark h-2.5 w-2.5 rounded-[3px]"
+          style={{ background: SLOW }}
+        />
         Instável
       </span>
     </div>

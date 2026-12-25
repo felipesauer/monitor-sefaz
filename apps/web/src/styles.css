@@ -252,6 +252,23 @@ p a[href] {
   display: none;
 }
 
+/* Marcador que só existe pela cor do fundo (faixas, colunas, bolinhas, legendas). Sem isto
+   ele some no papel, onde o navegador tira os fundos, e no alto contraste do Windows,
+   que troca todos pela cor da página. Vale também para o que estiver dentro. */
+.color-mark {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  forced-color-adjust: none;
+}
+
+/* O botão escolhido de um grupo ("30 dias") se distingue pela cor, que os dois também tiram. */
+@media print, (forced-colors: active) {
+  [aria-pressed='true'] {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+}
+
 /* A faixa de números do topo (KpiStrip): sem caixas, um fio entre os números.
    Dois por linha no celular, quatro a partir de 1024 px. */
 .kpi-strip {
@@ -307,6 +324,19 @@ p a[href] {
     --hero-surface: #8a8a8a;
     --hero-text: #000;
     --hero-dim: #333;
+  }
+
+  /* A matriz de Contingência, com os 8 documentos, na largura de uma folha em pé. */
+  .print-compact,
+  .print-compact * {
+    font-size: 9px;
+  }
+  .print-compact :is(th, td) {
+    padding-inline: 4px;
+  }
+  .print-compact td > span {
+    gap: 3px;
+    padding-inline: 3px;
   }
 
   /* O registro de uma ocorrência sai como um documento: sem menu, caminho nem rodapé. */

@@ -81,7 +81,7 @@ export function RecentIncidents({
                 style={{ borderColor: 'var(--border)' }}
               >
                 <span
-                  className="mt-[5px] h-2.5 w-2.5 rounded-full"
+                  className="color-mark mt-[5px] h-2.5 w-2.5 rounded-full"
                   style={{ background: STATE_META[i.state].color }}
                   aria-hidden="true"
                 />

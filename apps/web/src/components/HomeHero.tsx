@@ -209,7 +209,7 @@ export function HomeHero({ services, error = false, generatedAt, tv, series }: H
             >
               <span
                 aria-hidden
-                className="inline-block h-2 w-2 rounded-full"
+                className="color-mark inline-block h-2 w-2 rounded-full"
                 style={{ background: color }}
               />
               {chip}
