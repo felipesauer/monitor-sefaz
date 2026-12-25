@@ -10,7 +10,7 @@ export function StateMark({ state }: { state: ServiceStateValue | undefined }) {
     return (
       <span
         aria-hidden
-        className="h-[7px] w-[7px] shrink-0 rounded-full"
+        className="color-mark h-[7px] w-[7px] shrink-0 rounded-full"
         style={{ background: state ? STATE_META[state].color : 'var(--border)' }}
       />
     );

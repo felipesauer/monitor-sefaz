@@ -373,7 +373,7 @@ function MapLegend() {
         {LEGEND.map(({ state, label }) => (
           <li key={state} className="flex items-center gap-2">
             <span
-              className="h-3 w-3 shrink-0 rounded-[3px]"
+              className="color-mark h-3 w-3 shrink-0 rounded-[3px]"
               style={{ background: STATE_META[state].color }}
               aria-hidden="true"
             />

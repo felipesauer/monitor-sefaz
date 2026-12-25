@@ -154,6 +154,14 @@ describe('ContingencyPage', () => {
     }
   });
 
+  it('no papel a matriz não é cortada, e as bolinhas dos estados continuam', () => {
+    renderPage({ status: now([service(DocumentType.NF3e, 'SP', 'DOWN')]) });
+    const table = screen.getByRole('table');
+    expect(table).toHaveClass('print-compact');
+    expect(table.parentElement).toHaveClass('print:overflow-visible');
+    expect(within(table).getByText('Fora').firstElementChild).toHaveClass('color-mark');
+  });
+
   it('a matriz mostra o estado de cada célula e os filtros recortam tudo', () => {
     renderPage({
       status: now([
@@ -216,6 +224,18 @@ describe('ContingencyPage', () => {
     expect(screen.getByRole('link', { name: /Pernambuco · NF-e/ })).toHaveTextContent(
       /desde \d{2}\/\d{2} \d{2}:\d{2}.*há 25 h/
     );
+  });
+
+  it('no celular o estado fica fixo ao rolar a matriz de lado, só com a sigla à vista', () => {
+    renderPage({ status: now([service(DocumentType.CTe, 'SP', 'DOWN')]) });
+    const table = within(screen.getByRole('table'));
+    const corner = table.getByRole('columnheader', { name: 'Estado' });
+    const sp = table.getByRole('rowheader', { name: /São Paulo/ });
+    // Com fundo, para as outras colunas não aparecerem por baixo.
+    expect(corner).toHaveClass('sticky', 'left-0', 'bg-[var(--surface-2)]');
+    expect(sp).toHaveClass('sticky', 'left-0', 'bg-[var(--surface)]');
+    expect(within(sp).getByText('São Paulo')).toHaveClass('max-sm:sr-only');
+    expect(within(sp).getByText('SP')).toHaveClass('sm:hidden');
   });
 
   it('diz 3 dias, que é o que o histórico guarda', () => {

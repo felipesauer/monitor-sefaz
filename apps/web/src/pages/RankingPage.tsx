@@ -339,7 +339,10 @@ export function RankingPage() {
                     <th scope="col" className="pb-2 pr-3">
                       #
                     </th>
-                    <th scope="col" className="pb-2 pr-4">
+                    <th
+                      scope="col"
+                      className="sticky left-0 bg-[var(--surface)] bg-clip-padding pb-2 pr-4"
+                    >
                       Estado
                     </th>
                     <th scope="col" className="hidden pb-2 pr-4 xl:table-cell">
@@ -371,7 +374,11 @@ export function RankingPage() {
                       <td className="py-2.5 pr-3">
                         <Position n={row.position} />
                       </td>
-                      <th scope="row" className="py-2.5 pr-4 font-semibold">
+                      {/* Fixa ao rolar de lado. O `bg-clip-padding` deixa à mostra o fio entre as linhas. */}
+                      <th
+                        scope="row"
+                        className="sticky left-0 bg-[var(--surface)] bg-clip-padding py-2.5 pr-4 font-semibold"
+                      >
                         <a
                           href={pageHref({ kind: 'uf', uf: row.uf })}
                           className="flex items-center gap-2.5 whitespace-nowrap hover:underline"

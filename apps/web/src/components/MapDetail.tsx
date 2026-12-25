@@ -104,7 +104,7 @@ export function MapDetail({ uf, services, documents, loading }: MapDetailProps) 
               style={{ color: meta ? 'var(--text)' : 'var(--text-dim)' }}
             >
               <span
-                className="inline-block h-2 w-2 shrink-0 rounded-full"
+                className="color-mark inline-block h-2 w-2 shrink-0 rounded-full"
                 style={
                   meta
                     ? { background: meta.color }

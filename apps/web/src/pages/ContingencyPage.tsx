@@ -87,7 +87,11 @@ function StateChip({ state, label }: { state: ServiceStateValue; label?: string 
         color: stateTextColor(color),
       }}
     >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} aria-hidden />
+      <span
+        className="color-mark h-1.5 w-1.5 rounded-full"
+        style={{ background: color }}
+        aria-hidden
+      />
       {label ?? SHORT_LABEL[state]}
     </span>
   );
@@ -338,7 +342,7 @@ export function ContingencyPage() {
       <main
         id="conteudo"
         tabIndex={-1}
-        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6"
+        className="scroll-mt-28 mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 print:px-0"
       >
         <MaintenanceBanners documents={DOCUMENTS} />
         <section
@@ -381,7 +385,7 @@ export function ContingencyPage() {
         >
           <h2 className="flex items-center gap-2.5 text-xl font-semibold [overflow-wrap:anywhere]">
             <span
-              className="h-2.5 w-2.5 rounded-full"
+              className="color-mark h-2.5 w-2.5 rounded-full"
               style={{
                 background: 'var(--contingency)',
                 boxShadow: '0 0 0 4px color-mix(in srgb, var(--contingency) 20%, transparent)',
@@ -511,21 +515,27 @@ export function ContingencyPage() {
           </section>
         </div>
 
-        <section className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6" style={card}>
+        <section
+          className="flex flex-col gap-3.5 rounded-2xl border p-5 sm:p-6 print:p-4"
+          style={card}
+        >
           <div>
             <h2 className="text-xl font-semibold">Estado de cada documento por UF</h2>
             <p className="mt-1 text-sm" style={dim}>
               Cada célula é o serviço de status daquele documento no estado, na última leitura.
             </p>
           </div>
-          <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full text-left text-[13px]">
+          <div className="overflow-x-auto rounded-xl border print:overflow-visible">
+            <table className="print-compact w-full text-left text-[13px]">
               <thead>
                 <tr
                   className="text-xs font-bold uppercase tracking-wide"
                   style={{ ...dim, background: 'var(--surface-2)' }}
                 >
-                  <th scope="col" className="px-3.5 py-2.5">
+                  <th
+                    scope="col"
+                    className="sticky left-0 bg-[var(--surface-2)] bg-clip-padding px-3.5 py-2.5"
+                  >
                     Estado
                   </th>
                   {documents.map((d) => (
@@ -538,7 +548,11 @@ export function ContingencyPage() {
               <tbody>
                 {ufs.map((uf) => (
                   <tr key={uf} className="border-t">
-                    <th scope="row" className="px-3.5 py-2 font-semibold">
+                    {/* Fixa ao rolar de lado. O `bg-clip-padding` deixa à mostra o fio entre as linhas. */}
+                    <th
+                      scope="row"
+                      className="sticky left-0 bg-[var(--surface)] bg-clip-padding px-3.5 py-2 font-semibold"
+                    >
                       <a
                         href={pageHref({ kind: 'uf', uf })}
                         className="flex items-center gap-2.5 whitespace-nowrap hover:underline"
@@ -553,7 +567,10 @@ export function ContingencyPage() {
                           className="h-[17px] w-6 shrink-0 rounded-[3px] object-cover"
                           style={{ boxShadow: '0 0 0 1px var(--border)' }}
                         />
-                        {UF_NAME[uf]}
+                        <span className="max-sm:sr-only">{UF_NAME[uf]}</span>
+                        <span className="font-mono text-xs font-normal sm:hidden" style={dim}>
+                          {uf}
+                        </span>
                       </a>
                     </th>
                     {documents.map((d) => {

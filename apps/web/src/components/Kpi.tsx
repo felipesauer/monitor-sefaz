@@ -108,7 +108,7 @@ export function HourStrip({
   label: string;
 }) {
   return (
-    <span role="img" aria-label={label} className="flex h-3 w-[96px] shrink-0 gap-px">
+    <span role="img" aria-label={label} className="color-mark flex h-3 w-[96px] shrink-0 gap-px">
       {states.map((state, i) => (
         <span
           key={i}
