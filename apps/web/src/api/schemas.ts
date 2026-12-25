@@ -1,3 +1,5 @@
+import './zodConfig.js';
+
 /**
  * Os schemas Zod que o site ainda usa, num módulo só, carregado sob demanda por
  * `loadSchemas()`. Assim a biblioteca de validação fica fora da carga da home:

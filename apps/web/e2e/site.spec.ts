@@ -1,4 +1,4 @@
-import { expect, incidentsFixture, test } from './fixtures.js';
+import { CSP_MESSAGE, expect, incidentsFixture, test } from './fixtures.js';
 
 test.describe('Painel', () => {
   test('abre com o título e as abas do site', async ({ page }) => {
@@ -358,7 +358,8 @@ test('o filtro das ocorrências fica no endereço e abre igual pelo link', async
 test('recarregar, ou sair do site e voltar, cai no mesmo ponto da página', async ({ page }) => {
   const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
   await page.goto('sefaz-mt/');
-  await page.evaluate(() => window.scrollTo(0, 600));
+  // Na hora, sem a animação da folha de estilo, como quem rola com o dedo.
+  await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
   await expect.poll(scrollY).toBeGreaterThan(500);
   await page.reload();
   await expect.poll(scrollY).toBeGreaterThan(500);
@@ -399,6 +400,6 @@ test.describe('Política de conteúdo', () => {
     expect(ran).toBe(false);
     await expect.poll(() => pageErrors.length).toBe(1);
     // O bloqueio é o esperado aqui, e não um erro da página.
-    expect(pageErrors.splice(0)[0]?.message).toContain('Content Security Policy');
+    expect(pageErrors.splice(0)[0]?.message).toMatch(CSP_MESSAGE);
   });
 });
