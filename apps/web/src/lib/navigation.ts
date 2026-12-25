@@ -43,14 +43,19 @@ export function anchorId(hash: string): string {
  * Com o site aberto, é ele que rola a página ao voltar e avançar (o conteúdo chega depois do
  * endereço). Ao sair, devolve o controle ao navegador, que guarda o modo junto com a rolagem:
  * recarregar, ou voltar de outro site, cai no mesmo ponto. O controle só é tomado no
- * `pageshow`, depois que o navegador já rolou. Devolve a função que desfaz.
+ * `pageshow`, depois que o navegador já rolou. O Safari não rola: aí vale o ponto guardado na
+ * saída. Devolve a função que desfaz.
  */
 export function takeOverScroll(): () => void {
   if (!('scrollRestoration' in window.history)) return () => {};
   const take = (): void => {
     window.history.scrollRestoration = 'manual';
+    const left = (window.history.state as { scrollY?: number } | null)?.scrollY ?? 0;
+    // `instant`: a folha de estilo anima a rolagem, e aqui a página ainda está abrindo.
+    if (left > 0 && window.scrollY === 0) window.scrollTo({ top: left, behavior: 'instant' });
   };
   const release = (): void => {
+    rememberScroll();
     window.history.scrollRestoration = 'auto';
   };
   if (document.readyState === 'complete') take();
