@@ -727,9 +727,9 @@ Os JSONs que o site oficial publica não vão na imagem. A API serve no mesmo en
 saem do Redis (`/data/status.json`, `/data/summary.json`, `/data/history.json` e
 `/data/history-compact.json`), que o painel e o quadro `/embed.html` leem; os outros respondem 404.
 
-O Cloudflare Worker expõe um subconjunto (`/status`, com os filtros `?uf=` e `?document=`,
-`/summary`, `/health` e o histórico acumulado em `/history` e `/services/:id/history`), as
-ocorrências de até 90 dias em `/incidents` (mesmos filtros) e as publicações oficiais em `/news`
+O Cloudflare Worker expõe um subconjunto (`/status`, com os filtros `?uf=` e `?document=`, que
+aceitam vários valores separados por vírgula, `/summary`, `/health` e o histórico acumulado em
+`/history` e `/services/:id/history`), as ocorrências de até 90 dias em `/incidents` (mesmos filtros) e as publicações oficiais em `/news`
 (filtro `?document=`), lidas do site publicado, o selo em SVG
 (`/badge/:uf.svg` e `/badge/:documento/:uf.svg`, veja [Feed RSS e selos](#feed-rss-e-selos)),
 a leitura dos PDFs das Notas Técnicas (`/pdf`), mais as rotas dos avisos no
@@ -752,6 +752,7 @@ OpenAPI, como o Swagger Editor. Exemplo, com a URL do Worker em `$API`:
 
     curl "$API/api/v1/summary"                          # disponibilidade agregada
     curl "$API/api/v1/status?uf=MT&document=NFe"         # um documento num estado
+    curl "$API/api/v1/status?uf=SP,MG&document=NFe,CTe"  # vários de cada
     curl "$API/api/v1/incidents?uf=MT"                   # as quedas do estado
     curl "$API/api/v1/services/NFe:SP/history?period=6h" # série de um serviço
 

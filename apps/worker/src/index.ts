@@ -170,16 +170,20 @@ async function handleIncidents(url: URL, env: Env): Promise<Response> {
   });
 }
 
-/** `/news`: as publicações oficiais. Elas são nacionais: só o documento filtra. */
+/**
+ * `/news`: as publicações oficiais. Elas são nacionais: só o documento filtra. Com vários,
+ * vale a publicação que trata de pelo menos um deles.
+ */
 async function handleNews(url: URL, env: Env): Promise<Response> {
   if (url.searchParams.has('uf')) return error('as notícias são nacionais: não há filtro uf', 400);
   const filter = parseServiceFilter(url.searchParams);
   if (typeof filter === 'string') return error(filter, 400);
-  const { document } = filter;
-  if (!document) return siteJson(env, 'news.json', null);
+  if (!isFiltering(filter)) return siteJson(env, 'news.json', null);
   return siteJson(env, 'news.json', (text) => {
     const file = JSON.parse(text) as NewsFileDTO;
-    const items = file.items.filter((item) => item.documents.includes(document));
+    const items = file.items.filter((item) =>
+      item.documents.some((document) => filter.documents.includes(document))
+    );
     return JSON.stringify({ ...file, items });
   });
 }

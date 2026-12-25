@@ -107,6 +107,7 @@ const CASES: [route: string, url: string, env: () => Env, status: number][] = [
   ['/status', '/status', empty, 503],
   ['/status', '/status', failing, 503],
   ['/status', '/status?uf=sp&document=nf-e', withRound, 200],
+  ['/status', '/status?uf=sp,MG&document=nfe,cte', withRound, 200],
   ['/status', '/status?uf=XX', withRound, 400],
   ['/status', '/status?uf=SP', empty, 503],
   ['/incidents', '/incidents', site, 200],

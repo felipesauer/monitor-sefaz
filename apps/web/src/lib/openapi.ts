@@ -24,15 +24,21 @@ const ufFilter = {
   name: 'uf',
   in: 'query',
   required: false,
-  description: 'Só os serviços deste estado (MT, sp...).',
-  schema: { type: 'string', pattern: '^[A-Za-z]{2}$', examples: ['MT'] },
+  description: 'Só os serviços deste estado (MT, sp...), ou de vários, separados por vírgula.',
+  schema: {
+    type: 'string',
+    pattern: '^\\s*[A-Za-z]{2}\\s*(,\\s*[A-Za-z]{2}\\s*)*$',
+    examples: ['MT', 'SP,MG'],
+  },
 } as const;
 const documentFilter = {
   name: 'document',
   in: 'query',
   required: false,
-  description: 'Só este documento, sem diferenciar maiúsculas nem hífen (NFe, nf-e...).',
-  schema: { type: 'string', examples: documentTypeSchema.options },
+  description:
+    'Só este documento, sem diferenciar maiúsculas nem hífen (NFe, nf-e...), ou vários, ' +
+    'separados por vírgula.',
+  schema: { type: 'string', examples: [...documentTypeSchema.options, 'NFe,CTe'] },
 } as const;
 
 /** Resposta do selo: uma imagem SVG. */
