@@ -1,5 +1,11 @@
 # @monitor-sefaz/contracts
 
+## 0.28.1
+
+### Patch Changes
+
+- a30e76f: Um serviço com `latencyMs` 0 conta como não medido, e não entra na média de tempo (`averageLatency` e `avgLatencyMs` do `StatusReport`). Antes, as fontes que não medem o tempo puxavam a média para baixo.
+
 ## 0.28.0
 
 ### Minor Changes
