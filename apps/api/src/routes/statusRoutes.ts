@@ -4,6 +4,7 @@ import {
   historyQuerySchema,
   LATENCY_BUCKET_MS,
   normalizeServiceId,
+  statusListQuerySchema,
   statusQuerySchema,
   type EnvironmentValue,
   type HistoryPeriod,
@@ -41,12 +42,12 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
   });
 
   const getStatus = async (request: FastifyRequest) => {
-    const query = statusQuerySchema.parse(request.query);
+    const query = statusListQuerySchema.parse(request.query);
     const at = await lastRound(store, query.env);
     const all = await store.getSnapshot(query.env);
     const services = all
-      .filter((s) => (query.document ? s.document === query.document : true))
-      .filter((s) => (query.uf ? s.uf === query.uf : true));
+      .filter((s) => (query.document ? query.document.includes(s.document) : true))
+      .filter((s) => (query.uf ? query.uf.includes(s.uf) : true));
     return {
       environment: query.env,
       generatedAt: new Date(at).toISOString(),

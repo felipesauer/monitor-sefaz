@@ -11,3 +11,17 @@ export function findDocument(raw: string): DocumentType | null {
   const name = raw.trim().replace(/-/g, '').toLowerCase();
   return Object.values(DocumentType).find((d) => d.toLowerCase() === name) ?? null;
 }
+
+/** Os valores de um filtro separados por vírgula ou repetidos, ou o primeiro que não existe. */
+export function readFilterList<T>(
+  values: readonly string[],
+  find: (raw: string) => T | null
+): readonly T[] | { readonly invalid: string } {
+  const found = new Set<T>();
+  for (const raw of values.flatMap((value) => value.split(','))) {
+    const value = find(raw);
+    if (value === null) return { invalid: raw.trim() || '(vazio)' };
+    found.add(value);
+  }
+  return [...found];
+}

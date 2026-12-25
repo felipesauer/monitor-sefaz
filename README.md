@@ -709,6 +709,12 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/incidents`            | Quedas e instabilidades que tocam o período (`?period=6h\|24h\|72h`)                            |
 | GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
 
+No `/status`, os filtros `uf` e `document` aceitam um ou vários valores separados por
+vírgula (`?uf=SP,MG&document=nfe,cte`) ou parâmetros repetidos (`?uf=SP&uf=MG`).
+A resposta reúne os serviços de qualquer UF e de qualquer documento pedidos. Um item
+inválido, mesmo no meio de uma lista, recusa a consulta inteira com HTTP 400 e indica
+qual valor corrigir.
+
 O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada, também depois de
 reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia, abaixo do piso de
 cobertura ou em que nenhum serviço foi lido (o servidor sem internet ou o certificado recusado, no
