@@ -39,18 +39,52 @@ export function anchorId(hash: string): string {
   }
 }
 
+/** Onde a página estava ao sair dela, para o navegador que não volta sozinho ao ponto. */
+const LEFT_AT_KEY = 'monitor-sefaz:left-at';
+
+/** O endereço já é o de outra página, e a rolagem ainda é a da anterior: não serve para ela. */
+let openingAnother = false;
+
+function saveLeftAt(): void {
+  try {
+    const left = { href: window.location.href, y: openingAnother ? 0 : window.scrollY };
+    window.sessionStorage.setItem(LEFT_AT_KEY, JSON.stringify(left));
+  } catch {
+    // Sem armazenamento (cookies bloqueados), fica o que o navegador fizer.
+  }
+}
+
+/** O ponto em que esta página ficou, ao recarregar ou voltar a ela; fora disso, 0. */
+function leftAt(): number {
+  const [entry] = window.performance.getEntriesByType('navigation');
+  const type = (entry as PerformanceNavigationTiming | undefined)?.type;
+  if (type !== 'reload' && type !== 'back_forward') return 0;
+  try {
+    const saved: unknown = JSON.parse(window.sessionStorage.getItem(LEFT_AT_KEY) ?? 'null');
+    const { href, y } = (saved ?? {}) as { href?: unknown; y?: unknown };
+    return href === window.location.href && typeof y === 'number' ? y : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /**
  * Com o site aberto, é ele que rola a página ao voltar e avançar (o conteúdo chega depois do
  * endereço). Ao sair, devolve o controle ao navegador, que guarda o modo junto com a rolagem:
  * recarregar, ou voltar de outro site, cai no mesmo ponto. O controle só é tomado no
- * `pageshow`, depois que o navegador já rolou. Devolve a função que desfaz.
+ * `pageshow`, depois que o navegador já rolou. O Safari não rola: aí vale o ponto guardado na
+ * saída. Devolve a função que desfaz.
  */
 export function takeOverScroll(): () => void {
   if (!('scrollRestoration' in window.history)) return () => {};
   const take = (): void => {
     window.history.scrollRestoration = 'manual';
+    const left = window.scrollY === 0 ? leftAt() : 0;
+    // `instant`: a folha de estilo anima a rolagem, e aqui a página ainda está abrindo.
+    if (left > 0) window.scrollTo({ top: left, behavior: 'instant' });
   };
   const release = (): void => {
+    saveLeftAt();
     window.history.scrollRestoration = 'auto';
   };
   if (document.readyState === 'complete') take();
@@ -83,6 +117,7 @@ export function navigate(page: Page, hash = '', search = ''): void {
  * novo traz os nomes certos.
  */
 export function loadFully(): void {
+  openingAnother = true;
   window.location.reload();
 }
 

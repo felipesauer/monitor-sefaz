@@ -143,6 +143,9 @@ export function monthlyReportsFixture() {
   };
 }
 
+/** O bloqueio da política de conteúdo no console: cada navegador escreve de um jeito. */
+export const CSP_MESSAGE = /Content[- ]Security[- ]Policy/i;
+
 /**
  * `page` com o status fixo e com a lista de erros de JavaScript não tratados da
  * página, que todo teste confere no fim: nenhuma tela pode quebrar. O que a política de
@@ -154,7 +157,7 @@ export const test = base.extend<{ pageErrors: Error[] }>({
       const errors: Error[] = [];
       page.on('pageerror', (err) => errors.push(err));
       page.on('console', (message) => {
-        if (/Content Security Policy/i.test(message.text())) errors.push(new Error(message.text()));
+        if (CSP_MESSAGE.test(message.text())) errors.push(new Error(message.text()));
       });
       // A mesma hora nos dois, como numa coleta: com o status mais novo que o arquivo, o site
       // soma a leitura dele, e o CT-e de MT apareceria caindo de novo.

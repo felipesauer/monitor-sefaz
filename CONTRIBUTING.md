@@ -64,7 +64,7 @@ A coleta reescreve arquivos em `apps/web/public/data`, que não entram na PR. Pa
 
    ```bash
    pnpm --filter @monitor-sefaz/web build
-   pnpm --filter @monitor-sefaz/web exec playwright install chromium
+   pnpm --filter @monitor-sefaz/web exec playwright install chromium firefox webkit
    pnpm --filter @monitor-sefaz/web e2e
    ```
 

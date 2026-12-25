@@ -12,7 +12,7 @@ onde o repositório a impõe; "(sem check)" quer dizer que nada a verifica além
 - Aplicar a formatação: `pnpm format` (Prettier, `.prettierrc.json`: aspas simples, `;`, 100 colunas, 2 espaços, `trailingComma: es5`).
 - Um pacote só: `pnpm --filter @monitor-sefaz/<nome> test` (ou `typecheck`, `lint`). Vale durante o trabalho; o portão final é o da raiz.
 - Testes no navegador (Playwright, `apps/web/e2e/`), sobre o site buildado: `pnpm --filter @monitor-sefaz/web build`, depois
-  `pnpm --filter @monitor-sefaz/web exec playwright install chromium` e `pnpm --filter @monitor-sefaz/web e2e`. O CI roda no `e2e.yml`
+  `pnpm --filter @monitor-sefaz/web exec playwright install chromium firefox webkit` e `pnpm --filter @monitor-sefaz/web e2e`. O CI roda no `e2e.yml`
   e o Lighthouse no `lighthouse.yml`, nos PRs que mexem em `apps/web/` ou `packages/`.
 - O `build`, o `typecheck` e o `test` dependem do build das libs (`turbo.json`, `dependsOn: ["^build"]`): o turbo cuida da ordem, não rode
   `tsc` ou `vitest` solto esperando o mesmo resultado.
