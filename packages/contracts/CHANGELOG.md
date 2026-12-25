@@ -1,5 +1,11 @@
 # @monitor-sefaz/contracts
 
+## 0.28.2
+
+### Patch Changes
+
+- ff0fa9b: Corrige a validação de statusQuerySchema: normaliza UF e documento em qualquer caixa, inclusive os documentos com hífen, e rejeita filtros desconhecidos com orientação sobre os valores aceitos.
+
 ## 0.28.1
 
 ### Patch Changes
