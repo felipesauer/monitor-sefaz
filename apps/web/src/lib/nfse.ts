@@ -68,6 +68,18 @@ export function nfseGroups(file: NfseFileDTO): {
   };
 }
 
+/**
+ * O pior estado da produção, para o selo; `null` sem leitura. Se o que foi lido está no ar mas
+ * falta uma das APIs, também é `null`: não dá para dizer que a NFS-e está no ar.
+ */
+export function worstNfseStatus(file: NfseFileDTO): NfseStatus | null {
+  const { production } = nfseGroups(file);
+  const read = production.filter((s) => !s.unread);
+  if (read.some((s) => s.status === 'offline')) return 'offline';
+  if (read.some((s) => s.status === 'slow')) return 'slow';
+  return read.length > 0 && read.length === production.length ? 'online' : null;
+}
+
 const names = (services: readonly NfseServiceDTO[]) => joinList(services.map(shortName));
 
 /** O pior estado de produção, para a frase do topo. */

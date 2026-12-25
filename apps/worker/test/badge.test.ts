@@ -9,6 +9,8 @@ import {
 import {
   BADGE_MAX_AGE_SECONDS,
   badgeFor,
+  isNfseBadgePath,
+  nfseBadgeFor,
   parseBadgePath,
   renderBadgeSvg,
   textWidth,
@@ -196,5 +198,57 @@ describe('Worker /badge', () => {
   it('responde 404 para UF desconhecida', async () => {
     const res = await call('/api/v1/badge/ZZ.svg', envWithRound(roundText));
     expect(res.status).toBe(404);
+  });
+});
+
+describe('selo da NFS-e Nacional', () => {
+  const api = (over: Record<string, unknown> = {}) => ({
+    environment: 'producao',
+    status: 'online',
+    ...over,
+  });
+  const file = (services: unknown[]) =>
+    JSON.stringify({ v: 1, measuredAt: '2026-12-16T00:00:00.000Z', services });
+  const state = (...services: unknown[]) => nfseBadgeFor(file(services), NOW).state;
+
+  it('vale o caminho com ou sem hífen, em qualquer caixa', () => {
+    for (const name of ['nfse', 'NFS-e', 'NFSe'])
+      expect(isNfseBadgePath(`/api/v1/badge/${name}.svg`)).toBe(true);
+    expect(isNfseBadgePath('/api/v1/badge/nfe/MT.svg')).toBe(false);
+  });
+
+  it('mostra o pior estado da produção; o ambiente de testes não conta', () => {
+    expect(state(api(), api())).toBe('OPERATIONAL');
+    expect(state(api(), api({ status: 'slow' }))).toBe('SLOW');
+    expect(state(api({ status: 'slow' }), api({ status: 'offline' }))).toBe('DOWN');
+    expect(state(api(), api({ environment: 'producao-restrita', status: 'offline' }))).toBe(
+      'OPERATIONAL'
+    );
+  });
+
+  it('nunca diz "no ar" com uma API sem leitura, sem o arquivo ou com a medição velha', () => {
+    expect(state(api(), api({ unread: true }))).toBe('ERROR');
+    expect(state(api({ status: 'offline' }), api({ unread: true }))).toBe('DOWN');
+    expect(state()).toBe('ERROR');
+    expect(nfseBadgeFor(null, NOW).state).toBe('ERROR');
+    const late = Date.parse('2026-12-16T00:00:00.000Z') + STALE_AFTER_MS + 1;
+    expect(nfseBadgeFor(file([api()]), late).state).toBe('STALE');
+  });
+
+  it('o Worker desenha o selo com o nfse.json do site, e "sem dados" se não der para ler', async () => {
+    vi.useFakeTimers({ now: NOW });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetched = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(file([api({ status: 'slow' })])))
+      .mockResolvedValueOnce(new Response('fora', { status: 503 }));
+    const read = await call('/api/v1/badge/nfse.svg', { SITE_URL: 'https://a.example' } as Env);
+    expect(await read.text()).toContain('aria-label="NFS-e Nacional: lenta"');
+    expect(String(fetched.mock.calls[0]![0])).toBe('https://a.example/data/nfse.json');
+    const failed = await call('/api/v1/badge/nfse.svg', { SITE_URL: 'https://b.example' } as Env);
+    expect(failed.status).toBe(200);
+    expect(await failed.text()).toContain('NFS-e Nacional: sem dados');
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 });

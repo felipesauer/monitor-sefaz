@@ -2,6 +2,7 @@ import type { UF } from '@monitor-sefaz/catalog';
 import { EMBED_HEIGHT, EMBED_PATH } from './embed.js';
 import { feedPath } from './feed.js';
 import { DOC_LABEL } from './labels.js';
+import { NFSE, pagePath, type Page } from './pages.js';
 
 /**
  * Os trechos que a aba de integrações oferece para copiar. Ficam aqui, fora do
@@ -15,8 +16,12 @@ export function workerBase(raw: string | undefined): string | null {
   return base ? base : null;
 }
 
-/** Selo SVG ao vivo do Worker: da UF (pior estado) ou de um documento da UF. */
+/** A escolha do selo da NFS-e Nacional, que é uma só para o país: o estado não conta. */
+export const NFSE_BADGE = 'NFSe';
+
+/** Selo SVG ao vivo do Worker: da UF (pior estado), de um documento da UF ou da NFS-e. */
 export function badgeUrl(api: string, uf: UF, document?: string): string {
+  if (document === NFSE_BADGE) return `${api}/api/v1/badge/nfse.svg`;
   return document
     ? `${api}/api/v1/badge/${document.toLowerCase()}/${uf}.svg`
     : `${api}/api/v1/badge/${uf}.svg`;
@@ -24,17 +29,24 @@ export function badgeUrl(api: string, uf: UF, document?: string): string {
 
 /** O texto alternativo do selo, o mesmo nome que o selo mostra. */
 export function badgeAlt(uf: UF, document?: string): string {
+  if (document === NFSE_BADGE) return 'NFS-e Nacional';
   return document ? `${DOC_LABEL[document] ?? document} ${uf}` : `SEFAZ-${uf}`;
 }
 
-/** Selo em Markdown, já com o link para a página da UF. */
+/** A página do site para onde o selo leva. */
+function badgePage(site: string, uf: UF, document?: string): string {
+  const page: Page = document === NFSE_BADGE ? NFSE : { kind: 'uf', uf };
+  return `${site}${pagePath(page)}`;
+}
+
+/** Selo em Markdown, já com o link para a página da UF ou da NFS-e. */
 export function badgeMarkdown(api: string, site: string, uf: UF, document?: string): string {
-  return `[![${badgeAlt(uf, document)}](${badgeUrl(api, uf, document)})](${site}sefaz-${uf.toLowerCase()}/)`;
+  return `[![${badgeAlt(uf, document)}](${badgeUrl(api, uf, document)})](${badgePage(site, uf, document)})`;
 }
 
 /** Selo em HTML, para sites e sistemas. */
 export function badgeHtml(api: string, site: string, uf: UF, document?: string): string {
-  return `<a href="${site}sefaz-${uf.toLowerCase()}/"><img src="${badgeUrl(api, uf, document)}" alt="${badgeAlt(uf, document)}"></a>`;
+  return `<a href="${badgePage(site, uf, document)}"><img src="${badgeUrl(api, uf, document)}" alt="${badgeAlt(uf, document)}"></a>`;
 }
 
 /** Endereço do quadro embutível de uma UF, no tema claro ou escuro. */
@@ -98,6 +110,7 @@ export const API_ROUTES: readonly { path: string; description: string }[] = [
   { path: '/api/v1/history', description: 'O histórico das últimas 72 horas' },
   { path: '/api/v1/services/{id}/history', description: 'A série de um serviço, como NFe:SP' },
   { path: '/api/v1/badge/{uf}.svg', description: 'O selo do estado' },
+  { path: '/api/v1/badge/nfse.svg', description: 'O selo da NFS-e Nacional' },
   { path: '/mcp', description: 'O servidor MCP, para assistentes de IA' },
 ];
 

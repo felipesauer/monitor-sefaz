@@ -73,6 +73,20 @@ describe('IntegrationsPage', () => {
     );
   });
 
+  it('o selo da NFS-e Nacional não depende do estado e leva à página dela', () => {
+    vi.stubEnv('VITE_API_BASE_URL', API);
+    renderPage();
+    choose('Documento do selo', 'NFS-e Nacional');
+    expect(screen.getByRole('img', { name: 'Selo da NFS-e Nacional' })).toHaveAttribute(
+      'src',
+      `${API}/api/v1/badge/nfse.svg`
+    );
+    expect(code('Selo em Markdown')).toBe(
+      `[![NFS-e Nacional](${API}/api/v1/badge/nfse.svg)](${SITE}nfse-nacional/)`
+    );
+    expect(code('Selo em HTML')).toContain(`<a href="${SITE}nfse-nacional/">`);
+  });
+
   it('o tema escuro muda a prévia e o trecho do quadro', () => {
     renderPage();
     expect(code('Quadro em HTML')).not.toContain('tema=escuro');

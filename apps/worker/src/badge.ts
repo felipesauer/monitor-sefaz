@@ -1,5 +1,10 @@
 import { DocumentType } from '@monitor-sefaz/catalog';
-import type { KvRoundText, ServiceStateValue } from '@monitor-sefaz/contracts';
+import type {
+  KvRoundText,
+  NfseFileDTO,
+  NfseStatus,
+  ServiceStateValue,
+} from '@monitor-sefaz/contracts';
 import { STALE_AFTER_MS } from '@monitor-sefaz/mcp';
 import { safeDecode } from './decode.js';
 import { findDocument, findUf } from './serviceFilter.js';
@@ -9,6 +14,7 @@ import { findDocument, findUf } from './serviceFilter.js';
  *
  *   GET /api/v1/badge/MT.svg       pior estado entre os documentos da UF
  *   GET /api/v1/badge/NFe/MT.svg   um documento de uma UF
+ *   GET /api/v1/badge/nfse.svg     a NFS-e Nacional (`nfse.json` do site)
  *
  * É a versão ao vivo dos JSONs `badges/*.json` do site (formato endpoint do
  * shields.io): não depende do shields.io e segue a rodada que a coleta grava a
@@ -29,13 +35,14 @@ interface BadgeLook {
 }
 
 /** O que o selo mostra: o estado do serviço, ou que a leitura está velha demais para dizê-lo. */
-export type BadgeState = ServiceStateValue | 'STALE';
+export type BadgeState = ServiceStateValue | 'STALE' | 'SLOW';
 
 /** Os mesmos textos dos selos do site (`apps/web/src/lib/badges.ts`). */
 const LOOK: Record<BadgeState, BadgeLook> = {
   OPERATIONAL: { message: 'no ar', color: '#4c1' },
   CONTINGENCY: { message: 'em contingência', color: '#fe7d37' },
   SLOWDOWN: { message: 'instável', color: '#dfb317' },
+  SLOW: { message: 'lenta', color: '#dfb317' },
   DOWN: { message: 'fora do ar', color: '#e05d44' },
   ERROR: { message: 'sem dados', color: '#9f9f9f' },
   STALE: { message: 'desatualizado', color: '#9f9f9f' },
@@ -155,6 +162,38 @@ export function badgeFor(
     'OPERATIONAL' as ServiceStateValue
   );
   return { label, state };
+}
+
+/** O caminho é o do selo da NFS-e Nacional (`badge/nfse.svg`, com ou sem hífen)? */
+export const isNfseBadgePath = (pathname: string): boolean =>
+  /\/badge\/nfs-?e\.svg$/i.test(pathname);
+
+const NFSE_STATE: Record<NfseStatus, BadgeState> = {
+  online: 'OPERATIONAL',
+  slow: 'SLOW',
+  offline: 'DOWN',
+};
+
+/**
+ * O selo da NFS-e Nacional, com o pior estado entre as APIs de produção do `nfse.json`. Sem o
+ * arquivo, ou com o que foi lido no ar mas uma API sem leitura, sai "sem dados".
+ */
+export function nfseBadgeFor(
+  text: string | null,
+  now: number = Date.now()
+): { label: string; state: BadgeState } {
+  const label = 'NFS-e Nacional';
+  // Sem validação Zod: o arquivo vem da nossa própria coleta.
+  const file = text === null ? null : (JSON.parse(text) as NfseFileDTO);
+  const production = (file?.services ?? []).filter((s) => s.environment === 'producao');
+  const read = production.filter((s) => !s.unread);
+  const worst = (['offline', 'slow'] as const).find((status) =>
+    read.some((s) => s.status === status)
+  );
+  const allRead = read.length > 0 && read.length === production.length;
+  if (!file || (!worst && !allRead)) return { label, state: 'ERROR' };
+  if (!(now - Date.parse(file.measuredAt) <= STALE_AFTER_MS)) return { label, state: 'STALE' };
+  return { label, state: NFSE_STATE[worst ?? 'online'] };
 }
 
 /**

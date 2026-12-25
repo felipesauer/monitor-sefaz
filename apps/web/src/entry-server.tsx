@@ -13,7 +13,7 @@ import {
   type SiteVerification,
 } from './lib/seo.js';
 import { renderRobots, renderSitemap } from './lib/sitemap.js';
-import { renderBadges } from './lib/badges.js';
+import { renderBadges, renderNfseBadge } from './lib/badges.js';
 import { recordedArchive } from './lib/incidentArchive.js';
 import { feedPath, NFSE_FEED_PATH, renderIncidentFeed, renderNfseFeed } from './lib/feed.js';
 import {
@@ -247,7 +247,9 @@ export function prerender({
         ]
       : []),
     ...(reports ? [{ path: REPORTS_FEED_PATH, content: renderReportsFeed(reports, siteUrl) }] : []),
-    ...(nfse ? [{ path: NFSE_FEED_PATH, content: renderNfseFeed(nfse, siteUrl) }] : []),
+    ...(nfse
+      ? [{ path: NFSE_FEED_PATH, content: renderNfseFeed(nfse, siteUrl) }, renderNfseBadge(nfse)]
+      : []),
   ];
 }
 

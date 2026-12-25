@@ -1,7 +1,8 @@
-import type { ServiceStateValue, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
+import type { NfseFileDTO, ServiceStateValue, StatusSnapshotDTO } from '@monitor-sefaz/contracts';
 import { ALL_UFS } from '@monitor-sefaz/catalog';
 import { STATE_SEVERITY } from '../components/serviceState.js';
 import { DOC_LABEL } from './labels.js';
+import { isNfseStale, NFSE_STATE, worstNfseStatus } from './nfse.js';
 import { isStale } from './time.js';
 
 /**
@@ -76,4 +77,20 @@ export function renderBadges(
     });
   }
   return files;
+}
+
+/**
+ * `badges/nfse.json`: o selo da NFS-e Nacional, uma só para o país, com o pior estado entre as
+ * APIs de produção. O ambiente de testes não conta.
+ */
+export function renderNfseBadge(
+  file: NfseFileDTO,
+  now: number = Date.now()
+): { path: string; content: string } {
+  const status = worstNfseStatus(file);
+  const state = status === null ? 'ERROR' : isNfseStale(file, now) ? 'STALE' : NFSE_STATE[status];
+  const look = badge('NFS-e Nacional', state);
+  // A página da NFS-e diz "Lenta", e não "Instável".
+  const content = state === 'SLOWDOWN' ? { ...look, message: 'lenta' } : look;
+  return { path: 'badges/nfse.json', content: JSON.stringify(content) };
 }

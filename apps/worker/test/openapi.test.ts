@@ -99,6 +99,7 @@ const siteDown = onSite('down.example');
 const FILES: Record<string, unknown> = {
   'https://site.example/data/incidents.json': { v: 1, since: AT, updatedAt: AT, runs: [] },
   'https://site.example/data/news.json': { updatedAt: AT, items: [] },
+  'https://site.example/data/nfse.json': { v: 1, measuredAt: AT, services: [] },
 };
 
 /** Rota do documento, endereço pedido, o KV e o status esperado. */
@@ -136,6 +137,8 @@ const CASES: [route: string, url: string, env: () => Env, status: number][] = [
   ['/badge/{uf}.svg', '/badge/SP.svg', withRound, 200],
   ['/badge/{uf}.svg', '/badge/SP.svg', empty, 200],
   ['/badge/{uf}.svg', '/badge/ZZ.svg', withRound, 404],
+  ['/badge/nfse.svg', '/badge/nfse.svg', site, 200],
+  ['/badge/nfse.svg', '/badge/nfse.svg', siteDown, 200],
   ['/badge/{documento}/{uf}.svg', '/badge/nfe/SP.svg', withRound, 200],
   ['/badge/{documento}/{uf}.svg', '/badge/rps/SP.svg', withRound, 404],
 ];
