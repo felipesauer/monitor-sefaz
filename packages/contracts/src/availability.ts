@@ -19,13 +19,12 @@ export function isUp(state: ServiceStateValue | string): boolean {
 /**
  * Latência média (ms) das medições, arredondada; `null` se não houver nenhuma.
  *
- * IMPORTANTE: NÃO descarta `latencyMs === 0`. É latência de rede real em ms e 0
- * é uma medição LEGÍTIMA (resposta sub-ms), não "sem dado". Filtrar `> 0`
- * descartava medições válidas e enviesava a média. Só valores
- * negativos (sentinela de ausência, hoje inexistente) são ignorados.
+ * `latencyMs === 0` é "não medido", e não entra na conta: é o que mandam as fontes que
+ * não medem o tempo (as do BP-e e da NF3e, por exemplo), e nenhuma leitura pela rede
+ * leva 0 ms. Contado, ele puxaria a média para baixo.
  */
 export function averageLatency(latenciesMs: readonly number[]): number | null {
-  const valid = latenciesMs.filter((ms) => ms >= 0);
+  const valid = latenciesMs.filter((ms) => ms > 0);
   if (valid.length === 0) return null;
   return Math.round(valid.reduce((a, b) => a + b, 0) / valid.length);
 }

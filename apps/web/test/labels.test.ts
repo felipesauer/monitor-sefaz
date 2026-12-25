@@ -10,13 +10,8 @@ describe('UF_NAME', () => {
 });
 
 describe('formatLatency', () => {
-  it('0 é medição legítima (resposta rápida), não "n/d"', () => {
-    // Regressão: 91 de 135 serviços têm tMed=0; tratar como "n/d" escondia o
-    // tempo na maioria dos cards saudáveis.
-    expect(formatLatency(0)).toEqual({ value: '<1', unit: 's' });
-  });
-
-  it('só ausência de medição (negativo / não-número) vira "n/d"', () => {
+  it('sem medida (0, negativo ou não-número) vira "n/d"', () => {
+    expect(formatLatency(0)).toEqual({ value: 'n/d', unit: '' });
     expect(formatLatency(-1)).toEqual({ value: 'n/d', unit: '' });
     expect(formatLatency(NaN)).toEqual({ value: 'n/d', unit: '' });
   });

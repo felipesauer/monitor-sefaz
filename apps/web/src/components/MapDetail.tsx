@@ -57,7 +57,7 @@ export function MapDetail({ uf, services, documents, loading }: MapDetailProps) 
   const worst = worstOf(own);
   const failing = own.filter((s) => isFailing(s.state)).length;
   const unread = own.filter((s) => s.state === 'ERROR').length;
-  const latency = median(own.map((s) => s.latencyMs).filter((v) => v >= 0));
+  const latency = median(own.map((s) => s.latencyMs).filter((v) => v > 0));
   const problems = problemsOf(own);
   const pillState: ServiceStateValue = failing && worst ? worst : unread ? 'ERROR' : 'OPERATIONAL';
   const pillColor = STATE_META[pillState].color;

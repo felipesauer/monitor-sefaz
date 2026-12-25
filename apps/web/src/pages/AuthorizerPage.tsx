@@ -64,7 +64,7 @@ function worst(services: readonly ServiceStatusDTO[]): ServiceStateValue | null 
 function medianLatency(services: readonly ServiceStatusDTO[]): number | null {
   const values = services
     .map((s) => s.latencyMs)
-    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0)
     .sort((a, b) => a - b);
   if (!values.length) return null;
   const mid = Math.floor(values.length / 2);
