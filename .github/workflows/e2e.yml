@@ -1,7 +1,7 @@
 name: Testes no navegador
 
-# Roda os testes do Playwright (apps/web/e2e) num Chrome de computador e num de
-# celular, sobre o site buildado. O status.json vem de uma fixture do próprio
+# Roda os testes do Playwright (apps/web/e2e) no Chromium, de computador e de celular, no
+# Firefox e no WebKit (o motor do Safari), um job para cada, sobre o site buildado. O status.json vem de uma fixture do próprio
 # teste, então não depende da coleta nem da rede.
 on:
   pull_request:
@@ -29,8 +29,19 @@ permissions:
 
 jobs:
   e2e:
+    name: e2e (${{ matrix.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            projects: --project=computador --project=celular
+          - browser: firefox
+            projects: --project=firefox
+          - browser: webkit
+            projects: --project=iphone
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,16 +56,16 @@ jobs:
       - name: Build do site
         run: pnpm --filter "@monitor-sefaz/web..." build
 
-      - name: Instalar o Chromium
-        run: pnpm --filter @monitor-sefaz/web exec playwright install --with-deps chromium
+      - name: Instalar o navegador
+        run: pnpm --filter @monitor-sefaz/web exec playwright install --with-deps ${{ matrix.browser }}
 
       - name: Testes no navegador
-        run: pnpm --filter @monitor-sefaz/web e2e
+        run: pnpm --filter @monitor-sefaz/web e2e ${{ matrix.projects }}
 
       - name: Relatório dos testes
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: apps/web/playwright-report
           retention-days: 7

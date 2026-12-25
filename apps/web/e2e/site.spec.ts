@@ -296,6 +296,9 @@ test.describe('Relatórios mensais', () => {
 });
 
 test.describe('Celular', () => {
+  // Só o Chromium deixa mudar o tamanho da letra do navegador por fora.
+  test.skip(({ browserName }) => browserName !== 'chromium', 'usa uma opção do Chromium');
+
   // A letra grande é a do navegador (Configurações > Tamanho da fonte), e não o zoom.
   for (const fontSize of [16, 32]) {
     test(`em 360 px, com a letra em ${fontSize} px, nada rola de lado`, async ({

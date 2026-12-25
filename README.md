@@ -958,11 +958,12 @@ Comandos, a partir da raiz:
     pnpm typecheck    checagem de tipos
     pnpm lint         ESLint
 
-Os testes no navegador (Playwright) rodam sobre o site buildado, num Chrome de
-computador e num de celular; o CI os roda no workflow `e2e.yml`:
+Os testes no navegador (Playwright) rodam sobre o site buildado, no Chromium (de
+computador e de celular), no Firefox e no WebKit, o motor do Safari; o CI os roda no workflow
+`e2e.yml`. Para rodar num só, acrescente `--project=firefox` ao último comando:
 
     pnpm --filter @monitor-sefaz/web build
-    pnpm --filter @monitor-sefaz/web exec playwright install chromium
+    pnpm --filter @monitor-sefaz/web exec playwright install chromium firefox webkit
     pnpm --filter @monitor-sefaz/web e2e
 
 Os testes (Vitest) nunca dependem da rede: as respostas da SEFAZ vêm de fixtures em
