@@ -5,6 +5,7 @@ import type {
   ServiceStateValue,
 } from '@monitor-sefaz/contracts';
 import { joinList } from './list.js';
+import { formatUptime } from './monthlyReport.js';
 import { isStale } from './time.js';
 
 /** O estado da NFS-e nas cores e rótulos dos selos do resto do site. */
@@ -113,7 +114,5 @@ export function shortName(service: { name: string }): string {
 
 /** "99,82%" com duas casas, arredondado para baixo, como no resto do site. */
 export function formatNfseUptime(ratio: number | null): string | null {
-  if (ratio === null) return null;
-  const pct = Math.floor(ratio * 10_000) / 100;
-  return `${pct.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+  return ratio === null ? null : formatUptime(ratio * 100);
 }
