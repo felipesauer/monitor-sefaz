@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-148 em vigor, 6 substituídas.
+149 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-155](adr-155.md) | Ao recarregar ou voltar de outro site, o ponto da página vem do sessionStorage quando o navegador não rola sozinho | 2026-12-25 |
 | [ADR-154](adr-154.md) | Os testes no navegador rodam no Chromium, no Firefox e no WebKit, um job do CI para cada motor | 2026-12-25 |
 | [ADR-153](adr-153.md) | A acessibilidade do site é conferida pelo axe nos testes no navegador, página a página, sem regra desligada | 2026-12-25 |
 | [ADR-152](adr-152.md) | Na API pública, `uf` e `document` aceitam listas, e um valor inválido no meio recusa o pedido inteiro; as ferramentas do MCP seguem com um valor por chamada | 2026-12-25 |
