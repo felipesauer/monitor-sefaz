@@ -66,7 +66,7 @@ A NFS-e Nacional não passa pela SEFAZ e é uma só para o país. Peça sem a UF
 
 A Sefin Nacional emite, e o ADN guarda e distribui as notas. O quadro e o código de saída olham só
 a produção; o `--json` traz também a produção restrita, que é o ambiente de testes. Os sistemas
-próprios das prefeituras não entram, e o `watch` ainda não cobre a NFS-e.
+próprios das prefeituras não entram.
 
 ## Vigiando
 
@@ -86,6 +86,11 @@ leitura de menos de 20 minutos e com todos os serviços que ele já viu: se a NF
 leitura seguinte, ele continua esperando. Serve para segurar um lote até a SEFAZ voltar:
 
     npx @monitor-sefaz/cli watch SP --until-ok --max-wait 60 && ./emitir-lote.sh
+
+A NFS-e Nacional também pode ser vigiada, com as mesmas opções e sem a UF. Aqui, o lote espera a
+Sefin e o ADN voltarem:
+
+    npx @monitor-sefaz/cli watch --doc nfse --until-ok --max-wait 60 && ./emitir-nfse.sh
 
 Para quem já emite pelo SVC, a contingência não é um bloqueio. Com `--accept-contingency`, ela conta
 como no ar, no `watch` e no código de saída do `status`:

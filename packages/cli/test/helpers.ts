@@ -71,3 +71,30 @@ export function makeIO(fetchImpl: typeof fetch) {
   };
   return { io, out, err };
 }
+
+/** Fetch que devolve uma leitura por chamada (a última se repete); `'fail'` simula falha. */
+export function sequenceFetch(steps: readonly unknown[]) {
+  let i = 0;
+  const calls = { count: 0 };
+  const fetchImpl = (async () => {
+    const step = steps[Math.min(i, steps.length - 1)]!;
+    i += 1;
+    calls.count += 1;
+    if (step === 'fail') throw new Error('sem rede');
+    return new Response(JSON.stringify(step), { status: 200 });
+  }) as unknown as typeof fetch;
+  return { fetchImpl, calls };
+}
+
+/** IO com relógio falso: cada `sleep` avança o relógio, sem esperar de verdade. */
+export function watchIO(fetchImpl: typeof fetch) {
+  const base = makeIO(fetchImpl);
+  let clock = NOW;
+  const slept: number[] = [];
+  base.io.now = () => clock;
+  base.io.sleep = async (ms) => {
+    slept.push(ms);
+    clock += ms;
+  };
+  return { ...base, slept };
+}

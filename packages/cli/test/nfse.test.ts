@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXIT_ERROR, EXIT_OK, EXIT_PROBLEM, run } from '../src/index.js';
-import { NOW, fakeFetch, makeIO } from './helpers.js';
+import { NOW, fakeFetch, makeIO, sequenceFetch, watchIO } from './helpers.js';
 
 const api = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -76,11 +76,11 @@ describe('run status --doc nfse', () => {
     expect(body.unread).toEqual(['ADN (Ambiente de Dados Nacional)']);
   });
 
-  it('recusa a UF e o watch, dizendo o comando certo', async () => {
-    for (const args of [['status', 'MT'], ['watch']]) {
+  it('recusa a UF, dizendo o comando certo', async () => {
+    for (const command of ['status', 'watch']) {
       const { io, err } = nfse([SEFIN, ADN]);
-      expect(await run([...args, '--doc', 'nfse'], io)).toBe(EXIT_ERROR);
-      expect(err.join('\n')).toContain('status --doc nfse');
+      expect(await run([command, 'MT', '--doc', 'nfse'], io)).toBe(EXIT_ERROR);
+      expect(err.join('\n')).toContain(`Use sem a UF: ${command} --doc nfse.`);
     }
   });
 
@@ -91,5 +91,53 @@ describe('run status --doc nfse', () => {
     const other = makeIO(fakeFetch({}));
     expect(await run(['status', '--doc', 'nfse'], other.io)).toBe(EXIT_ERROR);
     expect(other.err.join('\n')).toContain('nfse.json');
+  });
+});
+
+describe('run watch --doc nfse', () => {
+  const at = (minutes: number) => new Date(Date.UTC(2026, 11, 15, 16, minutes)).toISOString();
+  const up = (minutes: number) => file([SEFIN, ADN, RESTRITA], at(minutes));
+  const down = (minutes: number) =>
+    file([{ ...SEFIN, status: 'offline', detail: 'HTTP 503' }, ADN], at(minutes));
+  const watchNfse = (steps: unknown[], ...args: string[]) => {
+    const io = watchIO(sequenceFetch(steps).fetchImpl);
+    return { ...io, done: run(['watch', '--doc', 'nfse', ...args], io.io) };
+  };
+
+  it('sai com 2 quando a Sefin cai, imprimindo só a mudança', async () => {
+    const { done, out, err } = watchNfse([up(0), up(5), down(10)]);
+    expect(await done).toBe(EXIT_PROBLEM);
+    expect(err[0]).toContain('Vigiando NFS-e Nacional, lendo a cada 60 s.');
+    expect(out).toHaveLength(2);
+    expect(out[0]).toContain('NFS-e Nacional');
+    expect(out[1]).toContain('Sefin Nacional: No ar → Fora do ar (HTTP 503)');
+  });
+
+  it('sai com 2 na hora se já estiver fora, ou se uma API ficar sem leitura', async () => {
+    expect(await watchNfse([down(0)]).done).toBe(EXIT_PROBLEM);
+    const { done, out } = watchNfse([up(0), file([SEFIN, { ...ADN, unread: true }], at(5))]);
+    expect(await done).toBe(EXIT_PROBLEM);
+    expect(out[1]).toContain('ADN (Ambiente de Dados Nacional): No ar → Sem leitura');
+  });
+
+  it('com --until-ok, espera os dois voltarem, e o ambiente de testes não conta', async () => {
+    const back = file([SEFIN, ADN, { ...RESTRITA, status: 'offline' }], at(5));
+    const { done, out, err } = watchNfse([down(0), file([SEFIN], at(2)), back], '--until-ok');
+    expect(await done).toBe(EXIT_OK);
+    expect(err[0]).toContain('Esperando NFS-e Nacional voltar ao normal');
+    expect(out[2]).toContain('ADN (Ambiente de Dados Nacional): No ar → Sem leitura');
+    expect(out[out.length - 1]).toBe('NFS-e Nacional: tudo no ar.');
+  });
+
+  it('a leitura velha encerra a vigia, dizendo que não é queda confirmada', async () => {
+    const { done, err } = watchNfse([up(0)]);
+    expect(await done).toBe(EXIT_PROBLEM);
+    expect(err.join('\n')).toContain('não é uma queda confirmada da NFS-e.');
+  });
+
+  it('--max-wait e as falhas seguidas valem igual', async () => {
+    expect(await watchNfse([up(0)], '--max-wait', '10').done).toBe(EXIT_OK);
+    expect(await watchNfse([down(0)], '--until-ok', '--max-wait', '10').done).toBe(EXIT_PROBLEM);
+    expect(await watchNfse(['fail']).done).toBe(EXIT_ERROR);
   });
 });

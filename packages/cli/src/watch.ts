@@ -1,4 +1,6 @@
 import { formatStatus, staleNote, updatedAt } from './format.js';
+import { describeNfseChanges, fetchNfse, formatNfse, isNfseUp } from './nfse.js';
+import type { NfseSnapshot } from './nfse.js';
 import { EXIT_ERROR, EXIT_OK, EXIT_PROBLEM, hasProblem, scopeOf, type RunIO } from './run.js';
 import { docLabel, fetchStatus, filterList, isStale, lacksReading, stateText } from './status.js';
 import type { Filter, ServiceStatus } from './status.js';
@@ -12,6 +14,8 @@ export interface WatchOptions {
   uf?: Filter;
   /** Um documento, vários, ou todos. */
   doc?: Filter;
+  /** Vigia a NFS-e Nacional, em vez da SEFAZ. Ela não tem UF nem documento. */
+  nfse?: boolean;
   intervalS: number;
   /** `false`: vigia até algo sair do normal. `true`: espera tudo voltar ao normal. */
   untilOk: boolean;
@@ -76,6 +80,78 @@ function withVanished(
   ];
 }
 
+/** Uma leitura já resumida ao que o laço precisa saber. */
+interface Reading {
+  generatedAt: string;
+  /** Algo do pedido está fora do normal ou sem leitura. */
+  problem: boolean;
+  /** O fim da frase do `--until-ok`: "tudo normal". */
+  okText: string;
+  /** O que mudou desde a leitura anterior, uma linha por serviço. */
+  changes: string[];
+  board: () => string;
+}
+
+/** O que está sendo vigiado: a SEFAZ ou a NFS-e. */
+interface Source {
+  /** "SEFAZ-MT NF-e", "NFS-e Nacional". */
+  where: string;
+  plural: boolean;
+  /** De quem seria a queda: "da SEFAZ". */
+  owner: string;
+  read: () => Promise<Reading>;
+}
+
+function sefazSource(opts: WatchOptions, io: RunIO, now: () => number): Source {
+  const ufs = filterList(opts.uf);
+  const seen = new Map<string, ServiceStatus>();
+  let previous: ServiceStatus[] = [];
+  return {
+    where: targetText(ufs, filterList(opts.doc)),
+    plural: ufs.length !== 1,
+    owner: 'da SEFAZ',
+    async read() {
+      const snapshot = await fetchStatus(opts.url, io.fetch);
+      const read = scopeOf(snapshot, opts.uf, opts.doc);
+      const scope = withVanished(seen, read);
+      for (const s of read) seen.set(key(s), s);
+      const changes = describeChanges(previous, scope);
+      previous = scope;
+      const contingency = scope.some((s) => s.state === 'CONTINGENCY');
+      return {
+        generatedAt: snapshot.generatedAt,
+        problem:
+          hasProblem(scope, opts.acceptContingency) || lacksReading(scope, opts.uf, opts.doc),
+        okText: contingency ? 'no ar, com contingência' : 'tudo normal',
+        changes,
+        board: () =>
+          formatStatus(snapshot, opts.uf, { color: io.color, doc: opts.doc, now: now() }),
+      };
+    },
+  };
+}
+
+function nfseSource(opts: WatchOptions, io: RunIO, now: () => number): Source {
+  let previous: NfseSnapshot | null = null;
+  return {
+    where: 'NFS-e Nacional',
+    plural: false,
+    owner: 'da NFS-e',
+    async read() {
+      const snapshot = await fetchNfse(opts.url, io.fetch);
+      const changes = previous ? describeNfseChanges(previous, snapshot) : [];
+      previous = snapshot;
+      return {
+        generatedAt: snapshot.measuredAt,
+        problem: !isNfseUp(snapshot),
+        okText: 'tudo no ar',
+        changes,
+        board: () => formatNfse(snapshot, { color: io.color, now: now() }),
+      };
+    },
+  };
+}
+
 /**
  * Lê o status de novo a cada `intervalS` segundos. Sem `--until-ok`, termina
  * com 2 assim que algum serviço do escopo sai do normal, fica sem leitura ou a
@@ -92,53 +168,43 @@ export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
   const sleep = io.sleep ?? defaultSleep;
   const now = io.now ?? Date.now;
   const deadline = opts.maxWaitMin === undefined ? null : now() + opts.maxWaitMin * 60_000;
-  const ufs = filterList(opts.uf);
-  const where = targetText(ufs, filterList(opts.doc));
+  const source = opts.nfse ? nfseSource(opts, io, now) : sefazSource(opts, io, now);
+  const { where } = source;
   io.stderr(
     opts.untilOk
-      ? `Esperando ${where} ${ufs.length === 1 ? 'voltar' : 'voltarem'} ao normal, lendo a cada ${opts.intervalS} s.`
+      ? `Esperando ${where} ${source.plural ? 'voltarem' : 'voltar'} ao normal, lendo a cada ${opts.intervalS} s.`
       : `Vigiando ${where}, lendo a cada ${opts.intervalS} s. Sai com 2 se algo sair do normal.`
   );
 
-  const seen = new Map<string, ServiceStatus>();
-  let last: { generatedAt: string; scope: ServiceStatus[] } | null = null;
+  let last: string | null = null;
   let warnedStale = false;
   let failures = 0;
   for (;;) {
     try {
-      const snapshot = await fetchStatus(opts.url, io.fetch);
+      const { generatedAt, problem, okText, changes, board } = await source.read();
       failures = 0;
-      const { generatedAt } = snapshot;
-      const read = scopeOf(snapshot, opts.uf, opts.doc);
-      const scope = withVanished(seen, read);
-      for (const s of read) seen.set(key(s), s);
       const note = staleNote(generatedAt, now());
-      if (!last) {
-        io.stdout(formatStatus(snapshot, opts.uf, { color: io.color, doc: opts.doc, now: now() }));
+      if (last === null) {
+        io.stdout(board());
       } else {
-        if (generatedAt !== last.generatedAt) {
+        if (generatedAt !== last) {
           const stamp = updatedAt(generatedAt);
-          for (const line of describeChanges(last.scope, scope)) {
-            io.stdout(stamp ? `${line} · ${stamp}` : line);
-          }
+          for (const line of changes) io.stdout(stamp ? `${line} · ${stamp}` : line);
         }
         if (note && !warnedStale) io.stderr(note);
       }
       warnedStale = note !== null;
-      last = { generatedAt, scope };
-      const problem =
-        hasProblem(scope, opts.acceptContingency) || lacksReading(scope, opts.uf, opts.doc);
+      last = generatedAt;
       if (!opts.untilOk && problem) return EXIT_PROBLEM;
       if (!opts.untilOk && note !== null) {
         const why = Number.isNaN(Date.parse(generatedAt)) ? 'leitura sem data' : 'leitura velha';
         io.stderr(
-          `Saindo com código 2: a coleta parou (${why}), não é uma queda confirmada da SEFAZ.`
+          `Saindo com código 2: a coleta parou (${why}), não é uma queda confirmada ${source.owner}.`
         );
         return EXIT_PROBLEM;
       }
       if (opts.untilOk && !problem && note === null) {
-        const contingency = scope.some((s) => s.state === 'CONTINGENCY');
-        io.stdout(`${where}: ${contingency ? 'no ar, com contingência' : 'tudo normal'}.`);
+        io.stdout(`${where}: ${okText}.`);
         return EXIT_OK;
       }
     } catch (err) {
@@ -151,8 +217,8 @@ export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
     const left = deadline === null ? Infinity : deadline - now();
     if (left <= 0) {
       io.stderr(`Tempo de espera (${opts.maxWaitMin} min) esgotado.`);
-      if (!last) return EXIT_ERROR;
-      return opts.untilOk || isStale(last.generatedAt, now()) ? EXIT_PROBLEM : EXIT_OK;
+      if (last === null) return EXIT_ERROR;
+      return opts.untilOk || isStale(last, now()) ? EXIT_PROBLEM : EXIT_OK;
     }
     await sleep(Math.min(opts.intervalS * 1000, left));
   }
