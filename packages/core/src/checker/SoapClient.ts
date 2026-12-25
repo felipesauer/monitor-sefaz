@@ -1,6 +1,7 @@
 import https from 'node:https';
 import type { AxiosInstance } from 'axios';
 import { createHttpClient } from '../http/httpClient.js';
+import { sefazCertificates } from '../http/trustedRoots.js';
 
 /** Resposta crua de uma requisição SOAP, com latência medida. */
 export interface SoapResponse {
@@ -21,8 +22,9 @@ export interface SoapClient {
 
 export interface AxiosSoapClientOptions {
   /**
-   * Aceita cadeias de certificado incompletas (necessário para algumas SEFAZ).
-   * Em produção com certificado A1, prefira `false` + cadeia confiável.
+   * Confere se o certificado do servidor é mesmo da SEFAZ. Padrão `true`: valem as CAs do
+   * Node, as de `NODE_EXTRA_CA_CERTS` e a cadeia da ICP-Brasil. Com `false`, aceita qualquer
+   * certificado, e alguém no meio da rede pode forjar o status.
    */
   readonly rejectUnauthorized?: boolean;
   /**
@@ -42,8 +44,8 @@ export interface ClientCertificate {
 
 /**
  * Implementação de `SoapClient` sobre axios. Usa `keepAlive`,
- * `rejectUnauthorized:false`, `validateStatus:()=>true` (HTTP 500
- * da SEFAZ ainda pode trazer XML útil) e medição de latência. Suporta
+ * `validateStatus:()=>true` (HTTP 500 da SEFAZ ainda pode trazer XML útil) e
+ * medição de latência. Confere o certificado do servidor (ADR-150) e suporta
  * opcionalmente certificado A1 para mTLS.
  */
 export class AxiosSoapClient implements SoapClient {
@@ -53,7 +55,8 @@ export class AxiosSoapClient implements SoapClient {
   constructor(options: AxiosSoapClientOptions = {}) {
     this.now = options.now ?? (() => Date.now());
     const httpsAgent = new https.Agent({
-      rejectUnauthorized: options.rejectUnauthorized ?? false,
+      ca: sefazCertificates(),
+      rejectUnauthorized: options.rejectUnauthorized ?? true,
       keepAlive: true,
       ...(options.certificate
         ? { pfx: options.certificate.pfx, passphrase: options.certificate.passphrase }

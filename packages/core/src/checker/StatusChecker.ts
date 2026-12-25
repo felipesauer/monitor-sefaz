@@ -5,6 +5,10 @@ import type { ResponseParser } from '../parsers/ResponseParser.js';
 import type { SoapClient } from './SoapClient.js';
 import type { StatusClassifier } from './StatusClassifier.js';
 
+/** Os códigos do Node para um certificado de servidor que não confere (nome, validade, cadeia). */
+const UNTRUSTED_SERVER =
+  /^(ERR_TLS_CERT_|CERT_|UNABLE_TO_(GET_ISSUER|VERIFY_LEAF)|SELF_SIGNED_CERT|DEPTH_ZERO_SELF_SIGNED|INVALID_(CA|PURPOSE)$)/;
+
 export interface StatusCheckerOptions {
   /** Prazo de cada requisição sem receber nada. Padrão 15s. */
   readonly timeoutMs?: number;
@@ -80,6 +84,9 @@ export class StatusChecker {
 
   private describeError(err: unknown): string {
     const code = (err as { code?: string } | null)?.code;
+    if (code && UNTRUSTED_SERVER.test(code)) {
+      return `O certificado do servidor não confere (${code})`;
+    }
     switch (code) {
       case 'ECONNABORTED':
         return `Timeout após ${this.timeoutMs / 1000}s`;

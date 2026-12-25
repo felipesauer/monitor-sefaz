@@ -20,6 +20,7 @@ describe('docker-compose.yml', () => {
       'RATE_LIMIT_MAX',
       'SEFAZ_CONCURRENCY',
       'SEFAZ_TIMEOUT_MS',
+      'SEFAZ_TLS_VERIFY',
       'STATUS_SOURCE',
       'TRUST_PROXY',
     ]);

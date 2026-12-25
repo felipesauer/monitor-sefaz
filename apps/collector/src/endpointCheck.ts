@@ -11,6 +11,30 @@ export interface Probe {
   readonly detail: string;
   /** Quem usa o endereço (`NFe/SP, NFCe/SP`), para apontar o que corrigir. */
   readonly users: string;
+  /**
+   * O certificado do servidor confere com a lista do modo SOAP? `true`, ou o código do erro.
+   * Sem valor quando a conexão não chegou a abrir.
+   */
+  readonly certificate?: true | string;
+}
+
+/**
+ * O resumo dos certificados, por servidor. Não muda o veredito: um que não confere continua no
+ * mesmo endereço, e o sinal aqui é de que falta uma emissora em `packages/core/src/http/icpBrasil.ts`.
+ */
+export function certificateSummary(probes: readonly Probe[]): string[] {
+  const byHost = new Map<string, true | string | undefined>();
+  for (const { url, certificate } of probes) {
+    const { host } = new URL(url);
+    byHost.set(host, byHost.get(host) ?? certificate);
+  }
+  const read = [...byHost].filter(([, c]) => c !== undefined);
+  const untrusted = read.filter(([, c]) => c !== true).sort(([a], [b]) => a.localeCompare(b));
+  return [
+    `Certificado do servidor: ${read.length - untrusted.length} de ${read.length} conferem` +
+      (read.length < byHost.size ? ` (${byHost.size - read.length} sem leitura)` : ''),
+    ...untrusted.map(([host, code]) => `  ${host}: ${code}`),
+  ];
 }
 
 /** Resposta do host, seja qual for o status, prova que o endereço existe. */

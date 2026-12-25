@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  certificateSummary,
   planIssue,
   verdictForErrorCode,
   verdictForStatus,
@@ -26,6 +27,27 @@ const bodyFor = (...names: string[]): string =>
     null,
     RUN_URL
   ).body;
+
+describe('certificateSummary', () => {
+  it('conta por servidor, lista os que não conferem e diz quantos ficaram sem leitura', () => {
+    const at = (url: string, certificate?: true | string): Probe => ({
+      ...probe('x', 'ok'),
+      url,
+      certificate,
+    });
+    expect(
+      certificateSummary([
+        at('https://b.example/ws/1', 'CERT_HAS_EXPIRED'),
+        at('https://a.example/ws/1'),
+        at('https://a.example/ws/2', true),
+        at('https://c.example/ws/1'),
+      ])
+    ).toEqual([
+      'Certificado do servidor: 1 de 2 conferem (1 sem leitura)',
+      '  b.example: CERT_HAS_EXPIRED',
+    ]);
+  });
+});
 
 describe('verdictForStatus', () => {
   it('só 404 e 410 são suspeitos', () => {

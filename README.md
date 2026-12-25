@@ -892,6 +892,9 @@ valor inválido, ela não sobe, e o erro diz qual variável corrigir:
   página oficial) ou `soap` (consulta SOAP direta)
 - `REDIS_URL`: conexão com o Redis
 - `SEFAZ_CERT_PATH` / `SEFAZ_CERT_PASSPHRASE`: certificado A1 (.pfx) para o modo `soap`
+- `SEFAZ_TLS_VERIFY`: no modo `soap`, confere se o certificado do servidor é mesmo da SEFAZ
+  (`true`, padrão). Para uma emissora que falte na lista, aponte `NODE_EXTRA_CA_CERTS` para a
+  cadeia dela em PEM; `false` aceita qualquer certificado
 - `CRON_EXPRESSION`, `SEFAZ_TIMEOUT_MS`, `SEFAZ_CONCURRENCY`, `HISTORY_RETENTION_MS`, `RATE_LIMIT_MAX`.
   Os que terminam em `_MS` são em milissegundos, só o número
 - `TRUST_PROXY`: IPs ou CIDRs do proxy reverso na frente da API (`uniquelocal` para as redes

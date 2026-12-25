@@ -31,6 +31,7 @@ describe('loadConfig', () => {
       historyRetentionMs: 72 * 60 * 60_000,
       rateLimitMax: 120,
       trustProxy: false,
+      verifySefazTls: true,
     };
     expect(loadConfig({})).toMatchObject(defaults);
     const names = [
@@ -44,8 +45,17 @@ describe('loadConfig', () => {
       'HISTORY_RETENTION_MS',
       'RATE_LIMIT_MAX',
       'TRUST_PROXY',
+      'SEFAZ_TLS_VERIFY',
     ];
     expect(loadConfig(Object.fromEntries(names.map((n) => [n, ' '])))).toMatchObject(defaults);
+  });
+
+  it('só desliga a conferência do certificado da SEFAZ com "false"', () => {
+    expect(loadConfig({ SEFAZ_TLS_VERIFY: 'False' }).verifySefazTls).toBe(false);
+    expect(loadConfig({ SEFAZ_TLS_VERIFY: 'true' }).verifySefazTls).toBe(true);
+    expect(() => loadConfig({ SEFAZ_TLS_VERIFY: 'não' })).toThrow(
+      'SEFAZ_TLS_VERIFY não aceita "não": use true ou false.'
+    );
   });
 
   it('lê os valores válidos, e a fonte em maiúsculas', () => {

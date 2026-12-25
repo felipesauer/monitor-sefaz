@@ -1,4 +1,5 @@
-import { rootCertificates } from 'node:tls';
+import tls from 'node:tls';
+import { ICP_BRASIL_SSL_CERTIFICATES } from './icpBrasil.js';
 
 /**
  * ISRG Root YR, raiz da Let's Encrypt de 2025 (válida até 2045), baixada de
@@ -43,15 +44,24 @@ sI1ANRYvqSFC2X1VRZfDg+wD6E21BccmifG4yWc=
 -----END CERTIFICATE-----
 `;
 
+/** Junta as listas sem repetir certificado. */
+const merge = (...lists: (readonly string[])[]): string[] => [
+  ...new Map(lists.flat().map((pem) => [pem.trim(), pem])).values(),
+];
+
 /**
  * As CAs do Node mais as raízes públicas que ele ainda não traz. Somar, e não
  * trocar: a verificação TLS segue ligada, só com uma raiz a mais. Quando o Node
  * passar a trazer a raiz, ela não entra duas vezes.
+ *
+ * As de `NODE_EXTRA_CA_CERTS` entram à mão: passar `ca` a um agente troca a lista
+ * inteira do Node, inclusive elas. O Node 22.12 ainda não tem a função que as lê.
  */
 export function trustedRootCertificates(): string[] {
-  const roots = [...rootCertificates];
-  if (!roots.some((pem) => pem.trim() === ISRG_ROOT_YR.trim())) {
-    roots.push(ISRG_ROOT_YR);
-  }
-  return roots;
+  return merge(tls.rootCertificates, tls.getCACertificates?.('extra') ?? [], [ISRG_ROOT_YR]);
+}
+
+/** As de `trustedRootCertificates` mais a cadeia da ICP-Brasil, para falar com a SEFAZ. */
+export function sefazCertificates(): string[] {
+  return merge(trustedRootCertificates(), ICP_BRASIL_SSL_CERTIFICATES);
 }

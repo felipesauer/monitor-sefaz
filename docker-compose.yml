@@ -62,6 +62,9 @@ services:
       # roda como o usuário `node` (uid 1000), que precisa conseguir ler o arquivo:
       # SEFAZ_CERT_PATH: /certs/empresa.pfx
       # SEFAZ_CERT_PASSPHRASE: senha
+      # NODE_EXTRA_CA_CERTS: /certs/cadeia.pem
+      # Confere se quem responde no modo soap é mesmo a SEFAZ (veja o .env.example):
+      SEFAZ_TLS_VERIFY: ${SEFAZ_TLS_VERIFY:-}
     ports:
       - '${APP_PORT:-3333}:3333'
     # volumes:
