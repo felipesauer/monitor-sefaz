@@ -109,6 +109,12 @@ describe('contraste do texto dos estados (selo do card, StatusBadge)', () => {
         expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
       });
     }
+    for (const bgToken of ['bg', 'surface']) {
+      it(`stateTextColor('--slow') passa de 4,5:1 sobre --${bgToken} no tema ${name}`, () => {
+        const fg = linear(mixOklab(t['slow']!, t['text']!, 0.5));
+        expect(ratio(fg, linear(t[bgToken]!))).toBeGreaterThanOrEqual(4.5);
+      });
+    }
   }
 });
 
