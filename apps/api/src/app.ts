@@ -6,6 +6,7 @@ import fastifyStatic from '@fastify/static';
 import { ZodError } from 'zod';
 import { SummaryService } from './services/SummaryService.js';
 import { UptimeCalculator } from './services/UptimeCalculator.js';
+import { registerMetricsRoute } from './routes/metricsRoute.js';
 import { registerStatusRoutes } from './routes/statusRoutes.js';
 import { registerStreamRoutes } from './routes/streamRoutes.js';
 import type { StatusStore } from './store/StatusStore.js';
@@ -25,14 +26,14 @@ export interface BuildAppDeps {
 }
 
 /**
- * As rotas que leem o Redis, em `/api/` e em `/data/`. Os arquivos do dashboard saem todos
+ * As rotas que leem o Redis, em `/api/`, em `/data/` e o `/metrics`. Os arquivos do dashboard saem todos
  * da rota curinga do `fastifyStatic`, e não contam.
  *
  * Recebe a rota que o Fastify casou, e não a URL crua: `/%61pi/v1/status` também
  * chega em `/api/v1/status`, e pela URL crua passaria sem limite.
  */
 function isApiRoute(routeUrl: string | undefined): boolean {
-  return routeUrl !== undefined && /^\/(api|data)\//.test(routeUrl);
+  return routeUrl !== undefined && /^\/((api|data)\/|metrics$)/.test(routeUrl);
 }
 
 /**
@@ -82,6 +83,8 @@ export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
     summaryService: new SummaryService(),
     uptimeCalculator: new UptimeCalculator(),
   });
+
+  registerMetricsRoute(app, deps.store);
 
   if (deps.broadcaster) {
     registerStreamRoutes(app, { broadcaster: deps.broadcaster });
