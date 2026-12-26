@@ -107,6 +107,7 @@ export const SELF_HOST_ALERTS = [
 export const API_ROUTES: readonly { path: string; description: string }[] = [
   { path: '/api/v1/status', description: 'O estado atual de todos os serviços' },
   { path: '/api/v1/summary', description: 'O resumo: quantos estão no ar, instáveis e fora' },
+  { path: '/api/v1/nfse', description: 'O estado da NFS-e Nacional' },
   { path: '/api/v1/history', description: 'O histórico das últimas 72 horas' },
   { path: '/api/v1/services/{id}/history', description: 'A série de um serviço, como NFe:SP' },
   { path: '/api/v1/badge/{uf}.svg', description: 'O selo do estado' },

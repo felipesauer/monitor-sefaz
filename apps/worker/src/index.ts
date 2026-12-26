@@ -191,6 +191,13 @@ async function handleNews(url: URL, env: Env): Promise<Response> {
   });
 }
 
+/** `/nfse`: as APIs da NFS-e Nacional, como a coleta as publica. Ela é uma só para o país. */
+async function handleNfse(url: URL, env: Env): Promise<Response> {
+  const filter = ['uf', 'document'].find((name) => url.searchParams.has(name));
+  if (filter) return error(`a NFS-e Nacional é uma só para o país: não há filtro ${filter}`, 400);
+  return siteJson(env, 'nfse.json', null);
+}
+
 /**
  * `/services/:id/history`: a série de um serviço. É a única rota que ainda faz
  * parse do blob (~260 KB), o que no plano Free pode passar dos 10 ms de CPU. A
@@ -321,6 +328,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (pathname.endsWith('/summary')) return handleLatest('summary', env);
   if (pathname.endsWith('/incidents')) return handleIncidents(url, env);
   if (pathname.endsWith('/news')) return handleNews(url, env);
+  if (pathname.endsWith('/nfse')) return handleNfse(url, env);
 
   const single = /\/services\/([^/]+)\/history$/.exec(pathname);
   if (single) {

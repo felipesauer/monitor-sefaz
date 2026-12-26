@@ -24,6 +24,7 @@ describe('renderOpenApi', () => {
       '/incidents',
       '/mcp',
       '/news',
+      '/nfse',
       '/services/{id}/history',
       '/status',
       '/summary',
