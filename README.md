@@ -716,6 +716,10 @@ A resposta traz o que é de qualquer UF e de qualquer documento pedidos. Um item
 inválido, mesmo no meio de uma lista, recusa a consulta inteira com HTTP 400 e indica
 qual valor corrigir.
 
+Um filtro escrito com outro nome (`?doc=nfe`, `?UF=MT`) ou que a rota não tem (`/summary?uf=MT`)
+também responde 400 e diz o que usar, aqui e na API pública: ignorado, a resposta sem filtro
+passaria pela do que foi pedido. O que não é filtro, como um `?t=123` contra o cache, é aceito.
+
 O `generatedAt` do `/status` e do `/summary` é a hora da última rodada gravada, também depois de
 reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia, abaixo do piso de
 cobertura ou em que nenhum serviço foi lido (o servidor sem internet ou o certificado recusado, no

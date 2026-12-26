@@ -13,6 +13,7 @@ import {
 } from '@monitor-sefaz/contracts';
 import type { StatusStore } from '../store/StatusStore.js';
 import { lastRound } from './lastRound.js';
+import { queryOf } from './query.js';
 import { RoundHistoryService } from '../services/RoundHistoryService.js';
 import { SummaryService } from '../services/SummaryService.js';
 import { UptimeCalculator } from '../services/UptimeCalculator.js';
@@ -49,7 +50,7 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
   });
 
   const getStatus = async (request: FastifyRequest) => {
-    const query = statusListQuerySchema.parse(request.query);
+    const query = statusListQuerySchema.parse(queryOf(request, ['uf', 'document']));
     const at = await lastRound(store, query.env);
     const all = await store.getSnapshot(query.env);
     const services = all.filter((s) => isWanted(query, s.document, s.uf));
@@ -64,7 +65,7 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
   app.get<{ Params: { document: string; uf: string } }>(
     '/api/v1/status/:document/:uf',
     async (request, reply) => {
-      const env = statusQuerySchema.parse(request.query).env;
+      const env = statusQuerySchema.parse(queryOf(request)).env;
       const id = normalizeServiceId(`${request.params.document}:${request.params.uf}`);
       const service = await store.getService(env, id);
       if (!service) {
@@ -75,7 +76,7 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
   );
 
   const getSummary = async (request: FastifyRequest) => {
-    const env: EnvironmentValue = statusQuerySchema.parse(request.query).env;
+    const env: EnvironmentValue = statusQuerySchema.parse(queryOf(request)).env;
     const at = await lastRound(store, env);
     const services = await store.getSnapshot(env);
     return summaryService.build(env, services, new Date(at).toISOString());
@@ -84,7 +85,7 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
 
   /** As 72 h de todos os serviços no formato compacto, o mesmo do `/history` do Worker. */
   const getHistory = async (request: FastifyRequest) => {
-    const env = statusQuerySchema.parse(request.query).env;
+    const env = statusQuerySchema.parse(queryOf(request)).env;
     return (await roundHistory.forRound(env, await lastRound(store, env))).history;
   };
   app.get('/api/v1/history', getHistory);
@@ -110,7 +111,7 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
   const readSeries = async (
     request: FastifyRequest<{ Params: { id: string } }>
   ): Promise<{ id: string; period: HistoryPeriod; points: HistoryPointDTO[] } | null> => {
-    const { env, period } = historyQuerySchema.parse(request.query);
+    const { env, period } = historyQuerySchema.parse(queryOf(request, ['period']));
     const id = normalizeServiceId(request.params.id);
     await lastRound(store, env);
     const points = await store.getHistory(env, id, period);
@@ -131,8 +132,9 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
   });
 
   app.get('/api/v1/incidents', async (request) => {
-    const { env, period } = historyQuerySchema.parse(request.query);
-    const query = statusListQuerySchema.parse(request.query);
+    const asked = queryOf(request, ['uf', 'document', 'period']);
+    const { env, period } = historyQuerySchema.parse(asked);
+    const query = statusListQuerySchema.parse(asked);
     const { incidents } = await roundHistory.forRound(env, await lastRound(store, env));
     const wanted = incidents[period].filter(({ serviceId }) => {
       const [document = '', uf = ''] = serviceId.split(':');
