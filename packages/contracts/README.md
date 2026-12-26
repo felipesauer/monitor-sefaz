@@ -25,6 +25,13 @@ const noAr = snapshot.services.filter((s) => isUp(s.state));
 
 Estados possíveis: `OPERATIONAL`, `CONTINGENCY`, `SLOWDOWN`, `DOWN`, `ERROR`.
 
+### Filtros de status
+
+O `statusListQuerySchema` valida a query de `/status`, normalizando os filtros
+`uf` e `document` (inclusive listas separadas por vírgula e parâmetros
+repetidos) para listas de valores canônicos. O `statusQuerySchema` continua
+validando um valor por filtro, para quem já depende desse contrato.
+
 ### Validação resiliente
 
 Para um painel, uma resposta parcialmente inválida é melhor que uma tela de

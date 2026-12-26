@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { DocumentType, Environment } from '@monitor-sefaz/catalog';
 import { STATUS_SOURCES, isKnownStatusSource } from './status-source.js';
-import { findDocument, findUf } from './service-filter.js';
+import { findDocument, findUf, readFilterList } from './service-filter.js';
 
 // Reexporta os enums de domínio para que o front consuma tudo de um só pacote.
 export { DocumentType, Environment } from '@monitor-sefaz/catalog';
@@ -385,6 +385,27 @@ export const statusQuerySchema = z.object({
     .optional(),
 });
 export type StatusQuery = z.infer<typeof statusQuerySchema>;
+
+function listFilterSchema<T>(find: (raw: string) => T | null, error: string) {
+  return z
+    .union([z.string(), z.array(z.string()).min(1)], { error })
+    .transform((raw, ctx) => {
+      const values = readFilterList(typeof raw === 'string' ? [raw] : raw, find);
+      if ('invalid' in values) {
+        ctx.addIssue({ code: 'custom', message: `${error} (valor inválido: ${values.invalid})` });
+        return z.NEVER;
+      }
+      return values;
+    })
+    .optional();
+}
+
+/** Query da lista de status; mantém o schema de valor único para as demais rotas e consumidores. */
+export const statusListQuerySchema = statusQuerySchema.extend({
+  document: listFilterSchema(findDocument, INVALID_DOCUMENT_FILTER),
+  uf: listFilterSchema(findUf, INVALID_UF_FILTER),
+});
+export type StatusListQuery = z.infer<typeof statusListQuerySchema>;
 
 export const historyQuerySchema = z.object({
   env: environmentSchema.default('production'),

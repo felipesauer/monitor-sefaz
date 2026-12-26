@@ -1,5 +1,5 @@
 import { DocumentType } from '@monitor-sefaz/catalog';
-import { findDocument, findUf } from '@monitor-sefaz/contracts';
+import { findDocument, findUf, readFilterList } from '@monitor-sefaz/contracts';
 
 export { findDocument, findUf };
 
@@ -9,32 +9,17 @@ export interface ServiceFilter {
   readonly documents: readonly DocumentType[];
 }
 
-/** Os valores de um filtro (`uf=SP,MG` ou `uf=SP&uf=MG`), ou o primeiro que não existe. */
-function readList<T>(
-  params: URLSearchParams,
-  name: string,
-  find: (raw: string) => T | null
-): readonly T[] | { readonly invalid: string } {
-  const found = new Set<T>();
-  for (const raw of params.getAll(name).flatMap((value) => value.split(','))) {
-    const value = find(raw);
-    if (value === null) return { invalid: raw.trim() || '(vazio)' };
-    found.add(value);
-  }
-  return [...found];
-}
-
 /**
  * Lê `?uf=` e `?document=`, com um valor ou vários. Um valor que não existe, vazio inclusive,
  * devolve a mensagem de erro, mesmo no meio de uma lista: ignorado, ele faria a resposta de
  * outros estados, ou do Brasil inteiro, passar pela do que foi pedido.
  */
 export function parseServiceFilter(params: URLSearchParams): ServiceFilter | string {
-  const ufs = readList(params, 'uf', findUf);
+  const ufs = readFilterList(params.getAll('uf'), findUf);
   if ('invalid' in ufs) {
     return `uf inválida: ${ufs.invalid}. Use a sigla do estado, como MT, ou várias: SP,MG`;
   }
-  const documents = readList(params, 'document', findDocument);
+  const documents = readFilterList(params.getAll('document'), findDocument);
   if ('invalid' in documents) {
     return `document inválido: ${documents.invalid}. Use ${Object.values(DocumentType).join(', ')}`;
   }

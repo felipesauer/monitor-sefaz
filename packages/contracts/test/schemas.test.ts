@@ -4,6 +4,7 @@ import {
   DocumentType,
   documentTypeSchema,
   statusQuerySchema,
+  statusListQuerySchema,
   historyPeriodSchema,
   historyPointSchema,
   isKnownStatusSource,
@@ -55,6 +56,43 @@ describe('statusQuerySchema', () => {
   it('recusa filtros não textuais, sem ignorá-los', () => {
     expect(statusQuerySchema.safeParse({ uf: ['MT', 'SP'] }).success).toBe(false);
     expect(statusQuerySchema.safeParse({ document: 1 }).success).toBe(false);
+  });
+});
+
+describe('statusListQuerySchema', () => {
+  it('mantém o ambiente padrão e normaliza filtros únicos em listas', () => {
+    expect(statusListQuerySchema.parse({})).toEqual({ env: 'production' });
+    expect(
+      statusListQuerySchema.parse({ env: 'homologation', uf: 'mt', document: 'nf-e' })
+    ).toEqual({
+      env: 'homologation',
+      uf: ['MT'],
+      document: [DocumentType.NFe],
+    });
+  });
+
+  it('combina vírgulas e parâmetros repetidos sem duplicar os valores', () => {
+    expect(
+      statusListQuerySchema.parse({ uf: ['sp, mg', 'SP'], document: ['nfe,cte', 'NF-e'] })
+    ).toEqual({
+      env: 'production',
+      uf: ['SP', 'MG'],
+      document: [DocumentType.NFe, DocumentType.CTe],
+    });
+  });
+
+  it.each([
+    { uf: [] },
+    { uf: ['SP', 10] },
+    { document: 10 },
+    { document: ['nfe', ''] },
+    { uf: 'SP,XX' },
+  ])('recusa filtros inválidos: %j', (query) => {
+    expect(statusListQuerySchema.safeParse(query).success).toBe(false);
+  });
+
+  it('preserva a validação do ambiente', () => {
+    expect(statusListQuerySchema.safeParse({ env: 'xyz', uf: 'SP,MG' }).success).toBe(false);
   });
 });
 
