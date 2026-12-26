@@ -736,6 +736,39 @@ snapshot continua no `/history`, que termina "sem dados" depois da última leitu
 (`NFe:SP`) aceita maiúsculas ou minúsculas. O `/stream` aceita outra origem, como as outras rotas, e
 até 20 conexões abertas por IP (`TRUST_PROXY` vale aqui também).
 
+#### Métricas para o Prometheus
+
+Fora do `/api/v1`, o self-host serve `/metrics`, no formato de texto do Prometheus:
+
+| Métrica                                      | Valor                                                                                         |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `monitor_sefaz_service_up`                   | 1 no ar, inclusive em contingência; 0 fora do ar ou instável; ausente sem leitura             |
+| `monitor_sefaz_service_state`                | 1 no estado atual (rótulo `state`: `OPERATIONAL`, `CONTINGENCY`, `SLOWDOWN`, `DOWN`, `ERROR`) |
+| `monitor_sefaz_service_latency_seconds`      | Tempo de resposta na última leitura; ausente quando a fonte não mede                          |
+| `monitor_sefaz_last_round_timestamp_seconds` | Hora da última rodada gravada                                                                 |
+
+As três primeiras têm os rótulos `document` (`NFe`), `uf` e `authorizer`. No `prometheus.yml`, uma
+leitura por minuto basta, porque a coleta é a cada 5:
+
+    scrape_configs:
+      - job_name: monitor-sefaz
+        scrape_interval: 1m
+        static_configs:
+          - targets: ['localhost:3333']
+
+E dois alertas, um para a SEFAZ e outro para a própria coleta:
+
+    groups:
+      - name: sefaz
+        rules:
+          - alert: SefazComProblema
+            expr: monitor_sefaz_service_up{document="NFe", uf="MT"} == 0
+            for: 10m
+          - alert: ColetaParada
+            expr: time() - monitor_sefaz_last_round_timestamp_seconds > 1800
+
+Sem o Redis ou antes da primeira rodada, a rota responde 503, e o Prometheus marca o alvo como fora.
+
 Os JSONs que o site oficial publica não vão na imagem. A API serve no mesmo endereço os que
 saem do Redis (`/data/status.json`, `/data/summary.json`, `/data/history.json` e
 `/data/history-compact.json`), que o painel e o quadro `/embed.html` leem; os outros respondem 404.
