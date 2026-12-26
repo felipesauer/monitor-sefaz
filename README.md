@@ -706,12 +706,12 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/history`              | As 72 h de todos os serviços, no formato compacto do Worker                                     |
 | GET    | `/services/:id/history` | Série histórica (`?period=6h\|24h\|72h`)                                                        |
 | GET    | `/services/:id/uptime`  | Uptime %, total de checagens com leitura, latência média                                        |
-| GET    | `/incidents`            | Quedas e instabilidades que tocam o período (`?period=6h\|24h\|72h`)                            |
+| GET    | `/incidents`            | Quedas que tocam o período (`?period=6h\|24h\|72h`); filtros `?document=&uf=`                   |
 | GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
 
-No `/status`, os filtros `uf` e `document` aceitam um ou vários valores separados por
+No `/status` e no `/incidents`, os filtros `uf` e `document` aceitam um ou vários valores separados por
 vírgula (`?uf=SP,MG&document=nfe,cte`) ou parâmetros repetidos (`?uf=SP&uf=MG`).
-A resposta reúne os serviços de qualquer UF e de qualquer documento pedidos. Um item
+A resposta traz o que é de qualquer UF e de qualquer documento pedidos. Um item
 inválido, mesmo no meio de uma lista, recusa a consulta inteira com HTTP 400 e indica
 qual valor corrigir.
 

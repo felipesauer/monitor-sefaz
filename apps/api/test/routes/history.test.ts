@@ -79,6 +79,31 @@ describe('histórico do Redis', () => {
     expect(file.series['NFe:MT']![0]).toMatchObject({ state: 'OPERATIONAL', latencyMs: 100 });
   });
 
+  it('o /incidents filtra por estado e documento, e recusa o que não existe', async () => {
+    const both = (state: ServiceStatusDTO['state']) => {
+      const mt = service(state, at);
+      const sp = { ...mt, id: 'CTe:SP', document: 'CTe' as typeof mt.document, uf: 'SP' };
+      return store.saveSnapshot('production', [mt, sp]);
+    };
+    at += STEP;
+    await both('DOWN');
+    const ids = async (query: string) => {
+      const res = await app.inject(`/api/v1/incidents?${query}`);
+      expect(res.statusCode, query).toBe(200);
+      return (res.json().incidents as { serviceId: string }[]).map((i) => i.serviceId).sort();
+    };
+    expect(await ids('')).toEqual(['CTe:SP', 'NFe:MT']);
+    expect(await ids('uf=mt')).toEqual(['NFe:MT']);
+    expect(await ids('uf=SP,MT&document=ct-e')).toEqual(['CTe:SP']);
+    expect(await ids('uf=AC&period=72h')).toEqual([]);
+
+    const refused = await app.inject('/api/v1/incidents?uf=SP,XX');
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().issues).toMatchObject([
+      { path: 'uf', message: expect.stringContaining('XX') },
+    ]);
+  });
+
   it('lê o Redis uma vez por rodada, para o histórico e os incidentes', async () => {
     const read = vi.spyOn(store, 'getStoredHistory');
     const get = () =>
