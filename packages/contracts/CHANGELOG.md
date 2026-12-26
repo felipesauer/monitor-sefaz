@@ -1,5 +1,11 @@
 # @monitor-sefaz/contracts
 
+## 0.29.0
+
+### Minor Changes
+
+- 12a4e3a: Adiciona statusListQuerySchema para normalizar filtros de UFs e documentos separados por vírgula ou repetidos, rejeitando qualquer item inválido. O contrato de statusQuerySchema com valores únicos continua disponível sem mudanças.
+
 ## 0.28.2
 
 ### Patch Changes
