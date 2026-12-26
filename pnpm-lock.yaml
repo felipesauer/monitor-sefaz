@@ -98,9 +98,6 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
-      '@types/node-cron':
-        specifier: ^4.6.0
-        version: 4.6.0
       ioredis-mock:
         specifier: ^9.0.0
         version: 9.0.0(@types/ioredis-mock@8.2.7(ioredis@6.2.0))(ioredis@6.2.0)
@@ -1267,10 +1264,6 @@ packages:
 
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
-
-  '@types/node-cron@4.6.0':
-    resolution: {integrity: sha512-W+qhXKkYVo4sZhZ/cDDP/pkgQFNGyQ805+kTYOCz9BOoMiZphFr31gpWur6LY2BdgN9n0gDINbMyo3b102tj+A==}
-    deprecated: This is a stub types definition. node-cron provides its own type definitions, so you do not need this installed.
 
   '@types/node-fetch@2.6.13':
     resolution: {integrity: sha512-QGpRVpzSaUs30JBSGPjOg4Uveu384erbHBoT1zeONvyCfwQxIkUshLAOqN/k9EjGviPRmWTTe6aH2qySWKTVSw==}
@@ -3639,10 +3632,6 @@ snapshots:
       ioredis: 6.2.0
 
   '@types/json-schema@7.0.15': {}
-
-  '@types/node-cron@4.6.0':
-    dependencies:
-      node-cron: 4.6.0
 
   '@types/node-fetch@2.6.13':
     dependencies:
