@@ -28,7 +28,6 @@
   "devDependencies": {
     "@types/ioredis-mock": "^8.2.7",
     "@types/node": "^26.6.12",
-    "@types/node-cron": "^4.6.0",
     "ioredis-mock": "^9.0.0"
   }
 }
