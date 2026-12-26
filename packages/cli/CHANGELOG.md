@@ -1,5 +1,11 @@
 # @monitor-sefaz/cli
 
+## 0.10.0
+
+### Minor Changes
+
+- 0e99f57: Novo comando `incidents` para consultar quedas e instabilidades por UF e documento no terminal, nos últimos 7 dias (ou até 90), com duração, horários de Brasília, saída JSON e aviso quando o arquivo não cobre todo o período.
+
 ## 0.9.0
 
 ### Minor Changes

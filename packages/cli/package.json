@@ -1,6 +1,6 @@
 {
   "name": "@monitor-sefaz/cli",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Consulta no terminal o status dos webservices da SEFAZ (NF-e, NFC-e, CT-e, MDF-e, DC-e, BP-e, NFCom e NF3e) publicado pelo Monitor SEFAZ.",
   "keywords": [
     "sefaz",

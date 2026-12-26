@@ -1,6 +1,6 @@
 {
   "name": "@monitor-sefaz/notifier",
-  "version": "0.11.4",
+  "version": "0.11.5",
   "description": "Detecção de transições de estado e canais de notificação (Discord, Slack, Telegram, Teams, Google Chat, ntfy, webhook) para o Monitor SEFAZ.",
   "keywords": [
     "sefaz",
