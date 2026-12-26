@@ -34,7 +34,7 @@ let host = 0;
 const fetched = vi.fn();
 
 /** Cada teste usa um site próprio: o Worker guarda os arquivos por endereço. */
-function setup() {
+function setup(archive: object = incidents) {
   const site = `https://site-${host++}.example/monitor`;
   const round = encodeKvRound({ generatedAt: AT } as SummaryDTO, status, '{}');
   const env = {
@@ -43,7 +43,7 @@ function setup() {
   } as unknown as Env;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
     fetched(String(url));
-    if (String(url) === `${site}/data/incidents.json`) return Response.json(incidents);
+    if (String(url) === `${site}/data/incidents.json`) return Response.json(archive);
     if (String(url) === `${site}/data/news.json`) return Response.json(news);
     if (String(url) === `${site}/data/nfse.json`) return Response.json(nfse);
     return new Response('não existe', { status: 404 });
@@ -58,7 +58,10 @@ function setup() {
 const ids = (list: { id: string }[]) => list.map((item) => item.id);
 
 beforeEach(() => fetched.mockClear());
-afterEach(() => void vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('/status com filtro', () => {
   it.each([
@@ -137,6 +140,39 @@ describe('/incidents', () => {
     const both = (await get('/incidents?uf=MT,SP&document=NFe,BPe')).body;
     expect(ids(both.runs!)).toEqual(['NFe:MT', 'NFe:SP']);
     expect(both.readSince).toEqual({ 'BPe:MT': AT, 'BPe:SP': AT });
+  });
+
+  it('days deixa o que toca os últimos dias, junto com os outros filtros', async () => {
+    vi.useFakeTimers({ now: Date.parse(AT) });
+    const day = (n: number) => new Date(Date.parse(AT) - n * 86_400_000).toISOString();
+    const run = (id: string, start: number, end: number | null) => ({
+      id,
+      start: day(start),
+      end: end === null ? null : day(end),
+    });
+    const runs = [
+      run('NFe:AC', 20, 10),
+      run('NFe:MT', 20, 7),
+      run('NFe:SP', 30, null),
+      run('CTe:MT', 2, 1),
+    ];
+    const { get } = setup({ ...incidents, runs });
+    expect(ids((await get('/incidents?days=7')).body.runs!)).toEqual([
+      'NFe:MT',
+      'NFe:SP',
+      'CTe:MT',
+    ]);
+    expect(ids((await get('/incidents?days=3&uf=MT')).body.runs!)).toEqual(['CTe:MT']);
+    const all = await get('/incidents?days=90');
+    expect(all.body.runs!).toHaveLength(4);
+    // O começo do registro segue dizendo até onde ele vai.
+    expect(all.body.since).toBe(AT);
+  });
+
+  it.each(['0', '91', '-1', '1.5', '', '7d', '1&days=2'])('recusa days=%s', async (days) => {
+    const { status: code, body } = await setup().get(`/incidents?days=${days}`);
+    expect(code).toBe(400);
+    expect(body.error).toContain('de 1 a 90');
   });
 
   it('pedidos seguidos usam o mesmo download', async () => {

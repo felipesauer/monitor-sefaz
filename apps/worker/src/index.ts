@@ -2,6 +2,7 @@ import {
   expandCompactHistory,
   findUnusedFilter,
   historyPeriodSchema,
+  INCIDENT_ARCHIVE_RETENTION_DAYS,
   normalizeServiceId,
   PERIOD_MS,
   type CompactHistoryDTO,
@@ -172,14 +173,32 @@ async function siteJson(
   }
 }
 
-/** `/incidents`: as ocorrências de até 90 dias, com os filtros do `/status`. */
+/** Os dias de `?days=`, `null` sem ele, ou a mensagem de erro. */
+function parseDays(params: URLSearchParams): number | null | string {
+  const asked = params.getAll('days');
+  if (asked.length === 0) return null;
+  const days = asked.length === 1 && /^\d{1,3}$/.test(asked[0]!) ? Number(asked[0]) : 0;
+  return days >= 1 && days <= INCIDENT_ARCHIVE_RETENTION_DAYS
+    ? days
+    : `days inválido: use um número inteiro de 1 a ${INCIDENT_ARCHIVE_RETENTION_DAYS}`;
+}
+
+/**
+ * `/incidents`: as ocorrências de até 90 dias, com os filtros do `/status` e `?days=`, que
+ * deixa as que tocam os últimos dias: a que começou antes e acabou no período entra inteira.
+ */
 async function handleIncidents(url: URL, env: Env): Promise<Response> {
   const filter = parseServiceFilter(url.searchParams);
   if (typeof filter === 'string') return error(filter, 400);
-  if (!isFiltering(filter)) return siteJson(env, 'incidents.json', null);
+  const days = parseDays(url.searchParams);
+  if (typeof days === 'string') return error(days, 400);
+  if (!isFiltering(filter) && days === null) return siteJson(env, 'incidents.json', null);
+  const from = days === null ? 0 : Date.now() - days * 86_400_000;
   return siteJson(env, 'incidents.json', (text) => {
     const archive = JSON.parse(text) as IncidentArchiveDTO;
-    const runs = archive.runs.filter((run) => matchesService(run.id, filter));
+    const runs = archive.runs.filter(
+      (run) => matchesService(run.id, filter) && (run.end === null || Date.parse(run.end) >= from)
+    );
     const readSince = Object.fromEntries(
       Object.entries(archive.readSince ?? {}).filter(([id]) => matchesService(id, filter))
     );
@@ -345,7 +364,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   if (pathname.endsWith('/summary')) return refuseFilter(url, []) ?? handleLatest('summary', env);
   if (pathname.endsWith('/incidents')) {
-    return refuseFilter(url, ['uf', 'document']) ?? handleIncidents(url, env);
+    return refuseFilter(url, ['uf', 'document', 'days']) ?? handleIncidents(url, env);
   }
   if (pathname.endsWith('/news')) return handleNews(url, env);
   if (pathname.endsWith('/nfse')) return handleNfse(url, env);
