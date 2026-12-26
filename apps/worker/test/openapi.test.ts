@@ -9,6 +9,7 @@ import {
   incidentArchiveSchema,
   KV_ROUND_KEY,
   newsFileSchema,
+  nfseFileSchema,
   statusSnapshotSchema,
   summarySchema,
 } from '@monitor-sefaz/contracts';
@@ -40,6 +41,7 @@ const SCHEMAS: Record<string, (body: unknown) => unknown> = {
   HistoryResponse: (body) => historyResponseSchema.parse(body),
   IncidentArchive: (body) => incidentArchiveSchema.parse(body),
   NewsFile: (body) => newsFileSchema.parse(body),
+  NfseFile: (body) => nfseFileSchema.parse(body),
   Error: (body) => expect(body).toEqual({ error: expect.any(String) }),
 };
 
@@ -99,7 +101,13 @@ const siteDown = onSite('down.example');
 const FILES: Record<string, unknown> = {
   'https://site.example/data/incidents.json': { v: 1, since: AT, updatedAt: AT, runs: [] },
   'https://site.example/data/news.json': { updatedAt: AT, items: [] },
-  'https://site.example/data/nfse.json': { v: 1, measuredAt: AT, services: [] },
+  'https://site.example/data/nfse.json': {
+    v: 1,
+    measuredAt: AT,
+    start: AT,
+    stepMinutes: 15,
+    services: [],
+  },
 };
 
 /** Rota do documento, endereço pedido, o KV e o status esperado. */
@@ -119,6 +127,9 @@ const CASES: [route: string, url: string, env: () => Env, status: number][] = [
   ['/news', '/news?document=NFe', site, 200],
   ['/news', '/news?uf=SP', site, 400],
   ['/news', '/news', siteDown, 502],
+  ['/nfse', '/nfse', site, 200],
+  ['/nfse', '/nfse?uf=SP', site, 400],
+  ['/nfse', '/nfse', siteDown, 502],
   ['/summary', '/summary', withRound, 200],
   ['/summary', '/summary', empty, 503],
   ['/history', '/history', withRound, 200],

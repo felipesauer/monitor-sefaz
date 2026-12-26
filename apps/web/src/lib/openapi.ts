@@ -6,6 +6,7 @@ import {
   historyResponseSchema,
   incidentArchiveSchema,
   newsFileSchema,
+  nfseFileSchema,
   statusSnapshotSchema,
   summarySchema,
 } from '@monitor-sefaz/contracts';
@@ -131,6 +132,21 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
           responses: {
             '200': json('As publicações.', 'NewsFile'),
             '400': failure('Documento que não existe, ou filtro por estado.'),
+            '502': failure('O arquivo publicado no site não pôde ser lido agora.'),
+          },
+        },
+      },
+      '/nfse': {
+        get: {
+          summary: 'Estado da NFS-e Nacional',
+          description:
+            'As APIs da NFS-e Nacional (a Sefin, que emite, e o ADN, que distribui), em produção e ' +
+            'em produção restrita, o ambiente de testes. `unread`: a última rodada ficou sem ' +
+            'leitura da API, e `status` repete a anterior. `incidents` traz as quedas de produção ' +
+            'dos últimos 7 dias. É uma só para o país: não há filtro.',
+          responses: {
+            '200': json('Cada API, com a última medição.', 'NfseFile'),
+            '400': failure('Filtro por estado ou por documento.'),
             '502': failure('O arquivo publicado no site não pôde ser lido agora.'),
           },
         },
@@ -284,6 +300,7 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
         HistoryResponse: schema(historyResponseSchema),
         IncidentArchive: schema(incidentArchiveSchema),
         NewsFile: schema(newsFileSchema),
+        NfseFile: schema(nfseFileSchema),
         Error: {
           type: 'object',
           properties: { error: { type: 'string' } },

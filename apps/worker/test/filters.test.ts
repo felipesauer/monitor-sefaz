@@ -28,6 +28,8 @@ const news = {
   ],
 };
 
+const nfse = { v: 1, measuredAt: AT, services: [{ id: 'sefin', status: 'online' }] };
+
 let host = 0;
 const fetched = vi.fn();
 
@@ -43,6 +45,7 @@ function setup() {
     fetched(String(url));
     if (String(url) === `${site}/data/incidents.json`) return Response.json(incidents);
     if (String(url) === `${site}/data/news.json`) return Response.json(news);
+    if (String(url) === `${site}/data/nfse.json`) return Response.json(nfse);
     return new Response('não existe', { status: 404 });
   });
   const get = async (path: string) => {
@@ -136,5 +139,17 @@ describe('/news', () => {
     expect(ids((await get('/news?document=nfce,cte')).body.items!)).toEqual(['a', 'b']);
     const uf = await get('/news?uf=MT');
     expect(uf).toMatchObject({ status: 400, body: { error: expect.stringMatching(/nacionais/) } });
+  });
+});
+
+describe('/nfse', () => {
+  it('traz o arquivo publicado, e recusa os filtros, que ela não tem', async () => {
+    const { get } = setup();
+    expect((await get('/nfse')).body).toEqual(nfse);
+    for (const query of ['uf=SP', 'document=nfe'])
+      expect(await get(`/nfse?${query}`)).toMatchObject({
+        status: 400,
+        body: { error: expect.stringMatching(/uma só para o país/) },
+      });
   });
 });
