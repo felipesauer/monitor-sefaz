@@ -753,8 +753,9 @@ serve a última rodada e o histórico que a coleta do Actions grava no Workers K
 guardando a rodada lida por 60 s (na memória e no cache do KV), então uma resposta
 pode estar até 1 minuto atrás da última coleta. Sem rodada gravada, essas rotas respondem 503;
 na série de um serviço, um `:id` desconhecido responde 404 e um `period` fora de `6h`, `24h` e
-`72h` responde 400. Outros caminhos respondem 404, e a
-antiga rota `/collect` responde 410.
+`72h` responde 400. Outros caminhos respondem 404, a
+antiga rota `/collect` responde 410, e um `POST` numa rota de leitura, 405. Uma barra no final do
+endereço não muda a resposta.
 
 A API do Worker é pública: sem chave, com CORS aberto, pronta para um ERP, um
 script ou um painel interno consultar antes de emitir. A descrição completa, com

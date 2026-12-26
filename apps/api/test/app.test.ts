@@ -112,6 +112,22 @@ describe('buildApp (rate limit)', () => {
     }
   });
 
+  it('na API, a barra no final não muda a resposta; no site, a pasta abre a página dela', async () => {
+    mkdirSync(join(webDistDir, 'agenda'), { recursive: true });
+    writeFileSync(join(webDistDir, 'agenda', 'index.html'), 'página da agenda');
+    app = await buildApp({ store: createEmptyStore(), rateLimitMax: 3, webDistDir });
+    const health = await app.inject('/api/v1/health/');
+    expect(health.statusCode).toBe(200);
+    expect(health.json()).toEqual({ status: 'ok' });
+    expect((await app.inject('/data/status.json/')).json()).toHaveProperty('services');
+    const page = await app.inject('/agenda/');
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toBe('página da agenda');
+    // Com a barra, a rota conta na mesma cota.
+    expect((await app.inject('/api/v1/health/')).statusCode).toBe(200);
+    expect((await app.inject('/api/v1/health/')).statusCode).toBe(429);
+  });
+
   it('os dados do Redis em /data/ contam na cota, como as rotas da API', async () => {
     app = await buildApp({ store: createEmptyStore(), rateLimitMax: 2, webDistDir });
     const urls = ['/data/status.json', '/api/v1/status', '/data/status.json'];

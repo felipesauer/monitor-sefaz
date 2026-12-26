@@ -309,12 +309,20 @@ function badgeResponse(label: string, state: BadgeState, maxAge: number): Respon
   });
 }
 
+/** As rotas que só leem. As de aviso, o PDF e o MCP conferem o método por conta própria. */
+const READ_ROUTE = /\/(health|status|summary|incidents|news|nfse|history)$|\.svg$/;
+
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  const { pathname } = url;
+  // Alguns clientes HTTP põem uma barra no final do endereço.
+  const pathname = url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : url.pathname;
 
   if (request.method === 'OPTIONS' && !pathname.endsWith('/mcp')) {
     return new Response(null, { headers: CORS });
+  }
+
+  if (request.method !== 'GET' && request.method !== 'HEAD' && READ_ROUTE.test(pathname)) {
+    return error('use GET', 405);
   }
 
   if (pathname.endsWith('/health')) {
