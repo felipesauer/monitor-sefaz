@@ -9,6 +9,7 @@ import {
   type EnvironmentValue,
   type HistoryPeriod,
   type HistoryPointDTO,
+  type StatusListQuery,
 } from '@monitor-sefaz/contracts';
 import type { StatusStore } from '../store/StatusStore.js';
 import { lastRound } from './lastRound.js';
@@ -22,6 +23,12 @@ export interface StatusRoutesDeps {
   readonly store: StatusStore;
   readonly summaryService: SummaryService;
   readonly uptimeCalculator: UptimeCalculator;
+}
+
+/** O serviço está no que `?uf=` e `?document=` pedem? Sem filtro, todos estão. */
+function isWanted(query: StatusListQuery, document: string, uf: string): boolean {
+  const documents: readonly string[] | undefined = query.document;
+  return (documents?.includes(document) ?? true) && (query.uf?.includes(uf) ?? true);
 }
 
 /**
@@ -45,9 +52,7 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
     const query = statusListQuerySchema.parse(request.query);
     const at = await lastRound(store, query.env);
     const all = await store.getSnapshot(query.env);
-    const services = all
-      .filter((s) => (query.document ? query.document.includes(s.document) : true))
-      .filter((s) => (query.uf ? query.uf.includes(s.uf) : true));
+    const services = all.filter((s) => isWanted(query, s.document, s.uf));
     return {
       environment: query.env,
       generatedAt: new Date(at).toISOString(),
@@ -127,7 +132,12 @@ export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDep
 
   app.get('/api/v1/incidents', async (request) => {
     const { env, period } = historyQuerySchema.parse(request.query);
+    const query = statusListQuerySchema.parse(request.query);
     const { incidents } = await roundHistory.forRound(env, await lastRound(store, env));
-    return { period, incidents: incidents[period] };
+    const wanted = incidents[period].filter(({ serviceId }) => {
+      const [document = '', uf = ''] = serviceId.split(':');
+      return isWanted(query, document, uf);
+    });
+    return { period, incidents: wanted };
   });
 }
