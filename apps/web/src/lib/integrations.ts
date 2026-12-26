@@ -1,5 +1,5 @@
 import type { UF } from '@monitor-sefaz/catalog';
-import { EMBED_HEIGHT, EMBED_PATH } from './embed.js';
+import { EMBED_HEIGHT, EMBED_PATH, embedHeight } from './embed.js';
 import { feedPath } from './feed.js';
 import { DOC_LABEL } from './labels.js';
 import { NFSE, pagePath, type Page } from './pages.js';
@@ -16,12 +16,12 @@ export function workerBase(raw: string | undefined): string | null {
   return base ? base : null;
 }
 
-/** A escolha do selo da NFS-e Nacional, que é uma só para o país: o estado não conta. */
-export const NFSE_BADGE = 'NFSe';
+/** A escolha da NFS-e Nacional no selo e no quadro. Ela é uma só para o país: o estado não conta. */
+export const NFSE_CHOICE = 'NFSe';
 
 /** Selo SVG ao vivo do Worker: da UF (pior estado), de um documento da UF ou da NFS-e. */
 export function badgeUrl(api: string, uf: UF, document?: string): string {
-  if (document === NFSE_BADGE) return `${api}/api/v1/badge/nfse.svg`;
+  if (document === NFSE_CHOICE) return `${api}/api/v1/badge/nfse.svg`;
   return document
     ? `${api}/api/v1/badge/${document.toLowerCase()}/${uf}.svg`
     : `${api}/api/v1/badge/${uf}.svg`;
@@ -29,13 +29,13 @@ export function badgeUrl(api: string, uf: UF, document?: string): string {
 
 /** O texto alternativo do selo, o mesmo nome que o selo mostra. */
 export function badgeAlt(uf: UF, document?: string): string {
-  if (document === NFSE_BADGE) return 'NFS-e Nacional';
+  if (document === NFSE_CHOICE) return 'NFS-e Nacional';
   return document ? `${DOC_LABEL[document] ?? document} ${uf}` : `SEFAZ-${uf}`;
 }
 
 /** A página do site para onde o selo leva. */
 function badgePage(site: string, uf: UF, document?: string): string {
-  const page: Page = document === NFSE_BADGE ? NFSE : { kind: 'uf', uf };
+  const page: Page = document === NFSE_CHOICE ? NFSE : { kind: 'uf', uf };
   return `${site}${pagePath(page)}`;
 }
 
@@ -49,14 +49,29 @@ export function badgeHtml(api: string, site: string, uf: UF, document?: string):
   return `<a href="${badgePage(site, uf, document)}"><img src="${badgeUrl(api, uf, document)}" alt="${badgeAlt(uf, document)}"></a>`;
 }
 
-/** Endereço do quadro embutível de uma UF, no tema claro ou escuro. */
-export function embedUrl(site: string, uf: UF, dark: boolean): string {
-  return `${site}${EMBED_PATH}?uf=${uf}${dark ? '&tema=escuro' : ''}`;
+/** Endereço do quadro de uma UF, de um documento dela ou da NFS-e, no tema claro ou escuro. */
+export function embedUrl(site: string, uf: UF, dark: boolean, document?: string): string {
+  const what =
+    document === NFSE_CHOICE
+      ? 'doc=nfse'
+      : `uf=${uf}${document ? `&doc=${document.toLowerCase()}` : ''}`;
+  return `${site}${EMBED_PATH}?${what}${dark ? '&tema=escuro' : ''}`;
+}
+
+/** O nome do quadro, para o leitor de tela: "Status da SEFAZ-SP". */
+export function embedTitle(uf: UF, document?: string): string {
+  return `Status da ${document === NFSE_CHOICE ? 'NFS-e Nacional' : `SEFAZ-${uf}`}`;
+}
+
+/** A altura do quadro escolhido: a NFS-e tem duas linhas, um documento só, uma. */
+export function embedSize(document?: string): number {
+  if (!document) return EMBED_HEIGHT;
+  return embedHeight(document === NFSE_CHOICE ? 2 : 1);
 }
 
 /** O `<iframe>` do quadro, no tamanho em que ele foi desenhado. */
-export function embedSnippet(site: string, uf: UF, dark: boolean): string {
-  return `<iframe src="${embedUrl(site, uf, dark)}" width="320" height="${EMBED_HEIGHT}" style="border:0" title="Status da SEFAZ-${uf}" loading="lazy"></iframe>`;
+export function embedSnippet(site: string, uf: UF, dark: boolean, document?: string): string {
+  return `<iframe src="${embedUrl(site, uf, dark, document)}" width="320" height="${embedSize(document)}" style="border:0" title="${embedTitle(uf, document)}" loading="lazy"></iframe>`;
 }
 
 /** RSS das ocorrências: o geral ou o de uma UF. */

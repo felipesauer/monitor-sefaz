@@ -13,7 +13,7 @@ describe('renderEmbed', () => {
   });
 
   it('lê o status publicado, relativo ao site, e se atualiza a cada 5 minutos', () => {
-    expect(html).toContain("fetch('data/status.json'");
+    expect(html).toContain("'data/status.json'");
     expect(html).toContain('setInterval(load, 5 * 60 * 1000)');
   });
 
@@ -143,6 +143,59 @@ describe('quadro com os documentos escolhidos', () => {
   it('um documento que não existe vira uma mensagem, e não uma lista vazia', async () => {
     expect(await rows('?uf=MT&doc=nfe,rps')).toEqual([
       'Documento desconhecido: rps. Use, por exemplo, ?uf=MT&doc=nfe,cte.',
+    ]);
+  });
+});
+
+describe('quadro da NFS-e Nacional', () => {
+  const NOW = Date.parse('2026-12-22T18:00:00Z');
+  const SERVICES = [
+    { environment: 'producao', name: 'Sefin Nacional', status: 'offline' },
+    { environment: 'producao', name: 'ADN (Ambiente de Dados Nacional)', status: 'online' },
+    { environment: 'producao-restrita', name: 'Sefin Nacional', status: 'slow' },
+  ];
+
+  async function open(query: string, services: object[] = SERVICES, ageMs = 0) {
+    vi.useFakeTimers({ now: NOW });
+    const fetched = vi.fn(async (_url: string) =>
+      Response.json({ measuredAt: new Date(NOW - ageMs).toISOString(), services })
+    );
+    vi.stubGlobal('fetch', fetched);
+    window.history.replaceState(null, '', `/embed.html${query}`);
+    const html = renderEmbed(SITE);
+    document.body.innerHTML = /<body>([\s\S]*)<script>/.exec(html)![1]!;
+    new Function(/<script>([\s\S]*)<\/script>/.exec(html)![1]!)();
+    await vi.advanceTimersByTimeAsync(0);
+    const rows = [...document.querySelectorAll('#lista li')].map((li) => li.textContent);
+    return { rows, url: fetched.mock.calls[0]?.[0] };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('mostra as APIs de produção, sem pedir a UF, e leva à página dela', async () => {
+    const { rows, url } = await open('?doc=NFS-e');
+    expect(rows).toEqual(['Sefin NacionalFora do ar', 'ADNNo ar']);
+    expect(url).toBe('data/nfse.json');
+    expect(document.getElementById('titulo')!.textContent).toBe('NFS-e Nacional');
+    expect(document.getElementById('hora')!.textContent).toBe('Atualizado às 15:00 (Brasília)');
+    expect(document.getElementById('link')).toHaveAttribute('href', `${SITE}nfse-nacional/`);
+  });
+
+  it('a API sem leitura não passa pela última leitura, e a medição velha tem aviso', async () => {
+    const { rows } = await open('?doc=nfse', [{ ...SERVICES[1], unread: true }], 2 * 3_600_000);
+    expect(rows).toEqual(['ADNSem leitura']);
+    expect(document.getElementById('aviso')!.hidden).toBe(false);
+    expect((await open('?doc=nfse', [])).rows).toEqual(['Sem leitura da NFS-e Nacional.']);
+  });
+
+  it('junto com outro documento, diz como pedir', async () => {
+    expect((await open('?uf=MT&doc=nfe,nfse')).rows).toEqual([
+      'A NFS-e Nacional tem um quadro só dela: use ?doc=nfse.',
     ]);
   });
 });

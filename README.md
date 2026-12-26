@@ -527,10 +527,11 @@ Cada coleta publica, junto com o site:
 
 - **Quadro para sistemas** (`embed.html`): um quadro pequeno com o estado de cada documento
   de uma UF, para pôr num ERP ou emissor de notas. Se atualiza sozinho a cada 5 minutos;
-  `doc=nfe,cte` deixa só os documentos pedidos, e `tema=escuro` troca as cores:
+  `doc=nfe,cte` deixa só os documentos pedidos, e `tema=escuro` troca as cores. Para a NFS-e
+  Nacional, o endereço é `embed.html?doc=nfse`, sem a UF:
 
       <iframe src="https://felipesauer.github.io/monitor-sefaz/embed.html?uf=MT"
-              width="320" height="300" style="border:0" title="Status da SEFAZ-MT"></iframe>
+              width="320" height="390" style="border:0" title="Status da SEFAZ-MT"></iframe>
 
 - **Calendário da manutenção do SVRS** (`data/manutencao-svrs.ics`): um evento semanal,
   domingo das 7h às 9h (Brasília), a janela em que o SVRS faz as paradas programadas, e um
@@ -599,7 +600,7 @@ código.
   (o RSS geral das quedas e o caminho para o RSS e os avisos de cada estado), a próxima
   manutenção do SVRS e as fontes do feed.
 - **Aba Integrações** (`/integracoes/`): tudo o que leva o status para fora do site, com o
-  trecho pronto para copiar. Escolhe-se o estado (e, para o selo, o documento) no topo, e os
+  trecho pronto para copiar. Escolhem-se o estado e o documento (ou a NFS-e Nacional) no topo, e os
   exemplos mudam juntos: o selo SVG ao vivo em Markdown e HTML, o quadro para iframe com a
   prévia e o tema escuro, o RSS do estado e o geral, os comandos do CLI, o servidor MCP remoto
   e local, os caminhos da API e os pacotes no npm.
