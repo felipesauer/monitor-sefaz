@@ -109,24 +109,65 @@ responder. Uma leitura que falha vai para o stderr e o `watch` tenta de novo; de
 seguidas, sai com `1`. As mensagens de andamento vão para o stderr, e o quadro e as
 mudanças, para o stdout.
 
+## Quedas e instabilidades recentes
+
+`incidents` consulta o arquivo de ocorrências publicado pelo Monitor SEFAZ. Não é a leitura de
+status atual: mostra o que foi registrado no período pedido (últimos 7 dias por padrão).
+
+    npx @monitor-sefaz/cli incidents MT --doc nfe,cte --days 3
+    npx @monitor-sefaz/cli incidents SP "Mato Grosso" --doc nfe --days 30
+    npx @monitor-sefaz/cli incidents --days 90 --json
+
+Sem UF ou documento, lista todos, do início mais recente para o mais antigo. Cada linha é de um
+serviço em uma UF, com início, fim e duração medida no horário de Brasília. Uma queda que começou
+antes do período, mas ainda estava aberta nele, entra com sua duração inteira. Se ela ainda está
+aberta, a duração vai só até a última leitura; "sem leitura desde" significa que o monitor perdeu
+a leitura durante a queda e não sabe quando (nem se) ela terminou.
+
+O arquivo guarda até 90 dias. Se a coleta parou há mais de 20 minutos ou o arquivo cobre apenas
+parte do período (inclusive por serviço), o comando avisa: ausência de registro não prova ausência
+de queda. A NFS-e Nacional não entra neste arquivo; use `status --doc nfse` para o estado atual.
+
+Em `incidents`, o código de saída significa:
+
+| Código | Significado                                                                            |
+| ------ | -------------------------------------------------------------------------------------- |
+| `0`    | Consulta histórica válida sem trecho aberto no arquivo, mesmo se houve queda encerrada |
+| `2`    | Trecho ainda aberto, leitura velha, data no futuro ou cobertura do período incompleta  |
+| `1`    | Erro de uso, leitura ou formato do arquivo                                             |
+
+Com `--json`, os avisos saem também no stderr. No stdout fica só o JSON: `since` e `updatedAt`
+indicam a cobertura do arquivo; `requestedFrom` e `coveredFrom` (ou `null` quando nenhuma parte do
+período está coberta) indicam o período da consulta; `stale`, `incomplete`, `lateReadings` e
+`warnings` sinalizam as limitações. Cada item de `incidents` contém `document`, `uf`,
+`authorizer`, `state`, `start`, `end`, `status`, `open`, `observedUntil` e `durationMs`. As datas
+no JSON são instantes ISO 8601. O `status` pode ser `closed` (fim confirmado), `ongoing` (em andamento
+na última leitura recente), `unread` (perdeu-se a leitura do serviço) ou `unconfirmed` (aberta
+num arquivo cuja atualidade é incerta). Nos três últimos, `end` é `null`; `open` indica se o
+trecho ainda está aberto no arquivo (não prova que o serviço continua fora do ar). A duração vai de `start` a `observedUntil`, sem adivinhar a hora
+da volta. Assim, uma queda já encerrada não torna o código de saída `2`; um trecho ainda aberto,
+mesmo sem leitura, requer atenção. Para decidir se deve emitir agora, use `status`.
+
 ## Opções
 
-| Opção                  | O que faz                                                                 |
-| ---------------------- | ------------------------------------------------------------------------- |
-| `--doc <documentos>`   | Só estes, separados por vírgula (`nfe,cte`), ou `nfse` sozinha e sem a UF |
-| `--accept-contingency` | A contingência conta como no ar no código de saída                        |
-| `--json`               | Imprime os serviços em JSON (só no `status`)                              |
-| `--url <site>`         | Lê de outra instância do Monitor SEFAZ                                    |
-| `-h`, `--help`         | Ajuda                                                                     |
-| `-v`                   | Versão                                                                    |
+| Opção                  | O que faz                                                                                       |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `--doc <documentos>`   | Só estes, separados por vírgula (`nfe,cte`), ou `nfse` sozinha e sem a UF no `status` e `watch` |
+| `--accept-contingency` | A contingência conta como no ar no código de saída                                              |
+| `--json`               | Imprime serviços ou ocorrências em JSON (`status` e `incidents`)                                |
+| `--days <dias>`        | Período em dias (só em `incidents`; padrão 7, de 1 a 90)                                        |
+| `--url <site>`         | Lê de outra instância do Monitor SEFAZ                                                          |
+| `-h`, `--help`         | Ajuda                                                                                           |
+| `-v`                   | Versão                                                                                          |
 
-As opções `--interval`, `--until-ok` e `--max-wait` são exclusivas do `watch`; usá-las em
-`status` retorna código `1` e indica o comando correto.
+As opções `--interval`, `--until-ok` e `--max-wait` são exclusivas do `watch`; `--days` só vale
+em `incidents`, que não aceita `--accept-contingency`. Usá-las em outro comando retorna código
+`1` e indica o correto.
 
 ## Em scripts
 
-O código de saída diz como está a SEFAZ, então dá para usar antes de uma rotina
-de emissão:
+No `status` e `watch`, o código de saída diz como está a SEFAZ, então dá para usar antes de uma
+rotina de emissão. `incidents` tem os códigos descritos na seção anterior:
 
 | Código | Significado                                                                                            |
 | ------ | ------------------------------------------------------------------------------------------------------ |
