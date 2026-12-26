@@ -1,6 +1,7 @@
 import type { OutgoingHttpHeaders, ServerResponse } from 'node:http';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { statusQuerySchema } from '@monitor-sefaz/contracts';
+import { queryOf } from './query.js';
 import type { StatusBroadcaster } from '../realtime/StatusBroadcaster.js';
 
 export interface StreamRoutesDeps {
@@ -42,7 +43,7 @@ export function registerStreamRoutes(app: FastifyInstance, deps: StreamRoutesDep
 
   // Sem o HEAD que o Fastify cria sozinho: ele abriria um fluxo que nunca termina.
   app.get('/api/v1/stream', { exposeHeadRoute: false }, (request, reply) => {
-    const env = statusQuerySchema.parse(request.query).env;
+    const env = statusQuerySchema.parse(queryOf(request)).env;
 
     const fromIp = [...open.values()].filter((ip) => ip === request.ip).length;
     if (fromIp >= maxPerIp) {

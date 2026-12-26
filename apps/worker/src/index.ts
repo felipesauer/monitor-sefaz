@@ -1,9 +1,11 @@
 import {
   expandCompactHistory,
+  findUnusedFilter,
   historyPeriodSchema,
   normalizeServiceId,
   PERIOD_MS,
   type CompactHistoryDTO,
+  type FilterName,
   type HistoryResponseDTO,
   type IncidentArchiveDTO,
   type KvRoundText,
@@ -103,6 +105,18 @@ function noKv(): Response {
 /** Enquanto a coleta não gravou nenhuma rodada. */
 const NO_ROUND = 'ainda não há rodada gravada no KV';
 
+/**
+ * A recusa de um filtro com outro nome ou que a rota não tem; `null` se está tudo certo. Aqui
+ * só há produção: `env=production`, que o self-host aceita, passa.
+ */
+function refuseFilter({ searchParams }: URL, accepted: readonly FilterName[]): Response | null {
+  const names = [...searchParams]
+    .filter(([name, value]) => !(name === 'env' && value === 'production'))
+    .map(([name]) => name);
+  const unused = findUnusedFilter(names, accepted);
+  return unused && error(unused.message, 400);
+}
+
 /** Uma parte da rodada gravada, ou `null` enquanto a coleta não gravou nenhuma. */
 async function readPart(
   kv: KVNamespace,
@@ -179,6 +193,8 @@ async function handleIncidents(url: URL, env: Env): Promise<Response> {
  */
 async function handleNews(url: URL, env: Env): Promise<Response> {
   if (url.searchParams.has('uf')) return error('as notícias são nacionais: não há filtro uf', 400);
+  const refused = refuseFilter(url, ['document']);
+  if (refused) return refused;
   const filter = parseServiceFilter(url.searchParams);
   if (typeof filter === 'string') return error(filter, 400);
   if (!isFiltering(filter)) return siteJson(env, 'news.json', null);
@@ -195,7 +211,7 @@ async function handleNews(url: URL, env: Env): Promise<Response> {
 async function handleNfse(url: URL, env: Env): Promise<Response> {
   const filter = ['uf', 'document'].find((name) => url.searchParams.has(name));
   if (filter) return error(`a NFS-e Nacional é uma só para o país: não há filtro ${filter}`, 400);
-  return siteJson(env, 'nfse.json', null);
+  return refuseFilter(url, []) ?? siteJson(env, 'nfse.json', null);
 }
 
 /**
@@ -324,9 +340,13 @@ async function route(request: Request, env: Env): Promise<Response> {
     return handleMcp(request, env, async () => (kv ? readPart(kv, 'status') : null));
   }
 
-  if (pathname.endsWith('/status')) return handleStatus(url, env);
-  if (pathname.endsWith('/summary')) return handleLatest('summary', env);
-  if (pathname.endsWith('/incidents')) return handleIncidents(url, env);
+  if (pathname.endsWith('/status')) {
+    return refuseFilter(url, ['uf', 'document']) ?? handleStatus(url, env);
+  }
+  if (pathname.endsWith('/summary')) return refuseFilter(url, []) ?? handleLatest('summary', env);
+  if (pathname.endsWith('/incidents')) {
+    return refuseFilter(url, ['uf', 'document']) ?? handleIncidents(url, env);
+  }
   if (pathname.endsWith('/news')) return handleNews(url, env);
   if (pathname.endsWith('/nfse')) return handleNfse(url, env);
 
@@ -334,9 +354,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (single) {
     const id = safeDecode(single[1]!);
     if (id === null) return error('identificador de serviço inválido', 400);
-    return handleServiceHistory(id, url, env);
+    return refuseFilter(url, ['period']) ?? handleServiceHistory(id, url, env);
   }
-  if (pathname.endsWith('/history')) return handleLatest('history', env);
+  if (pathname.endsWith('/history')) return refuseFilter(url, []) ?? handleLatest('history', env);
 
   // Antes, qualquer outro caminho (raiz, favicon, robôs) caía numa coleta
   // completa. Agora responde 404 sem custo.

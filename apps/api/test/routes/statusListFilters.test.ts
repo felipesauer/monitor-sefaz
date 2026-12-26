@@ -84,6 +84,25 @@ describe('GET /api/v1/status com listas de filtros', () => {
     });
   });
 
+  it.each([
+    ['/api/v1/status?uf=SP&doc=nfe', 'doc', 'o nome do filtro é document'],
+    ['/data/status.json?UF=SP', 'UF', 'o nome do filtro é uf'],
+    ['/api/v1/status/NFe/SP?uf=MG', 'uf', 'não tem o filtro uf'],
+    ['/api/v1/summary?uf=SP', 'uf', 'não tem o filtro uf'],
+    ['/api/v1/history?document=nfe', 'document', 'não tem o filtro document'],
+    ['/api/v1/incidents?days=3', 'days', 'use uf, document, period, env'],
+    ['/api/v1/services/NFe:SP/uptime?periodo=6h', 'periodo', 'o nome do filtro é period'],
+  ])('%s: recusa o filtro que ficaria sem efeito', async (url, path, message) => {
+    const response = await app.inject(url);
+    expect(response.statusCode).toBe(400);
+    expect(response.json().issues).toEqual([{ path, message: expect.stringContaining(message) }]);
+  });
+
+  it('o que não é filtro continua aceito', async () => {
+    expect((await app.inject('/api/v1/status?uf=SP&t=123')).statusCode).toBe(200);
+    expect((await app.inject('/data/summary.json?_=1')).statusCode).toBe(200);
+  });
+
   it('o alias /data/status.json aceita os mesmos filtros', async () => {
     const response = await app.inject('/data/status.json?uf=SP,MG&document=nf-e,ct-e');
     expect(response.statusCode).toBe(200);

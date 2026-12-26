@@ -94,6 +94,30 @@ describe('/status com filtro', () => {
   });
 });
 
+describe('filtro com outro nome, ou que a rota não tem', () => {
+  it.each([
+    ['/status?uf=MT&doc=nfe', 'o nome do filtro é document, e não doc'],
+    ['/status?UF=MT', 'o nome do filtro é uf, e não UF'],
+    ['/status?env=homologation', 'não tem o filtro env'],
+    ['/summary?uf=MT', 'não tem o filtro uf'],
+    ['/history?uf=MT', 'não tem o filtro uf'],
+    ['/incidents?period=24h', 'não tem o filtro period'],
+    ['/news?doc=nfe', 'o nome do filtro é document'],
+    ['/nfse?estado=MT', 'não tem o filtro uf'],
+    ['/services/NFe:SP/history?periodo=6h', 'o nome do filtro é period'],
+  ])('%s responde 400', async (path, message) => {
+    const { status: code, body } = await setup().get(path);
+    expect(code).toBe(400);
+    expect(body.error).toContain(message);
+  });
+
+  it('o que não é filtro continua aceito', async () => {
+    const { get } = setup();
+    for (const path of ['/status?t=123', '/summary?env=production&_=1', '/incidents?uf=MT&t=1'])
+      expect((await get(path)).status, path).toBe(200);
+  });
+});
+
 it('diz qual valor da lista não existe', async () => {
   const { get } = setup();
   expect((await get('/status?uf=SP,XX')).body.error).toContain('uf inválida: XX.');

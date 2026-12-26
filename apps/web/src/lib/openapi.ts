@@ -92,7 +92,7 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
           parameters: [ufFilter, documentFilter],
           responses: {
             '200': json('Estado de cada serviço na última coleta.', 'StatusSnapshot'),
-            '400': failure('Estado ou documento que não existe.'),
+            '400': failure('Estado ou documento que não existe, ou filtro com outro nome.'),
             '503': failure('Ainda não há coleta gravada.'),
           },
         },
@@ -104,6 +104,7 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
             'Disponibilidade, serviços no ar e com problema, por documento e autorizador.',
           responses: {
             '200': json('Resumo da última coleta.', 'Summary'),
+            '400': failure('Filtro: o resumo é o do país inteiro.'),
             '503': failure('Ainda não há coleta gravada.'),
           },
         },
@@ -119,7 +120,7 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
           parameters: [ufFilter, documentFilter],
           responses: {
             '200': json('As ocorrências registradas.', 'IncidentArchive'),
-            '400': failure('Estado ou documento que não existe.'),
+            '400': failure('Estado ou documento que não existe, ou filtro com outro nome.'),
             '502': failure('O arquivo publicado no site não pôde ser lido agora.'),
           },
         },
@@ -159,6 +160,7 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
             'É o formato que o painel expande no navegador.',
           responses: {
             '200': json('Histórico compacto.', 'CompactHistory'),
+            '400': failure('Filtro: o histórico traz todos os serviços.'),
             '503': failure('Ainda não há coleta gravada.'),
           },
         },
