@@ -280,10 +280,10 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
           summary: 'Servidor MCP (Model Context Protocol)',
           description:
             'Endpoint MCP no transporte HTTP (Streamable HTTP, sem sessão e sem autenticação). ' +
-            'Recebe mensagens JSON-RPC 2.0 e oferece oito ferramentas só de leitura: status ' +
+            'Recebe mensagens JSON-RPC 2.0 e oferece nove ferramentas só de leitura: status ' +
             'e disponibilidade por UF e documento, ocorrências recentes, mudanças previstas ' +
             'de cada documento, linha do tempo de um assunto, notícias, a ' +
-            'manutenção do SVRS e o estado da NFS-e Nacional. ' +
+            'manutenção do SVRS, o estado das APIs da NFS-e Nacional e a adesão dos municípios. ' +
             'Para conectar no ' +
             'Claude Code: `claude mcp add --transport http monitor-sefaz <URL do Worker>/mcp`.',
           requestBody: {

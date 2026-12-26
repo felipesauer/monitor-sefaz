@@ -33,7 +33,7 @@ describe('createMcpServer', () => {
     expect((r.result as { protocolVersion: string }).protocolVersion).toBe('2025-11-25');
   });
 
-  it('lista as oito ferramentas, todas só de leitura', async () => {
+  it('lista as nove ferramentas, todas só de leitura', async () => {
     const r = await rpc('tools/list');
     const tools = (
       r.result as { tools: { name: string; annotations: { readOnlyHint: boolean } }[] }
@@ -47,6 +47,7 @@ describe('createMcpServer', () => {
       'list_sefaz_news',
       'get_svrs_maintenance',
       'get_nfse_status',
+      'find_nfse_municipality',
     ]);
     expect(tools.every((t) => t.annotations.readOnlyHint)).toBe(true);
   });
