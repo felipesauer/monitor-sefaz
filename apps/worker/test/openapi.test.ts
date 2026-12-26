@@ -121,6 +121,7 @@ const CASES: [route: string, url: string, env: () => Env, status: number][] = [
   ['/status', '/status?uf=SP', empty, 503],
   ['/incidents', '/incidents', site, 200],
   ['/incidents', '/incidents?uf=SP', site, 200],
+  ['/incidents', '/incidents?uf=SP&days=7', site, 200],
   ['/incidents', '/incidents?document=rps', site, 400],
   ['/incidents', '/incidents', siteDown, 502],
   ['/news', '/news', site, 200],

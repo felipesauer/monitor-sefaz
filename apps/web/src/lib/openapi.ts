@@ -4,6 +4,7 @@ import {
   documentTypeSchema,
   historyPeriodSchema,
   historyResponseSchema,
+  INCIDENT_ARCHIVE_RETENTION_DAYS,
   incidentArchiveSchema,
   newsFileSchema,
   nfseFileSchema,
@@ -117,10 +118,29 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
             'Quando um autorizador atende vários estados, a mesma queda aparece uma vez por ' +
             'estado. `end` nulo: ainda não voltou. `lastReadAt`: o serviço deixou de ser lido ' +
             'no meio, e ninguém viu a volta. `since` diz desde quando há registro.',
-          parameters: [ufFilter, documentFilter],
+          parameters: [
+            ufFilter,
+            documentFilter,
+            {
+              name: 'days',
+              in: 'query',
+              required: false,
+              description:
+                'Só o que toca os últimos dias, inclusive a queda que começou antes e acabou no ' +
+                'período. Sem ele, os 90 dias.',
+              schema: {
+                type: 'integer',
+                minimum: 1,
+                maximum: INCIDENT_ARCHIVE_RETENTION_DAYS,
+                examples: [7],
+              },
+            },
+          ],
           responses: {
             '200': json('As ocorrências registradas.', 'IncidentArchive'),
-            '400': failure('Estado ou documento que não existe, ou filtro com outro nome.'),
+            '400': failure(
+              'Estado ou documento que não existe, dias fora de 1 a 90, ou filtro com outro nome.'
+            ),
             '502': failure('O arquivo publicado no site não pôde ser lido agora.'),
           },
         },
