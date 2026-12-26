@@ -17,6 +17,7 @@ const PAGES: readonly [name: string, path: string][] = [
   ['Página do estado', 'sefaz-mt/'],
   ['Página do autorizador', 'svrs/'],
   ['Quadro embutível', 'embed.html?uf=MT'],
+  ['Quadro da NFS-e Nacional', 'embed.html?doc=nfse'],
 ];
 
 /** WCAG 2.2, níveis A e AA, e as boas práticas do axe (a marcação `<main>`, por exemplo). */

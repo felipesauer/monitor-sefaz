@@ -19,15 +19,16 @@ import {
   badgeHtml,
   badgeMarkdown,
   badgeUrl,
-  NFSE_BADGE,
+  NFSE_CHOICE,
   cliSnippet,
+  embedSize,
   embedSnippet,
+  embedTitle,
   embedUrl,
   feedUrl,
   mcpUrl,
   workerBase,
 } from '../lib/integrations.js';
-import { EMBED_HEIGHT } from '../lib/embed.js';
 import { isSelfHosted, PUBLIC_SITE_URL } from '../lib/selfHost.js';
 
 const dim = { color: 'var(--text-dim)' };
@@ -41,7 +42,7 @@ const UF_OPTIONS = [...ALL_UFS]
 const DOC_OPTIONS = [
   { value: '', label: 'Todos os documentos' },
   ...DOCUMENTS.map((d) => ({ value: d, label: DOC_LABEL[d] ?? d })),
-  { value: NFSE_BADGE, label: 'NFS-e Nacional' },
+  { value: NFSE_CHOICE, label: 'NFS-e Nacional' },
 ];
 
 const SECTIONS = [
@@ -175,9 +176,11 @@ export function IntegrationsPage() {
               className="sm:w-64"
             />
             <Select
-              label="Documento do selo"
+              label="Documento dos exemplos"
               value={document}
-              options={DOC_OPTIONS}
+              options={
+                selfHosted ? DOC_OPTIONS.filter((o) => o.value !== NFSE_CHOICE) : DOC_OPTIONS
+              }
               onChange={setDocument}
               className="sm:w-56"
             />
@@ -210,7 +213,7 @@ export function IntegrationsPage() {
                 {/* Imagem ao vivo do Worker: muda com o estado. */}
                 <img
                   src={badgeUrl(api, uf, doc)}
-                  alt={`Selo da ${doc === NFSE_BADGE ? badgeAlt(uf, doc) : `SEFAZ-${uf}`}`}
+                  alt={`Selo da ${doc === NFSE_CHOICE ? badgeAlt(uf, doc) : `SEFAZ-${uf}`}`}
                   height={20}
                   className="h-5 w-auto"
                 />
@@ -230,15 +233,15 @@ export function IntegrationsPage() {
         <Section
           id="quadro"
           title="Quadro para o seu sistema"
-          intro="A situação de cada documento da UF num quadro pequeno, para pôr num iframe no ERP, no sistema de notas ou na intranet. Ele se atualiza sozinho a cada 5 minutos."
+          intro="A situação de cada documento da UF, ou da NFS-e Nacional, num quadro pequeno, para pôr num iframe no ERP, no sistema de notas ou na intranet. Ele se atualiza sozinho a cada 5 minutos."
         >
           <div className="grid grid-cols-1 gap-4 md:grid-cols-[320px_minmax(0,1fr)] md:items-start">
             <iframe
-              src={embedUrl(import.meta.env.BASE_URL, uf, dark)}
+              src={embedUrl(import.meta.env.BASE_URL, uf, dark, doc)}
               width={320}
-              height={EMBED_HEIGHT}
+              height={embedSize(doc)}
               loading="lazy"
-              title={`Prévia do quadro da SEFAZ-${uf}`}
+              title={`Prévia do quadro: ${embedTitle(uf, doc)}`}
               className="max-w-full rounded-xl border"
               style={{ borderColor: 'var(--border)' }}
             />
@@ -252,10 +255,10 @@ export function IntegrationsPage() {
                 />
                 Tema escuro
               </label>
-              <CodeBlock label="Quadro em HTML" code={embedSnippet(site, uf, dark)} />
+              <CodeBlock label="Quadro em HTML" code={embedSnippet(site, uf, dark, doc)} />
               <p className="text-sm leading-relaxed" style={dim}>
-                Para mostrar só alguns documentos, acrescente <code>&amp;doc=nfe,cte</code> ao
-                endereço. Com menos linhas, dá para diminuir o <code>height</code>.
+                Para mostrar mais de um documento, ponha <code>&amp;doc=nfe,cte</code> no endereço.
+                Com menos linhas, dá para diminuir o <code>height</code>.
               </p>
             </div>
           </div>

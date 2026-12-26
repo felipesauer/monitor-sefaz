@@ -57,7 +57,7 @@ describe('IntegrationsPage', () => {
     vi.stubEnv('VITE_API_BASE_URL', API);
     renderPage();
     choose('Estado dos exemplos', 'Mato Grosso (MT)');
-    choose('Documento do selo', 'NF-e');
+    choose('Documento dos exemplos', 'NF-e');
 
     expect(screen.getByRole('img', { name: 'Selo da SEFAZ-MT' })).toHaveAttribute(
       'src',
@@ -67,16 +67,16 @@ describe('IntegrationsPage', () => {
     expect(code('RSS da SEFAZ-MT')).toBe(`${SITE}sefaz-mt/feed.xml`);
     expect(code('RSS de todos os estados')).toBe(`${SITE}feed.xml`);
     expect(code('Comandos do CLI')).toContain('npx @monitor-sefaz/cli status MT');
-    expect(screen.getByTitle('Prévia do quadro da SEFAZ-MT')).toHaveAttribute(
+    expect(screen.getByTitle('Prévia do quadro: Status da SEFAZ-MT')).toHaveAttribute(
       'src',
-      expect.stringContaining('uf=MT')
+      expect.stringContaining('embed.html?uf=MT&doc=nfe')
     );
   });
 
-  it('o selo da NFS-e Nacional não depende do estado e leva à página dela', () => {
+  it('o selo e o quadro da NFS-e Nacional não dependem do estado', () => {
     vi.stubEnv('VITE_API_BASE_URL', API);
     renderPage();
-    choose('Documento do selo', 'NFS-e Nacional');
+    choose('Documento dos exemplos', 'NFS-e Nacional');
     expect(screen.getByRole('img', { name: 'Selo da NFS-e Nacional' })).toHaveAttribute(
       'src',
       `${API}/api/v1/badge/nfse.svg`
@@ -85,6 +85,11 @@ describe('IntegrationsPage', () => {
       `[![NFS-e Nacional](${API}/api/v1/badge/nfse.svg)](${SITE}nfse-nacional/)`
     );
     expect(code('Selo em HTML')).toContain(`<a href="${SITE}nfse-nacional/">`);
+    expect(screen.getByTitle('Prévia do quadro: Status da NFS-e Nacional')).toHaveAttribute(
+      'src',
+      expect.stringMatching(/embed\.html\?doc=nfse$/)
+    );
+    expect(code('Quadro em HTML')).toContain('height="210"');
   });
 
   it('o tema escuro muda a prévia e o trecho do quadro', () => {
@@ -92,7 +97,7 @@ describe('IntegrationsPage', () => {
     expect(code('Quadro em HTML')).not.toContain('tema=escuro');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tema escuro' }));
     expect(code('Quadro em HTML')).toContain('&tema=escuro');
-    expect(screen.getByTitle('Prévia do quadro da SEFAZ-SP')).toHaveAttribute(
+    expect(screen.getByTitle('Prévia do quadro: Status da SEFAZ-SP')).toHaveAttribute(
       'src',
       expect.stringContaining('tema=escuro')
     );
@@ -112,6 +117,10 @@ describe('IntegrationsPage', () => {
   it('numa instalação própria, o RSS e o selo vêm do site público, e a API é a dela', () => {
     vi.stubEnv('VITE_API_BASE_URL', '/');
     renderPage();
+    // Ela não mede a NFS-e Nacional: o quadro ficaria sem dados.
+    fireEvent.click(screen.getByRole('combobox', { name: 'Documento dos exemplos' }));
+    expect(screen.queryByRole('option', { name: 'NFS-e Nacional' })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'Todos os documentos' }));
     const pub = 'https://felipesauer.github.io/monitor-sefaz/';
     expect(code('RSS da SEFAZ-SP')).toBe(`${pub}sefaz-sp/feed.xml`);
     expect(code('RSS de todos os estados')).toBe(`${pub}feed.xml`);

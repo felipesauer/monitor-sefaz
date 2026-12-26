@@ -1,7 +1,9 @@
 import { ALL_UFS } from '@monitor-sefaz/catalog';
-import type { ServiceStateValue } from '@monitor-sefaz/contracts';
+import type { NfseStatus, ServiceStateValue } from '@monitor-sefaz/contracts';
 import { STATE_META } from '../components/serviceState.js';
 import { DOC_LABEL } from './labels.js';
+import { NFSE_LABEL, NFSE_STATE, NFSE_UNREAD_LABEL } from './nfse.js';
+import { NFSE, pagePath } from './pages.js';
 import { STALE_AFTER_MS } from './time.js';
 import { DOCUMENTS } from './ufFacts.js';
 
@@ -10,6 +12,11 @@ export const EMBED_PATH = 'embed.html';
 
 /** Altura que mostra os oito documentos, a hora e o aviso de leitura velha sem cortar. */
 export const EMBED_HEIGHT = 390;
+
+/** A altura para `rows` linhas, também com lugar para o aviso de leitura velha. */
+export function embedHeight(rows: number): number {
+  return EMBED_HEIGHT - (DOCUMENTS.length - rows) * 30;
+}
 
 /** Cores dos estados, as mesmas do tema do site (styles.css). */
 const STATE_COLOR: Record<ServiceStateValue, string> = {
@@ -26,7 +33,8 @@ const STATE_COLOR: Record<ServiceStateValue, string> = {
  *
  * É uma página sozinha, sem React: lê o `data/status.json` publicado (o mesmo
  * do site), mostra o estado de cada documento da UF e se atualiza a cada 5
- * minutos. `&doc=nfe,cte` deixa só os documentos pedidos, e `&tema=escuro` troca as cores. Uma leitura com mais de 30 minutos sai
+ * minutos. `&doc=nfe,cte` deixa só os documentos pedidos, `?doc=nfse` mostra a NFS-e Nacional (as
+ * APIs de produção do `data/nfse.json`), e `&tema=escuro` troca as cores. Uma leitura com mais de 30 minutos sai
  * com aviso, a data e as bolinhas apagadas: dentro de um ERP, ninguém confere a hora.
  * Os dados entram na página só como texto (`textContent`), nunca como HTML.
  */
@@ -40,6 +48,14 @@ export function renderEmbed(siteUrl: string): string {
         { label: STATE_META[s].label, color: STATE_COLOR[s] },
       ])
     ),
+    nfse: Object.fromEntries(
+      (Object.keys(NFSE_LABEL) as NfseStatus[]).map((s) => [
+        s,
+        { label: NFSE_LABEL[s], color: STATE_COLOR[NFSE_STATE[s]] },
+      ])
+    ),
+    unread: { label: NFSE_UNREAD_LABEL, color: STATE_COLOR.ERROR },
+    nfsePath: pagePath(NFSE),
     staleAfterMs: STALE_AFTER_MS,
     siteUrl,
   };
@@ -89,14 +105,20 @@ export function renderEmbed(siteUrl: string): string {
     li.textContent = text;
     return li;
   }
-  if (cfg.ufs.indexOf(uf) < 0) {
-    lista.replaceChildren(item('Informe a UF no endereço, por exemplo ?uf=MT.'));
-    return;
-  }
   // Os documentos do endereço (?doc=nfe,cte), em qualquer caixa e com ou sem hífen.
   function sigla(text) { return text.replace(/-/g, '').trim().toLowerCase(); }
   var pedidos = (params.get('doc') || '').split(',').filter(function (d) { return sigla(d); });
-  var errado = pedidos.filter(function (d) {
+  // A NFS-e Nacional é uma só para o país: vale sem a UF, e sozinha.
+  var nfse = pedidos.some(function (d) { return sigla(d) === 'nfse'; });
+  if (nfse && pedidos.length > 1) {
+    lista.replaceChildren(item('A NFS-e Nacional tem um quadro só dela: use ?doc=nfse.'));
+    return;
+  }
+  if (!nfse && cfg.ufs.indexOf(uf) < 0) {
+    lista.replaceChildren(item('Informe a UF no endereço, por exemplo ?uf=MT.'));
+    return;
+  }
+  var errado = nfse ? undefined : pedidos.filter(function (d) {
     return !cfg.documents.some(function (doc) { return sigla(doc.id) === sigla(d); });
   })[0];
   if (errado !== undefined) {
@@ -108,8 +130,9 @@ export function renderEmbed(siteUrl: string): string {
   var documentos = cfg.documents.filter(function (doc) {
     return !pedidos.length || pedidos.some(function (d) { return sigla(d) === sigla(doc.id); });
   });
-  document.getElementById('titulo').textContent = 'Status da SEFAZ-' + uf;
-  document.getElementById('link').href = cfg.siteUrl + 'sefaz-' + uf.toLowerCase() + '/';
+  document.getElementById('titulo').textContent = nfse ? 'NFS-e Nacional' : 'Status da SEFAZ-' + uf;
+  document.getElementById('link').href =
+    cfg.siteUrl + (nfse ? cfg.nfsePath : 'sefaz-' + uf.toLowerCase() + '/');
   var last = null;
   var fuso = 'America/Sao_Paulo';
   function dia(at) {
@@ -120,31 +143,44 @@ export function renderEmbed(siteUrl: string): string {
     var hora = at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: fuso });
     return (dia(at) === dia(new Date()) ? 'às ' : 'em ' + dia(at) + ' às ') + hora;
   }
-  function render(snapshot) {
-    last = snapshot;
+  function linha(rotulo, meta) {
+    var li = document.createElement('li');
+    var dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.style.background = meta.color;
+    var name = document.createElement('span');
+    name.className = 'doc';
+    name.textContent = rotulo;
+    var state = document.createElement('span');
+    state.className = 'state';
+    state.textContent = meta.label;
+    li.append(dot, name, state);
+    return li;
+  }
+  // Só a produção: a produção restrita é o ambiente de testes.
+  function linhasNfse(file) {
+    return file.services
+      .filter(function (s) { return s.environment === 'producao'; })
+      .map(function (s) {
+        return linha(s.name.replace(/\\s*\\(.*\\)$/, ''), s.unread ? cfg.unread : cfg.nfse[s.status] || cfg.unread);
+      });
+  }
+  function linhasSefaz(snapshot) {
     var rows = [];
     documentos.forEach(function (doc) {
       var svc = snapshot.services.find(function (s) { return s.document === doc.id && s.uf === uf; });
       // Quem pediu o documento pelo nome precisa saber que ele ficou sem leitura.
       if (!svc && !pedidos.length) return;
-      var meta = svc
-        ? cfg.states[svc.state] || cfg.states.ERROR
-        : { label: 'Sem leitura', color: cfg.states.ERROR.color };
-      var li = document.createElement('li');
-      var dot = document.createElement('span');
-      dot.className = 'dot';
-      dot.style.background = meta.color;
-      var name = document.createElement('span');
-      name.className = 'doc';
-      name.textContent = doc.label;
-      var state = document.createElement('span');
-      state.className = 'state';
-      state.textContent = meta.label;
-      li.append(dot, name, state);
-      rows.push(li);
+      rows.push(linha(doc.label, svc ? cfg.states[svc.state] || cfg.states.ERROR : cfg.unread));
     });
-    lista.replaceChildren.apply(lista, rows.length ? rows : [item('Sem leitura para esta UF.')]);
-    var at = new Date(snapshot.generatedAt);
+    return rows;
+  }
+  function render(file) {
+    last = file;
+    var rows = nfse ? linhasNfse(file) : linhasSefaz(file);
+    var vazio = nfse ? 'Sem leitura da NFS-e Nacional.' : 'Sem leitura para esta UF.';
+    lista.replaceChildren.apply(lista, rows.length ? rows : [item(vazio)]);
+    var at = new Date(nfse ? file.measuredAt : file.generatedAt);
     document.getElementById('hora').textContent = isNaN(at)
       ? ''
       : 'Atualizado ' + quando(at) + ' (Brasília)';
@@ -155,7 +191,7 @@ export function renderEmbed(siteUrl: string): string {
     lista.className = velho ? 'velho' : '';
   }
   function load() {
-    fetch('data/status.json', { cache: 'no-store' })
+    fetch(nfse ? 'data/nfse.json' : 'data/status.json', { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(render)
       .catch(function () {
