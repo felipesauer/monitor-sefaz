@@ -41,7 +41,7 @@ describe('AlertsMenu', () => {
   it('estado no navegador: mostra o botão de ativar daquele estado', async () => {
     render(<AlertsMenu />);
     open();
-    pick('Mato Grosso (MT)');
+    pick('MT, Mato Grosso');
     pick('Neste navegador');
     // O botão nasce desabilitado, enquanto o painel confere o navegador e o Worker.
     await waitFor(() =>
@@ -100,7 +100,7 @@ describe('AlertsMenu', () => {
       name: 'Receber alertas (avisos ligados neste navegador)',
     });
     fireEvent.click(button);
-    expect(screen.getByRole('button', { name: 'São Paulo (SP)' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'SP, São Paulo' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );

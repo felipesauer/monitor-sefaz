@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, nfseFixture, statusFixture, test } from './fixtures.js';
+import { expect, incidentsFixture, nfseFixture, statusFixture, test } from './fixtures.js';
 
 /** As páginas do menu e uma de cada tipo do resto do site. */
 const PAGES: readonly [name: string, path: string][] = [
@@ -42,6 +42,37 @@ for (const colorScheme of ['light', 'dark'] as const) {
         expect(await violations(page)).toEqual([]);
       });
     }
+
+    test('o painel de alertas aberto', async ({ page }) => {
+      await page.goto('./');
+      await page.getByRole('button', { name: /^Receber alertas/ }).click();
+      const panel = page.getByRole('dialog', { name: 'Receber alertas' });
+      await expect(panel.getByRole('button', { name: 'AC, Acre' })).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+    });
+
+    test('as listas dos filtros abertas', async ({ page }) => {
+      const lists: [path: string, name: string][] = [
+        ['ocorrencias/', 'Estado'],
+        ['contingencia/', 'Estado'],
+        ['./', 'Outros documentos'],
+      ];
+      for (const [path, name] of lists) {
+        await page.goto(path);
+        await page.getByRole('combobox', { name }).click();
+        await expect(page.getByRole('listbox')).toBeVisible();
+        expect(await violations(page), path).toEqual([]);
+      }
+    });
+
+    test('o registro de uma ocorrência', async ({ page }) => {
+      const fixed = incidentsFixture();
+      await page.route('**/data/incidents.json', (r) => r.fulfill({ json: fixed }));
+      await page.goto('ocorrencias/');
+      await page.getByRole('link', { name: /^Ver registro de CT-e · SEFAZ-MT/ }).click();
+      await expect(page.getByText('40 min', { exact: true }).first()).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+    });
 
     test('com a leitura velha, o aviso dá para ler', async ({ page }) => {
       const old = new Date(Date.now() - 2 * 60 * 60_000);
