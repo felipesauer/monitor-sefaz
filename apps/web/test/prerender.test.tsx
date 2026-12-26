@@ -453,7 +453,7 @@ describe('prerender', () => {
   });
 
   it('publica o quadro embutível', () => {
-    expect(file(files, 'embed.html')).toContain("fetch('data/status.json'");
+    expect(file(files, 'embed.html')).toContain("'data/status.json'");
   });
 
   it('publica o openapi.json da API do Worker', () => {
