@@ -1,5 +1,12 @@
 # @monitor-sefaz/notifier
 
+## 0.11.4
+
+### Patch Changes
+
+- Updated dependencies [12a4e3a]
+  - @monitor-sefaz/contracts@0.29.0
+
 ## 0.11.3
 
 ### Patch Changes
