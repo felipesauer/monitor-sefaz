@@ -1,5 +1,11 @@
 # @monitor-sefaz/contracts
 
+## 0.30.0
+
+### Minor Changes
+
+- 1e3a8e3: `findUnusedFilter` acha, entre os parâmetros de um pedido, o filtro escrito com outro nome (`?doc=nfe`) ou que a rota não tem, e diz o que usar.
+
 ## 0.29.0
 
 ### Minor Changes
