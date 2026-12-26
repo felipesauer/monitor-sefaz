@@ -129,6 +129,32 @@ describe('Worker fetch', () => {
     expect(env.get).not.toHaveBeenCalled();
   });
 
+  it('uma barra no final do endereço não muda a resposta', async () => {
+    const env = envWith({ [KV_ROUND_KEY]: encodeKvRound(summary, status, '{}') });
+    for (const path of ['/status', '/badge/SP.svg', '/services/NFe:XX/history']) {
+      const plain = await call(`/api/v1${path}`, env);
+      const slash = await call(`/api/v1${path}/`, env);
+      expect(slash.status, path).toBe(plain.status);
+      expect(await slash.text(), path).toBe(await plain.text());
+    }
+  });
+
+  it('rota de leitura só aceita GET e HEAD; as outras seguem com o método delas', async () => {
+    const env = envWith({ [KV_ROUND_KEY]: encodeKvRound(summary, status, '{}') });
+    const ask = (method: string, path: string) =>
+      worker.fetch(new Request(`https://worker.example${path}`, { method }), env);
+    for (const path of ['/status', '/summary', '/history', '/health', '/badge/SP.svg', '/nfse']) {
+      const res = await ask('POST', `/api/v1${path}`);
+      expect(res.status, path).toBe(405);
+      expect(await res.json()).toEqual({ error: 'use GET' });
+    }
+    expect((await ask('DELETE', '/api/v1/summary')).status).toBe(405);
+    expect((await ask('HEAD', '/api/v1/status')).status).toBe(200);
+    expect((await ask('OPTIONS', '/api/v1/status')).status).toBe(200);
+    expect((await ask('POST', '/api/v1/nada')).status).toBe(404);
+    expect((await ask('GET', '/api/v1/push/subscribe')).status).toBe(405);
+  });
+
   it('mantém /health e o 410 de /collect', async () => {
     const env = envWith({});
     expect((await call('/health', env)).status).toBe(200);

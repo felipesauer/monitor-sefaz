@@ -40,7 +40,12 @@ function isApiRoute(routeUrl: string | undefined): boolean {
  * Mantido separado do `server.ts` para permitir testes com `app.inject()`.
  */
 export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: deps.logger ?? false, trustProxy: deps.trustProxy ?? false });
+  const app = Fastify({
+    logger: deps.logger ?? false,
+    trustProxy: deps.trustProxy ?? false,
+    // `/api/v1/status/` é o mesmo que sem a barra, como no Worker.
+    routerOptions: { ignoreTrailingSlash: true },
+  });
   await app.register(cors, { origin: true });
 
   // A política de conteúdo (CSP) já vem no HTML. Nenhum destes impede o /embed.html de abrir
