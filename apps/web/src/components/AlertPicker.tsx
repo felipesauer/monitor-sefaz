@@ -157,7 +157,8 @@ export function AlertPicker({ theme: initial = 'uf', active = [], preselect = fa
                 key={s.id}
                 type="button"
                 aria-pressed={chosen.has(s.id)}
-                aria-label={`${s.label} (${s.id})`}
+                // Começa pela sigla, o texto do botão: quem usa a voz diz o que lê na tela.
+                aria-label={`${s.id}, ${s.label}`}
                 title={s.label}
                 onClick={() => toggle(s.id)}
                 className={`${choiceClass} h-9 rounded-lg text-center font-mono text-[13px] font-semibold`}
