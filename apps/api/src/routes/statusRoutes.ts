@@ -25,16 +25,16 @@ export interface StatusRoutesDeps {
   readonly uptimeCalculator: UptimeCalculator;
 }
 
-/**
- * Registra as rotas de leitura de status. Toda validação de query/params usa os
- * schemas Zod de `@monitor-sefaz/contracts`, garantindo contrato único API↔Web.
- */
 /** O serviço está no que `?uf=` e `?document=` pedem? Sem filtro, todos estão. */
 function isWanted(query: StatusListQuery, document: string, uf: string): boolean {
   const documents: readonly string[] | undefined = query.document;
   return (documents?.includes(document) ?? true) && (query.uf?.includes(uf) ?? true);
 }
 
+/**
+ * Registra as rotas de leitura de status. Toda validação de query/params usa os
+ * schemas Zod de `@monitor-sefaz/contracts`, garantindo contrato único API↔Web.
+ */
 export function registerStatusRoutes(app: FastifyInstance, deps: StatusRoutesDeps): void {
   const { store, summaryService, uptimeCalculator } = deps;
   const roundHistory = new RoundHistoryService(store, uptimeCalculator);
