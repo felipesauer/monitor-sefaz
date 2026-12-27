@@ -35,6 +35,14 @@ describe('downsampleHistory', () => {
     expect(out[0]!.latencyMs).toBe(155);
   });
 
+  it('uma leitura que falhou não apaga a hora que foi lida', () => {
+    const hour = Array.from({ length: 12 }, (_, i) =>
+      pt(120 - i * 5, i === 4 ? 'ERROR' : 'OPERATIONAL')
+    );
+    const out = downsampleHistory(file(hour), now).series['NFe:SP']!;
+    expect(out.map((p) => p.state)).toEqual(['OPERATIONAL']);
+  });
+
   it('é estável: rodar de novo não muda o resultado', () => {
     const points = Array.from({ length: 48 }, (_, i) => pt(240 - i * 5));
     const once = downsampleHistory(file(points), now);

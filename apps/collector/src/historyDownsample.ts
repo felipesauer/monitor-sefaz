@@ -18,12 +18,15 @@ export const FULL_RESOLUTION_MS = 60 * 60 * 1000;
 /** Um ponto por este intervalo no que é mais antigo que a janela recente. */
 export const DOWNSAMPLE_STEP_MS = 60 * 60 * 1000;
 
+/** "Sem dados" abaixo de todos: é falha da fonte, e não apaga a hora que foi lida. */
+const rankOf = ({ state }: HistoryPointDTO): number => (state === 'ERROR' ? -1 : SEVERITY[state]);
+
 /**
  * Um ponto representando a hora: o de pior estado, para uma queda não sumir na redução, com a
  * latência mediana da hora.
  */
 function summarize(points: HistoryPointDTO[]): HistoryPointDTO {
-  const worst = points.reduce((w, p) => (SEVERITY[p.state] > SEVERITY[w.state] ? p : w));
+  const worst = points.reduce((w, p) => (rankOf(p) > rankOf(w) ? p : w));
   const latencies = points.map((p) => p.latencyMs).filter((v) => v >= 0);
   return {
     ...worst,
