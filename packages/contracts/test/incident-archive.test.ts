@@ -128,6 +128,18 @@ describe('seedIncidentsFromHistory', () => {
     ]);
   });
 
+  it('a rodada seguinte à semente mantém o começo da queda em andamento', () => {
+    const seeded = seedIncidentsFromHistory(emptyIncidentArchive(), history, authorizerOf);
+    const next = recordIncidentRound(
+      seeded,
+      [{ id: 'CTe:SP', authorizer: 'SP', state: 'DOWN' }],
+      T(35)
+    );
+    expect(next.runs.filter((r) => r.id === 'CTe:SP')).toEqual([
+      { id: 'CTe:SP', authorizer: 'SP', state: 'DOWN', start: T(5), end: null },
+    ]);
+  });
+
   it('não mexe num arquivo que já existe', () => {
     const existing = recordIncidentRound(emptyIncidentArchive(), [], T(40));
     expect(seedIncidentsFromHistory(existing, history, authorizerOf)).toBe(existing);

@@ -65,6 +65,8 @@ export function seedIncidentsFromHistory(
   if (archive.runs.length > 0 || Date.parse(archive.since) !== 0) return archive;
   const runs: IncidentRunDTO[] = [];
   let since = Number.POSITIVE_INFINITY;
+  // A última leitura do histórico: sem ela, a rodada seguinte acharia a coleta parada desde 1970.
+  let updatedAt = 0;
   for (const [id, points] of Object.entries(history.series)) {
     const authorizer = authorizerOf(id);
     if (!authorizer) continue;
@@ -73,6 +75,7 @@ export function seedIncidentsFromHistory(
       .filter((p) => !Number.isNaN(p.t))
       .sort((a, b) => a.t - b.t);
     if (sorted[0]) since = Math.min(since, sorted[0].t);
+    updatedAt = Math.max(updatedAt, sorted.at(-1)?.t ?? 0);
     let open: IncidentRunDTO | null = null;
     for (const p of sorted) {
       if (countsAsIncident(p.state)) {
@@ -91,7 +94,12 @@ export function seedIncidentsFromHistory(
   }
   if (!Number.isFinite(since)) return archive;
   runs.sort((a, b) => a.start.localeCompare(b.start));
-  return { ...archive, since: new Date(since).toISOString(), runs };
+  return {
+    ...archive,
+    since: new Date(since).toISOString(),
+    updatedAt: new Date(updatedAt).toISOString(),
+    runs,
+  };
 }
 
 /** Tira os trechos que terminaram há mais de `keepDays`; os abertos ficam. */
