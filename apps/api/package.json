@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
-    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/rate-limit": "^11.3.1",
     "@fastify/static": "^11.0.0",
     "@monitor-sefaz/catalog": "workspace:*",
     "@monitor-sefaz/contracts": "workspace:*",
@@ -21,7 +21,7 @@
     "@monitor-sefaz/notifier": "workspace:*",
     "fastify": "^5.12.10",
     "ioredis": "^6.2.0",
-    "node-cron": "^4.6.0",
+    "node-cron": "^4.6.2",
     "tsx": "^4.23.16",
     "zod": "^4.6.7"
   },
