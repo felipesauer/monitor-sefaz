@@ -1,5 +1,11 @@
 # @monitor-sefaz/contracts
 
+## 0.30.1
+
+### Patch Changes
+
+- 1df5126: `seedIncidentsFromHistory` grava em `updatedAt` a última leitura do histórico: a rodada seguinte não encerra mais em 1970 a queda em andamento, que perdia a hora em que começou.
+
 ## 0.30.0
 
 ### Minor Changes
