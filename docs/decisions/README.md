@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-153 em vigor, 6 substituídas.
+154 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-160](adr-160.md) | Contribuição feita com IA tem condições obrigatórias (declarar o uso, ter uma pessoa responsável, comentar na issue antes e no máximo 2 PRs abertos), e a estrela no repositório é um convite à pessoa, nunca uma exigência | 2026-12-28 |
 | [ADR-159](adr-159.md) | O self-host expõe métricas em /metrics, no formato de texto do Prometheus, escrito à mão, com um valor por estado e sem inventar queda para serviço sem leitura | 2026-12-26 |
 | [ADR-158](adr-158.md) | As duas APIs recusam com 400 o filtro escrito com outro nome ou que a rota não tem; um parâmetro que não se parece com filtro continua aceito | 2026-12-26 |
 | [ADR-157](adr-157.md) | O quadro embutível da NFS-e Nacional é o mesmo embed.html com ?doc=nfse, sozinho, sem UF e só com as APIs de produção | 2026-12-26 |

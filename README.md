@@ -1035,8 +1035,9 @@ Portais oficiais de disponibilidade e fontes que o monitor consome:
 
 Contribuições são bem-vindas. O fluxo de desenvolvimento, os padrões de código e o
 passo a passo para adicionar um documento ou autorizador estão em
-[CONTRIBUTING.md](CONTRIBUTING.md). Para relatar uma falha de segurança, veja
-[SECURITY.md](SECURITY.md).
+[CONTRIBUTING.md](CONTRIBUTING.md). Usa IA para programar? Veja antes as condições em
+[Contribuição com IA](CONTRIBUTING.md#contribuição-com-ia). Para relatar uma falha de segurança,
+veja [SECURITY.md](SECURITY.md).
 
 ## Licença
 
