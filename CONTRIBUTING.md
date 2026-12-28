@@ -26,6 +26,31 @@ um caminho recusado) com o motivo e as alternativas que ficaram de fora. A lista
   ligado ao agente, ele recebe as decisões em vigor ao abrir a sessão e as que valem para cada
   arquivo ao editá-lo. É opcional: para contribuir, não precisa instalar nada.
 
+## Contribuição com IA
+
+PR feito com ajuda de IA, ou por um agente, é bem-vindo. Para ser revisado, ele precisa cumprir
+estas condições:
+
+1. **Diga que usou IA.** Preencha "Usou IA?" no modelo do PR, com o nome da ferramenta. Completar
+   uma linha no editor não conta.
+2. **Uma pessoa responde pelo PR.** Ela leu o código inteiro, sabe explicar a mudança e responde à
+   revisão. O PR não pode ficar só por conta do agente.
+3. **Comente na issue antes de começar**, para duas pessoas não fazerem o mesmo trabalho. Se não há
+   issue, abra uma. Correção pequena, como um erro de digitação, pode vir direto.
+4. **No máximo 2 PRs abertos por pessoa.** O próximo entra quando um deles for resolvido.
+
+Um PR que não cumpre as condições recebe um comentário dizendo o que falta, e a revisão espera até
+ele estar completo.
+
+### Uma estrela, se o projeto for útil
+
+Se o Monitor SEFAZ ajuda você, ou se gostou de contribuir,
+[deixe uma estrela no repositório](https://github.com/felipesauer/monitor-sefaz). É assim que outras
+pessoas o encontram. É um convite: a estrela não conta na revisão do PR.
+
+Quem dá a estrela é você, e não o agente. O GitHub
+[proíbe estrela automática](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies#4-spam-and-inauthentic-activity-on-github).
+
 ## Ambiente
 
 Requer Node 22.12 ou superior e pnpm. O CI usa o Node 26, e os testes da web
@@ -249,5 +274,6 @@ distinção.
 - [ ] Changeset (`pnpm changeset`), se mudou um pacote publicado
 - [ ] Documentação e README atualizados, se aplicável
 - [ ] Commits no padrão Conventional Commits
+- [ ] Uso de IA declarado, se houve (veja [Contribuição com IA](#contribuição-com-ia))
 
 Toda contribuição é distribuída sob a [licença MIT](LICENSE) do projeto.
