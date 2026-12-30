@@ -6,12 +6,14 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-156 em vigor, 6 substituídas.
+158 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-164](adr-164.md) | A sigla de cada documento (NF-e, CT-e...) fica em DOC_LABEL, no @monitor-sefaz/catalog; o CLI e o MCP guardam uma cópia comparada por teste | 2026-12-30 |
+| [ADR-163](adr-163.md) | No CLI, o watch --json escreve NDJSON: uma linha "reading" na primeira leitura e uma "change" por serviço que mudou; todo o resto vai para o stderr | 2026-12-30 |
 | [ADR-162](adr-162.md) | O desenho e as regras do selo SVG ficam no @monitor-sefaz/contracts, e o self-host serve /api/v1/badge/MT.svg com os dados do Redis | 2026-12-30 |
 | [ADR-161](adr-161.md) | O endpoint-check vê cada suspeito mais duas vezes, com um minuto entre elas, antes de abrir a issue, e quem sumiu do DNS sai da lista quando o host volta a existir, mesmo recusando a conexão | 2026-12-30 |
 | [ADR-160](adr-160.md) | Contribuição feita com IA tem condições obrigatórias (declarar o uso, ter uma pessoa responsável, comentar na issue antes e no máximo 2 PRs abertos), e a estrela no repositório é um convite à pessoa, nunca uma exigência | 2026-12-28 |
