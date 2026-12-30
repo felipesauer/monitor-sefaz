@@ -15,6 +15,7 @@ import {
 } from './news.js';
 import { addPending } from './notifierState.js';
 import { NO_RETRY, nextRetryState, parseRetryState, planNewsFetch } from './newsRetry.js';
+import { NEWS_SOURCE_HEALTH_FILE, loadSourceHealth, nextSourceHealth } from './newsSourceHealth.js';
 import { CTE_PORTAL, NEWS_SOURCES, SVRS_PORTAL, fetchNewsSources } from './newsSources.js';
 import {
   DEFAULT_PDF_COPY_LIMITS,
@@ -94,6 +95,16 @@ async function main(): Promise<void> {
       failures.map((f) => f.source)
     );
     writeFileSync(retryPath, JSON.stringify(nextRetry));
+    // Desde quando cada uma falha: a que passa de um dia vira issue (`news-source-issue.ts`).
+    const healthPath = join(dataDir, NEWS_SOURCE_HEALTH_FILE);
+    const health = nextSourceHealth(
+      loadSourceHealth(healthPath),
+      sources.map((s) => s.name),
+      failures,
+      NEWS_SOURCES.map((s) => s.name),
+      now.toISOString()
+    );
+    writeFileSync(healthPath, JSON.stringify(health));
 
     // Nova tentativa sem nenhuma resposta: o feed fica como estava, com a data da
     // última leitura, para a próxima atualização completa não atrasar.
