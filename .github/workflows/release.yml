@@ -74,8 +74,10 @@ jobs:
         uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           # A v2 da action renomeou estes inputs (version/publish/commit/title).
-          # O sync leva a versão nova do @monitor-sefaz/mcp para o server.json do registro de MCP.
-          version-script: pnpm changeset version && node packages/mcp/scripts/sync-server-json.js
+          # O script roda o `changeset version` e leva a versão nova do @monitor-sefaz/mcp para o
+          # server.json do registro de MCP. A action executa o comando sem shell, então o `&&` fica
+          # no package.json.
+          version-script: pnpm version-packages
           publish-script: pnpm changeset publish
           commit-message: 'chore(release): versiona os pacotes'
           pr-title: 'chore(release): versiona os pacotes'
