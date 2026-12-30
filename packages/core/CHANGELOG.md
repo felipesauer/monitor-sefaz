@@ -1,5 +1,12 @@
 # @monitor-sefaz/core
 
+## 0.15.2
+
+### Patch Changes
+
+- Updated dependencies [3004487]
+  - @monitor-sefaz/catalog@0.9.0
+
 ## 0.15.1
 
 ### Patch Changes
