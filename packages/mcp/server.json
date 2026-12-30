@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.felipesauer/monitor-sefaz",
+  "title": "Monitor SEFAZ",
+  "description": "Status da SEFAZ em cada UF e documento fiscal, com quedas, disponibilidade e Notas Técnicas.",
+  "websiteUrl": "https://felipesauer.github.io/monitor-sefaz/",
+  "repository": {
+    "url": "https://github.com/felipesauer/monitor-sefaz",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "version": "0.9.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@monitor-sefaz/mcp",
+      "version": "0.9.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
