@@ -103,20 +103,44 @@ export function isNfseOk(snapshot: NfseSnapshot, now: number): boolean {
   return isNfseUp(snapshot) && !isStale(snapshot.measuredAt, now);
 }
 
+/** Uma API de produção que mudou de estado entre duas leituras. `unread`: ficou sem leitura. */
+export interface NfseChange {
+  id: string;
+  name: string;
+  from: NfseStatus | 'unread';
+  to: NfseStatus | 'unread';
+  detail: string | null;
+}
+
+/** O estado de cada API de produção, com as que faltam no arquivo como `unread`. */
+function nfseStates(snapshot: NfseSnapshot): Map<string, Pick<NfseChange, 'name' | 'to'>> {
+  return new Map([
+    ...Object.entries(PRODUCTION).map(([id, name]) => [id, { name, to: 'unread' }] as const),
+    ...productionOf(snapshot).map(
+      (s) => [s.id, { name: s.name, to: s.unread ? 'unread' : s.status }] as const
+    ),
+  ]);
+}
+
+/** As APIs de produção que mudaram de estado, ou que deixaram de ser lidas. */
+export function nfseChanges(before: NfseSnapshot, after: NfseSnapshot): NfseChange[] {
+  const old = nfseStates(before);
+  return [...nfseStates(after)].flatMap(([id, { name, to }]) => {
+    const from = old.get(id)?.to;
+    if (from === undefined || from === to) return [];
+    const read = to === 'unread' ? undefined : productionOf(after).find((s) => s.id === id);
+    return [{ id, name, from, to, detail: read?.detail ?? null }];
+  });
+}
+
+const nfseLabel = (state: NfseChange['to']): string =>
+  state === 'unread' ? 'Sem leitura' : NFSE_STATUS_LABEL[state];
+
 /** Uma linha por API de produção que mudou de estado, ou que deixou de ser lida. */
 export function describeNfseChanges(before: NfseSnapshot, after: NfseSnapshot): string[] {
-  const labels = (snapshot: NfseSnapshot) =>
-    new Map([
-      ...productionOf(snapshot).map((s) => [s.name, NFSE_STATUS_LABEL[s.status]] as const),
-      ...unreadNfse(snapshot).map((name) => [name, 'Sem leitura'] as const),
-    ]);
-  const old = labels(before);
-  return [...labels(after)].flatMap(([name, label]) => {
-    const previous = old.get(name);
-    if (previous === undefined || previous === label) return [];
-    const detail = productionOf(after).find((s) => s.name === name && !s.unread)?.detail;
-    const why = detail && label !== NFSE_STATUS_LABEL.online ? ` (${detail})` : '';
-    return [`${name}: ${previous} → ${label}${why}`];
+  return nfseChanges(before, after).map(({ name, from, to, detail }) => {
+    const why = detail && to !== 'online' ? ` (${detail})` : '';
+    return `${name}: ${nfseLabel(from)} → ${nfseLabel(to)}${why}`;
   });
 }
 

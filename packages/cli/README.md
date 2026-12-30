@@ -109,6 +109,22 @@ responder. Uma leitura que falha vai para o stderr e o `watch` tenta de novo; de
 seguidas, sai com `1`. As mensagens de andamento vão para o stderr, e o quadro e as
 mudanças, para o stdout.
 
+### Um JSON por mudança
+
+Com `--json`, o stdout leva um objeto JSON por linha (NDJSON), e todo o resto vai para o stderr. A
+primeira linha é a leitura inicial, com os mesmos `services` e `unread` do `status --json`; depois,
+uma linha para cada serviço que muda de estado:
+
+    npx @monitor-sefaz/cli watch MT --doc nfe --json
+
+    {"type":"reading","generatedAt":"2026-12-15T16:00:00.000Z","services":[{"document":"NFe","uf":"MT","state":"OPERATIONAL","cStat":107,"xMotivo":null}],"unread":[]}
+    {"type":"change","generatedAt":"2026-12-15T16:20:00.000Z","document":"NFe","uf":"MT","from":"OPERATIONAL","to":"DOWN","cStat":109,"xMotivo":null}
+
+`ERROR` é "sem dados": o monitor perdeu a leitura do serviço, e não quer dizer que ele caiu. Na
+NFS-e Nacional (`--doc nfse`), a mudança traz `id`, `name`, `from`, `to` e `detail`, com os estados
+`online`, `slow`, `offline` e `unread` (sem leitura). Os códigos de saída são os mesmos. Quem lê as
+linhas deve ignorar um `type` que não conhece.
+
 ## Quedas e instabilidades recentes
 
 `incidents` consulta o arquivo de ocorrências publicado pelo Monitor SEFAZ. Não é a leitura de
@@ -154,7 +170,7 @@ mesmo sem leitura, requer atenção. Para decidir se deve emitir agora, use `sta
 | ---------------------- | ----------------------------------------------------------------------------------------------- |
 | `--doc <documentos>`   | Só estes, separados por vírgula (`nfe,cte`), ou `nfse` sozinha e sem a UF no `status` e `watch` |
 | `--accept-contingency` | A contingência conta como no ar no código de saída                                              |
-| `--json`               | Imprime serviços ou ocorrências em JSON (`status` e `incidents`)                                |
+| `--json`               | Imprime em JSON; no `watch`, um objeto por linha                                                |
 | `--days <dias>`        | Período em dias (só em `incidents`; padrão 7, de 1 a 90)                                        |
 | `--url <site>`         | Lê de outra instância do Monitor SEFAZ                                                          |
 | `-h`, `--help`         | Ajuda                                                                                           |
