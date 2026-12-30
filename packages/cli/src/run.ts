@@ -1,3 +1,10 @@
+import {
+  AGENDA_MAX_DAYS,
+  agendaView,
+  fetchMaintenance,
+  fetchNews,
+  formatAgenda,
+} from './agenda.js';
 import { formatStatus, staleNote } from './format.js';
 import {
   INCIDENT_DEFAULT_DAYS,
@@ -56,6 +63,7 @@ Uso:
   monitor-sefaz watch [UF...] [--doc <documentos>] [--interval <s>] [--until-ok]
                       [--max-wait <min>] [--accept-contingency] [--json] [--url <site>]
   monitor-sefaz incidents [UF...] [--doc <documentos>] [--days <dias>] [--json] [--url <site>]
+  monitor-sefaz agenda [--doc <documentos>] [--days <dias>] [--json] [--url <site>]
 
 Exemplos:
   npx @monitor-sefaz/cli status MT             estado dos documentos de MT
@@ -69,6 +77,7 @@ Exemplos:
   npx @monitor-sefaz/cli watch SP --until-ok   espera a SEFAZ-SP voltar e sai com 0
   npx @monitor-sefaz/cli incidents MT --doc nfe,cte --days 3
                                                quedas e instabilidades dos últimos 3 dias
+  npx @monitor-sefaz/cli agenda --doc nfe      paradas do SVRS e datas das Notas Técnicas
 
 Opções:
   --doc <documentos> só estes (nfe, nfce, cte, mdfe...), separados por vírgula: nfe,cte.
@@ -88,10 +97,14 @@ Opções do watch:
 Opções de incidents:
   --days <dias>      período, em dias (padrão ${INCIDENT_DEFAULT_DAYS}, de 1 a ${INCIDENT_MAX_DAYS})
 
+Opções da agenda:
+  --days <dias>      só os próximos dias (de 1 a ${AGENDA_MAX_DAYS}; sem ele, tudo o que há marcado)
+
 Código de saída, um só para tudo o que foi pedido: no status e watch, 0 tudo
 operacional; 2 algum serviço fora do normal, sem leitura ou com leitura velha.
 Em incidents, 0 leitura válida sem trecho aberto no arquivo; 2 trecho ainda
-aberto, leitura velha ou período sem cobertura completa. Em todos, 1 erro.`;
+aberto, leitura velha ou período sem cobertura completa. Na agenda, 0 leitura feita;
+2 leitura de mais de 3 horas. Em todos, 1 erro.`;
 
 export interface Args {
   command?: string;
@@ -108,7 +121,7 @@ export interface Args {
   acceptContingency: boolean;
   /** Em minutos; ausente = sem limite. */
   maxWaitMin?: number;
-  /** Em dias; ausente = padrão de incidents. */
+  /** Em dias; ausente = o padrão de cada comando. */
   days?: number;
 }
 
@@ -172,9 +185,7 @@ export function parseArgs(argv: readonly string[]): Args | string {
           return `--doc tem uma vírgula sobrando: "${value}". Escreva a lista sem espaços: --doc nfe,cte.`;
       } else if (name === '--days') {
         const n = Number(value);
-        if (!/^\d+$/.test(value) || !Number.isInteger(n) || n < 1 || n > INCIDENT_MAX_DAYS)
-          return `--days precisa de um número inteiro de 1 a ${INCIDENT_MAX_DAYS}`;
-        args.days = n;
+        args.days = /^\d+$/.test(value) ? n : NaN;
       } else {
         const n = positiveNumber(value);
         if (n === null) return `${name} precisa de um número maior que zero`;
@@ -190,6 +201,10 @@ export function parseArgs(argv: readonly string[]): Args | string {
     else positional.push(a);
   }
   const [command, ...ufs] = positional;
+  const maxDays = command === 'agenda' ? AGENDA_MAX_DAYS : INCIDENT_MAX_DAYS;
+  if (args.days !== undefined && !(args.days >= 1 && args.days <= maxDays)) {
+    return `--days precisa de um número inteiro de 1 a ${maxDays}`;
+  }
   args.command = command;
   args.ufs = ufs.flatMap((typed) => {
     const items = splitList(typed).filter((uf) => uf !== '');
@@ -269,6 +284,29 @@ async function runIncidents(args: Args, uf: string[], doc: string[], io: RunIO):
     : EXIT_OK;
 }
 
+async function runAgenda(args: Args, doc: string[], io: RunIO): Promise<number> {
+  let files;
+  try {
+    // As duas leituras contam: sem uma delas, "nada marcado" esconderia uma parada ou uma data.
+    files = await Promise.all([
+      fetchMaintenance(args.url, io.fetch),
+      fetchNews(args.url, io.fetch),
+    ]);
+  } catch (err) {
+    io.stderr(`Não foi possível ler a agenda: ${err instanceof Error ? err.message : String(err)}`);
+    return EXIT_ERROR;
+  }
+  const now = (io.now ?? Date.now)();
+  const view = agendaView(...files, doc, args.days ?? null, now);
+  if (args.json) {
+    io.stdout(JSON.stringify(view, null, 2));
+    for (const warning of view.warnings) io.stderr(warning);
+  } else {
+    io.stdout(formatAgenda(view, now));
+  }
+  return view.stale ? EXIT_PROBLEM : EXIT_OK;
+}
+
 export async function run(argv: readonly string[], io: RunIO): Promise<number> {
   const args = parseArgs(argv);
   if (typeof args === 'string') {
@@ -283,7 +321,7 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     io.stdout(HELP);
     return EXIT_OK;
   }
-  if (args.command !== 'status' && args.command !== 'watch' && args.command !== 'incidents') {
+  if (!['status', 'watch', 'incidents', 'agenda'].includes(args.command)) {
     io.stderr(`comando desconhecido: ${args.command}\n\n${HELP}`);
     return EXIT_ERROR;
   }
@@ -296,12 +334,19 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
       return EXIT_ERROR;
     }
   }
-  if (args.command !== 'incidents' && args.days !== undefined) {
-    io.stderr('--days vale só em incidents.');
+  const hasDays = args.command === 'incidents' || args.command === 'agenda';
+  if (!hasDays && args.days !== undefined) {
+    io.stderr('--days vale só em incidents e agenda.');
     return EXIT_ERROR;
   }
-  if (args.command === 'incidents' && args.acceptContingency) {
+  if (hasDays && args.acceptContingency) {
     io.stderr('--accept-contingency vale só no status e watch.');
+    return EXIT_ERROR;
+  }
+  if (args.command === 'agenda' && args.ufs.length > 0) {
+    io.stderr(
+      'A agenda é a mesma para todos os estados: não há filtro de UF. Para escolher o documento, use --doc nfe.'
+    );
     return EXIT_ERROR;
   }
   const uf: string[] = [];
@@ -327,6 +372,10 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     );
     return EXIT_ERROR;
   }
+  if (nfse && args.command === 'agenda') {
+    io.stderr('A agenda não inclui a NFS-e Nacional: ela é das Notas Técnicas e do SVRS.');
+    return EXIT_ERROR;
+  }
   if (nfse && args.docs.some((doc) => !isNfse(doc))) {
     io.stderr(
       'A NFS-e não se mistura com os outros documentos. Peça à parte: ' +
@@ -345,7 +394,7 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     const key = docKey(typed);
     if (!key) {
       io.stderr(
-        `Documento inválido: ${typed}. Use um destes: ${DOC_LABELS.join(', ')}${args.command === 'incidents' ? '' : ', NFS-e'}.`
+        `Documento inválido: ${typed}. Use um destes: ${DOC_LABELS.join(', ')}${hasDays ? '' : ', NFS-e'}.`
       );
       return EXIT_ERROR;
     }
@@ -383,6 +432,7 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     );
   }
 
+  if (args.command === 'agenda') return runAgenda(args, doc, io);
   if (args.command === 'incidents') return runIncidents(args, uf, doc, io);
   if (nfse) return runNfse(args, io);
 
