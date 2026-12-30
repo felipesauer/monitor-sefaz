@@ -6,7 +6,11 @@ import {
   CompactHistoryStore,
   type TextStore,
 } from '../src/compact-history-store.js';
-import type { HistoryObservation } from '../src/compact-history.js';
+import {
+  appendObservations,
+  emptyCompactHistory,
+  type HistoryObservation,
+} from '../src/compact-history.js';
 
 /** Armazenamento chave → texto em memória, com uma chave só. */
 function fakeKV(initial: string | null = null) {
@@ -91,13 +95,21 @@ describe('CompactHistoryStore', () => {
   it('mantém o blob pequeno com 162 serviços estáveis por 72h', async () => {
     // O cenário real: 288 rodadas/dia × 3 dias, estado praticamente constante.
     // Se a compressão por segmento não funcionasse, isso explodiria o KV.
-    const { kv, size } = fakeKV();
-    const store = new CompactHistoryStore(kv);
-    const rounds = (RETENTION_MS / STEP_MS) | 0;
-    for (let i = 0; i < rounds; i += 1) {
-      await store.append(observations('OPERATIONAL', 162), T0 + i * STEP_MS);
+    const round = observations('OPERATIONAL', 162);
+    const rounds = RETENTION_MS / STEP_MS;
+    let history = emptyCompactHistory(new Date(T0).toISOString(), STEP_MS);
+    // Sem converter para texto a cada rodada, que era quase todo o tempo do teste; a última
+    // passa pelo store, que lê, poda e grava as 72 horas.
+    for (let i = 0; i < rounds - 1; i += 1) {
+      history = appendObservations(history, round, T0 + i * STEP_MS);
     }
+    const { kv, size } = fakeKV(JSON.stringify(history));
+    const after = await new CompactHistoryStore(kv).append(round, T0 + (rounds - 1) * STEP_MS);
+    expect(Object.keys(after.segments)).toHaveLength(162);
+    expect(after.segments).toEqual(
+      appendObservations(history, round, T0 + (rounds - 1) * STEP_MS).segments
+    );
     // Limite de valor do KV é 25 MB; ficamos ordens de grandeza abaixo.
     expect(size()).toBeLessThan(1_000_000);
-  }, 30_000);
+  });
 });
