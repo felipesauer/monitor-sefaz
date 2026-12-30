@@ -137,10 +137,12 @@ export function IntegrationsPage() {
   const [dark, setDark] = useState(false);
   const site = useSiteUrl();
   const selfHosted = isSelfHosted();
-  // O selo e o MCP remoto são do Worker, que uma instalação própria não tem.
+  // O MCP remoto é do Worker, que uma instalação própria não tem.
   const api = selfHosted
     ? null
     : workerBase(import.meta.env.VITE_API_BASE_URL as string | undefined);
+  // O selo a instalação própria gera, no mesmo endereço do site.
+  const badgeApi = selfHosted ? site.replace(/\/$/, '') : api;
   const feedSite = selfHosted ? PUBLIC_SITE_URL : site;
   const doc = document || undefined;
 
@@ -204,27 +206,23 @@ export function IntegrationsPage() {
           title="Selo para o README"
           intro="Uma imagem que mostra se a SEFAZ do estado, ou a NFS-e Nacional, está no ar e muda sozinha. Serve para o README do projeto, a wiki da equipe ou a página de status do seu sistema."
         >
-          {api ? (
+          {badgeApi !== null ? (
             <>
               <div className="flex items-center gap-3">
                 <span className="text-xs font-semibold uppercase tracking-wider" style={dim}>
                   Agora
                 </span>
-                {/* Imagem ao vivo do Worker: muda com o estado. */}
+                {/* Imagem ao vivo da API: muda com o estado. */}
                 <img
-                  src={badgeUrl(api, uf, doc)}
+                  src={badgeUrl(badgeApi, uf, doc)}
                   alt={`Selo da ${doc === NFSE_CHOICE ? badgeAlt(uf, doc) : `SEFAZ-${uf}`}`}
                   height={20}
                   className="h-5 w-auto"
                 />
               </div>
-              <CodeBlock label="Selo em Markdown" code={badgeMarkdown(api, site, uf, doc)} />
-              <CodeBlock label="Selo em HTML" code={badgeHtml(api, site, uf, doc)} />
+              <CodeBlock label="Selo em Markdown" code={badgeMarkdown(badgeApi, site, uf, doc)} />
+              <CodeBlock label="Selo em HTML" code={badgeHtml(badgeApi, site, uf, doc)} />
             </>
-          ) : selfHosted ? (
-            <OnPublicSite hash="selo">
-              Esta instalação do monitor não gera o selo. O do site público fala das mesmas SEFAZ.
-            </OnPublicSite>
           ) : (
             <NoApi />
           )}

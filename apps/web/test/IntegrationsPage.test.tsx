@@ -114,7 +114,7 @@ describe('IntegrationsPage', () => {
     expect(code('Comandos do CLI')).toContain('status SP');
   });
 
-  it('numa instalação própria, o RSS e o selo vêm do site público, e a API é a dela', () => {
+  it('numa instalação própria, o RSS vem do site público, e o selo e a API são os dela', () => {
     vi.stubEnv('VITE_API_BASE_URL', '/');
     renderPage();
     // Ela não mede a NFS-e Nacional: o quadro ficaria sem dados.
@@ -132,8 +132,12 @@ describe('IntegrationsPage', () => {
       screen
         .getAllByRole('link', { name: 'Ver no site público' })
         .map((a) => a.getAttribute('href'))
-    ).toEqual([`${pub}integracoes/#selo`, `${pub}integracoes/#rss`]);
-    expect(screen.queryByRole('img', { name: /Selo da SEFAZ/ })).toBeNull();
+    ).toEqual([`${pub}integracoes/#rss`]);
+    expect(screen.getByRole('img', { name: /Selo da SEFAZ/ })).toHaveAttribute(
+      'src',
+      `${SITE}api/v1/badge/SP.svg`
+    );
+    expect(code('Selo em Markdown')).toContain(`](${SITE}api/v1/badge/SP.svg)`);
     expect(screen.queryByLabelText('Endereço do servidor MCP', { selector: 'pre' })).toBeNull();
     expect(code('Exemplo com curl')).toBe(`curl ${SITE}api/v1/status`);
     expect(screen.queryByText(/sem a API ao vivo/)).toBeNull();
