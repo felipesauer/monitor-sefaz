@@ -6,12 +6,14 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-154 em vigor, 6 substituídas.
+156 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-162](adr-162.md) | O desenho e as regras do selo SVG ficam no @monitor-sefaz/contracts, e o self-host serve /api/v1/badge/MT.svg com os dados do Redis | 2026-12-30 |
+| [ADR-161](adr-161.md) | O endpoint-check vê cada suspeito mais duas vezes, com um minuto entre elas, antes de abrir a issue, e quem sumiu do DNS sai da lista quando o host volta a existir, mesmo recusando a conexão | 2026-12-30 |
 | [ADR-160](adr-160.md) | Contribuição feita com IA tem condições obrigatórias (declarar o uso, ter uma pessoa responsável, comentar na issue antes e no máximo 2 PRs abertos), e a estrela no repositório é um convite à pessoa, nunca uma exigência | 2026-12-28 |
 | [ADR-159](adr-159.md) | O self-host expõe métricas em /metrics, no formato de texto do Prometheus, escrito à mão, com um valor por estado e sem inventar queda para serviço sem leitura | 2026-12-26 |
 | [ADR-158](adr-158.md) | As duas APIs recusam com 400 o filtro escrito com outro nome ou que a rota não tem; um parâmetro que não se parece com filtro continua aceito | 2026-12-26 |

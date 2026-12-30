@@ -18,6 +18,8 @@ export interface Probe {
    * Sem valor quando a conexão não chegou a abrir.
    */
   readonly certificate?: true | string;
+  /** O DNS achou o host, mesmo que a conexão tenha falhado depois. */
+  readonly resolved?: boolean;
 }
 
 /**
@@ -77,13 +79,35 @@ export function verdictForErrorCode(code: string | undefined): Verdict {
   return code === 'ENOTFOUND' ? 'suspect' : 'inconclusive';
 }
 
+/** Quantas vezes um suspeito é visto de novo na mesma rodada antes de virar issue. */
+const SUSPECT_RETRIES = 2;
+
+/**
+ * Pergunta de novo a cada suspeito, com uma espera antes. O DNS de quem consulta falha às vezes
+ * por alguns minutos: só segue suspeito quem respondeu assim em todas.
+ */
+export async function confirmSuspects(
+  probes: readonly Probe[],
+  probeAgain: (probe: Probe) => Promise<Probe>,
+  wait: () => Promise<void>
+): Promise<Probe[]> {
+  let results = [...probes];
+  for (let i = 0; i < SUSPECT_RETRIES; i++) {
+    if (!results.some((p) => p.verdict === 'suspect')) break;
+    await wait();
+    results = await Promise.all(results.map((p) => (p.verdict === 'suspect' ? probeAgain(p) : p)));
+  }
+  return results;
+}
+
 /**
  * O que fazer com a issue:
  *
  * - `open`: há suspeito e nenhuma issue aberta.
  * - `comment`: há suspeito e a issue já existe; atualiza a lista e comenta.
  * - `update`: nenhum suspeito agora, mas algum endpoint da lista ficou sem
- *   conclusão. Atualiza a lista, sem comentar e sem fechar.
+ *   conclusão. Atualiza a lista, sem comentar e sem fechar. Quem entrou por ter sumido do DNS
+ *   sai assim que o host volta a existir, mesmo que recuse a conexão sem certificado.
  * - `close`: nenhum endpoint da lista segue suspeito ou sem conclusão.
  * - `none`: nada a fazer.
  */
@@ -103,6 +127,15 @@ function inlineCode(text: string): string {
 
 function listItem(probe: Probe): string {
   return `- **${probe.users}**: ${inlineCode(probe.url)}\n  Resposta: ${inlineCode(probe.detail)}`;
+}
+
+/** A resposta que pôs o endereço na lista, lida do corpo da issue; `null` se ele não está lá. */
+function listedDetail(body: string, url: string): string | null {
+  const item = `${inlineCode(url)}\n  Resposta: \``;
+  const start = body.indexOf(item);
+  if (start < 0) return null;
+  const from = start + item.length;
+  return body.slice(from, body.indexOf('`', from));
 }
 
 function count(n: number): string {
@@ -126,7 +159,8 @@ function issueBody(suspect: readonly Probe[], pending: readonly Probe[], runUrl:
   if (pending.length > 0) {
     lines.push('## Suspeitos antes, sem conclusão agora', '');
     lines.push(
-      'Não responderam na última rodada, por rede ou TLS. Seguem na lista até responder.',
+      'Não responderam na última rodada, por rede ou TLS. Seguem na lista até responder. A resposta' +
+        ' abaixo é a que levantou a suspeita.',
       ''
     );
     lines.push(...pending.map(listItem), '');
@@ -152,7 +186,8 @@ function issueBody(suspect: readonly Probe[], pending: readonly Probe[], runUrl:
  *
  * A própria issue guarda o estado: um endpoint era suspeito se a URL dele está
  * no corpo. Por isso o corpo só lista suspeitos, nunca os inconclusivos comuns,
- * e um suspeito que agora deu timeout não faz a issue fechar.
+ * e um suspeito que agora deu timeout não faz a issue fechar. O item guarda também a resposta
+ * que levantou a suspeita, que diz o que basta para ele sair da lista.
  *
  * @param openIssueBody corpo da issue aberta; `null` quando não há nenhuma.
  */
@@ -162,9 +197,13 @@ export function planIssue(
   runUrl: string
 ): IssuePlan {
   const suspect = probes.filter((p) => p.verdict === 'suspect');
-  const pending = probes.filter(
-    (p) => p.verdict === 'inconclusive' && openIssueBody?.includes(inlineCode(p.url))
-  );
+  const listed = openIssueBody?.replace(/\r\n/g, '\n') ?? '';
+  const pending = probes.flatMap((p) => {
+    if (p.verdict !== 'inconclusive') return [];
+    const detail = listedDetail(listed, p.url);
+    if (detail === null || (p.resolved && detail.startsWith('ENOTFOUND'))) return [];
+    return [{ ...p, detail }];
+  });
 
   const plan = (action: IssueAction, comment = ''): IssuePlan => ({
     action,
@@ -184,6 +223,7 @@ export function planIssue(
   if (pending.length > 0) return plan('update');
   return plan(
     'close',
-    `Os endpoints desta lista voltaram a responder ou saíram do catálogo ([rodada](${runUrl})).\n`
+    `Os endpoints desta lista voltaram a responder, voltaram ao DNS ou saíram do catálogo` +
+      ` ([rodada](${runUrl})).\n`
   );
 }
