@@ -70,10 +70,12 @@ jobs:
         run: pnpm --filter "./packages/*" build
 
       - name: Criar PR de versão ou publicar
+        id: changesets
         uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           # A v2 da action renomeou estes inputs (version/publish/commit/title).
-          version-script: pnpm changeset version
+          # O sync leva a versão nova do @monitor-sefaz/mcp para o server.json do registro de MCP.
+          version-script: pnpm changeset version && node packages/mcp/scripts/sync-server-json.js
           publish-script: pnpm changeset publish
           commit-message: 'chore(release): versiona os pacotes'
           pr-title: 'chore(release): versiona os pacotes'
@@ -83,3 +85,21 @@ jobs:
           # Vincula cada tarball a este workflow e a este commit, de forma
           # verificável na página do pacote.
           NPM_CONFIG_PROVENANCE: true
+
+      - name: Publicar o servidor MCP no registro oficial
+        # Só quando o @monitor-sefaz/mcp acabou de sair no npm: o registro confere o mcpName
+        # do pacote publicado. O login usa o token OIDC deste job (id-token: write), sem segredo.
+        if: steps.changesets.outputs.published == 'true' && contains(fromJSON(steps.changesets.outputs.publishedPackages).*.name, '@monitor-sefaz/mcp')
+        working-directory: packages/mcp
+        env:
+          MCP_PUBLISHER_VERSION: 1.8.63
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/v${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher login github-oidc
+          # O npm pode levar alguns minutos para mostrar a versão nova ao registro.
+          for attempt in 1 2 3 4 5; do
+            if ./mcp-publisher publish; then exit 0; fi
+            echo "Tentativa ${attempt} falhou; nova tentativa em 60 s."
+            sleep 60
+          done
+          exit 1
