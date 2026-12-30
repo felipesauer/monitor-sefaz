@@ -1,5 +1,11 @@
 # @monitor-sefaz/contracts
 
+## 0.32.0
+
+### Minor Changes
+
+- 9e6f1cb: Novo `uptimePeriod`, com o schema `uptimePeriodSchema`: a disponibilidade de cada serviço num mês ou nos últimos dias, com a mesma conta do relatório do site. O `findUnusedFilter` reconhece o filtro `month`.
+
 ## 0.31.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @monitor-sefaz/cli
 
+## 0.12.0
+
+### Minor Changes
+
+- 15600ad: Novo comando `agenda`: as paradas anunciadas do SVRS e as próximas datas de homologação e produção das Notas Técnicas, com `--doc`, `--days` e `--json`.
+
 ## 0.11.0
 
 ### Minor Changes
