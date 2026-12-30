@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@monitor-sefaz/cli": "workspace:*",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",

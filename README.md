@@ -552,7 +552,8 @@ Cada coleta publica, junto com o site:
       npx @monitor-sefaz/cli status MT
       npx @monitor-sefaz/cli watch MT --doc nfe
 
-  Com `--json`, o `watch` escreve um JSON por linha a cada mudança.
+  Com `--json`, o `watch` escreve um JSON por linha a cada mudança. O `agenda` lista as paradas anunciadas do
+  SVRS e as próximas datas das Notas Técnicas.
 
 ## O site
 

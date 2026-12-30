@@ -164,6 +164,29 @@ trecho ainda está aberto no arquivo (não prova que o serviço continua fora do
 da volta. Assim, uma queda já encerrada não torna o código de saída `2`; um trecho ainda aberto,
 mesmo sem leitura, requer atenção. Para decidir se deve emitir agora, use `status`.
 
+## O que vem pela frente
+
+`agenda` lista as paradas que o portal do SVRS anunciou e as datas de homologação e produção das
+Notas Técnicas, da mais perto para a mais longe. É a mesma leitura da página Agenda do site.
+
+    npx @monitor-sefaz/cli agenda
+    npx @monitor-sefaz/cli agenda --doc nfe,cte --days 30
+    npx @monitor-sefaz/cli agenda --json
+
+As datas são as que a tabela de cada nota traz, na versão mais nova dela. Quando um aviso do portal
+muda as datas de uma nota, ele aparece junto. A nota cuja data o monitor não leu sai numa lista
+no fim, com o link: uma agenda vazia só quer dizer "nada marcado" se essa lista também estiver
+vazia. As notas da NFC-e saem na lista da NF-e e valem para as duas. A agenda é nacional, então não
+há filtro de UF.
+
+O código de saída é `0` com a leitura feita, mesmo sem nada marcado, `2` quando a leitura tem mais
+de 3 horas e `1` em erro de uso, de leitura ou de formato de um dos dois arquivos.
+
+Com `--json`, `entries` traz as datas, cada uma com `type` (`maintenance`, `homologation`,
+`production` ou `obligation`), `date` (`AAAA-MM-DD`, ou `AAAA-MM` quando a nota só diz o mês),
+`documents`, `title` e `link`. `noticed` são as notas sem data adiante, mas com aviso recente do
+portal sobre as datas; `unread`, as que não foram lidas; `svrsWindow`, a próxima janela de domingo.
+
 ## Opções
 
 | Opção                  | O que faz                                                                                       |
@@ -171,7 +194,7 @@ mesmo sem leitura, requer atenção. Para decidir se deve emitir agora, use `sta
 | `--doc <documentos>`   | Só estes, separados por vírgula (`nfe,cte`), ou `nfse` sozinha e sem a UF no `status` e `watch` |
 | `--accept-contingency` | A contingência conta como no ar no código de saída                                              |
 | `--json`               | Imprime em JSON; no `watch`, um objeto por linha                                                |
-| `--days <dias>`        | Período em dias (só em `incidents`; padrão 7, de 1 a 90)                                        |
+| `--days <dias>`        | Período em dias: em `incidents`, padrão 7, de 1 a 90; em `agenda`, os próximos, de 1 a 365      |
 | `--url <site>`         | Lê de outra instância do Monitor SEFAZ                                                          |
 | `-h`, `--help`         | Ajuda                                                                                           |
 | `-v`                   | Versão                                                                                          |
