@@ -1,3 +1,11 @@
 # mnema: the audit log is append-only; merge with union so parallel
 # branches keep both sides instead of conflicting on the tail.
 .mnema/audit/*.jsonl merge=union
+
+# LF em qualquer sistema: no Windows, o CRLF do Git padrão reprova o format:check e alguns testes.
+* text=auto eol=lf
+
+# Bytes que não podem mudar: páginas oficiais gravadas como vieram (algumas em CRLF) e o registro
+# assinado do mnema.
+packages/core/test/fixtures/** -text
+.mnema/** -text
