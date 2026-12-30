@@ -1,9 +1,10 @@
 import { DocumentType } from '@monitor-sefaz/catalog';
-import type {
-  KvRoundText,
-  NfseFileDTO,
-  NfseStatus,
-  ServiceStateValue,
+import {
+  SEVERITY,
+  type KvRoundText,
+  type NfseFileDTO,
+  type NfseStatus,
+  type ServiceStateValue,
 } from '@monitor-sefaz/contracts';
 import { STALE_AFTER_MS } from '@monitor-sefaz/mcp';
 import { safeDecode } from './decode.js';
@@ -46,15 +47,6 @@ const LOOK: Record<BadgeState, BadgeLook> = {
   DOWN: { message: 'fora do ar', color: '#e05d44' },
   ERROR: { message: 'sem dados', color: '#9f9f9f' },
   STALE: { message: 'desatualizado', color: '#9f9f9f' },
-};
-
-/** Ordem de gravidade para escolher o pior estado da UF. */
-const SEVERITY: Record<ServiceStateValue, number> = {
-  OPERATIONAL: 0,
-  ERROR: 1,
-  SLOWDOWN: 2,
-  CONTINGENCY: 3,
-  DOWN: 4,
 };
 
 /** Sigla de exibição de cada documento, com hífen como o público espera. */

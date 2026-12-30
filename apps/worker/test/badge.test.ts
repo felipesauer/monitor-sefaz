@@ -102,6 +102,17 @@ describe('badgeFor', () => {
     expect(badgeFor({ uf: 'MT' }, round, NOW)).toEqual({ label: 'SEFAZ-MT', state: 'DOWN' });
   });
 
+  it('instável pesa mais que contingência, como no selo JSON do site', () => {
+    const mixed = {
+      ...round,
+      status: JSON.stringify({
+        ...status,
+        services: [service('NFe', 'MT', 'CONTINGENCY'), service('CTe', 'MT', 'SLOWDOWN')],
+      }),
+    };
+    expect(badgeFor({ uf: 'MT' }, mixed, NOW).state).toBe('SLOWDOWN');
+  });
+
   it('"sem dados" só pesa quando não há outra leitura', () => {
     expect(badgeFor({ uf: 'SP' }, round, NOW).state).toBe('OPERATIONAL');
     expect(badgeFor({ uf: 'SP', document: DocumentType.NFCe }, round, NOW)).toEqual({
