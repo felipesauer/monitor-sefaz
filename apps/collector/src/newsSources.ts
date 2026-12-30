@@ -2,7 +2,7 @@ import { parseSvrsPublications, parseTechnicalNotes } from '@monitor-sefaz/core'
 import { DocumentType } from '@monitor-sefaz/catalog';
 import { actYear, type NewsCategory } from '@monitor-sefaz/contracts';
 import { actDate } from './actContent.js';
-import { CGIBS_NEWS, parseCgibsNews } from './cgibs.js';
+import { CGIBS_NEWS, cgibsNewsDate, parseCgibsNews } from './cgibs.js';
 import { dateNoticeSources } from './dateNotices.js';
 import { govBrMonthUrl, parseGovBrListing } from './govBrListing.js';
 import { isAboutDfe, type NewsCandidate } from './news.js';
@@ -47,6 +47,11 @@ export interface NewsSource {
    * recente para a mais antiga.
    */
   readonly order?: (a: SourceEntry, b: SourceEntry) => number;
+  /**
+   * Lê a data na página da publicação, para a lista que não a traz. Só as que passaram no
+   * filtro são abertas, e só no site da própria fonte.
+   */
+  readonly pageDate?: (html: string) => string | null;
 }
 
 /**
@@ -182,6 +187,7 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
     parse: parseCgibsNews,
     take: 20,
     relevant: isAboutDfe,
+    pageDate: cgibsNewsDate,
   },
   bpePortal('bpe-avisos', 'Avisos', 10),
   {
@@ -216,6 +222,10 @@ export interface NewsFetchResult {
  * mudou de formato, e isso tem de aparecer no log.
  */
 export function sourceCandidates(source: NewsSource, body: string): NewsCandidate[] {
+  // O filtro de segurança de alguns sites recusa o pedido com uma página de status 200.
+  if (/<title>Request Rejected<\/title>/i.test(body)) {
+    throw new Error('o site recusou o pedido (Request Rejected)');
+  }
   const entries = source.parse(body);
   if (entries.length === 0) {
     throw new Error('nenhuma publicação reconhecida na resposta');
@@ -238,6 +248,28 @@ export function sourceCandidates(source: NewsSource, body: string): NewsCandidat
 }
 
 /**
+ * As candidatas com a data da página de cada uma (`pageDate`). A página que falha não
+ * derruba a fonte: a notícia entra sem a data, e a leitura seguinte a completa.
+ */
+function withPageDates(
+  source: NewsSource,
+  candidates: NewsCandidate[],
+  page: NewsFetcher
+): Promise<NewsCandidate[]> {
+  const { pageDate } = source;
+  if (!pageDate) return Promise.resolve(candidates);
+  const { origin } = new URL(source.url);
+  return Promise.all(
+    candidates.map(async (candidate) => {
+      const { link, publishedAt } = candidate;
+      if (publishedAt || !link || URL.parse(link)?.origin !== origin) return candidate;
+      const html = await page(link).catch(() => '');
+      return { ...candidate, publishedAt: pageDate(html) };
+    })
+  );
+}
+
+/**
  * Busca todas as fontes em paralelo. Uma fonte que falha (rede, página fora do
  * ar, formato que mudou) só entra em `failures`: as outras seguem, e o feed
  * mantém o que já tinha dela.
@@ -254,7 +286,9 @@ export async function fetchNewsSources(
     return body;
   };
   const settled = await Promise.allSettled(
-    sources.map(async (source) => sourceCandidates(source, await page(source.url)))
+    sources.map(async (source) =>
+      withPageDates(source, sourceCandidates(source, await page(source.url)), page)
+    )
   );
   const candidates: NewsCandidate[] = [];
   const failures: { source: string; error: string }[] = [];

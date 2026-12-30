@@ -1,62 +1,113 @@
 import { describe, it, expect } from 'vitest';
-import { parseCgibsNews } from '../src/cgibs.js';
-import { NEWS_SOURCES, sourceCandidates } from '../src/newsSources.js';
+import { cgibsNewsDate, parseCgibsNews } from '../src/cgibs.js';
+import { fetchNewsSources, NEWS_SOURCES, sourceCandidates } from '../src/newsSources.js';
 
-// Trecho real do JSON de /_service/conteudo/pagedlistfilho?id=104 (21/12/2026, enxugado).
-const BODY = `<div class="artigo__listapaginas">
-  <div class="artigo__listapaginas__item">
-    <a href="/mni" target=_self><figure><img src="/upload/x.jpeg" alt="RFB e CGIBS" /></figure></a>
-    <div class="artigo__listapaginas__item__corpo">
-      <time class="conteudo-lista__item__datahora" datetime="2026-12-19T16:04:00-0300">
-        19/12/2026 - 16h04min
-      </time>
-      <h3 class="artigo__listapaginas__item__titulo">
-        <a href="/mni" target=_self>Comit&ecirc; Gestor do IBS, Minist&eacute;rio da Fazenda e AGU preparam acordo para adiamento da Reforma Tribut&aacute;ria</a>
-      </h3>
-      <p class="artigo__listapaginas__item__descricao">Caso o Acordo seja acolhido pelo STF, o per&iacute;odo de testes ser&aacute; prorrogado at&eacute; 1&ordm; de mar&ccedil;o de 2027.</p>
+// Trecho real da página inicial (30/12/2026, sem as imagens; a segunda notícia é inventada).
+const item = (href: string, title: string, summary: string) => `
+  <div class="lista-publicacoes-modular-2__item">
+    <figure class="lista-publicacoes-modular-2__item__imagem"><a href="${href}" target=_self></a></figure>
+    <div class="lista-publicacoes-modular-2__item__corpo">
+      <h4 class="lista-publicacoes-modular-2__item__titulo">
+        <a href="${href}" target=_self>
+          ${title}
+        </a>
+      </h4>
+      <p class="lista-publicacoes-modular-2__item__descricao">
+        ${summary}
+      </p>
     </div>
-  </div>
-  <div class="artigo__listapaginas__item">
-    <div class="artigo__listapaginas__item__corpo">
-      <time class="conteudo-lista__item__datahora" datetime="2026-12-10T09:00:00-0300">10/12/2026</time>
-      <h3 class="artigo__listapaginas__item__titulo"><a href="/posse-conselho">Conselho Superior toma posse</a></h3>
-    </div>
-  </div>
-</div>`;
-const JSON_BODY = JSON.stringify({ recordcount: 2, pagecount: 1, page: '1', body: BODY });
+  </div>`;
+const SPLIT_PAYMENT =
+  '/receita-federal-e-comite-gestor-do-ibs-anunciam-implementacao-gradual-do-split-payment-a-partir-de-2027';
+const SEATING = '/conselho-superior-toma-posse';
+const HOME = `<div class="wrapper__noticias"><section class="lista-publicacoes-modular-2">
+  ${item(
+    SPLIT_PAYMENT,
+    'Receita Federal e Comit&ecirc; Gestor do IBS anunciam implementa&ccedil;&atilde;o gradual do split payment a partir de 2027',
+    'Primeira etapa ser&aacute; opcional e restrita &agrave;s opera&ccedil;&otilde;es entre empresas'
+  )}
+  ${item(SEATING, 'Conselho Superior toma posse', 'Cerim&ocirc;nia em Bras&iacute;lia')}
+</section></div>
+<section class="publicacao-modular"><h2 class="publicacao-modular__titulo">Central de Conte&uacute;do</h2></section>`;
+const ARTICLE = `<meta property="article:published_time" content="2026-12-30T16:01:00-0300" />
+  <time datetime="2026-12-30T16:01:00-0300">30/12/2026 &agrave;s 16h01min</time>`;
+const REJECTED =
+  '<html><head><title>Request Rejected</title></head><body>The requested URL was rejected.</body></html>';
+const SITE = 'https://www.cgibs.gov.br';
+const source = NEWS_SOURCES.find((s) => s.name === 'cgibs-noticias')!;
 
 describe('parseCgibsNews', () => {
-  it('lê título, link absoluto, data e resumo, decodificando os acentos', () => {
-    expect(parseCgibsNews(JSON_BODY)).toEqual([
+  it('lê título, link absoluto e resumo, decodificando os acentos', () => {
+    expect(parseCgibsNews(HOME)).toEqual([
       {
         title:
-          'Comitê Gestor do IBS, Ministério da Fazenda e AGU preparam acordo para adiamento da Reforma Tributária',
-        link: 'https://www.cgibs.gov.br/mni',
-        publishedAt: '2026-12-19',
-        summary:
-          'Caso o Acordo seja acolhido pelo STF, o período de testes será prorrogado até 1º de março de 2027.',
+          'Receita Federal e Comitê Gestor do IBS anunciam implementação gradual do split payment a partir de 2027',
+        link: `${SITE}${SPLIT_PAYMENT}`,
+        publishedAt: null,
+        summary: 'Primeira etapa será opcional e restrita às operações entre empresas',
       },
       {
         title: 'Conselho Superior toma posse',
-        link: 'https://www.cgibs.gov.br/posse-conselho',
-        publishedAt: '2026-12-10',
+        link: `${SITE}${SEATING}`,
+        publishedAt: null,
+        summary: 'Cerimônia em Brasília',
       },
     ]);
   });
 
-  it('resposta que não é o JSON esperado não traz nada (a fonte acusa a mudança)', () => {
+  it('página sem as notícias não traz nada (a fonte acusa a mudança)', () => {
     expect(parseCgibsNews('<html>erro</html>')).toEqual([]);
-    expect(parseCgibsNews('{"recordcount":0}')).toEqual([]);
+    expect(() => sourceCandidates(source, '<html>erro</html>')).toThrow(/nenhuma publicação/);
   });
 
-  it('a fonte deixa só o que trata da reforma ou de DF-e', () => {
-    const source = NEWS_SOURCES.find((s) => s.name === 'cgibs-noticias')!;
-    expect(sourceCandidates(source, JSON_BODY).map((c) => [c.source, c.title])).toEqual([
-      [
-        'Comitê Gestor do IBS',
-        'Comitê Gestor do IBS, Ministério da Fazenda e AGU preparam acordo para adiamento da Reforma Tributária',
-      ],
+  it('o pedido recusado pelo site é dito como recusa', () => {
+    expect(() => sourceCandidates(source, REJECTED)).toThrow(/o site recusou o pedido/);
+  });
+
+  it('a data sai da página da notícia', () => {
+    expect(cgibsNewsDate(ARTICLE)).toBe('2026-12-30');
+    expect(cgibsNewsDate(REJECTED)).toBeNull();
+  });
+});
+
+describe('cgibs-noticias', () => {
+  const read = async (pages: Record<string, string>) => {
+    const asked: string[] = [];
+    const result = await fetchNewsSources(
+      async (url) => {
+        asked.push(url);
+        const body = pages[url.slice(SITE.length)];
+        if (body === undefined) throw new Error('timeout');
+        return body;
+      },
+      [source]
+    );
+    return { asked, ...result };
+  };
+
+  it('deixa só o que trata da reforma e abre só essas páginas para ler a data', async () => {
+    const { asked, candidates, failures } = await read({
+      '/inicial': HOME,
+      [SPLIT_PAYMENT]: ARTICLE,
+    });
+    expect(failures).toEqual([]);
+    expect(asked).toEqual([`${SITE}/inicial`, `${SITE}${SPLIT_PAYMENT}`]);
+    expect(candidates).toMatchObject([
+      { source: 'Comitê Gestor do IBS', publishedAt: '2026-12-30', link: asked[1] },
     ]);
+  });
+
+  it('sem a página da notícia, ela entra sem a data', async () => {
+    const { candidates, failures } = await read({ '/inicial': HOME });
+    expect(failures).toEqual([]);
+    expect(candidates).toMatchObject([{ publishedAt: null }]);
+  });
+
+  it('não abre link que leva a outro site', async () => {
+    const away = HOME.replaceAll(SPLIT_PAYMENT, 'https://outro.exemplo/noticia');
+    const { asked, candidates } = await read({ '/inicial': away });
+    expect(asked).toEqual([`${SITE}/inicial`]);
+    expect(candidates).toHaveLength(1);
   });
 });
 
@@ -82,9 +133,7 @@ describe('fazenda-noticias', () => {
 
 describe('página malformada', () => {
   it('não trava a leitura', () => {
-    const page = JSON.stringify({
-      body: `class="artigo__listapaginas__item__corpo"${'<h3 class="artigo__listapaginas__item__titulo"><a href="x"'.repeat(20_000)}${'<time'.repeat(200_000)}`,
-    });
+    const page = `class="lista-publicacoes-modular-2__item__corpo"${'<h4 class="lista-publicacoes-modular-2__item__titulo"><a href="x"'.repeat(20_000)}${'<p'.repeat(200_000)}`;
     const started = performance.now();
     expect(parseCgibsNews(page)).toEqual([]);
     expect(performance.now() - started).toBeLessThan(1_000);

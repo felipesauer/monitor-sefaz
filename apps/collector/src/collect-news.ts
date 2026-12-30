@@ -6,6 +6,7 @@ import {
   PROJECT_USER_AGENT,
 } from '@monitor-sefaz/core';
 import { compareNewsItems, newsItemSchema, type NewsFileDTO } from '@monitor-sefaz/contracts';
+import { CGIBS_SITE } from './cgibs.js';
 import { CLASS_TRIB_FILE, classTribNews, refreshClassTrib } from './classTrib.js';
 import {
   DEFAULT_NEWS_REFRESH_MS,
@@ -83,7 +84,9 @@ async function main(): Promise<void> {
     const notes = loadTechnicalNotes(join(dataDir, 'technical-notes.json'));
     const { candidates, failures } = await fetchNewsSources(
       (url) =>
-        (url.startsWith(SVRS_PORTAL) || url.startsWith(CTE_PORTAL) ? identified : portal)(url),
+        ([SVRS_PORTAL, CTE_PORTAL, CGIBS_SITE].some((site) => url.startsWith(site))
+          ? identified
+          : portal)(url),
       sources
     );
     for (const f of failures) {
