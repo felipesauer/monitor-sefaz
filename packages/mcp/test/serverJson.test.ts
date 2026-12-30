@@ -36,4 +36,14 @@ describe('server.json do registro oficial de MCP', () => {
   it('cabe no limite de 100 caracteres da descrição do registro', () => {
     expect(server.description.length).toBeLessThanOrEqual(100);
   });
+
+  it('o release lê a saída da action pelo nome que ela usa', () => {
+    const workflow = readFileSync(
+      new URL('../../../.github/workflows/release.yml', import.meta.url),
+      'utf8'
+    );
+    // A v2 da changesets/action trocou `publishedPackages` por `published-packages`.
+    expect(workflow).toContain('steps.changesets.outputs.published-packages');
+    expect(workflow).not.toContain('outputs.publishedPackages');
+  });
 });
