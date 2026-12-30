@@ -1054,6 +1054,15 @@ passo a passo para adicionar um documento ou autorizador estão em
 [Contribuição com IA](CONTRIBUTING.md#contribuição-com-ia). Para relatar uma falha de segurança,
 veja [SECURITY.md](SECURITY.md).
 
+Quer começar por algo pequeno? As issues marcadas com
+[good first issue](https://github.com/felipesauer/monitor-sefaz/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)
+foram escritas para quem ainda não conhece o código. Dúvidas e ideias vão nas
+[Discussions](https://github.com/felipesauer/monitor-sefaz/discussions).
+
+### Quem já contribuiu
+
+[![Pessoas que contribuíram com o Monitor SEFAZ](https://contrib.rocks/image?repo=felipesauer/monitor-sefaz)](https://github.com/felipesauer/monitor-sefaz/graphs/contributors)
+
 ## Licença
 
 [MIT](LICENSE) © Felipe Sauer
