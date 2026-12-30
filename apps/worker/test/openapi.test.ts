@@ -12,6 +12,7 @@ import {
   nfseFileSchema,
   statusSnapshotSchema,
   summarySchema,
+  uptimePeriodSchema,
 } from '@monitor-sefaz/contracts';
 import { renderOpenApi } from '../../web/src/lib/openapi.js';
 import worker, { type Env } from '../src/index.js';
@@ -42,6 +43,7 @@ const SCHEMAS: Record<string, (body: unknown) => unknown> = {
   IncidentArchive: (body) => incidentArchiveSchema.parse(body),
   NewsFile: (body) => newsFileSchema.parse(body),
   NfseFile: (body) => nfseFileSchema.parse(body),
+  UptimePeriod: (body) => uptimePeriodSchema.parse(body),
   Error: (body) => expect(body).toEqual({ error: expect.any(String) }),
 };
 
@@ -100,6 +102,11 @@ const site = onSite('site.example');
 const siteDown = onSite('down.example');
 const FILES: Record<string, unknown> = {
   'https://site.example/data/incidents.json': { v: 1, since: AT, updatedAt: AT, runs: [] },
+  'https://site.example/data/uptime-daily.json': {
+    v: 1,
+    updatedAt: AT,
+    days: { '2026-12-23': { 'NFe:SP': [287, 288] } },
+  },
   'https://site.example/data/news.json': { updatedAt: AT, items: [] },
   'https://site.example/data/nfse.json': {
     v: 1,
@@ -124,6 +131,12 @@ const CASES: [route: string, url: string, env: () => Env, status: number][] = [
   ['/incidents', '/incidents?uf=SP&days=7', site, 200],
   ['/incidents', '/incidents?document=rps', site, 400],
   ['/incidents', '/incidents', siteDown, 502],
+  ['/uptime', '/uptime?month=2026-12', site, 200],
+  ['/uptime', '/uptime?month=2026-12&uf=SP&document=NFe', site, 200],
+  ['/uptime', '/uptime?month=12/2026', site, 400],
+  ['/uptime', '/uptime?month=2026-12&days=7', site, 400],
+  ['/uptime', '/uptime?month=2025-01', site, 404],
+  ['/uptime', '/uptime', siteDown, 502],
   ['/news', '/news', site, 200],
   ['/news', '/news?document=NFe', site, 200],
   ['/news', '/news?uf=SP', site, 400],

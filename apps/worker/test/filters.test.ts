@@ -30,6 +30,17 @@ const news = {
 
 const nfse = { v: 1, measuredAt: AT, services: [{ id: 'sefin', status: 'online' }] };
 
+const uptime = {
+  v: 1,
+  updatedAt: AT,
+  days: {
+    '2026-11-29': { 'NFe:MT': [100, 100] },
+    '2026-11-30': { 'NFe:MT': [100, 200] },
+    '2026-12-22': { 'NFe:MT': [288, 288], 'NFe:SP': [287, 288], 'CTe:MT': [0, 0] },
+    '2026-12-23': { 'NFe:MT': [144, 144] },
+  },
+};
+
 let host = 0;
 const fetched = vi.fn();
 
@@ -46,6 +57,7 @@ function setup(archive: object = incidents) {
     if (String(url) === `${site}/data/incidents.json`) return Response.json(archive);
     if (String(url) === `${site}/data/news.json`) return Response.json(news);
     if (String(url) === `${site}/data/nfse.json`) return Response.json(nfse);
+    if (String(url) === `${site}/data/uptime-daily.json`) return Response.json(uptime);
     return new Response('não existe', { status: 404 });
   });
   const get = async (path: string) => {
@@ -105,6 +117,8 @@ describe('filtro com outro nome, ou que a rota não tem', () => {
     ['/summary?uf=MT', 'não tem o filtro uf'],
     ['/history?uf=MT', 'não tem o filtro uf'],
     ['/incidents?period=24h', 'não tem o filtro period'],
+    ['/incidents?month=2026-12', 'não tem o filtro month'],
+    ['/uptime?mes=2026-12', 'o nome do filtro é month'],
     ['/news?doc=nfe', 'o nome do filtro é document'],
     ['/nfse?estado=MT', 'não tem o filtro uf'],
     ['/services/NFe:SP/history?periodo=6h', 'o nome do filtro é period'],
@@ -188,6 +202,65 @@ describe('/incidents', () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('fora', { status: 503 }));
     expect((await get('/incidents')).status).toBe(502);
     expect((await get('/incidents')).status).toBe(200);
+  });
+});
+
+describe('/uptime', () => {
+  beforeEach(() => void vi.useFakeTimers({ now: Date.parse(AT) }));
+
+  it('sem mês nem dias, traz o mês em andamento até hoje', async () => {
+    const { status: code, body } = await setup().get('/uptime');
+    expect(code).toBe(200);
+    expect(body).toEqual({
+      from: '2026-12-01',
+      to: '2026-12-23',
+      complete: false,
+      since: '2026-11-29',
+      updatedAt: AT,
+      services: [
+        { id: 'NFe:MT', document: 'NFe', uf: 'MT', up: 432, total: 432, percent: 100, days: 2 },
+        { id: 'NFe:SP', document: 'NFe', uf: 'SP', up: 287, total: 288, percent: 99.65, days: 1 },
+      ],
+    });
+  });
+
+  it('o mês fechado vai até o último dia, e os filtros valem', async () => {
+    const { get } = setup();
+    const { body } = await get('/uptime?month=2026-11&uf=mt&document=nf-e');
+    expect(body).toMatchObject({ from: '2026-11-01', to: '2026-11-30', complete: false });
+    expect(body.services).toMatchObject([{ id: 'NFe:MT', up: 200, total: 300, percent: 66.66 }]);
+    // Serviço sem leitura no período: lista vazia, e não 0%.
+    expect((await get('/uptime?uf=MT&document=CTe')).body.services).toEqual([]);
+  });
+
+  it('days conta hoje, e diz quando o período foi medido por inteiro', async () => {
+    const { get } = setup();
+    const two = (await get('/uptime?days=2&uf=MT')).body;
+    expect(two).toMatchObject({ from: '2026-12-22', to: '2026-12-23', complete: true });
+    expect(two.services).toMatchObject([{ id: 'NFe:MT', total: 432 }]);
+    expect((await get('/uptime?days=3')).body.complete).toBe(false);
+  });
+
+  it('mês sem medida responde 404 e diz o que há guardado', async () => {
+    const { get } = setup();
+    for (const month of ['2026-10', '2027-01']) {
+      const { status: code, body } = await get(`/uptime?month=${month}`);
+      expect(code).toBe(404);
+      expect(body.error).toContain('de 2026-11-29 a 2026-12-23');
+    }
+  });
+
+  it.each([
+    ['month=2026-13', 'AAAA-MM'],
+    ['month=', 'AAAA-MM'],
+    ['month=2026-11&month=2026-12', 'um mês só'],
+    ['days=201', 'de 1 a 200'],
+    ['month=2026-12&days=7', 'não os dois'],
+    ['uf=XX', 'uf inválida'],
+  ])('recusa %s', async (query, message) => {
+    const { status: code, body } = await setup().get(`/uptime?${query}`);
+    expect(code).toBe(400);
+    expect(body.error).toContain(message);
   });
 });
 

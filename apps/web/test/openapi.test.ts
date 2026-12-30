@@ -28,6 +28,7 @@ describe('renderOpenApi', () => {
       '/services/{id}/history',
       '/status',
       '/summary',
+      '/uptime',
     ]);
   });
 
