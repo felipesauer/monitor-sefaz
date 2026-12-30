@@ -1,5 +1,11 @@
 # @monitor-sefaz/contracts
 
+## 0.31.0
+
+### Minor Changes
+
+- 07e2e7a: O selo SVG do status ("SEFAZ-MT | no ar") agora sai do pacote: `parseBadgePath` lê o caminho pedido, `badgeOf` escolhe o estado e `renderBadgeSvg` desenha. São as mesmas regras do Worker e do self-host.
+
 ## 0.30.1
 
 ### Patch Changes
