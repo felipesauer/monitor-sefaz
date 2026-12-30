@@ -32,6 +32,7 @@ const FILTER_ALIASES = {
   document: ['documents', 'doc', 'docs', 'documento', 'documentos'],
   period: ['periodo', 'período'],
   days: ['day', 'dia', 'dias'],
+  month: ['months', 'mes', 'mês', 'meses'],
   env: ['environment', 'ambiente'],
 } as const;
 export type FilterName = keyof typeof FILTER_ALIASES;

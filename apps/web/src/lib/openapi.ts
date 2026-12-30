@@ -10,6 +10,8 @@ import {
   nfseFileSchema,
   statusSnapshotSchema,
   summarySchema,
+  UPTIME_DAILY_RETENTION_DAYS,
+  uptimePeriodSchema,
 } from '@monitor-sefaz/contracts';
 
 /** A UF do selo, no caminho. */
@@ -141,6 +143,55 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
             '400': failure(
               'Estado ou documento que não existe, dias fora de 1 a 90, ou filtro com outro nome.'
             ),
+            '502': failure('O arquivo publicado no site não pôde ser lido agora.'),
+          },
+        },
+      },
+      '/uptime': {
+        get: {
+          summary: 'Disponibilidade por mês ou nos últimos dias',
+          description:
+            'De cada serviço, as leituras no ar, as leituras com dado e a porcentagem, com a mesma ' +
+            'conta do relatório do site. No ar inclui a contingência, e a leitura sem dado não ' +
+            'entra. Sem `month` nem `days`, o mês em andamento. Confira `complete`: `false` diz que ' +
+            'parte do período não foi medida, e `since`, desde quando há medida.',
+          parameters: [
+            {
+              name: 'month',
+              in: 'query',
+              required: false,
+              description: 'O mês, no horário de Brasília. Não vale junto com `days`.',
+              schema: {
+                type: 'string',
+                pattern: '^\\d{4}-(0[1-9]|1[0-2])$',
+                examples: ['2026-12'],
+              },
+            },
+            {
+              name: 'days',
+              in: 'query',
+              required: false,
+              description: 'Os últimos dias, contando hoje. Não vale junto com `month`.',
+              schema: {
+                type: 'integer',
+                minimum: 1,
+                maximum: UPTIME_DAILY_RETENTION_DAYS,
+                examples: [30],
+              },
+            },
+            ufFilter,
+            documentFilter,
+          ],
+          responses: {
+            '200': json(
+              'A disponibilidade de cada serviço com leitura no período.',
+              'UptimePeriod'
+            ),
+            '400': failure(
+              'Mês, dias, estado ou documento inválido, `month` junto com `days`, ou filtro com ' +
+                'outro nome.'
+            ),
+            '404': failure('Nenhum dia do período foi medido.'),
             '502': failure('O arquivo publicado no site não pôde ser lido agora.'),
           },
         },
@@ -323,6 +374,7 @@ export function renderOpenApi(apiBaseUrl: string | undefined, siteUrl: string): 
         IncidentArchive: schema(incidentArchiveSchema),
         NewsFile: schema(newsFileSchema),
         NfseFile: schema(nfseFileSchema),
+        UptimePeriod: schema(uptimePeriodSchema),
         Error: {
           type: 'object',
           properties: { error: { type: 'string' } },
