@@ -9,7 +9,7 @@ import { createHttpIntegraNotasFetcher } from '../integranotas/httpFetcher.js';
 import { SefaPrCollector } from '../sefapr/SefaPrCollector.js';
 import { withSefaPrBreaker, type SefaPrBreakerStore } from '../sefapr/circuitBreaker.js';
 import { createHttpSefaPrFetcher } from '../sefapr/httpFetcher.js';
-import { SefazMsCollector } from '../sefazms/SefazMsCollector.js';
+import { SefazMsCollector, type SefazMsReadingStore } from '../sefazms/SefazMsCollector.js';
 import { createHttpSefazMsFetcher } from '../sefazms/httpFetcher.js';
 import { SvrsCollector } from '../svrs/SvrsCollector.js';
 import { SvrsProvider } from '../svrs/SvrsProvider.js';
@@ -100,7 +100,9 @@ export class ConsensusCollector implements StatusCollectorLike {
      */
     pages?: PageLog,
     /** Onde o disjuntor da SEFA-PR lembra da última rodada; sem ele, na memória. */
-    sefaPrBreaker?: SefaPrBreakerStore
+    sefaPrBreaker?: SefaPrBreakerStore,
+    /** Onde fica a última leitura da SEFAZ-MS; sem ele, na memória. */
+    sefazMsReading?: SefazMsReadingStore
   ): ConsensusCollector {
     const svrsFetcher = pages
       ? recordingSvrsFetcher(createHttpSvrsFetcher(), pages)
@@ -133,7 +135,14 @@ export class ConsensusCollector implements StatusCollectorLike {
         {
           name: 'sefazms',
           official: true,
-          collector: new SefazMsCollector(createHttpSefazMsFetcher(), catalog),
+          collector: new SefazMsCollector(
+            createHttpSefazMsFetcher(),
+            catalog,
+            undefined,
+            undefined,
+            undefined,
+            sefazMsReading
+          ),
         },
         {
           name: 'integranotas',

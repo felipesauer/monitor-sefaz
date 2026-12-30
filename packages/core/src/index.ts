@@ -122,6 +122,7 @@ export {
   SEFAZMS_MAX_AGE_MS,
   SEFAZMS_STATUS_URL,
   type SefazMsFetcher,
+  type SefazMsReadingStore,
 } from './sefazms/SefazMsCollector.js';
 export { createHttpSefazMsFetcher } from './sefazms/httpFetcher.js';
 

@@ -37,6 +37,7 @@ import { planSourceAlerts } from './sourceAlerts.js';
 import { appendHistory, loadHistory } from './historyFile.js';
 import { loadLastState, recordLastState } from './lastState.js';
 import { fileBreakerStore } from './sefaPrBreaker.js';
+import { fileReadingStore } from './sefazMsReading.js';
 import { receitaAges, sourceCoverage } from './sourceLog.js';
 import { kvConfigFromEnv, kvRestStore, putRound } from './kvHistory.js';
 import { carryDetails, parsePreviousDetails } from './detailCarry.js';
@@ -241,7 +242,8 @@ async function main(): Promise<void> {
     catalog,
     MIN_COVERAGE_RATIO,
     pages,
-    fileBreakerStore(join(outDir, 'sefapr-breaker.json'))
+    fileBreakerStore(join(outDir, 'sefapr-breaker.json')),
+    fileReadingStore(join(outDir, 'sefazms-reading.json'))
   );
   const productionHosts = catalog.listAll(Environment.Production).map((e) => hostKey(e.url));
   const { services: collected, sources: sourceHealth } = await collector.collectWithDiagnostics();
