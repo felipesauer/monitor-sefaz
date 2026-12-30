@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-162 em vigor, 6 substituídas.
+163 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-169](adr-169.md) | Quando a página da SEFAZ-MS não responde, vale a última leitura boa, com o horário dela e o limite de 15 minutos que a fonte já tinha | 2026-12-30 |
 | [ADR-168](adr-168.md) | As notícias do Comitê Gestor do IBS passam a vir da página inicial do site dele, com a data lida na página de cada notícia | 2026-12-30 |
 | [ADR-167](adr-167.md) | A fonte de notícias sem leitura por mais de 24 horas abre uma issue com o rótulo fonte-parada, que a própria coleta atualiza e fecha | 2026-12-30 |
 | [ADR-166](adr-166.md) | O CLI ganha o comando agenda: as paradas do SVRS e as datas das Notas Técnicas numa lista só, com as regras de data da página Agenda e sem dependências | 2026-12-30 |
