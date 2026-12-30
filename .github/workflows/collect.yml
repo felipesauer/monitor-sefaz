@@ -39,8 +39,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      # Só para fechar a issue de coleta parada (collection-stalled.yml) quando a
-      # coleta volta.
+      # Para fechar a issue de coleta parada (collection-stalled.yml) quando a
+      # coleta volta, e para a issue de fonte de notícias parada.
       issues: write
     steps:
       - uses: actions/checkout@v7
@@ -167,6 +167,41 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+
+      - name: Avisar sobre fonte de notícias parada
+        # Uma fonte sem leitura por mais de um dia abre uma issue com o rótulo
+        # `fonte-parada`, que a própria coleta atualiza e fecha. Os textos e a
+        # decisão saem de apps/collector/src/newsSourceHealth.ts. Com a lista igual
+        # à da rodada anterior, só lê: uma ou duas chamadas de API por coleta.
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          label=fonte-parada
+          previous="$RUNNER_TEMP/open-source-issue.md"
+          plan="$RUNNER_TEMP/source-issue"
+          open=$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue view "$open" --json body --jq .body > "$previous"
+          fi
+          pnpm --filter @monitor-sefaz/collector news-source-issue "$GITHUB_WORKSPACE/$DATA_DIR/news-sources.json" "$previous" "$plan"
+          case "$(cat "$plan/action")" in
+            open)
+              gh label create "$label" --color F17425 --description "Aviso automático: uma fonte de notícias parou de ser lida" --force >/dev/null
+              gh issue create --title "$(cat "$plan/title")" --label "$label" --assignee "$OWNER" --body-file "$plan/body.md"
+              ;;
+            update)
+              gh issue edit "$open" --title "$(cat "$plan/title")" --body-file "$plan/body.md"
+              gh issue comment "$open" --body-file "$plan/comment.md"
+              ;;
+            close)
+              gh issue close "$open" --comment "$(cat "$plan/comment.md")"
+              ;;
+          esac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
 
       - name: Avisos no navegador
         # Quem assinou os avisos de uma UF no site recebe as mudanças dela

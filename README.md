@@ -403,6 +403,10 @@ consegue pedir nada; para esse caso o `collection-stalled.yml` também roda pelo
 do Actions a cada 3 horas, lê a idade da rodada no Worker (ou a hora da última
 coleta boa, se o Worker não responder) e abre a issue.
 
+Uma fonte de notícias que passa mais de um dia sem ser lida também abre uma issue, com o rótulo
+`fonte-parada`, que diz qual é, desde quando e o motivo. O `collect.yml` a atualiza quando outra fonte
+para ou volta, e a fecha quando todas voltam. Falha de poucas rodadas não gera nada.
+
 O aviso de medida de São Paulo parada (`BRAZIL_PROBE_STALE`) sai da coleta, pelos mesmos canais, com a mesma cadência;
 quando ela volta, sai um `BRAZIL_PROBE_RECOVERED`. A página da UF também diz desde quando a medida não chega. Para o Worker usar
 os mesmos canais, grave as variáveis dele como secrets:

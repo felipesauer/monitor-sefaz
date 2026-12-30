@@ -6,12 +6,13 @@ Por que o Monitor SEFAZ é como é. Cada escolha que alguém poderia questionar 
 
 Antes de propor uma mudança, veja aqui se o assunto já foi decidido. Discordar é bem-vindo: abra uma issue citando a decisão (por exemplo, "ADR-49") e o que mudou desde então.
 
-160 em vigor, 6 substituídas.
+161 em vigor, 6 substituídas.
 
 ## Em vigor
 
 | Decisão | Assunto | Data |
 | --- | --- | --- |
+| [ADR-167](adr-167.md) | A fonte de notícias sem leitura por mais de 24 horas abre uma issue com o rótulo fonte-parada, que a própria coleta atualiza e fecha | 2026-12-30 |
 | [ADR-166](adr-166.md) | O CLI ganha o comando agenda: as paradas do SVRS e as datas das Notas Técnicas numa lista só, com as regras de data da página Agenda e sem dependências | 2026-12-30 |
 | [ADR-165](adr-165.md) | A API pública ganha /uptime, com a disponibilidade por serviço num mês ou nos últimos dias, tirada do uptime-daily.json; sem medida no período, responde 404 | 2026-12-30 |
 | [ADR-164](adr-164.md) | A sigla de cada documento (NF-e, CT-e...) fica em DOC_LABEL, no @monitor-sefaz/catalog; o CLI e o MCP guardam uma cópia comparada por teste | 2026-12-30 |
