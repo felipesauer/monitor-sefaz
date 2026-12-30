@@ -1,5 +1,11 @@
 # @monitor-sefaz/mcp
 
+## 0.9.1
+
+### Patch Changes
+
+- 8eca618: O pacote passa a declarar `mcpName` (`io.github.felipesauer/monitor-sefaz`), o que permite publicar o servidor no registro oficial de MCP. Nada muda no uso.
+
 ## 0.9.0
 
 ### Minor Changes
