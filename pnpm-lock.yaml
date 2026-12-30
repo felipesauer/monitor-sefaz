@@ -274,6 +274,9 @@ importers:
 
   packages/mcp:
     devDependencies:
+      '@monitor-sefaz/catalog':
+        specifier: workspace:*
+        version: link:../catalog
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12

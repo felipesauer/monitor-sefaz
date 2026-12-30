@@ -34,7 +34,10 @@ export const UF_NAMES = {
 export type Uf = keyof typeof UF_NAMES;
 export const UFS = Object.keys(UF_NAMES) as Uf[];
 
-/** Documentos na ordem do site, com a sigla de exibição. */
+/**
+ * Documentos na ordem do site, com a sigla de exibição. É a tabela do `@monitor-sefaz/catalog`,
+ * copiada para o MCP não ter dependências; um teste compara as duas.
+ */
 export const DOC_LABEL = {
   NFe: 'NF-e',
   NFCe: 'NFC-e',

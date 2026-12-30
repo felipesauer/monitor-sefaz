@@ -1,4 +1,5 @@
 import { ECDH } from 'node:crypto';
+import { DOC_LABEL as CATALOG_DOC_LABEL } from '@monitor-sefaz/catalog';
 import {
   PUSH_KEY_PREFIX,
   PUSH_VAPID_KEY,
@@ -19,16 +20,8 @@ import { withKvTimeout, type KvRestConfig } from './kvHistory.js';
  * vira aviso para quem pediu. Só lê o KV quando há o que avisar.
  */
 
-const DOC_LABEL: Record<string, string> = {
-  NFe: 'NF-e',
-  NFCe: 'NFC-e',
-  CTe: 'CT-e',
-  MDFe: 'MDF-e',
-  DCe: 'DC-e',
-  BPe: 'BP-e',
-  NFCom: 'NFCom',
-  NF3e: 'NF3e',
-};
+/** A sigla do catalog. O evento traz o documento como texto, que pode não estar nela. */
+const DOC_LABEL: Readonly<Record<string, string>> = CATALOG_DOC_LABEL;
 
 /** Estados que são queda de verdade. ERROR é falha da leitura, não da SEFAZ. */
 const REAL_PROBLEM = new Set(['DOWN', 'SLOWDOWN']);

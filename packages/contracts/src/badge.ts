@@ -1,4 +1,4 @@
-import { DocumentType } from '@monitor-sefaz/catalog';
+import { DOC_LABEL, type DocumentType } from '@monitor-sefaz/catalog';
 import { SEVERITY } from './incident-round.js';
 import type { ServiceStateValue } from './schemas.js';
 import { findDocument, findUf } from './service-filter.js';
@@ -41,18 +41,6 @@ const LOOK: Record<BadgeState, BadgeLook> = {
   DOWN: { message: 'fora do ar', color: '#e05d44' },
   ERROR: { message: 'sem dados', color: '#9f9f9f' },
   STALE: { message: 'desatualizado', color: '#9f9f9f' },
-};
-
-/** Sigla de exibição de cada documento, com hífen como o público espera. */
-const DOC_LABEL: Record<DocumentType, string> = {
-  [DocumentType.NFe]: 'NF-e',
-  [DocumentType.NFCe]: 'NFC-e',
-  [DocumentType.CTe]: 'CT-e',
-  [DocumentType.MDFe]: 'MDF-e',
-  [DocumentType.DCe]: 'DC-e',
-  [DocumentType.BPe]: 'BP-e',
-  [DocumentType.NFCom]: 'NFCom',
-  [DocumentType.NF3e]: 'NF3e',
 };
 
 /** O pedaço de cada serviço do snapshot que o selo usa. */

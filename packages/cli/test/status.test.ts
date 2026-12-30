@@ -1,9 +1,21 @@
 import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ALL_UFS, DocumentType, UF_CONTINGENCY_AUTHORIZERS } from '@monitor-sefaz/catalog';
+import {
+  ALL_UFS,
+  DOC_LABEL,
+  DocumentType,
+  UF_CONTINGENCY_AUTHORIZERS,
+} from '@monitor-sefaz/catalog';
 import { afterEach, describe, expect, it } from 'vitest';
 import { stateText, svcOf } from '../src/status.js';
-import { DEFAULT_SITE_URL, UFS, fetchStatus, servicesOf } from '../src/index.js';
+import {
+  DEFAULT_SITE_URL,
+  DOC_LABELS,
+  UFS,
+  docLabel,
+  fetchStatus,
+  servicesOf,
+} from '../src/index.js';
 import { SNAPSHOT, fakeFetch } from './helpers.js';
 
 describe('fetchStatus', () => {
@@ -128,5 +140,12 @@ describe('SVC da contingência', () => {
     expect(stateText({ ...service, state: 'CONTINGENCY' })).toBe('Contingência (SVC-AN)');
     expect(stateText({ ...service, state: 'DOWN' })).toBe('Indisponível');
     expect(stateText({ ...service, document: 'NFCe', state: 'CONTINGENCY' })).toBe('Contingência');
+  });
+});
+
+describe('docLabel', () => {
+  it('a cópia é igual à tabela do catálogo, na mesma ordem', () => {
+    expect(DOC_LABELS).toEqual(Object.values(DOC_LABEL));
+    for (const doc of Object.values(DocumentType)) expect(docLabel(doc)).toBe(DOC_LABEL[doc]);
   });
 });

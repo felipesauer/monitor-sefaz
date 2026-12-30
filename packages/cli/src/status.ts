@@ -59,7 +59,7 @@ export const STATE_LABEL: Record<State, string> = {
   ERROR: 'Sem dados',
 };
 
-/** Ordem e sigla de exibição dos documentos. */
+/** Ordem e sigla dos documentos, copiadas do catalog como o `SVC`; um teste compara as duas. */
 const DOC_LABEL: Record<string, string> = {
   NFe: 'NF-e',
   NFCe: 'NFC-e',
