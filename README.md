@@ -525,6 +525,9 @@ Cada coleta publica, junto com o site:
       ![NF-e MT]($API/api/v1/badge/NFe/MT.svg)
       ![NFS-e Nacional]($API/api/v1/badge/nfse.svg)
 
+  O self-host serve os dois primeiros no próprio endereço (`http://localhost:3333/api/v1/badge/MT.svg`),
+  com a leitura dele. O da NFS-e só existe na API pública, porque o self-host não a coleta.
+
 - **Quadro para sistemas** (`embed.html`): um quadro pequeno com o estado de cada documento
   de uma UF, para pôr num ERP ou emissor de notas. Se atualiza sozinho a cada 5 minutos;
   `doc=nfe,cte` deixa só os documentos pedidos, e `tema=escuro` troca as cores. Para a NFS-e
@@ -708,6 +711,7 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/services/:id/history` | Série histórica (`?period=6h\|24h\|72h`)                                                        |
 | GET    | `/services/:id/uptime`  | Uptime %, total de checagens com leitura, latência média                                        |
 | GET    | `/incidents`            | Quedas que tocam o período (`?period=6h\|24h\|72h`); filtros `?document=&uf=`                   |
+| GET    | `/badge/:uf.svg`        | Selo SVG do estado; `/badge/:documento/:uf.svg`, de um documento                                |
 | GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
 
 No `/status` e no `/incidents`, os filtros `uf` e `document` aceitam um ou vários valores separados por
@@ -725,7 +729,8 @@ reiniciar a API: com a coleta parada há meia hora, o painel avisa. Rodada vazia
 cobertura ou em que nenhum serviço foi lido (o servidor sem internet ou o certificado recusado, no
 modo `soap`) não é gravada e sai no log como erro, e um serviço sem leitura há mais de 1 hora sai do
 snapshot. As rotas de dados respondem 503 com o Redis fora, e as do conjunto (`/status`, `/summary`,
-`/history` e `/incidents`) também enquanto não houver a primeira rodada. "Sem leitura" (`ERROR`)
+`/history` e `/incidents`) também enquanto não houver a primeira rodada. O selo é a exceção: nos
+dois casos sai a imagem "sem dados". "Sem leitura" (`ERROR`)
 fica fora do uptime e dos incidentes: é falha da fonte, e não da SEFAZ. O `startedAt` do
 `/incidents` é o início da queda, mesmo quando ela começou antes do período pedido, até onde vai a
 `HISTORY_RETENTION_MS`. O tempo em que ninguém mediu (o servidor desligado, por exemplo) fica sem

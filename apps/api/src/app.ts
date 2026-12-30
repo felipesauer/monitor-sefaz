@@ -6,6 +6,7 @@ import fastifyStatic from '@fastify/static';
 import { ZodError } from 'zod';
 import { SummaryService } from './services/SummaryService.js';
 import { UptimeCalculator } from './services/UptimeCalculator.js';
+import { registerBadgeRoute } from './routes/badgeRoute.js';
 import { registerMetricsRoute } from './routes/metricsRoute.js';
 import { registerStatusRoutes } from './routes/statusRoutes.js';
 import { registerStreamRoutes } from './routes/streamRoutes.js';
@@ -85,6 +86,7 @@ export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
   });
 
   registerMetricsRoute(app, deps.store);
+  registerBadgeRoute(app, deps.store);
 
   if (deps.broadcaster) {
     registerStreamRoutes(app, { broadcaster: deps.broadcaster });

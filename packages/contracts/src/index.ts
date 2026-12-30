@@ -22,3 +22,4 @@ export * from './brazil-latency.js';
 export * from './nfse.js';
 export * from './monthly-report.js';
 export * from './nfse-municipalities.js';
+export * from './badge.js';
