@@ -7,6 +7,7 @@ import { sefazCertificates } from '@monitor-sefaz/core';
 import {
   certificateSummary,
   checkPeerCertificate,
+  confirmSuspects,
   verdictForErrorCode,
   verdictForStatus,
   type Probe,
@@ -31,6 +32,7 @@ import { envNumber } from './envNumber.js';
  *   nosso GET sem certificado ou sem envelope SOAP é o comportamento esperado.
  * - 404, 410 → SUSPEITO. O caminho provavelmente mudou.
  * - DNS não resolve → SUSPEITO. O host saiu do ar de vez.
+ *   Todo suspeito é visto mais duas vezes, com um minuto entre elas, antes de valer.
  * - Timeout / conexão recusada → INCONCLUSIVO. Instabilidade momentânea não é
  *   drift; reportamos à parte para não gerar alarme falso.
  *
@@ -47,6 +49,7 @@ import { envNumber } from './envNumber.js';
 
 const TIMEOUT_MS = envNumber('ENDPOINT_CHECK_TIMEOUT_MS', 15_000);
 const CONCURRENCY = envNumber('ENDPOINT_CHECK_CONCURRENCY', 6);
+const RETRY_WAIT_MS = envNumber('ENDPOINT_CHECK_RETRY_WAIT_MS', 60_000);
 
 /** Um endereço serve para os dois ambientes; testamos cada URL uma vez só. */
 function uniqueEndpoints(catalog: Catalog): Map<string, CatalogEntry[]> {
@@ -64,11 +67,14 @@ function uniqueEndpoints(catalog: Catalog): Map<string, CatalogEntry[]> {
 /** As mesmas CAs do modo SOAP. */
 const CA = sefazCertificates();
 
-/** Faz um GET cru e devolve só o status; `onCertificate` recebe se o certificado confere. */
-function requestStatus(
-  url: string,
-  onCertificate: (result: true | string) => void
-): Promise<number> {
+/** O que se sabe do servidor antes da resposta, ou mesmo sem ela. */
+interface Handshake {
+  certificate?: true | string;
+  resolved?: boolean;
+}
+
+/** Faz um GET cru e devolve só o status; `seen` guarda o que se soube no caminho. */
+function requestStatus(url: string, seen: Handshake): Promise<number> {
   return new Promise((resolve, reject) => {
     const target = new URL(url);
     const req = https.request(
@@ -94,16 +100,17 @@ function requestStatus(
     );
     req.on('socket', (socket) => {
       const tls = socket as TLSSocket;
+      tls.once('lookup', (err: Error | null) => (seen.resolved = !err));
       // No TLS 1.2, quem exige certificado de cliente corta antes do `secureConnect`, mas a
       // essa altura o certificado do servidor já chegou.
       tls.once('keylog', () => {
         const result = checkPeerCertificate(tls.getPeerCertificate(true), target.hostname, CA);
-        if (result !== undefined) onCertificate(result);
+        if (result !== undefined) seen.certificate = result;
       });
-      tls.once('secureConnect', () =>
+      tls.once('secureConnect', () => {
         // Os tipos dizem `Error`, mas o Node põe aqui o código do erro, em texto.
-        onCertificate(tls.authorized || String(tls.authorizationError))
-      );
+        seen.certificate = tls.authorized || String(tls.authorizationError);
+      });
     });
     req.on('timeout', () => req.destroy(new Error(`timeout após ${TIMEOUT_MS}ms`)));
     req.on('error', reject);
@@ -111,13 +118,15 @@ function requestStatus(
   });
 }
 
-async function probe(url: string, entries: CatalogEntry[]): Promise<Probe> {
-  // Quem usa este endereço, para o relatório apontar o que corrigir.
-  const users = [...new Set(entries.map((e) => `${e.document}/${e.authorizer}`))].join(', ');
-  let certificate: true | string | undefined;
+/** Quem usa o endereço, para o relatório apontar o que corrigir. */
+const usersOf = (entries: CatalogEntry[]): string =>
+  [...new Set(entries.map((e) => `${e.document}/${e.authorizer}`))].join(', ');
+
+async function probe(url: string, users: string): Promise<Probe> {
+  const seen: Handshake = {};
   try {
-    const status = await requestStatus(url, (result) => (certificate = result));
-    return { url, verdict: verdictForStatus(status), detail: `HTTP ${status}`, users, certificate };
+    const status = await requestStatus(url, seen);
+    return { url, verdict: verdictForStatus(status), detail: `HTTP ${status}`, users, ...seen };
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     const detail = err instanceof Error ? err.message : String(err);
@@ -126,7 +135,7 @@ async function probe(url: string, entries: CatalogEntry[]): Promise<Probe> {
       verdict: verdictForErrorCode(code),
       detail: code ? `${code}: ${detail}` : detail,
       users,
-      certificate,
+      ...seen,
     };
   }
 }
@@ -137,7 +146,9 @@ async function probeAll(byUrl: Map<string, CatalogEntry[]>): Promise<Probe[]> {
   const results: Probe[] = [];
   for (let i = 0; i < items.length; i += CONCURRENCY) {
     const batch = items.slice(i, i + CONCURRENCY);
-    results.push(...(await Promise.all(batch.map(([url, entries]) => probe(url, entries)))));
+    results.push(
+      ...(await Promise.all(batch.map(([url, entries]) => probe(url, usersOf(entries)))))
+    );
   }
   return results;
 }
@@ -146,7 +157,11 @@ async function main(): Promise<void> {
   const byUrl = uniqueEndpoints(new Catalog());
   console.log(`Verificando ${byUrl.size} endpoints únicos do catálogo…\n`);
 
-  const results = await probeAll(byUrl);
+  const results = await confirmSuspects(
+    await probeAll(byUrl),
+    ({ url, users }) => probe(url, users),
+    () => new Promise((resolve) => setTimeout(resolve, RETRY_WAIT_MS))
+  );
   const reportFile = process.env.ENDPOINT_CHECK_REPORT;
   if (reportFile) writeFileSync(reportFile, JSON.stringify(results, null, 2));
 

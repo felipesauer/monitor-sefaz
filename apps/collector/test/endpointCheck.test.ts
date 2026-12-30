@@ -5,6 +5,7 @@ import { sefazCertificates } from '@monitor-sefaz/core';
 import {
   certificateSummary,
   checkPeerCertificate,
+  confirmSuspects,
   planIssue,
   verdictForErrorCode,
   verdictForStatus,
@@ -110,6 +111,30 @@ describe('verdictForErrorCode', () => {
   });
 });
 
+describe('confirmSuspects', () => {
+  it('o suspeito que responde ao ser visto de novo deixa de ser suspeito', async () => {
+    const asked: string[] = [];
+    let waits = 0;
+    const results = await confirmSuspects(
+      [probe('ba', 'suspect'), probe('sp', 'suspect'), probe('mt', 'ok')],
+      async (p) => {
+        asked.push(p.users);
+        return p.users === 'NFe/BA' ? probe('ba', 'ok') : p;
+      },
+      async () => void waits++
+    );
+    expect(results.map((p) => p.verdict)).toEqual(['ok', 'suspect', 'ok']);
+    expect(asked).toEqual(['NFe/BA', 'NFe/SP', 'NFe/SP']);
+    expect(waits).toBe(2);
+  });
+
+  it('sem suspeito, não espera nem pergunta de novo', async () => {
+    const never = () => Promise.reject(new Error('não devia chamar'));
+    const probes = [probe('sp', 'ok'), probe('ms', 'inconclusive')];
+    expect(await confirmSuspects(probes, never, never)).toEqual(probes);
+  });
+});
+
 describe('planIssue', () => {
   it('abre a issue com a lista dos suspeitos', () => {
     const plan = planIssue([probe('sp', 'suspect'), probe('mt', 'ok')], null, RUN_URL);
@@ -165,6 +190,25 @@ describe('planIssue', () => {
     const first = planIssue(probes, bodyFor('sp'), RUN_URL);
     expect(planIssue(probes, first.body, RUN_URL).action).toBe('update');
     expect(planIssue([probe('sp', 'ok')], first.body, RUN_URL).action).toBe('close');
+  });
+
+  it('quem sumiu do DNS sai da lista quando o host volta, mesmo recusando a conexão', () => {
+    const reset = probe('ms', 'inconclusive', 'ECONNRESET: read ECONNRESET');
+    const gone = probe('ms', 'suspect', 'ENOTFOUND: getaddrinfo ENOTFOUND ms.example');
+    const { body } = planIssue([gone], null, RUN_URL);
+    expect(planIssue([{ ...reset, resolved: true }], body, RUN_URL).action).toBe('close');
+    expect(planIssue([{ ...reset, resolved: false }], body, RUN_URL).action).toBe('update');
+    // O host existir não diz nada do caminho que deu 404.
+    expect(planIssue([{ ...reset, resolved: true }], bodyFor('ms'), RUN_URL).action).toBe('update');
+  });
+
+  it('o motivo da suspeita segue na issue depois de uma rodada sem conclusão', () => {
+    const gone = probe('ms', 'suspect', 'ENOTFOUND: getaddrinfo ENOTFOUND ms.example');
+    const { body } = planIssue([gone], null, RUN_URL);
+    const next = planIssue([probe('ms', 'inconclusive')], body.replace(/\n/g, '\r\n'), RUN_URL);
+    expect(next.body).toContain('Resposta: `ENOTFOUND: getaddrinfo ENOTFOUND ms.example`');
+    const back = { ...probe('ms', 'inconclusive'), resolved: true };
+    expect(planIssue([back], next.body, RUN_URL).action).toBe('close');
   });
 
   it('inconclusivo que nunca foi suspeito não entra na lista nem segura a issue', () => {
