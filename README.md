@@ -552,6 +552,8 @@ Cada coleta publica, junto com o site:
       npx @monitor-sefaz/cli status MT
       npx @monitor-sefaz/cli watch MT --doc nfe
 
+  Com `--json`, o `watch` escreve um JSON por linha a cada mudança.
+
 ## O site
 
 Cada aba abre com uma faixa escura no topo: o caminho de volta ao painel ("Painel / Ocorrências"), o

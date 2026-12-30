@@ -74,13 +74,56 @@ describe('watch', () => {
     expect(gives.err.at(-1)).toContain('(3/3)');
   });
 
-  it('recusa intervalo curto demais e --json', async () => {
+  it('recusa intervalo curto ou longo demais', async () => {
     const { io, err } = watchIO(sequenceFetch([snap(0, 'OPERATIONAL')]).fetchImpl);
     expect(await run(['watch', 'MT', '--interval', '10'], io)).toBe(EXIT_ERROR);
     expect(err.pop()).toContain('--interval mínimo é 30 s');
     expect(await run(['watch', 'MT', '--interval', '2592000'], io)).toBe(EXIT_ERROR);
     expect(err.pop()).toContain('--interval máximo é 86400 s');
-    expect(await run(['watch', 'MT', '--json'], io)).toBe(EXIT_ERROR);
+  });
+});
+
+describe('watch --json', () => {
+  it('escreve um JSON por linha: a primeira leitura e cada mudança', async () => {
+    const steps = [snap(0, 'OPERATIONAL'), snap(0, 'OPERATIONAL'), snap(5, 'DOWN')];
+    const { io, out, err } = watchIO(sequenceFetch(steps).fetchImpl);
+    expect(await run(['watch', 'MT', '--doc', 'cte', '--json'], io)).toBe(EXIT_PROBLEM);
+    expect(out.every((line) => !line.includes('\n'))).toBe(true);
+    expect(out.map((line) => JSON.parse(line))).toEqual([
+      {
+        type: 'reading',
+        generatedAt: at(0),
+        services: [{ document: 'CTe', uf: 'MT', state: 'OPERATIONAL', cStat: 107, xMotivo: null }],
+        unread: [],
+      },
+      {
+        type: 'change',
+        generatedAt: at(5),
+        document: 'CTe',
+        uf: 'MT',
+        from: 'OPERATIONAL',
+        to: 'DOWN',
+        cStat: 108,
+        xMotivo: null,
+      },
+    ]);
+    expect(err[0]).toContain('Vigiando SEFAZ-MT CT-e');
+  });
+
+  it('com --until-ok, o fim da espera vai para o stderr', async () => {
+    const { fetchImpl } = sequenceFetch([snap(0, 'DOWN'), snap(5, 'OPERATIONAL')]);
+    const { io, out, err } = watchIO(fetchImpl);
+    expect(await run(['watch', 'MT', '--until-ok', '--json'], io)).toBe(EXIT_OK);
+    expect(out.map((line) => JSON.parse(line).type)).toEqual(['reading', 'change']);
+    expect(err.at(-1)).toBe('SEFAZ-MT: tudo normal.');
+  });
+
+  it('o aviso de leitura velha vai uma vez para o stderr, já na primeira leitura', async () => {
+    const old = snap(-60, 'OPERATIONAL');
+    const { io, out, err } = watchIO(sequenceFetch([old, old, snap(1, 'OPERATIONAL')]).fetchImpl);
+    expect(await run(['watch', 'MT', '--until-ok', '--json'], io)).toBe(EXIT_OK);
+    expect(err.filter((l) => l.includes('Atenção'))).toHaveLength(1);
+    expect(out.map((line) => JSON.parse(line).type)).toEqual(['reading']);
   });
 });
 

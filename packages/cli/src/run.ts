@@ -54,7 +54,7 @@ Uso:
   monitor-sefaz status [UF...] [--doc <documentos>] [--accept-contingency] [--json]
                        [--url <site>]
   monitor-sefaz watch [UF...] [--doc <documentos>] [--interval <s>] [--until-ok]
-                      [--max-wait <min>] [--accept-contingency] [--url <site>]
+                      [--max-wait <min>] [--accept-contingency] [--json] [--url <site>]
   monitor-sefaz incidents [UF...] [--doc <documentos>] [--days <dias>] [--json] [--url <site>]
 
 Exemplos:
@@ -75,7 +75,7 @@ Opções:
                      Ou nfse, sozinha e sem a UF, no status e watch
   --accept-contingency
                      a contingência (SVC) conta como no ar no código de saída e no watch
-  --json             imprime os serviços ou ocorrências em JSON (status e incidents)
+  --json             imprime em JSON; no watch, uma linha por leitura ou mudança (NDJSON)
   --url <site>       lê de outra instância do Monitor SEFAZ
   -h, --help         esta ajuda
   -v, --version      versão do CLI
@@ -359,10 +359,6 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
   }
 
   if (args.command === 'watch') {
-    if (args.json) {
-      io.stderr('--json vale só no status e em incidents.');
-      return EXIT_ERROR;
-    }
     if (args.intervalS < WATCH_MIN_INTERVAL_S) {
       io.stderr(`--interval mínimo é ${WATCH_MIN_INTERVAL_S} s: o site só muda a cada 5 minutos.`);
       return EXIT_ERROR;
@@ -381,6 +377,7 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
         untilOk: args.untilOk,
         acceptContingency: args.acceptContingency,
         maxWaitMin: args.maxWaitMin,
+        json: args.json,
       },
       io
     );

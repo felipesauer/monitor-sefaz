@@ -1,9 +1,24 @@
 import { formatStatus, staleNote, updatedAt } from './format.js';
-import { describeNfseChanges, fetchNfse, formatNfse, isNfseUp } from './nfse.js';
+import {
+  describeNfseChanges,
+  fetchNfse,
+  formatNfse,
+  isNfseUp,
+  nfseChanges,
+  unreadNfse,
+} from './nfse.js';
 import type { NfseSnapshot } from './nfse.js';
 import { EXIT_ERROR, EXIT_OK, EXIT_PROBLEM, hasProblem, scopeOf, type RunIO } from './run.js';
-import { docLabel, fetchStatus, filterList, isStale, lacksReading, stateText } from './status.js';
-import type { Filter, ServiceStatus } from './status.js';
+import {
+  docLabel,
+  fetchStatus,
+  filterList,
+  isStale,
+  lacksReading,
+  stateText,
+  unreadIn,
+} from './status.js';
+import type { Filter, ServiceStatus, State } from './status.js';
 
 /** Leituras seguidas que podem falhar antes de o `watch` desistir com código 1. */
 export const WATCH_MAX_FAILURES = 3;
@@ -23,6 +38,8 @@ export interface WatchOptions {
   acceptContingency?: boolean;
   /** Em minutos; ausente = sem limite. */
   maxWaitMin?: number;
+  /** Um objeto JSON por linha no stdout (NDJSON): a primeira leitura e cada mudança. */
+  json?: boolean;
 }
 
 const defaultSleep = (ms: number): Promise<void> =>
@@ -36,20 +53,52 @@ function name(s: ServiceStatus): string {
   return `SEFAZ-${s.uf} ${docLabel(s.document)}`;
 }
 
+/** Um serviço que mudou de estado entre duas leituras. */
+export interface ServiceChange {
+  document: string;
+  uf: string;
+  from: State;
+  to: State;
+  cStat: number | null;
+  xMotivo: string | null;
+}
+
+/** Os pares (antes, depois) dos serviços que mudaram de estado entre duas leituras. */
+function changedPairs(
+  before: readonly ServiceStatus[],
+  after: readonly ServiceStatus[]
+): [ServiceStatus, ServiceStatus][] {
+  const previous = new Map(before.map((s) => [key(s), s]));
+  return after.flatMap((s): [ServiceStatus, ServiceStatus][] => {
+    const old = previous.get(key(s));
+    return !old || old.state === s.state ? [] : [[old, s]];
+  });
+}
+
+/** Os serviços que mudaram de estado entre duas leituras. */
+export function serviceChanges(
+  before: readonly ServiceStatus[],
+  after: readonly ServiceStatus[]
+): ServiceChange[] {
+  return changedPairs(before, after).map(([old, { document, uf, state, cStat, xMotivo }]) => ({
+    document,
+    uf,
+    from: old.state,
+    to: state,
+    cStat,
+    xMotivo,
+  }));
+}
+
 /** Uma linha por serviço que mudou de estado entre duas leituras. */
 export function describeChanges(
   before: readonly ServiceStatus[],
   after: readonly ServiceStatus[]
 ): string[] {
-  const previous = new Map(before.map((s) => [key(s), s]));
-  const lines: string[] = [];
-  for (const s of after) {
-    const old = previous.get(key(s));
-    if (!old || old.state === s.state) continue;
+  return changedPairs(before, after).map(([old, s]) => {
     const detail = s.state === 'OPERATIONAL' || s.cStat === null ? '' : ` (cStat ${s.cStat})`;
-    lines.push(`${name(s)}: ${stateText(old)} → ${stateText(s)}${detail}`);
-  }
-  return lines;
+    return `${name(s)}: ${stateText(old)} → ${stateText(s)}${detail}`;
+  });
 }
 
 /** "SP, MG e RJ". */
@@ -90,6 +139,9 @@ interface Reading {
   /** O que mudou desde a leitura anterior, uma linha por serviço. */
   changes: string[];
   board: () => string;
+  /** As mesmas mudanças e a mesma leitura, para o `--json`. */
+  changesJson: readonly object[];
+  boardJson: () => object;
 }
 
 /** O que está sendo vigiado: a SEFAZ ou a NFS-e. */
@@ -116,6 +168,7 @@ function sefazSource(opts: WatchOptions, io: RunIO, now: () => number): Source {
       const scope = withVanished(seen, read);
       for (const s of read) seen.set(key(s), s);
       const changes = describeChanges(previous, scope);
+      const changesJson = serviceChanges(previous, scope);
       previous = scope;
       const contingency = scope.some((s) => s.state === 'CONTINGENCY');
       return {
@@ -126,6 +179,8 @@ function sefazSource(opts: WatchOptions, io: RunIO, now: () => number): Source {
         changes,
         board: () =>
           formatStatus(snapshot, opts.uf, { color: io.color, doc: opts.doc, now: now() }),
+        changesJson,
+        boardJson: () => ({ services: read, unread: unreadIn(read, opts.uf, opts.doc) }),
       };
     },
   };
@@ -140,6 +195,7 @@ function nfseSource(opts: WatchOptions, io: RunIO, now: () => number): Source {
     async read() {
       const snapshot = await fetchNfse(opts.url, io.fetch);
       const changes = previous ? describeNfseChanges(previous, snapshot) : [];
+      const changesJson = previous ? nfseChanges(previous, snapshot) : [];
       previous = snapshot;
       return {
         generatedAt: snapshot.measuredAt,
@@ -147,6 +203,8 @@ function nfseSource(opts: WatchOptions, io: RunIO, now: () => number): Source {
         okText: 'tudo no ar',
         changes,
         board: () => formatNfse(snapshot, { color: io.color, now: now() }),
+        changesJson,
+        boardJson: () => ({ services: snapshot.services, unread: unreadNfse(snapshot) }),
       };
     },
   };
@@ -163,6 +221,7 @@ function nfseSource(opts: WatchOptions, io: RunIO, now: () => number): Source {
  * caiu, 2 se ainda não voltou ou se a coleta parou. Leituras que falham vão
  * para o stderr; depois de `WATCH_MAX_FAILURES` seguidas, ou se nenhuma deu
  * certo até o prazo, sai com 1. Com `acceptContingency`, a contingência não é problema.
+ * Com `json`, o stdout leva só um objeto JSON por linha, e o resto vai para o stderr.
  */
 export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
   const sleep = io.sleep ?? defaultSleep;
@@ -170,6 +229,7 @@ export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
   const deadline = opts.maxWaitMin === undefined ? null : now() + opts.maxWaitMin * 60_000;
   const source = opts.nfse ? nfseSource(opts, io, now) : sefazSource(opts, io, now);
   const { where } = source;
+  const printJson = (line: object) => io.stdout(JSON.stringify(line));
   io.stderr(
     opts.untilOk
       ? `Esperando ${where} ${source.plural ? 'voltarem' : 'voltar'} ao normal, lendo a cada ${opts.intervalS} s.`
@@ -181,18 +241,23 @@ export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
   let failures = 0;
   for (;;) {
     try {
-      const { generatedAt, problem, okText, changes, board } = await source.read();
+      const reading = await source.read();
+      const { generatedAt, problem, okText } = reading;
       failures = 0;
       const note = staleNote(generatedAt, now());
       if (last === null) {
-        io.stdout(board());
-      } else {
-        if (generatedAt !== last) {
-          const stamp = updatedAt(generatedAt);
-          for (const line of changes) io.stdout(stamp ? `${line} · ${stamp}` : line);
+        if (opts.json) printJson({ type: 'reading', generatedAt, ...reading.boardJson() });
+        else io.stdout(reading.board());
+      } else if (generatedAt !== last) {
+        const stamp = updatedAt(generatedAt);
+        if (opts.json) {
+          for (const c of reading.changesJson) printJson({ type: 'change', generatedAt, ...c });
+        } else {
+          for (const line of reading.changes) io.stdout(stamp ? `${line} · ${stamp}` : line);
         }
-        if (note && !warnedStale) io.stderr(note);
       }
+      // O quadro em texto já traz o aviso de leitura velha; o JSON, não.
+      if (note && !warnedStale && (opts.json || last !== null)) io.stderr(note);
       warnedStale = note !== null;
       last = generatedAt;
       if (!opts.untilOk && problem) return EXIT_PROBLEM;
@@ -204,7 +269,7 @@ export async function watch(opts: WatchOptions, io: RunIO): Promise<number> {
         return EXIT_PROBLEM;
       }
       if (opts.untilOk && !problem && note === null) {
-        io.stdout(`${where}: ${okText}.`);
+        (opts.json ? io.stderr : io.stdout)(`${where}: ${okText}.`);
         return EXIT_OK;
       }
     } catch (err) {

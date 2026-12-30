@@ -113,6 +113,22 @@ describe('run watch --doc nfse', () => {
     expect(out[1]).toContain('Sefin Nacional: No ar → Fora do ar (HTTP 503)');
   });
 
+  it('com --json, traz a leitura e cada API que mudou, com "unread" na que ficou sem leitura', async () => {
+    const steps = [down(0), file([SEFIN], at(5)), up(10)];
+    const { done, out } = watchNfse(steps, '--until-ok', '--json');
+    expect(await done).toBe(EXIT_OK);
+    const [reading, ...changes] = out.map((line) => JSON.parse(line));
+    expect(reading).toMatchObject({ type: 'reading', generatedAt: at(0), unread: [] });
+    expect(reading.services).toHaveLength(2);
+    const change = (minutes: number, id: string, from: string, to: string) =>
+      expect.objectContaining({ type: 'change', generatedAt: at(minutes), id, from, to });
+    expect(changes).toEqual([
+      change(5, 'sefin', 'offline', 'online'),
+      change(5, 'adn', 'online', 'unread'),
+      change(10, 'adn', 'unread', 'online'),
+    ]);
+  });
+
   it('sai com 2 na hora se já estiver fora, ou se uma API ficar sem leitura', async () => {
     expect(await watchNfse([down(0)]).done).toBe(EXIT_PROBLEM);
     const { done, out } = watchNfse([up(0), file([SEFIN, { ...ADN, unread: true }], at(5))]);
