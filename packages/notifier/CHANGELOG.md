@@ -1,5 +1,14 @@
 # @monitor-sefaz/notifier
 
+## 0.11.8
+
+### Patch Changes
+
+- 3004487: O catalog exporta `DOC_LABEL`, a sigla de exibição de cada documento (`DOC_LABEL.NFe` é "NF-e"). O contracts e o notifier passam a usar essa tabela, sem mudar nenhum texto.
+- Updated dependencies [3004487]
+  - @monitor-sefaz/catalog@0.9.0
+  - @monitor-sefaz/contracts@0.31.1
+
 ## 0.11.7
 
 ### Patch Changes
