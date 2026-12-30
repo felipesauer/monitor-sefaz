@@ -1,3 +1,4 @@
+import { DOC_LABEL as CATALOG_DOC_LABEL } from '@monitor-sefaz/catalog';
 import {
   countsAsIncident,
   type NotificationEventDTO,
@@ -72,17 +73,8 @@ function durationText(total: number): string {
   return `${days} dias${time ? ` e ${time}` : ''}`;
 }
 
-/** Sigla de exibição de cada documento, com hífen como o público espera. */
-export const DOC_LABEL: Readonly<Record<string, string>> = {
-  NFe: 'NF-e',
-  NFCe: 'NFC-e',
-  CTe: 'CT-e',
-  MDFe: 'MDF-e',
-  DCe: 'DC-e',
-  BPe: 'BP-e',
-  NFCom: 'NFCom',
-  NF3e: 'NF3e',
-};
+/** A sigla do catalog. O evento traz o documento como texto, que pode não estar nela. */
+export const DOC_LABEL: Readonly<Record<string, string>> = CATALOG_DOC_LABEL;
 
 /** Nome de cada categoria de publicação, como o portal as chama. */
 const PUBLICATION_LABEL: Record<string, string> = {

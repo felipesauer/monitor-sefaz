@@ -1,4 +1,4 @@
-import { ALL_UFS, UF_INFO, type UF } from '@monitor-sefaz/catalog';
+import { ALL_UFS, DOC_LABEL as CATALOG_DOC_LABEL, UF_INFO, type UF } from '@monitor-sefaz/catalog';
 
 /** Rótulos amigáveis de UF e documento para a interface. */
 
@@ -74,17 +74,8 @@ export function authorizerLabel(code: string): string {
   return code in AUTHORIZER_NAME ? code : `SEFAZ-${code}`;
 }
 
-/** Rótulo de exibição de cada documento (com hífen, como o público espera). */
-export const DOC_LABEL: Record<string, string> = {
-  NFe: 'NF-e',
-  NFCe: 'NFC-e',
-  CTe: 'CT-e',
-  MDFe: 'MDF-e',
-  DCe: 'DC-e',
-  BPe: 'BP-e',
-  NFCom: 'NFCom',
-  NF3e: 'NF3e',
-};
+/** A sigla do catalog. O documento chega como texto, que pode não estar nela. */
+export const DOC_LABEL: Readonly<Record<string, string>> = CATALOG_DOC_LABEL;
 
 /** Descrição curta de cada documento, para tooltips e o painel de detalhe. */
 export const DOC_DESCRIPTION: Record<string, string> = {

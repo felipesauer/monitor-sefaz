@@ -128,7 +128,7 @@ O design é Open/Closed: estender raramente exige mexer no que já existe.
 O BP-e (#32), a NFCom e a NF3e foram feitos assim; use-os como molde.
 
 1. **Catálogo** (`packages/catalog/src/`): o valor novo em `DocumentType`
-   (`types.ts`), o mapa UF → autorizador (`authorizers.ts`) e as URLs de
+   (`types.ts`), a sigla em `DOC_LABEL` (`labels.ts`), o mapa UF → autorizador (`authorizers.ts`) e as URLs de
    `…StatusServico` de produção e homologação (`endpoints.ts`), com a fonte
    oficial (a "Relação de Serviços Web") num comentário. Teste em
    `packages/catalog/test/`.
@@ -145,11 +145,12 @@ O BP-e (#32), a NFCom e a NF3e foram feitos assim; use-os como molde.
    `packages/core/test/fixtures/`, e a resposta SOAP; testes do envelope, do
    parser, do `SvrsParser`/`SvrsCollector` e do IntegraNotas. As contagens fixas
    (serviços do catálogo, documentos por fonte) sobem junto.
-5. **Web** (`apps/web/src/`): rótulo e descrição em `lib/labels.ts`, a lista
+5. **Web** (`apps/web/src/`): descrição em `lib/labels.ts`, a lista
    `DOCUMENTS` em `lib/ufFacts.ts`, o filtro em `components/DocFilter.tsx`, a lista
    `ALL_DOC_NAMES` em `components/DocNames.tsx` e os textos que listam os documentos
-   (`NewsPage`, `RankingPage`, `lib/contingency.ts`, `lib/seo.ts`, `public/site.webmanifest`). O CLI, o MCP, o notifier e o selo do Worker têm o
-   rótulo próprio (`DOC_LABEL`): inclua o documento em cada um.
+   (`NewsPage`, `RankingPage`, `lib/contingency.ts`, `lib/seo.ts`, `public/site.webmanifest`). A sigla vem do catalog. O CLI e
+   o MCP, que não têm dependências, guardam uma cópia (`DOC_LABEL`): inclua o documento nas duas, e um teste
+   falha se faltar.
 6. **Documentação e versão**: as contagens e a lista de documentos do `README.md` e
    dos READMEs dos pacotes, `pnpm --filter @monitor-sefaz/web readme`, e um
    changeset `minor` para `catalog` e `core`.

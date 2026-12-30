@@ -1,4 +1,4 @@
-import { ALL_UFS, DocumentType, UF_AUTHORIZERS } from '@monitor-sefaz/catalog';
+import { ALL_UFS, DOC_LABEL, DocumentType, UF_AUTHORIZERS } from '@monitor-sefaz/catalog';
 import { brasiliaDay, type PlannedOutageDTO } from '@monitor-sefaz/contracts';
 
 /**
@@ -29,17 +29,6 @@ export const SVRS_CALENDAR_FILE = 'manutencao-svrs.ics';
 const FIRST_SUNDAY = '20260104';
 /** Data de publicação da série; mudar o texto dela pede um valor novo. */
 const DTSTAMP = '20261223T000000Z';
-
-const DOC_LABEL: Record<DocumentType, string> = {
-  [DocumentType.NFe]: 'NF-e',
-  [DocumentType.NFCe]: 'NFC-e',
-  [DocumentType.CTe]: 'CT-e',
-  [DocumentType.MDFe]: 'MDF-e',
-  [DocumentType.DCe]: 'DC-e',
-  [DocumentType.BPe]: 'BP-e',
-  [DocumentType.NFCom]: 'NFCom',
-  [DocumentType.NF3e]: 'NF3e',
-};
 
 /** "NF-e: AC, AL, …" por documento, ou "todas as UFs", segundo o catálogo. */
 export function svrsCoverage(): string[] {
