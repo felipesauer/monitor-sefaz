@@ -132,6 +132,22 @@ describe('planNoteReminders', () => {
     expect(keys(items, noon('2027-01-18'))).toHaveLength(1);
   });
 
+  it('sem versão no título, só a linha da versão mais nova da tabela conta', () => {
+    const items = [
+      note('Nota Técnica 2026.015', {
+        rollout: [
+          row('1.00', null, '18/01/2027'),
+          row('1.01', null, 'Implementação futura'),
+          row('1.10', null, '01/02/2027'),
+        ],
+      }),
+    ];
+    expect(keys(items, noon('2027-01-11'))).toEqual([]);
+    expect(keys(items, noon('2027-01-25'))).toEqual(['NFe|2026.015|production|2027-02-01|7']);
+    const single = [note('Nota Técnica 2026.016', { rollout: [row('1.00', null, '18/01/2027')] })];
+    expect(keys(single, noon('2027-01-11'))).toEqual(['NFe|2026.016|production|2027-01-18|7']);
+  });
+
   it('o lembrete traz o nome, a data, o ambiente e o link', () => {
     const [reminder] = plan([NT], noon('2027-01-17'));
     expect(reminder!.event).toEqual({

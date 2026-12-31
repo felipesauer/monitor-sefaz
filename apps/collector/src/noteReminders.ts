@@ -3,6 +3,7 @@ import {
   brasiliaDay,
   noteEntries,
   type AgendaEntry,
+  type AgendaNote,
   type NewsItemDTO,
   type NotificationEventDTO,
 } from '@monitor-sefaz/contracts';
@@ -67,6 +68,24 @@ function reminderEvent(entry: AgendaEntry, days: number, occurredAt: string): No
   };
 }
 
+const plainVersion = (version: string): string => version.replace(/\s/g, '').toLowerCase();
+
+/**
+ * A versão atual da NT cujo título não diz a versão: a mais nova entre as linhas da tabela.
+ * Sem título com versão, `noteEntries` não marca nenhuma data como `older`, e a data que só
+ * uma linha anterior traz (talvez trocada) passaria por atual. Com versão no título, `null`.
+ */
+function newestRowVersion(note: AgendaNote): string | null {
+  if (note.version) return null;
+  let newest: string | null = null;
+  for (const row of note.item.rollout ?? []) {
+    const version = plainVersion(row.version);
+    if (version && (newest === null || version.localeCompare(newest, 'en', { numeric: true }) > 0))
+      newest = version;
+  }
+  return newest;
+}
+
 /**
  * Os lembretes que cabem hoje (dia de Brasília de `occurredAt`) e ainda não foram dados. Só
  * entra a data que a tabela diz sem dúvida:
@@ -74,6 +93,7 @@ function reminderEvent(entry: AgendaEntry, days: number, occurredAt: string): No
  * - a célula com duas datas não dá data (`noteEntries`), e a que só diz o mês fica de fora;
  * - só a versão mais nova da NT conta (`agendaNotes`), e dela só as datas da linha da versão
  *   atual: a data que só uma linha de versão anterior traz pode ter sido trocada (`older`).
+ *   Quando o título não diz a versão, a atual é a mais nova da tabela (`newestRowVersion`).
  *
  * Uma data trocada por uma versão nova tem outra chave, e a antiga não volta a aparecer.
  */
@@ -86,8 +106,12 @@ export function planNoteReminders(
   const today = brasiliaDay(Date.parse(occurredAt));
   const reminders: NoteReminder[] = [];
   for (const note of agendaNotes(items)) {
+    const current = newestRowVersion(note);
     for (const entry of noteEntries(note)) {
       if (entry.date.length !== 10 || entry.older) continue;
+      if (current !== null && !entry.parts.some((p) => plainVersion(p.version) === current)) {
+        continue;
+      }
       const days = daysUntil(today, entry.date);
       if (!leadDays.includes(days)) continue;
       const key = reminderKey(entry, days);
