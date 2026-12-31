@@ -26,6 +26,12 @@ export interface SchedulerOptions {
   readonly environments: EnvironmentValue[];
 }
 
+/** Uma medição da NFS-e Nacional e quando ela começou (ISO 8601). */
+interface NfseMeasure {
+  readonly samples: NfseSample[];
+  readonly at: string;
+}
+
 /** Logger mínimo injetável (o Fastify expõe um compatível). */
 export interface SchedulerLogger {
   info(msg: string): void;
@@ -211,10 +217,16 @@ export class Scheduler {
     return retry;
   }
 
-  /** A medição da NFS-e Nacional, ou `null` sem ela ou se falhou (com log). Não rejeita. */
-  private async measureNfse(): Promise<NfseSample[] | null> {
+  /**
+   * A medição da NFS-e Nacional e a hora em que começou, ou `null` sem ela ou se falhou (com
+   * log). Não rejeita. A hora é a da medição, e não a da gravação, que espera a rodada da
+   * SEFAZ (no modo SOAP, minutos).
+   */
+  private async measureNfse(): Promise<NfseMeasure | null> {
+    if (!this.nfse) return null;
+    const at = new Date(this.now()).toISOString();
     try {
-      return (await this.nfse?.check()) ?? null;
+      return { samples: await this.nfse.check(), at };
     } catch (err) {
       this.logger.error(
         `Falha na medição da NFS-e Nacional: ${err instanceof Error ? err.message : err}`
@@ -224,9 +236,9 @@ export class Scheduler {
   }
 
   /** Grava a rodada da NFS-e Nacional, se houve medição, e espera os avisos dela. */
-  private async runNfse(samples: NfseSample[] | null): Promise<void> {
-    if (!this.nfse || !samples || this.stopping) return;
-    this.recording = this.recordNfse(this.nfse, samples);
+  private async runNfse(measure: NfseMeasure | null): Promise<void> {
+    if (!this.nfse || !measure || this.stopping) return;
+    this.recording = this.recordNfse(this.nfse, measure);
     try {
       await this.recording;
     } catch (err) {
@@ -241,8 +253,8 @@ export class Scheduler {
    * entram nos pendentes do primeiro ambiente (a produção): a rodada seguinte dele os tenta
    * de novo e confere, pelo estado de agora da API, se ainda valem.
    */
-  private async recordNfse(nfse: NfseMonitor, samples: NfseSample[]): Promise<void> {
-    const round = await nfse.record(samples, new Date(this.now()).toISOString());
+  private async recordNfse(nfse: NfseMonitor, { samples, at }: NfseMeasure): Promise<void> {
+    const round = await nfse.record(samples, at);
     this.logger.info(round.line);
     const env = this.options.environments[0];
     if (!env) return;

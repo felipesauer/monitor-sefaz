@@ -16,26 +16,32 @@ const sefazStore = {
   publishUpdates: async () => undefined,
 } as unknown as StatusStore;
 
-/** A SEFAZ no ar a cada rodada, ou sem nenhuma leitura com `read` falso. */
-function sefaz(t: { read: boolean }): StatusSource {
+/**
+ * A SEFAZ no ar a cada rodada, ou sem nenhuma leitura com `read` falso. A leitura leva
+ * `collectMs` no relógio do teste.
+ */
+function sefaz(t: { read: boolean; at: number; collectMs: number }): StatusSource {
   return {
     name: 'fake',
     expectedServices: () => 1,
-    collect: async () => [
-      {
-        id: 'NFe:SP',
-        document: 'NFe' as ServiceStatusDTO['document'],
-        uf: 'SP',
-        authorizer: 'SP',
-        environment: 'production',
-        state: t.read ? 'OPERATIONAL' : 'ERROR',
-        cStat: t.read ? 107 : null,
-        xMotivo: null,
-        latencyMs: 10,
-        error: t.read ? null : 'sem rede',
-        checkedAt: '2026-12-31T12:00:00.000Z',
-      },
-    ],
+    collect: async () => {
+      t.at += t.collectMs;
+      return [
+        {
+          id: 'NFe:SP',
+          document: 'NFe' as ServiceStatusDTO['document'],
+          uf: 'SP',
+          authorizer: 'SP',
+          environment: 'production',
+          state: t.read ? 'OPERATIONAL' : 'ERROR',
+          cStat: t.read ? 107 : null,
+          xMotivo: null,
+          latencyMs: 10,
+          error: t.read ? null : 'sem rede',
+          checkedAt: '2026-12-31T12:00:00.000Z',
+        },
+      ];
+    },
   };
 }
 
@@ -48,6 +54,7 @@ function setup(notifyEnv: Record<string, string> = {}) {
   const t = {
     at: Date.parse('2026-12-31T12:00:00.000Z'),
     read: true,
+    collectMs: 0,
     discordUp: true,
     probe: FINE as NfseProbeResult,
     offline: false,
@@ -109,6 +116,13 @@ describe('Scheduler com a NFS-e Nacional', () => {
       'NFS-e Nacional: sefin online HTTP 200 250 ms · adn online HTTP 200 250 ms · ' +
         'sefin-restrita online HTTP 200 250 ms · adn-restrita online HTTP 200 250 ms'
     );
+  });
+
+  it('grava a hora da medição, e não a do fim da rodada da SEFAZ', async () => {
+    const { t, round, nfseStore } = setup();
+    t.collectMs = 3 * 60_000;
+    await round();
+    expect(nfseStore.file?.measuredAt).toBe('2026-12-31T12:05:00.000Z');
   });
 
   it('avisa NFSE_DOWN e NFSE_RECOVERED nos canais configurados, uma vez cada', async () => {
