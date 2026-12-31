@@ -220,7 +220,7 @@ A NFS-e Nacional não entra: a disponibilidade dela sai no relatório do mês, n
 O código de saída é `0` com o período medido por inteiro e todo o pedido com leitura; `2` com o
 período medido em parte ou sem medida, um serviço pedido sem leitura (a NF3e de MT, que não tem
 fonte, só conta quando pedida pelo nome) ou a coleta parada há mais de 20 minutos num período que
-chega até hoje; `1` em erro de uso, de leitura ou de formato do arquivo.
+chega até o dia da última coleta; `1` em erro de uso, de leitura ou de formato do arquivo.
 
 Com `--json`, os avisos saem também no stderr. `from`, `to`, `complete`, `since`, `updatedAt` e
 `services` são os mesmos da API; cada serviço traz `id`, `document`, `uf`, `up`, `total`, `percent`
