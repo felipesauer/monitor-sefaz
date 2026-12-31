@@ -17,6 +17,7 @@ import { RedisStatusStore } from './store/RedisStatusStore.js';
 import { RedisDigestState } from './store/DigestState.js';
 import { RedisPendingNoticesStore } from './store/PendingNoticesStore.js';
 import { DailyDigest } from './services/DailyDigest.js';
+import { NfseMonitor } from './services/NfseMonitor.js';
 import { SummaryService } from './services/SummaryService.js';
 import { Scheduler } from './scheduler/Scheduler.js';
 import { StatusBroadcaster } from './realtime/StatusBroadcaster.js';
@@ -103,6 +104,7 @@ async function main(): Promise<void> {
     trustProxy: config.trustProxy,
     webDistDir,
     logger: true,
+    ...(config.nfseCheck ? { nfseStore: store } : {}),
   });
   logError = (message) => app.log.error(message);
 
@@ -126,7 +128,8 @@ async function main(): Promise<void> {
       new SummaryService(),
       (failure) => app.log.error(`Resumo diário: ${failure}`)
     ),
-    new RedisPendingNoticesStore(redis)
+    new RedisPendingNoticesStore(redis),
+    config.nfseCheck ? new NfseMonitor(store, (m) => app.log.error(m)) : undefined
   );
 
   const stop = (): void => {

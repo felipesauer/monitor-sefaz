@@ -17,6 +17,7 @@ describe('docker-compose.yml', () => {
     expect(forwarded.sort()).toEqual([
       'CRON_EXPRESSION',
       'HISTORY_RETENTION_MS',
+      'NFSE_CHECK',
       'RATE_LIMIT_MAX',
       'SEFAZ_CONCURRENCY',
       'SEFAZ_TIMEOUT_MS',

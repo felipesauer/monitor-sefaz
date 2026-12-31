@@ -1,7 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import RedisMock from 'ioredis-mock';
 import type { Redis } from 'ioredis';
-import type { ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import { nfseFileSchema, type ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import {
+  checkNfse,
+  NFSE_APIS,
+  NFSE_WINDOW_MS,
+  nfseFile,
+  parseNfseWindow,
+  recordNfse,
+} from '@monitor-sefaz/core';
 import { RedisStatusStore } from '../../src/store/RedisStatusStore.js';
 
 function makeService(overrides: Partial<ServiceStatusDTO> = {}): ServiceStatusDTO {
@@ -134,5 +142,45 @@ describe('RedisStatusStore', () => {
   it('não falha ao salvar snapshot vazio', async () => {
     const store = new RedisStatusStore(redis);
     await expect(store.saveSnapshot('production', [])).resolves.toBeUndefined();
+  });
+
+  describe('NFS-e Nacional', () => {
+    it('guarda a janela e o nfse.json da rodada, e os dois expiram com a janela', async () => {
+      const store = new RedisStatusStore(redis);
+      expect(await store.getNfseWindow()).toBeNull();
+      expect(await store.getNfseFile()).toBeNull();
+
+      const at = '2026-12-31T12:00:00.000Z';
+      const samples = await checkNfse(NFSE_APIS, async () => ({
+        httpStatus: 200,
+        handshakeMs: 90,
+        responseMs: 250,
+      }));
+      const window = recordNfse(parseNfseWindow(null), at, samples);
+      await store.saveNfse(window, nfseFile(window, samples, at));
+
+      expect(parseNfseWindow(await store.getNfseWindow())).toEqual(window);
+      const file = nfseFileSchema.parse(await store.getNfseFile());
+      expect(file.measuredAt).toBe(at);
+      for (const key of ['nfse:window', 'nfse:file']) {
+        const ttl = await redis.pttl(key);
+        expect(ttl).toBeGreaterThan(NFSE_WINDOW_MS - 60_000);
+        expect(ttl).toBeLessThanOrEqual(NFSE_WINDOW_MS);
+      }
+    });
+
+    it('com o Redis recusando a gravação, diz o motivo', async () => {
+      const store = new RedisStatusStore(redis);
+      const transaction = redis.multi();
+      vi.spyOn(transaction, 'exec').mockResolvedValue([
+        [new Error('OOM command not allowed'), null],
+        [null, 'OK'],
+      ]);
+      vi.spyOn(redis, 'multi').mockReturnValue(transaction);
+      const window = parseNfseWindow(null);
+      await expect(
+        store.saveNfse(window, nfseFile(window, [], '2026-12-31T12:00:00.000Z'))
+      ).rejects.toThrow('Redis indisponível: OOM command not allowed');
+    });
   });
 });
