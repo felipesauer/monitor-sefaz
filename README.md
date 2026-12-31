@@ -557,7 +557,8 @@ Cada coleta publica, junto com o site:
       npx @monitor-sefaz/cli watch MT --doc nfe
 
   Com `--json`, o `watch` escreve um JSON por linha a cada mudança. O `agenda` lista as paradas anunciadas do
-  SVRS e as próximas datas das Notas Técnicas.
+  SVRS e as próximas datas das Notas Técnicas. O `uptime` diz quanto cada serviço ficou no ar num mês
+  ou nos últimos dias, com a mesma conta do relatório do site: `uptime SP --doc nfe --month 2026-12`.
 
 ## O site
 
