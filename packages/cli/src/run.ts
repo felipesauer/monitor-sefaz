@@ -28,6 +28,13 @@ import {
 } from './status.js';
 import type { Filter, ServiceStatus, StatusSnapshot } from './status.js';
 import { parseUf } from './uf.js';
+import {
+  UPTIME_MAX_DAYS,
+  fetchUptimeDaily,
+  formatUptime,
+  uptimeDay,
+  uptimeView,
+} from './uptime.js';
 import { watch } from './watch.js';
 
 /** Saída de `0`: leitura válida sem problema no escopo; `1`: erro de uso ou de leitura;
@@ -64,6 +71,8 @@ Uso:
                       [--max-wait <min>] [--accept-contingency] [--json] [--url <site>]
   monitor-sefaz incidents [UF...] [--doc <documentos>] [--days <dias>] [--json] [--url <site>]
   monitor-sefaz agenda [--doc <documentos>] [--days <dias>] [--json] [--url <site>]
+  monitor-sefaz uptime [UF...] [--doc <documentos>] [--month <AAAA-MM> | --days <dias>]
+                       [--json] [--url <site>]
 
 Exemplos:
   npx @monitor-sefaz/cli status MT             estado dos documentos de MT
@@ -78,6 +87,8 @@ Exemplos:
   npx @monitor-sefaz/cli incidents MT --doc nfe,cte --days 3
                                                quedas e instabilidades dos últimos 3 dias
   npx @monitor-sefaz/cli agenda --doc nfe      paradas do SVRS e datas das Notas Técnicas
+  npx @monitor-sefaz/cli uptime SP --doc nfe --month 2026-12
+                                               quanto a NF-e de SP ficou no ar em dezembro
 
 Opções:
   --doc <documentos> só estes (nfe, nfce, cte, mdfe...), separados por vírgula: nfe,cte.
@@ -100,11 +111,17 @@ Opções de incidents:
 Opções da agenda:
   --days <dias>      só os próximos dias (de 1 a ${AGENDA_MAX_DAYS}; sem ele, tudo o que há marcado)
 
+Opções de uptime (sem elas, o mês em andamento):
+  --month <AAAA-MM>  um mês, como 2026-12; o mês em andamento vai até hoje
+  --days <dias>      os últimos dias, contando hoje (de 1 a ${UPTIME_MAX_DAYS})
+
 Código de saída, um só para tudo o que foi pedido: no status e watch, 0 tudo
 operacional; 2 algum serviço fora do normal, sem leitura ou com leitura velha.
 Em incidents, 0 leitura válida sem trecho aberto no arquivo; 2 trecho ainda
 aberto, leitura velha ou período sem cobertura completa. Na agenda, 0 leitura feita;
-2 leitura de mais de 3 horas. Em todos, 1 erro.`;
+2 leitura de mais de 3 horas. Em uptime, 0 período medido por inteiro, com leitura de
+tudo o que foi pedido; 2 período medido em parte ou sem medida, serviço sem leitura ou
+coleta parada. Em todos, 1 erro.`;
 
 export interface Args {
   command?: string;
@@ -123,10 +140,12 @@ export interface Args {
   maxWaitMin?: number;
   /** Em dias; ausente = o padrão de cada comando. */
   days?: number;
+  /** `AAAA-MM`, no `uptime`; ausente = o mês em andamento ou `--days`. */
+  month?: string;
 }
 
 /** Opções que levam um valor, nas formas `--op valor` e `--op=valor`. */
-const VALUE_OPTIONS = ['--url', '--doc', '--interval', '--max-wait', '--days'] as const;
+const VALUE_OPTIONS = ['--url', '--doc', '--interval', '--max-wait', '--days', '--month'] as const;
 type ValueOption = (typeof VALUE_OPTIONS)[number];
 
 /** "nfe,cte" → ["nfe", "cte"]. */
@@ -138,6 +157,7 @@ const MISSING: Record<ValueOption, string> = {
   '--interval': 'faltou o número de segundos depois de --interval',
   '--max-wait': 'faltou o número de minutos depois de --max-wait',
   '--days': 'faltou o número de dias depois de --days',
+  '--month': 'faltou o mês depois de --month, como 2026-12',
 };
 
 function isValueOption(name: string): name is ValueOption {
@@ -186,6 +206,11 @@ export function parseArgs(argv: readonly string[]): Args | string {
       } else if (name === '--days') {
         const n = Number(value);
         args.days = /^\d+$/.test(value) ? n : NaN;
+      } else if (name === '--month') {
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
+          return `--month inválido: ${value}. Use o formato AAAA-MM, como 2026-12.`;
+        }
+        args.month = value;
       } else {
         const n = positiveNumber(value);
         if (n === null) return `${name} precisa de um número maior que zero`;
@@ -201,7 +226,12 @@ export function parseArgs(argv: readonly string[]): Args | string {
     else positional.push(a);
   }
   const [command, ...ufs] = positional;
-  const maxDays = command === 'agenda' ? AGENDA_MAX_DAYS : INCIDENT_MAX_DAYS;
+  const maxDays =
+    command === 'agenda'
+      ? AGENDA_MAX_DAYS
+      : command === 'uptime'
+        ? UPTIME_MAX_DAYS
+        : INCIDENT_MAX_DAYS;
   if (args.days !== undefined && !(args.days >= 1 && args.days <= maxDays)) {
     return `--days precisa de um número inteiro de 1 a ${maxDays}`;
   }
@@ -284,6 +314,31 @@ async function runIncidents(args: Args, uf: string[], doc: string[], io: RunIO):
     : EXIT_OK;
 }
 
+async function runUptime(args: Args, uf: string[], doc: string[], io: RunIO): Promise<number> {
+  let daily;
+  try {
+    daily = await fetchUptimeDaily(args.url, io.fetch);
+  } catch (err) {
+    io.stderr(
+      `Não foi possível ler a disponibilidade: ${err instanceof Error ? err.message : String(err)}`
+    );
+    return EXIT_ERROR;
+  }
+  const now = (io.now ?? Date.now)();
+  const ask =
+    args.days !== undefined
+      ? { days: args.days }
+      : { month: args.month ?? uptimeDay(now).slice(0, 7) };
+  const view = uptimeView(daily, uf, doc, ask, now);
+  if (args.json) {
+    io.stdout(JSON.stringify(view, null, 2));
+    for (const warning of view.warnings) io.stderr(warning);
+  } else {
+    io.stdout(formatUptime(view));
+  }
+  return view.incomplete ? EXIT_PROBLEM : EXIT_OK;
+}
+
 async function runAgenda(args: Args, doc: string[], io: RunIO): Promise<number> {
   let files;
   try {
@@ -321,7 +376,7 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
     io.stdout(HELP);
     return EXIT_OK;
   }
-  if (!['status', 'watch', 'incidents', 'agenda'].includes(args.command)) {
+  if (!['status', 'watch', 'incidents', 'agenda', 'uptime'].includes(args.command)) {
     io.stderr(`comando desconhecido: ${args.command}\n\n${HELP}`);
     return EXIT_ERROR;
   }
@@ -334,9 +389,17 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
       return EXIT_ERROR;
     }
   }
-  const hasDays = args.command === 'incidents' || args.command === 'agenda';
+  const hasDays = ['incidents', 'agenda', 'uptime'].includes(args.command);
   if (!hasDays && args.days !== undefined) {
-    io.stderr('--days vale só em incidents e agenda.');
+    io.stderr('--days vale só em incidents, agenda e uptime.');
+    return EXIT_ERROR;
+  }
+  if (args.month !== undefined && args.command !== 'uptime') {
+    io.stderr('--month vale só em uptime.');
+    return EXIT_ERROR;
+  }
+  if (args.month !== undefined && args.days !== undefined) {
+    io.stderr('Use --month ou --days, não os dois.');
     return EXIT_ERROR;
   }
   if (hasDays && args.acceptContingency) {
@@ -369,6 +432,13 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
   if (nfse && args.command === 'incidents') {
     io.stderr(
       'O arquivo de ocorrências da SEFAZ não inclui a NFS-e Nacional. Use status --doc nfse para o estado atual.'
+    );
+    return EXIT_ERROR;
+  }
+  if (nfse && args.command === 'uptime') {
+    io.stderr(
+      'A disponibilidade da NFS-e Nacional não está no uptime: ela sai no relatório do mês, no site. ' +
+        'Use status --doc nfse para o estado atual.'
     );
     return EXIT_ERROR;
   }
@@ -434,6 +504,7 @@ export async function run(argv: readonly string[], io: RunIO): Promise<number> {
 
   if (args.command === 'agenda') return runAgenda(args, doc, io);
   if (args.command === 'incidents') return runIncidents(args, uf, doc, io);
+  if (args.command === 'uptime') return runUptime(args, uf, doc, io);
   if (nfse) return runNfse(args, io);
 
   let snapshot;

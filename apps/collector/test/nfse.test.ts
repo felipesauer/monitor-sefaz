@@ -16,7 +16,6 @@ import {
   nfseEvents,
   nfseFile,
   nfseIncidents,
-  nfseReachFromEnv,
   nfseStates,
   parseNfseWindow,
   probeNfseUrl,
@@ -25,7 +24,8 @@ import {
   type NfseReach,
   type NfseSample,
   type NfseWindowFile,
-} from '../src/nfse.js';
+} from '@monitor-sefaz/core';
+import { nfseReachFromEnv } from '../src/nfseReach.js';
 
 const ok = (id: string, ms = 300): NfseSample => ({
   id,

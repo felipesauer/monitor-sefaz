@@ -1,5 +1,12 @@
 import type { Redis } from 'ioredis';
-import type { EnvironmentValue, HistoryPointDTO, ServiceStatusDTO } from '@monitor-sefaz/contracts';
+import type {
+  EnvironmentValue,
+  HistoryPointDTO,
+  NfseFileDTO,
+  ServiceStatusDTO,
+} from '@monitor-sefaz/contracts';
+import { NFSE_WINDOW_MS, type NfseWindowFile } from '@monitor-sefaz/core';
+import type { NfseStore } from './NfseStore.js';
 import { StoreUnavailableError } from './StoreUnavailableError.js';
 import { PERIOD_MS, UPDATES_CHANNEL, type HistoryPeriod, type StatusStore } from './StatusStore.js';
 
@@ -14,18 +21,25 @@ function rootMessage(err: Error & { previousErrors?: Error[] }): string {
 /** Chaves por passo do SCAN: as séries de um ambiente (216) vêm em uma ou duas idas. */
 const SCAN_COUNT = 1_000;
 
+/** A janela de 7 dias da NFS-e Nacional (`NfseWindowFile`, em JSON). */
+const NFSE_WINDOW_KEY = 'nfse:window';
+/** O `nfse.json` da última rodada. */
+const NFSE_FILE_KEY = 'nfse:file';
+
 /**
- * Implementação de `StatusStore` sobre Redis.
+ * Implementação de `StatusStore` e `NfseStore` sobre Redis.
  *
  * Layout de chaves:
  * - `snapshot:{env}`       HASH  field=`{id}` → JSON do `ServiceStatusDTO`
  * - `round:{env}`          STRING  hora (ms) da última rodada gravada
  * - `hist:{env}:{id}`      ZSET  score=timestamp(ms), member=JSON compacto
+ * - `nfse:window`          STRING  JSON da janela de 7 dias da NFS-e Nacional
+ * - `nfse:file`            STRING  JSON do `nfse.json` da última rodada
  *
  * O histórico é podado a cada escrita (`ZREMRANGEBYSCORE`) para manter apenas a
  * janela de retenção configurada.
  */
-export class RedisStatusStore implements StatusStore {
+export class RedisStatusStore implements StatusStore, NfseStore {
   constructor(
     private readonly redis: Redis,
     /** Função de tempo, injetável para testes. */
@@ -171,5 +185,33 @@ export class RedisStatusStore implements StatusStore {
     }
     const message = JSON.stringify({ environment: env, services: changed });
     await this.run(() => this.redis.publish(UPDATES_CHANNEL, message));
+  }
+
+  public async getNfseWindow(): Promise<unknown> {
+    const raw = await this.run(() => this.redis.get(NFSE_WINDOW_KEY));
+    return raw === null ? null : (JSON.parse(raw) as unknown);
+  }
+
+  /**
+   * As duas chaves expiram com a janela: uma instalação que parou de medir não segue
+   * servindo uma leitura de mais de 7 dias como se fosse a de agora.
+   */
+  public async saveNfse(window: NfseWindowFile, file: NfseFileDTO): Promise<void> {
+    const results = await this.run(() =>
+      this.redis
+        .multi()
+        .set(NFSE_WINDOW_KEY, JSON.stringify(window), 'PX', NFSE_WINDOW_MS)
+        .set(NFSE_FILE_KEY, JSON.stringify(file), 'PX', NFSE_WINDOW_MS)
+        .exec()
+    );
+    const failure = results?.find(([err]) => err)?.[0];
+    if (failure) {
+      throw new StoreUnavailableError(failure.message, failure);
+    }
+  }
+
+  public async getNfseFile(): Promise<NfseFileDTO | null> {
+    const raw = await this.run(() => this.redis.get(NFSE_FILE_KEY));
+    return raw === null ? null : (JSON.parse(raw) as NfseFileDTO);
   }
 }

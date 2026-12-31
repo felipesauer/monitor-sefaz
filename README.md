@@ -356,10 +356,12 @@ A coleta do GitHub Actions, com o Worker, manda todos os eventos da tabela. O
   que mudou, certificado recusado, Redis recusando escrita), e de novo a cada 6 horas enquanto seguir assim. Quem
   avisa é a própria API: se o contêiner ou o servidor parar, nada sai. Reiniciar a API recomeça
   a contagem;
-- `COLLECTION_RECOVERED`, quando ela volta, se o aviso da parada chegou a algum canal.
+- `COLLECTION_RECOVERED`, quando ela volta, se o aviso da parada chegou a algum canal;
+- `NFSE_DOWN` e `NFSE_RECOVERED`, com a medição da NFS-e Nacional da própria instalação (veja
+  [Deploy](#deploy)).
 
-As Notas Técnicas, as outras publicações, as paradas do SVRS, a fonte degradada, a NFS-e Nacional
-e a medida de São Paulo só são lidas na coleta do Actions, e o self-host não avisa sobre elas.
+As Notas Técnicas, as outras publicações, as paradas do SVRS, a fonte degradada e a medida de São
+Paulo só são lidas na coleta do Actions, e o self-host não avisa sobre elas.
 
 Para receber só o que interessa, `NOTIFY_EVENTS` escolhe os tipos de aviso, `NOTIFY_UFS` as UFs
 (`MT,MS`) e `NOTIFY_DOCUMENTS` os documentos (`NFe,CTe`), em listas separadas por vírgula. As duas
@@ -543,7 +545,8 @@ Cada coleta publica, junto com o site:
       ![NFS-e Nacional]($API/api/v1/badge/nfse.svg)
 
   O self-host serve os dois primeiros no próprio endereço (`http://localhost:3333/api/v1/badge/MT.svg`),
-  com a leitura dele. O da NFS-e só existe na API pública, porque o self-host não a coleta.
+  com a leitura dele. O da NFS-e ainda só existe na API pública: o self-host mede a NFS-e, mas
+  não desenha o selo dela.
 
 - **Quadro para sistemas** (`embed.html`): um quadro pequeno com o estado de cada documento
   de uma UF, para pôr num ERP ou emissor de notas. Se atualiza sozinho a cada 5 minutos;
@@ -570,7 +573,8 @@ Cada coleta publica, junto com o site:
       npx @monitor-sefaz/cli watch MT --doc nfe
 
   Com `--json`, o `watch` escreve um JSON por linha a cada mudança. O `agenda` lista as paradas anunciadas do
-  SVRS e as próximas datas das Notas Técnicas.
+  SVRS e as próximas datas das Notas Técnicas. O `uptime` diz quanto cada serviço ficou no ar num mês
+  ou nos últimos dias, com a mesma conta do relatório do site: `uptime SP --doc nfe --month 2026-12`.
 
 ## O site
 
@@ -731,6 +735,7 @@ No modo self-host, a API expõe (base `/api/v1`):
 | GET    | `/services/:id/history` | Série histórica (`?period=6h\|24h\|72h`)                                                        |
 | GET    | `/services/:id/uptime`  | Uptime %, total de checagens com leitura, latência média                                        |
 | GET    | `/incidents`            | Quedas que tocam o período (`?period=6h\|24h\|72h`); filtros `?document=&uf=`                   |
+| GET    | `/nfse`                 | A NFS-e Nacional medida pela instalação, no formato do `nfse.json` do site                      |
 | GET    | `/badge/:uf.svg`        | Selo SVG do estado; `/badge/:documento/:uf.svg`, de um documento                                |
 | GET    | `/stream`               | **SSE**, deltas de mudança de estado em tempo real                                              |
 
@@ -795,8 +800,10 @@ E dois alertas, um para a SEFAZ e outro para a própria coleta:
 Sem o Redis ou antes da primeira rodada, a rota responde 503, e o Prometheus marca o alvo como fora.
 
 Os JSONs que o site oficial publica não vão na imagem. A API serve no mesmo endereço os que
-saem do Redis (`/data/status.json`, `/data/summary.json`, `/data/history.json` e
-`/data/history-compact.json`), que o painel e o quadro `/embed.html` leem; os outros respondem 404.
+saem do Redis (`/data/status.json`, `/data/summary.json`, `/data/history.json`,
+`/data/history-compact.json` e `/data/nfse.json`), que o painel e o quadro `/embed.html` leem; os
+outros respondem 404. Antes da primeira medição da NFS-e, o `/nfse` responde 503 e o
+`/data/nfse.json`, 404.
 
 O Cloudflare Worker expõe um subconjunto (`/status`, com os filtros `?uf=` e `?document=`, que
 aceitam vários valores separados por vírgula, `/summary`, `/health` e o histórico acumulado em
@@ -944,6 +951,16 @@ compose o publica só em `127.0.0.1`. Uma queda durante um reinício também ger
 primeira rodada compara com o último status guardado no Redis, se ele tiver até 6 horas. Ao
 encerrar, a API espera por até 5 segundos a rodada que já está gravando e avisando.
 
+O self-host também mede a **NFS-e Nacional**, com a mesma medição da coleta do site: a cada
+rodada, abre a página pública da Sefin Nacional e do ADN, em produção e em produção restrita, e
+guarda 7 dias no Redis. A página da NFS-e e o quadro `embed.html?doc=nfse` passam a mostrar a
+medição da instalação, e os avisos `NFSE_DOWN` e `NFSE_RECOVERED` saem nos canais `NOTIFY_*`
+configurados, com o mesmo critério do site: a queda só vale na segunda rodada seguida fora do ar.
+Se o servidor não consegue conectar a nenhuma das quatro APIs (sem internet, DNS fora, firewall),
+a rodada fica "sem leitura", e não "fora do ar", e nenhum aviso sai: o site oficial confere isso
+por uma sonda no Brasil, e o self-host não chama nenhum serviço de fora. Uma API que falha
+sozinha conta como fora do ar. `NFSE_CHECK=false` desliga a medição.
+
 ## Configuração
 
 O front escolhe a fonte de dados por variável de ambiente: com `VITE_API_BASE_URL`
@@ -977,6 +994,8 @@ valor inválido, ela não sobe, e o erro diz qual variável corrigir:
 - `TRUST_PROXY`: IPs ou CIDRs do proxy reverso na frente da API (`uniquelocal` para as redes
   privadas, como as do Docker), para o limite valer por visitante e não por proxy. Só ligue se
   a API não for alcançada sem passar por ele
+- `NFSE_CHECK`: mede a NFS-e Nacional a cada rodada (`true`, padrão); `false` desliga, e a
+  página da NFS-e diz que a medição não está disponível
 - `NOTIFY_*`: canais de notificação (ver seção acima)
 
 O status de cada serviço é sempre o de produção. A homologação aparece só no detalhe
@@ -1022,7 +1041,9 @@ fora do projeto:
 
 O versionamento usa [changesets](.changeset/README.md); a publicação é feita
 pelo workflow `release.yml`, com _provenance_ via OIDC. Os apps não são
-publicados.
+publicados. A publicação usa a publicação confiável do npm (OIDC, sem token
+guardado) quando ela está cadastrada no npmjs.com; os passos estão em
+[Publicação confiável no npm](.changeset/README.md#publicação-confiável-no-npm).
 
 Comandos, a partir da raiz:
 

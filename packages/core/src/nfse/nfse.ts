@@ -1,15 +1,79 @@
 import https from 'node:https';
 import { performance } from 'node:perf_hooks';
-import type {
-  NfseFileDTO,
-  NfseIncidentDTO,
-  NfseServiceDTO,
-  NfseStatus,
-  NotificationEventDTO,
-} from '@monitor-sefaz/contracts';
-import { measureFromBrazil, type GlobalpingOptions, type GlobalpingResult } from './globalping.js';
-import { hostKey } from './latencyProbe.js';
-import { medianMs } from './median.js';
+
+/**
+ * A medição da NFS-e Nacional, a mesma na coleta do site e no self-host. Como o
+ * resto do core, não depende de `@monitor-sefaz/contracts`: os tipos abaixo têm o
+ * formato do `nfse.json` (`NfseFile`) e dos avisos (`NfseEvent`)
+ * de lá, e quem consome confere o arquivo pelo schema dele.
+ */
+
+/** No ar, lenta ou fora do ar. */
+export type NfseStatus = 'online' | 'slow' | 'offline';
+
+/** O ambiente da API: produção ou produção restrita (testes). */
+export type NfseEnvironment = 'producao' | 'producao-restrita';
+
+/** Uma API no arquivo publicado (`NfseService` no contracts). */
+export interface NfseService {
+  readonly id: string;
+  readonly name: string;
+  readonly role: string;
+  readonly environment: NfseEnvironment;
+  readonly url: string;
+  readonly status: NfseStatus;
+  readonly unread?: boolean;
+  readonly httpStatus: number | null;
+  readonly handshakeMs: number | null;
+  readonly responseMs: number | null;
+  readonly detail?: string;
+  readonly since: string | null;
+  readonly uptime24h: number | null;
+  readonly uptime7d: number | null;
+  readonly strip: string;
+  readonly latency: (number | null)[];
+}
+
+/** Uma queda de uma API de produção (`NfseIncident` no contracts). */
+export interface NfseIncident {
+  readonly id: string;
+  readonly name: string;
+  readonly start: string;
+  readonly end: string | null;
+  readonly detail?: string;
+}
+
+/** O arquivo publicado, `nfse.json` (`NfseFile` no contracts). */
+export interface NfseFile {
+  readonly v: 1;
+  readonly measuredAt: string;
+  readonly start: string;
+  readonly stepMinutes: number;
+  readonly services: NfseService[];
+  readonly incidents: NfseIncident[];
+}
+
+/** Um aviso de queda ou de volta (`NfseEvent` no contracts). */
+export interface NfseEvent {
+  readonly type: 'NFSE_DOWN' | 'NFSE_RECOVERED';
+  readonly serviceId: string;
+  readonly occurredAt: string;
+  readonly payload: Record<string, unknown>;
+}
+
+/** `host:porta` de uma URL, a chave que a sonda de confirmação recebe. */
+export function nfseHostKey(url: string): string {
+  const u = new URL(url);
+  return `${u.hostname}:${u.port || '443'}`;
+}
+
+/** A mediana em ms inteiros; `null` sem valores. */
+function medianMs(values: readonly number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return Math.round(sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2);
+}
 
 /**
  * As APIs do Sistema Nacional da NFS-e. A coleta não emite nota (a API pede
@@ -22,7 +86,7 @@ export interface NfseApi {
   readonly id: string;
   readonly name: string;
   readonly role: string;
-  readonly environment: NfseServiceDTO['environment'];
+  readonly environment: NfseEnvironment;
   readonly url: string;
 }
 
@@ -235,30 +299,17 @@ export async function checkNfse(
 /** O que o site diz de uma API sem leitura na rodada. */
 export const NFSE_UNREAD_DETAIL =
   'a coleta não conseguiu conectar, mas uma sonda no Brasil alcançou o servidor';
-/** Prazo da confirmação: a rodada só vai para o site ao vivo depois dela. */
-const CONFIRM_TIMEOUT_MS = 20_000;
-
-/** Pergunta à Globalping se uma sonda no Brasil abre a conexão com cada servidor. */
-export type NfseReach = (hostKeys: readonly string[]) => Promise<GlobalpingResult>;
-
 /**
- * A sonda da confirmação, ou `null` com `GLOBALPING=off`. Vai direto ao ping TCP:
- * a dúvida é só se o servidor aceita conexão, e o HTTPS gastaria dois testes nas
- * APIs que pedem certificado (o ADN).
+ * O que a sonda de confirmação devolve: por servidor (`host:porta`), se ela abriu a
+ * conexão. A coleta do site usa a Globalping, cujo resultado tem este formato.
  */
-export function nfseReachFromEnv(
-  env: Readonly<Record<string, string | undefined>>,
-  options: GlobalpingOptions = {}
-): NfseReach | null {
-  if (env.GLOBALPING === 'off') return null;
-  return (hosts) =>
-    measureFromBrazil(hosts, {
-      token: env.GLOBALPING_TOKEN,
-      timeoutMs: CONFIRM_TIMEOUT_MS,
-      ...options,
-      tcpHosts: new Set(hosts),
-    });
+export interface NfseReachResult {
+  readonly measures: readonly { readonly host: string; readonly outcome: 'ok' | 'failed' }[];
+  readonly reason?: string;
 }
+
+/** Pergunta a uma sonda no Brasil se ela abre a conexão com cada servidor. */
+export type NfseReach = (hostKeys: readonly string[]) => Promise<NfseReachResult>;
 
 /**
  * Confere, por uma sonda no Brasil, as APIs que falharam sem abrir a conexão: às
@@ -275,10 +326,10 @@ export async function confirmNfse(
   const hosts = new Map<string, string>();
   for (const s of samples) {
     const api = s.noConnection ? apis.find((a) => a.id === s.id) : undefined;
-    if (api) hosts.set(s.id, hostKey(api.url));
+    if (api) hosts.set(s.id, nfseHostKey(api.url));
   }
   if (!reach || !hosts.size) return { samples: [...samples], note: null };
-  const result = await reach([...new Set(hosts.values())]).catch((err): GlobalpingResult => ({
+  const result = await reach([...new Set(hosts.values())]).catch((err): NfseReachResult => ({
     measures: [],
     reason: describe(err),
   }));
@@ -440,8 +491,8 @@ export function nfseIncidents(
   window: NfseWindowFile,
   apis: readonly NfseApi[] = NFSE_APIS,
   confirmRounds = NFSE_CONFIRM_ROUNDS
-): NfseIncidentDTO[] {
-  const out: NfseIncidentDTO[] = [];
+): NfseIncident[] {
+  const out: NfseIncident[] = [];
   for (const api of productionApis(apis)) {
     const began = window.began?.[api.id];
     let first: { at: string; detail?: string } | null = began
@@ -491,8 +542,8 @@ export function nfseEvents(
   next: NfseWindowFile,
   occurredAt: string,
   apis: readonly NfseApi[] = NFSE_APIS
-): NotificationEventDTO[] {
-  const ongoing = (w: NfseWindowFile): Map<string, NfseIncidentDTO> =>
+): NfseEvent[] {
+  const ongoing = (w: NfseWindowFile): Map<string, NfseIncident> =>
     new Map(
       nfseIncidents(w, apis)
         .filter((x) => x.end === null)
@@ -501,7 +552,7 @@ export function nfseEvents(
   const before = ongoing(previous);
   const now = ongoing(next);
   const all = nfseIncidents(next, apis);
-  const events: NotificationEventDTO[] = [];
+  const events: NfseEvent[] = [];
   for (const api of productionApis(apis)) {
     const was = before.get(api.id);
     const is = now.get(api.id);
@@ -562,14 +613,14 @@ export function nfseFile(
   measuredAt: string,
   apis: readonly NfseApi[] = NFSE_APIS,
   stepMinutes = NFSE_STEP_MINUTES
-): NfseFileDTO {
+): NfseFile {
   const stepMs = stepMinutes * 60_000;
   const end = Math.floor(Date.parse(measuredAt) / stepMs) * stepMs + stepMs;
   const start = end - DAY_MS;
   const steps = DAY_MS / stepMs;
   const now = Date.parse(measuredAt);
   const byId = new Map(samples.map((s) => [s.id, s]));
-  const services: NfseServiceDTO[] = [];
+  const services: NfseService[] = [];
   for (const api of apis) {
     const sample = byId.get(api.id);
     if (!sample) continue;

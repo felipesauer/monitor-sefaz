@@ -5,7 +5,7 @@ import {
   type NfseApi,
   type NfseSample,
   type NfseWindowFile,
-} from './nfse.js';
+} from '@monitor-sefaz/core';
 
 /**
  * A NFS-e Nacional por dia (`nfse-daily.json`), para o relatório mensal: a

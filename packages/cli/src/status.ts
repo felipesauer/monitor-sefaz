@@ -70,7 +70,8 @@ const DOC_LABEL: Record<string, string> = {
   NFCom: 'NFCom',
   NF3e: 'NF3e',
 };
-const DOC_ORDER = Object.keys(DOC_LABEL);
+/** Os códigos dos documentos (`NFe`, `CTe`...), na ordem do catalog. */
+export const DOC_ORDER: readonly string[] = Object.keys(DOC_LABEL);
 
 /**
  * O código do documento (`NFe`, `CTe`...) a partir do que a pessoa digitou:
@@ -155,7 +156,7 @@ export interface UnreadGap {
 
 /** O que falta na leitura dentro do pedido (as UFs e os documentos, ou todos). */
 export function unreadIn(
-  services: readonly ServiceStatus[],
+  services: readonly Pick<ServiceStatus, 'document' | 'uf'>[],
   uf?: Filter,
   doc?: Filter
 ): UnreadGap[] {
@@ -176,7 +177,7 @@ export function unreadIn(
  * documento, conta mesmo sem fonte: quem pediu precisa saber que não há resposta.
  */
 export function lacksReading(
-  services: readonly ServiceStatus[],
+  services: readonly Pick<ServiceStatus, 'document' | 'uf'>[],
   uf?: Filter,
   doc?: Filter
 ): boolean {

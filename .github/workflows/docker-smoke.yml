@@ -107,6 +107,27 @@ jobs:
           echo "::error::O HEALTHCHECK está em '$status' depois de 45 s."
           exit 1
 
+      # Sem internet, a medição da NFS-e Nacional não conecta a nenhuma API: a rodada fica sem
+      # leitura, e não fora do ar. Cada API espera até 15 s, e a gravação vem depois da rodada
+      # da SEFAZ, por isso o prazo maior.
+      - name: Sem internet, a NFS-e Nacional fica sem leitura
+        run: |
+          for _ in $(seq 180); do
+            body=$(docker compose exec -T app wget -qO- http://127.0.0.1:3333/data/nfse.json 2>/dev/null || true)
+            if [ -n "$body" ]; then
+              echo "$body" | grep -qF '"unread":true' || { echo "::error::A NFS-e saiu com leitura: $body"; exit 1; }
+              if echo "$body" | grep -qF '"incidents":[{'; then
+                echo "::error::Sem internet, a NFS-e abriu uma queda: $body"
+                exit 1
+              fi
+              echo "NFS-e sem leitura."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::O /data/nfse.json não apareceu em 180 s."
+          exit 1
+
       # O teto do `docker stop` é de 10 s; depois dele vem o SIGKILL, com saída 137.
       - name: Sem o Redis, a prontidão falha e a API ainda encerra sozinha
         run: |
