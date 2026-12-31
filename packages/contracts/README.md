@@ -121,7 +121,15 @@ Ela traz `isUp`, `averageLatency`, `compareTechnicalNotes`, `technicalNoteSortKe
   `noteNumber`, `noteVersion`, `NOTE_DATES_MAX_AGE_MS`, `CLASS_TRIB_NEWS_PREFIX` e
   `CLASS_TRIB_PAGE_URL`;
 - as paradas previstas: `SVRS_WINDOW`, `brasiliaDay`, `freshWindow`, `isWindowClear`,
-  `nextSvrsWindow`, `outageSpan` e `upcomingOutages`.
+  `nextSvrsWindow`, `outageSpan` e `upcomingOutages`;
+- a agenda das Notas Técnicas, as datas de homologação e de produção da tabela
+  "Histórico de atualizações" (`rollout` do `news.json`): `agendaNotes` (cada NT na versão mais
+  nova, com o nome e o aviso do portal que mexe nas datas dela), `noteEntries` (as datas de uma
+  NT), `rolloutDate`, `rolloutDates`, `exactRolloutDate` (a data da célula, só quando ela traz
+  uma), `compareAgendaEntries`, `agendaDocumentLabel` e `AGENDA_KIND_LABEL`, com os tipos
+  `AgendaNote`, `AgendaEntry`, `AgendaPart` e `AgendaKind`. O site monta a página Agenda com
+  isso, e a coleta, os lembretes `TECHNICAL_NOTE_REMINDER`;
+- os nomes dos meses: `MONTH_NAMES` e `MONTH_ABBREVIATIONS`.
 
 Os schemas e os tipos continuam na entrada principal.
 

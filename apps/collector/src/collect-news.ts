@@ -5,7 +5,13 @@ import {
   createHttpTechnicalNotesFetcher,
   PROJECT_USER_AGENT,
 } from '@monitor-sefaz/core';
-import { compareNewsItems, newsItemSchema, type NewsFileDTO } from '@monitor-sefaz/contracts';
+import {
+  brasiliaDay,
+  compareNewsItems,
+  newsItemSchema,
+  type NewsFileDTO,
+  type NotificationEventDTO,
+} from '@monitor-sefaz/contracts';
 import { CGIBS_SITE } from './cgibs.js';
 import { CLASS_TRIB_FILE, classTribNews, refreshClassTrib } from './classTrib.js';
 import {
@@ -14,7 +20,8 @@ import {
   publicationEvents,
   technicalNotesToNews,
 } from './news.js';
-import { addPending } from './notifierState.js';
+import { planNoteReminders, sendNoteReminders } from './noteReminders.js';
+import { addPending, loadNotifierState, saveNotifierState } from './notifierState.js';
 import { NO_RETRY, nextRetryState, parseRetryState, planNewsFetch } from './newsRetry.js';
 import { NEWS_SOURCE_HEALTH_FILE, loadSourceHealth, nextSourceHealth } from './newsSourceHealth.js';
 import { CTE_PORTAL, NEWS_SOURCES, SVRS_PORTAL, fetchNewsSources } from './newsSources.js';
@@ -164,9 +171,12 @@ async function main(): Promise<void> {
   const before = JSON.stringify(known, null, 2);
   const after = JSON.stringify(file, null, 2);
   if (after !== before) writeFileSync(path, after);
+  const statePath = join(dataDir, 'notifier-state.json');
   if (file !== known && file.updatedAt !== known.updatedAt) {
-    await notifyPublications(known, file, join(dataDir, 'notifier-state.json'));
+    await notifyPublications(known, file, statePath);
   }
+  // Toda rodada, e não só com o feed novo: o lembrete depende do dia, não da leitura.
+  await remindNoteDates(file, statePath, now);
 }
 
 /**
@@ -193,6 +203,47 @@ async function notifyPublications(
     for (const f of describeFailures(result)) console.warn(`Notícias: aviso não entregue: ${f}`);
   } catch (err) {
     console.warn(`Notícias: avisos falharam (${err instanceof Error ? err.message : String(err)})`);
+  }
+}
+
+/**
+ * Lembra as datas de homologação e de produção das Notas Técnicas, 7 e 1 dia antes
+ * (`noteReminders.ts`), pelos mesmos canais. Cada lembrete sai uma vez: os já dados ficam no
+ * `notifier-state.json`, e o canal que falhou entra na mesma fila de nova tentativa dos outros
+ * avisos. Sem nenhum canal, é no-op.
+ */
+async function remindNoteDates(file: NewsFileDTO, statePath: string, now: Date): Promise<void> {
+  const notifier = new Notifier(parseNotifierConfig(process.env));
+  if (!notifier.enabled) return;
+  try {
+    const sent = loadNotifierState(statePath).noteReminders ?? {};
+    const reminders = planNoteReminders(file.items, now.toISOString(), sent);
+    let delivered = 0;
+    let failed = 0;
+    const notify = async (events: readonly NotificationEventDTO[]) => {
+      const result = await notifier.notify(events);
+      delivered += result.sent;
+      failed += result.failed;
+      for (const f of describeFailures(result))
+        console.warn(`Notícias: lembrete não entregue: ${f}`);
+      return result;
+    };
+    const next = await sendNoteReminders(notify, reminders, sent, brasiliaDay(now.getTime()));
+    // Relido aqui: o passo dos avisos de publicação pode ter gravado a fila de nova tentativa.
+    const state = loadNotifierState(statePath);
+    if (JSON.stringify(next.sent) !== JSON.stringify(state.noteReminders ?? {})) {
+      saveNotifierState(statePath, { ...state, noteReminders: next.sent });
+    }
+    addPending(statePath, next.pending);
+    if (reminders.length > 0) {
+      console.log(
+        `Notícias: ${reminders.length} lembretes de Nota Técnica, ${delivered} entregues, ${failed} falharam`
+      );
+    }
+  } catch (err) {
+    console.warn(
+      `Notícias: lembretes falharam (${err instanceof Error ? err.message : String(err)})`
+    );
   }
 }
 

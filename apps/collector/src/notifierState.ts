@@ -12,6 +12,7 @@ import {
   type PendingDelivery,
   type StateOf,
 } from '@monitor-sefaz/notifier';
+import type { NoteReminders } from './noteReminders.js';
 import type { SourceAlerts, SourceDegradedRounds } from './sourceAlerts.js';
 import { isRecord } from './stateFile.js';
 
@@ -21,6 +22,8 @@ export interface CollectorNotifierState extends NotifierStateDTO {
   readonly sourceDegradedAlertedAt?: SourceAlerts;
   /** Há quantas coletas seguidas cada fonte está degradada, para avisar só na que persiste. */
   readonly sourceDegradedRounds?: SourceDegradedRounds;
+  /** Os lembretes de data de Nota Técnica já dados, para cada um sair uma vez só. */
+  readonly noteReminders?: NoteReminders;
   /**
    * Avisos que algum canal não recebeu, para a próxima coleta tentar de novo. O arquivo é
    * publicado no Pages: aqui só entram o nome do canal e o evento, que já é público.
@@ -48,6 +51,7 @@ export function loadNotifierState(path: string): CollectorNotifierState {
     if (!isRecord(raw)) return state;
     const alerts = raw.sourceDegradedAlertedAt;
     const rounds = raw.sourceDegradedRounds;
+    const reminders = raw.noteReminders;
     const pending = parsePending(raw.pending);
     return {
       ...state,
@@ -66,6 +70,15 @@ export function loadNotifierState(path: string): CollectorNotifierState {
               Object.entries(rounds).filter((entry): entry is [string, number] =>
                 Number.isInteger(entry[1])
               )
+            ),
+          }
+        : {}),
+      ...(isRecord(reminders)
+        ? {
+            noteReminders: Object.fromEntries(
+              Object.entries(reminders).filter((entry): entry is [string, string] => {
+                return typeof entry[1] === 'string';
+              })
             ),
           }
         : {}),

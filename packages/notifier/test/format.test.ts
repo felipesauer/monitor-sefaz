@@ -512,3 +512,49 @@ describe('describeEvent com Nota Técnica', () => {
     expect(describeEvent(nt({ title: 'Nota Técnica 2026.001' }))).toBe('Nota Técnica 2026.001');
   });
 });
+
+describe('describeEvent com lembrete de Nota Técnica', () => {
+  const reminder = (payload: Record<string, unknown>): NotificationEventDTO => ({
+    type: 'TECHNICAL_NOTE_REMINDER',
+    occurredAt: AT,
+    payload: {
+      name: 'NF-e e NFC-e, NT 2026.011',
+      version: '1.10',
+      kind: 'production',
+      date: '2027-01-11',
+      until: false,
+      daysBefore: 7,
+      link: 'https://www.nfe.fazenda.gov.br/nt.pdf',
+      notice: null,
+      ...payload,
+    },
+  });
+
+  it('diz o nome, o ambiente, a data e quanto falta', () => {
+    expect(describeEvent(reminder({}))).toBe(
+      'NF-e e NFC-e, NT 2026.011 v1.10 entra em produção em 11/01/2027 (daqui a 7 dias)'
+    );
+    expect(describeEvent(reminder({ kind: 'homologation', daysBefore: 1, until: true }))).toBe(
+      'NF-e e NFC-e, NT 2026.011 v1.10 entra em homologação até 11/01/2027 (amanhã)'
+    );
+  });
+
+  it('avisa quando um aviso do portal mexe nas datas da NT', () => {
+    const notice = {
+      title: 'AVISO: Alteração em datas de implantação',
+      link: 'https://dfe-portal.svrs.rs.gov.br/Nfe/Avisos/3022',
+      publishedAt: '2026-12-20',
+    };
+    expect(describeEvent(reminder({ notice })).split('\n')[1]).toBe(
+      'Atenção: um aviso do portal de 20/12/2026 mexe nas datas desta NT: ' +
+        'AVISO: Alteração em datas de implantação'
+    );
+  });
+
+  it('sai com título próprio e o link da NT', () => {
+    const { embeds } = toDiscordPayload(reminder({}));
+    expect(embeds[0]!.title).toBe('⏰ Lembrete de Nota Técnica');
+    expect(embeds[0]!.description).toContain('https://www.nfe.fazenda.gov.br/nt.pdf');
+    expect(toNtfyPayload(reminder({}), 't').click).toBe('https://www.nfe.fazenda.gov.br/nt.pdf');
+  });
+});

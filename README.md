@@ -324,6 +324,7 @@ Eventos:
 | `SERVICE_DOWN` / `SERVICE_RECOVERED`         | Um serviço caiu ou ficou lento / voltou ao normal.         |
 | `CONTINGENCY_ENTERED` / `CONTINGENCY_EXITED` | Entrou / saiu de contingência (SVC).                       |
 | `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada, com o documento.              |
+| `TECHNICAL_NOTE_REMINDER`                    | Faltam 7 dias ou 1 dia para uma data de Nota Técnica.      |
 | `OFFICIAL_PUBLICATION`                       | Ajuste SINIEF, Informe Técnico ou mudança no cClassTrib.   |
 | `SOURCE_DEGRADED` / `SOURCE_RECOVERED`       | Uma fonte oficial ficou degradada (drift) / voltou.        |
 | `DAILY_DIGEST`                               | Resumo diário de saúde (opcional, por hora configurável).  |
@@ -368,7 +369,8 @@ com um aviso no log. Os avisos de Nota Técnica e de publicação levam o link d
 tocar no aviso abre a página.
 
 Se um canal estiver fora do ar na hora, o aviso é tentado de novo nas rodadas seguintes, só nele,
-por até 1 hora (3 dias, para as Notas Técnicas e publicações). O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
+por até 1 hora (3 dias, para as Notas Técnicas e publicações, e até o fim do dia, para o lembrete de
+Nota Técnica). O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
 no log. No Actions, a fila passa de uma coleta para a outra no `notifier-state.json`, que é
 publicado: ela leva só o nome do canal e o evento. No self-host, fica na memória, com uma cópia no
 Redis: o aviso que um reinício interrompeu sai na primeira rodada depois dele, só nos canais que
@@ -382,6 +384,20 @@ o que já existe, e uma leitura com mais de 5 novas de uma vez (um lote do CONFA
 que mudou de formato) vira um aviso só, com a contagem e os primeiros títulos; no webhook,
 `payload.items` traz a lista inteira. As Notas Técnicas seguem no aviso próprio,
 `TECHNICAL_NOTE`, com o mesmo resumo por documento.
+
+O lembrete de Nota Técnica (`TECHNICAL_NOTE_REMINDER`) sai do mesmo passo, 7 dias e 1 dia antes de
+cada data de homologação e de produção da [Agenda](#o-que-ele-monitora), com o nome da NT, a
+versão, a data e o link do PDF. Os dias são contados no calendário de Brasília, porque as datas da
+tabela são do Brasil: o lembrete de 7 dias de uma produção em 11/01 sai no dia 04/01, na primeira
+coleta depois da meia-noite de Brasília, e não 168 horas antes. Só entra a data que a tabela diz
+sem dúvida: a célula com duas datas ou só com o mês não gera lembrete, e da versão mais nova da NT
+só conta a linha da versão atual, porque a data que só uma linha anterior traz pode ter sido
+trocada. A data que uma versão nova trocou não gera mais lembrete. Se um aviso do portal mexe nas
+datas da NT, o lembrete diz isso, com o título e o dia do aviso. Cada lembrete sai uma vez por
+nota, ambiente, data e antecedência, mesmo com a coleta a cada 5 minutos: o que algum canal
+recebeu fica anotado no `notifier-state.json`, e o canal que falhou entra na fila de nova
+tentativa dos outros avisos. Para desligar, deixe `TECHNICAL_NOTE_REMINDER` fora do
+`NOTIFY_EVENTS`.
 
 O aviso de fonte degradada (`SOURCE_DEGRADED`) sai uma vez, quando a fonte oficial passa 6
 coletas seguidas (meia hora) abaixo do piso de cobertura, e se repete a cada 6 horas enquanto ela seguir assim; quando

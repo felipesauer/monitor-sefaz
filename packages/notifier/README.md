@@ -18,6 +18,7 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 | `SERVICE_DOWN` / `SERVICE_RECOVERED`         | Um serviço caiu ou ficou lento / voltou   |
 | `CONTINGENCY_ENTERED` / `CONTINGENCY_EXITED` | Entrou / saiu de contingência (SVC)       |
 | `TECHNICAL_NOTE`                             | Nova Nota Técnica publicada               |
+| `TECHNICAL_NOTE_REMINDER`                    | Uma data de Nota Técnica está perto       |
 | `OFFICIAL_PUBLICATION`                       | Ajuste SINIEF, Informe ou cClassTrib novo |
 | `SOURCE_DEGRADED`                            | Uma fonte oficial ficou degradada (drift) |
 | `SOURCE_RECOVERED`                           | A fonte degradada voltou ao normal        |
@@ -89,7 +90,7 @@ entregue. Se o script não aceita qualquer pessoa, o Google redireciona para o l
 
 ## Link da publicação
 
-O `TECHNICAL_NOTE` e o `OFFICIAL_PUBLICATION` com `payload.link` levam o link em todos os canais, na
+O `TECHNICAL_NOTE`, o `TECHNICAL_NOTE_REMINDER` e o `OFFICIAL_PUBLICATION` com `payload.link` levam o link em todos os canais, na
 marcação de cada um; no ntfy, ele vai no texto e no `click`, que abre a página ao tocar no aviso.
 Só entra endereço `http` ou `https`.
 
@@ -99,7 +100,8 @@ O que um canal não recebeu volta em `resultado.undelivered`: o evento e os nome
 falharam, sem URL nem token. Guarde-o até a rodada seguinte e passe-o ao `notify`, que o manda só a
 esses canais, dentro do mesmo teto de tempo. O `pendingToRetry` tira antes o que já não vale (o
 serviço mudou de estado) e o que passou de 1 hora (3 dias, para as
-Notas Técnicas e publicações):
+Notas Técnicas e publicações). O lembrete de Nota Técnica (`TECHNICAL_NOTE_REMINDER`) só vale no
+dia de Brasília em que saiu, porque diz quanto falta para a data:
 
 ```ts
 import { pendingToRetry } from '@monitor-sefaz/notifier';

@@ -55,6 +55,7 @@ function teamsColor(event: NotificationEventDTO): TeamsTextBlock['color'] {
     case 'BRAZIL_PROBE_RECOVERED':
       return 'Good';
     case 'TECHNICAL_NOTE':
+    case 'TECHNICAL_NOTE_REMINDER':
     case 'OFFICIAL_PUBLICATION':
     case 'DAILY_DIGEST':
       return 'Accent';
