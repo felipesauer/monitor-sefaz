@@ -12,7 +12,7 @@ import {
   type UptimeCountDTO,
   type UptimeDailyDTO,
 } from '@monitor-sefaz/contracts';
-import { NFSE_APIS, type NfseApi } from './nfse.js';
+import { NFSE_APIS, type NfseApi } from '@monitor-sefaz/core';
 import type { NfseDailyFile } from './nfseDaily.js';
 import { keepValid, loadStateFile, type Warn } from './stateFile.js';
 

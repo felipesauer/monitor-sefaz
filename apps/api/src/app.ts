@@ -8,13 +8,17 @@ import { SummaryService } from './services/SummaryService.js';
 import { UptimeCalculator } from './services/UptimeCalculator.js';
 import { registerBadgeRoute } from './routes/badgeRoute.js';
 import { registerMetricsRoute } from './routes/metricsRoute.js';
+import { registerNfseRoutes } from './routes/nfseRoutes.js';
 import { registerStatusRoutes } from './routes/statusRoutes.js';
 import { registerStreamRoutes } from './routes/streamRoutes.js';
+import type { NfseStore } from './store/NfseStore.js';
 import type { StatusStore } from './store/StatusStore.js';
 import type { StatusBroadcaster } from './realtime/StatusBroadcaster.js';
 
 export interface BuildAppDeps {
   readonly store: StatusStore;
+  /** A NFS-e Nacional medida pela instalação; sem ela, as rotas da NFS-e respondem 404. */
+  readonly nfseStore?: NfseStore;
   /** Broadcaster de tempo real; quando ausente, a rota SSE não é registrada. */
   readonly broadcaster?: StatusBroadcaster;
   /** Máximo de requisições por minuto por IP. 0 desativa o rate limit. */
@@ -84,6 +88,10 @@ export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
     summaryService: new SummaryService(),
     uptimeCalculator: new UptimeCalculator(),
   });
+
+  if (deps.nfseStore) {
+    registerNfseRoutes(app, deps.nfseStore);
+  }
 
   registerMetricsRoute(app, deps.store);
   registerBadgeRoute(app, deps.store);

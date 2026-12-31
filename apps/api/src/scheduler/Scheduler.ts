@@ -12,16 +12,24 @@ import {
   type Notifier,
   type PendingDelivery,
 } from '@monitor-sefaz/notifier';
+import type { NfseSample } from '@monitor-sefaz/core';
 import type { StatusStore } from '../store/StatusStore.js';
 import type { StatusSource } from '../sources/StatusSource.js';
 import { CollectionWatchdog } from '../services/CollectionWatchdog.js';
 import type { DailyDigest } from '../services/DailyDigest.js';
+import type { NfseMonitor } from '../services/NfseMonitor.js';
 import { PendingNotices } from '../services/PendingNotices.js';
 import type { PendingNoticesStore } from '../store/PendingNoticesStore.js';
 
 export interface SchedulerOptions {
   readonly cronExpression: string;
   readonly environments: EnvironmentValue[];
+}
+
+/** Uma medição da NFS-e Nacional e quando ela começou (ISO 8601). */
+interface NfseMeasure {
+  readonly samples: NfseSample[];
+  readonly at: string;
 }
 
 /** Logger mínimo injetável (o Fastify expõe um compatível). */
@@ -94,7 +102,9 @@ export class Scheduler {
     /** Resumo diário opcional, conferido ao fim de cada rodada. */
     private readonly digest?: DailyDigest,
     /** Cópia dos avisos pendentes, para sobreviverem a um reinício; sem ela, só na memória. */
-    pendingStore?: PendingNoticesStore
+    pendingStore?: PendingNoticesStore,
+    /** A NFS-e Nacional, medida a cada rodada; sem ela, não é medida. */
+    private readonly nfse?: NfseMonitor
   ) {
     this.notices = new PendingNotices((message) => logger.error(message), pendingStore);
     if (notifier) {
@@ -141,9 +151,13 @@ export class Scheduler {
     }
     this.runningSince = this.now();
     try {
+      // Mede junto, sem atrasar a rodada da SEFAZ (sem internet, cada API espera até 15 s), e
+      // grava depois dela, para as duas não mexerem nos avisos pendentes ao mesmo tempo.
+      const nfse = this.measureNfse();
       for (const env of this.options.environments) {
         await this.runOnce(env);
       }
+      await this.runNfse(await nfse);
     } finally {
       this.runningSince = null;
     }
@@ -201,6 +215,73 @@ export class Scheduler {
     );
     for (const line of dropped) this.logger.info(`Notificações ${env}: ${line}`);
     return retry;
+  }
+
+  /**
+   * A medição da NFS-e Nacional e a hora em que começou, ou `null` sem ela ou se falhou (com
+   * log). Não rejeita. A hora é a da medição, e não a da gravação, que espera a rodada da
+   * SEFAZ (no modo SOAP, minutos).
+   */
+  private async measureNfse(): Promise<NfseMeasure | null> {
+    if (!this.nfse) return null;
+    const at = new Date(this.now()).toISOString();
+    try {
+      return { samples: await this.nfse.check(), at };
+    } catch (err) {
+      this.logger.error(
+        `Falha na medição da NFS-e Nacional: ${err instanceof Error ? err.message : err}`
+      );
+      return null;
+    }
+  }
+
+  /** Grava a rodada da NFS-e Nacional, se houve medição, e espera os avisos dela. */
+  private async runNfse(measure: NfseMeasure | null): Promise<void> {
+    if (!this.nfse || !measure || this.stopping) return;
+    this.recording = this.recordNfse(this.nfse, measure);
+    try {
+      await this.recording;
+    } catch (err) {
+      this.logger.error(
+        `Falha na rodada da NFS-e Nacional: ${err instanceof Error ? err.message : err}`
+      );
+    }
+  }
+
+  /**
+   * Grava a rodada e avisa as quedas e as voltas. Os avisos que algum canal não recebeu
+   * entram nos pendentes do primeiro ambiente (a produção): a rodada seguinte dele os tenta
+   * de novo e confere, pelo estado de agora da API, se ainda valem.
+   */
+  private async recordNfse(nfse: NfseMonitor, { samples, at }: NfseMeasure): Promise<void> {
+    const round = await nfse.record(samples, at);
+    this.logger.info(round.line);
+    const env = this.options.environments[0];
+    if (!env) return;
+    for (const [id, state] of Object.entries(round.states)) {
+      this.lastRead.set(`${env}:${id}`, state);
+    }
+    const notifier = this.notifier?.enabled ? this.notifier : undefined;
+    const deliveries = notifier?.deliveriesFor(round.events) ?? [];
+    if (!notifier || deliveries.length === 0) return;
+    // Antes do envio, como na rodada da SEFAZ: um reinício no meio não perde o aviso.
+    await this.notices.restore(env);
+    await this.notices.add(env, deliveries);
+    const result = await notifier.notify(round.events, [], (channel, received) => {
+      void this.notices.delivered(env, channel, received);
+    });
+    const sent = new Set<NotificationEventDTO>(round.events);
+    await this.notices.replace(env, [
+      ...this.notices.get(env).filter(({ event }) => !sent.has(event)),
+      ...(result.undelivered ?? []),
+    ]);
+    this.logger.info(
+      `Notificações da NFS-e Nacional: ${round.events.length} eventos, ` +
+        `${result.sent} ok, ${result.failed} falha`
+    );
+    for (const failure of describeFailures(result)) {
+      this.logger.error(`Notificações da NFS-e Nacional: ${failure}`);
+    }
   }
 
   /** Executa uma única rodada para um ambiente. */

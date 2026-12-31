@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { NfseSample, NfseWindowFile } from '../src/nfse.js';
-import { NFSE_APIS, nfseEvents, nfseIncidents, recordNfse } from '../src/nfse.js';
+import type { NfseSample, NfseWindowFile } from '@monitor-sefaz/core';
+import { NFSE_APIS, nfseEvents, nfseIncidents, recordNfse } from '@monitor-sefaz/core';
 import {
   emptyNfseDaily,
   parseNfseDaily,
