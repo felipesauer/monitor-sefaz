@@ -49,12 +49,12 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Forks não têm o NPM_TOKEN e não devem tentar publicar.
+    # Forks não têm a publicação confiável nem o NPM_TOKEN e não devem tentar publicar.
     if: github.repository == 'felipesauer/monitor-sefaz'
     permissions:
       contents: write # criar o PR de versão e a tag
       pull-requests: write
-      id-token: write # provenance (npm publish --provenance)
+      id-token: write # publicação confiável e provenance, as duas por OIDC
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,6 +69,19 @@ jobs:
           registry-url: https://registry.npmjs.org
 
       - run: pnpm install --frozen-lockfile
+
+      - name: Conferir o npm da publicação confiável
+        # A publicação confiável (trusted publishing, por OIDC) pede o npm 11.5.1 ou mais novo. O
+        # `pnpm publish` do changesets entrega o pacote ao npm desta máquina, então é a versão dele
+        # que conta. Com um npm mais velho, a troca do token OIDC falha num E404 que não explica
+        # nada; este passo para antes, com a versão na mensagem.
+        run: |
+          version="$(npm --version)"
+          if ! node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)' "$version"; then
+            echo "::error::npm ${version} não faz publicação confiável; é preciso o 11.5.1 ou mais novo."
+            exit 1
+          fi
+          echo "npm ${version}"
 
       - name: Build dos pacotes publicáveis
         # `files: ["dist", ...]`, sem este build o tarball sai vazio.
@@ -88,6 +101,10 @@ jobs:
           pr-title: 'chore(release): versiona os pacotes'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Publicação confiável: com o publicador confiável cadastrado no npmjs.com para este
+          # repositório e o `release.yml` (issue #363), o npm usa o token OIDC deste job
+          # (id-token: write) e só recorre ao NPM_TOKEN se a troca falhar. O token fica aqui até
+          # a primeira versão sair sem ele; depois disso, esta linha e o segredo saem juntos.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           # Vincula cada tarball a este workflow e a este commit, de forma
           # verificável na página do pacote.

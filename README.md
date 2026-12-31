@@ -1009,7 +1009,9 @@ fora do projeto:
 
 O versionamento usa [changesets](.changeset/README.md); a publicação é feita
 pelo workflow `release.yml`, com _provenance_ via OIDC. Os apps não são
-publicados.
+publicados. A publicação usa a publicação confiável do npm (OIDC, sem token
+guardado) quando ela está cadastrada no npmjs.com; os passos estão em
+[Publicação confiável no npm](.changeset/README.md#publicação-confiável-no-npm).
 
 Comandos, a partir da raiz:
 
