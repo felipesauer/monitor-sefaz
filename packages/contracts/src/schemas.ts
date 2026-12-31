@@ -231,6 +231,15 @@ export type SummaryDTO = z.infer<typeof summarySchema>;
  *   rodadas seguidas fora do ar. `serviceId` é `NFSe:{api}` e `payload.api`,
  *   `payload.name`, `payload.since` (início da queda), `payload.until` (só na
  *   volta) e `payload.detail` (o motivo, na queda) dizem o resto.
+ * - MAINTENANCE_ANNOUNCED: o Portal DF-e do SVRS anunciou uma parada com data. Um evento
+ *   por parada (um aviso com duas datas são duas). `payload.documents`, `payload.date`
+ *   (`AAAA-MM-DD`, em Brasília), `payload.start` e `payload.end` (ISO 8601 ou `null`),
+ *   `payload.title`, `payload.link`, `payload.agency` e `payload.outageId` (o `id` da
+ *   parada no `maintenance.json`).
+ * - MAINTENANCE_CHANGED: uma parada anunciada mudou de dia ou de horário
+ *   (`payload.change` `rescheduled`, com o horário antigo em `payload.previous`) ou saiu da
+ *   agenda do portal antes de acontecer (`cancelled`, com o horário que tinha). Os outros
+ *   campos são os do MAINTENANCE_ANNOUNCED.
  */
 export const notificationEventTypeSchema = z.enum([
   'SERVICE_DOWN',
@@ -249,6 +258,8 @@ export const notificationEventTypeSchema = z.enum([
   'BRAZIL_PROBE_RECOVERED',
   'NFSE_DOWN',
   'NFSE_RECOVERED',
+  'MAINTENANCE_ANNOUNCED',
+  'MAINTENANCE_CHANGED',
 ]);
 export type NotificationEventType = z.infer<typeof notificationEventTypeSchema>;
 

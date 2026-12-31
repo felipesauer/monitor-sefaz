@@ -146,14 +146,27 @@ export class Notifier {
   /**
    * O evento passa nos filtros da configuração? O de UF e o de documento só valem para o
    * evento que tem os dois, o de um serviço: a coleta parada, o resumo diário, uma Nota
-   * Técnica e a NFS-e Nacional interessam a quem é de qualquer UF.
+   * Técnica e a NFS-e Nacional interessam a quem é de qualquer UF. A parada do SVRS não é
+   * de uma UF, mas é de documentos: passa se um deles estiver no filtro.
    */
-  private accepts({ type, uf, document }: NotificationEventDTO): boolean {
+  private accepts(event: NotificationEventDTO): boolean {
+    const { type, uf, document } = event;
     const { eventFilter, ufFilter, documentFilter } = this.config;
     if (eventFilter && !eventFilter.has(type)) return false;
+    const documents = maintenanceDocuments(event);
+    if (documents) return !documentFilter || documents.some((d) => documentFilter.has(d));
     if (!uf || !document) return true;
     return (ufFilter?.has(uf) ?? true) && (documentFilter?.has(document) ?? true);
   }
+}
+
+/** Os documentos de uma parada do SVRS; `null` em outro evento ou sem a lista. */
+function maintenanceDocuments({ type, payload }: NotificationEventDTO): string[] | null {
+  if (type !== 'MAINTENANCE_ANNOUNCED' && type !== 'MAINTENANCE_CHANGED') return null;
+  const documents = payload?.documents;
+  if (!Array.isArray(documents)) return null;
+  const list = documents.filter((d): d is string => typeof d === 'string');
+  return list.length > 0 ? list : null;
 }
 
 /** As mensagens de um canal: as que ele junta, ou uma por evento. */

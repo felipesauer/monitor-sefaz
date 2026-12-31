@@ -31,6 +31,8 @@ export interface AppConfig {
   readonly certPassphrase: string;
   /** No modo `soap`, confere se quem responde é mesmo a SEFAZ. Padrão: sim. */
   readonly verifySefazTls: boolean;
+  /** Mede a NFS-e Nacional (Sefin Nacional e ADN) a cada rodada. Padrão: sim. */
+  readonly nfseCheck: boolean;
   /** Limite de requisições por janela (rate limit). */
   readonly rateLimitMax: number;
   /**
@@ -133,6 +135,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     certPath: env.SEFAZ_CERT_PATH ?? '',
     certPassphrase: env.SEFAZ_CERT_PASSPHRASE ?? '',
     verifySefazTls: boolEnv(env, 'SEFAZ_TLS_VERIFY', true),
+    nfseCheck: boolEnv(env, 'NFSE_CHECK', true),
     rateLimitMax: intEnv(env, 'RATE_LIMIT_MAX', 120, 0),
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
   };

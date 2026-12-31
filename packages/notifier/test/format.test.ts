@@ -492,6 +492,99 @@ describe('describeEvent com publicação oficial', () => {
   });
 });
 
+describe('paradas anunciadas pelo SVRS', () => {
+  const outage = (
+    type: 'MAINTENANCE_ANNOUNCED' | 'MAINTENANCE_CHANGED',
+    payload: Record<string, unknown>
+  ): NotificationEventDTO => ({
+    type,
+    occurredAt: AT,
+    payload: {
+      title: 'Manutenção Data Center SVRS',
+      link: 'https://dfe-portal.svrs.rs.gov.br/Nfe/Avisos/3100',
+      documents: ['NFe', 'NFCe'],
+      date: '2027-01-03',
+      start: '2027-01-03T10:00:00.000Z',
+      end: '2027-01-03T12:00:00.000Z',
+      ...payload,
+    },
+  });
+
+  it('a parada nova traz os documentos, o dia, o horário e o título', () => {
+    expect(describeEvent(outage('MAINTENANCE_ANNOUNCED', {}))).toBe(
+      '[NF-e, NFC-e] Domingo, 03/01/2027, das 07:00 às 09:00 (horário de Brasília): ' +
+        'Manutenção Data Center SVRS'
+    );
+  });
+
+  it('diz o dia do fim quando a parada vira a meia-noite, e o que falta no aviso', () => {
+    const overnight = outage('MAINTENANCE_ANNOUNCED', {
+      start: '2027-01-03T01:00:00.000Z',
+      end: '2027-01-03T05:00:00.000Z',
+      date: '2027-01-02',
+    });
+    expect(describeEvent(overnight)).toContain(
+      'Sábado, 02/01/2027, das 22:00 às 02:00 do dia 03/01'
+    );
+    expect(describeEvent(outage('MAINTENANCE_ANNOUNCED', { end: null }))).toContain(
+      'Domingo, 03/01/2027, a partir das 07:00 (horário de Brasília):'
+    );
+    expect(describeEvent(outage('MAINTENANCE_ANNOUNCED', { start: null, end: null }))).toBe(
+      '[NF-e, NFC-e] Domingo, 03/01/2027, sem horário no aviso: Manutenção Data Center SVRS'
+    );
+  });
+
+  it('a mudança de horário traz o novo e o antigo; o cancelamento, o que tinha', () => {
+    const moved = outage('MAINTENANCE_CHANGED', {
+      change: 'rescheduled',
+      date: '2027-01-10',
+      start: '2027-01-10T10:00:00.000Z',
+      end: '2027-01-10T12:00:00.000Z',
+      previous: {
+        date: '2027-01-03',
+        start: '2027-01-03T10:00:00.000Z',
+        end: '2027-01-03T12:00:00.000Z',
+      },
+    });
+    expect(describeEvent(moved)).toBe(
+      '[NF-e, NFC-e] Passou para domingo, 10/01/2027, das 07:00 às 09:00 (horário de Brasília); ' +
+        'era domingo, 03/01/2027, das 07:00 às 09:00: Manutenção Data Center SVRS'
+    );
+    expect(toDiscordPayload(moved).embeds[0]!.title).toBe('🔁 Parada do SVRS mudou de horário');
+
+    const cancelled = outage('MAINTENANCE_CHANGED', { change: 'cancelled' });
+    expect(describeEvent(cancelled)).toBe(
+      '[NF-e, NFC-e] A parada de domingo, 03/01/2027, das 07:00 às 09:00 (horário de Brasília) ' +
+        'saiu da agenda do portal: Manutenção Data Center SVRS'
+    );
+    expect(toDiscordPayload(cancelled).embeds[0]!.title).toBe('❌ Parada do SVRS cancelada');
+    expect(toTeamsPayload(cancelled).attachments[0]!.content.body[0]).toMatchObject({
+      color: 'Accent',
+    });
+  });
+
+  it('leva o link do aviso em todos os canais', () => {
+    const event = outage('MAINTENANCE_ANNOUNCED', {});
+    expect(toDiscordPayload(event).embeds[0]!.title).toBe('🛠️ Parada anunciada pelo SVRS');
+    expect(toDiscordPayload(event).embeds[0]!.description).toContain(
+      '[Abrir a publicação](https://dfe-portal.svrs.rs.gov.br/Nfe/Avisos/3100)'
+    );
+    expect(toNtfyPayload(event, 't').click).toBe(
+      'https://dfe-portal.svrs.rs.gov.br/Nfe/Avisos/3100'
+    );
+  });
+
+  it('o resumo de várias, sem data, fica com o título', () => {
+    const burst = outage('MAINTENANCE_ANNOUNCED', {
+      title: '9 paradas novas de uma vez: A; B; C e mais 6',
+      link: null,
+      date: undefined,
+      documents: ['CTe'],
+    });
+    expect(describeEvent(burst)).toBe('[CT-e] 9 paradas novas de uma vez: A; B; C e mais 6');
+  });
+});
+
 describe('describeEvent com Nota Técnica', () => {
   const nt = (payload: Record<string, unknown>): NotificationEventDTO => ({
     type: 'TECHNICAL_NOTE',

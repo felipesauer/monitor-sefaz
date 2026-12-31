@@ -28,6 +28,8 @@ Compara dois snapshots, deriva os eventos e envia. Todo I/O passa por um
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou   |
 | `BRAZIL_PROBE_RECOVERED`                     | A medida de São Paulo voltou              |
 | `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN caiu / voltou   |
+| `MAINTENANCE_ANNOUNCED`                      | O SVRS anunciou uma parada com data       |
+| `MAINTENANCE_CHANGED`                        | Parada mudou de horário ou cancelada      |
 
 Contingência é tratada à parte de queda de propósito: em SVC o serviço continua
 emitindo, então entrar em contingência **não** é um `SERVICE_DOWN`.
@@ -62,7 +64,9 @@ Variáveis reconhecidas: `NOTIFY_DISCORD_WEBHOOK_URL`, `NOTIFY_SLACK_WEBHOOK_URL
 
 Os filtros são listas separadas por vírgula, em qualquer caixa. `NOTIFY_UFS` (`MT,MS`) e
 `NOTIFY_DOCUMENTS` (`NFe,CTe`) só valem para o evento que tem `uf` e `document`, o de um serviço; os
-outros passam sempre. O webhook genérico também segue os filtros.
+outros passam sempre. A exceção são as paradas do SVRS (`MAINTENANCE_ANNOUNCED` e
+`MAINTENANCE_CHANGED`): a `NOTIFY_DOCUMENTS` vale para elas pela lista `payload.documents`, e a
+parada passa quando um dos documentos está no filtro. O webhook genérico também segue os filtros.
 
 ## Erro de configuração e falha de entrega
 
@@ -90,7 +94,7 @@ entregue. Se o script não aceita qualquer pessoa, o Google redireciona para o l
 
 ## Link da publicação
 
-O `TECHNICAL_NOTE`, o `TECHNICAL_NOTE_REMINDER` e o `OFFICIAL_PUBLICATION` com `payload.link` levam o link em todos os canais, na
+O `TECHNICAL_NOTE`, o `TECHNICAL_NOTE_REMINDER`, o `OFFICIAL_PUBLICATION` e as paradas do SVRS com `payload.link` levam o link em todos os canais, na
 marcação de cada um; no ntfy, ele vai no texto e no `click`, que abre a página ao tocar no aviso.
 Só entra endereço `http` ou `https`.
 
@@ -99,8 +103,8 @@ Só entra endereço `http` ou `https`.
 O que um canal não recebeu volta em `resultado.undelivered`: o evento e os nomes dos canais que
 falharam, sem URL nem token. Guarde-o até a rodada seguinte e passe-o ao `notify`, que o manda só a
 esses canais, dentro do mesmo teto de tempo. O `pendingToRetry` tira antes o que já não vale (o
-serviço mudou de estado) e o que passou de 1 hora (3 dias, para as
-Notas Técnicas e publicações). O lembrete de Nota Técnica (`TECHNICAL_NOTE_REMINDER`) só vale no
+serviço mudou de estado, a parada já passou) e o que passou de 1 hora (3 dias, para as
+Notas Técnicas, as publicações e as paradas do SVRS). O lembrete de Nota Técnica (`TECHNICAL_NOTE_REMINDER`) só vale no
 dia de Brasília em que saiu, porque diz quanto falta para a data:
 
 ```ts

@@ -8,6 +8,8 @@ const LINKED_TYPES: ReadonlySet<NotificationEventType> = new Set([
   'TECHNICAL_NOTE',
   'TECHNICAL_NOTE_REMINDER',
   'OFFICIAL_PUBLICATION',
+  'MAINTENANCE_ANNOUNCED',
+  'MAINTENANCE_CHANGED',
 ]);
 
 /** Linha que é só um endereço, como o `eventText` a escreve. Um cortado (`…`) não passa. */

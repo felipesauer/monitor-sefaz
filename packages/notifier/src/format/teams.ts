@@ -1,5 +1,11 @@
 import type { NotificationEventDTO } from '@monitor-sefaz/contracts';
-import { backViaContingency, exitedWithProblem, isSlowdown, labelForEvent } from './labels.js';
+import {
+  backViaContingency,
+  exitedWithProblem,
+  isSlowdown,
+  labelForEvent,
+  maintenanceCancelled,
+} from './labels.js';
 import { eventText, markdownLink, plainMarkdown, renderText } from './link.js';
 import { fitText, type TextLimit, utf8Bytes } from './text.js';
 import { brasiliaTime } from './time.js';
@@ -43,6 +49,7 @@ function teamsColor(event: NotificationEventDTO): TeamsTextBlock['color'] {
   if (isSlowdown(event) || exitedWithProblem(event) || backViaContingency(event)) {
     return 'Warning';
   }
+  if (maintenanceCancelled(event)) return 'Accent';
   switch (event.type) {
     case 'SERVICE_DOWN':
     case 'NFSE_DOWN':

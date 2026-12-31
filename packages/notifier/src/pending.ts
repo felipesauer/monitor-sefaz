@@ -1,5 +1,6 @@
 import {
   brasiliaDay,
+  brasiliaTime,
   countsAsIncident,
   isUp,
   type NotificationEventDTO,
@@ -18,19 +19,42 @@ export interface PendingDelivery {
 /** Um aviso mais velho que isto não é mais tentado: chegaria tarde demais para ajudar. */
 export const PENDING_MAX_AGE_MS = 60 * 60_000;
 
-/** Publicações (Nota Técnica e Ajuste SINIEF) seguem relevantes mesmo após uma queda curta do canal. */
+/**
+ * Publicações (Nota Técnica e Ajuste SINIEF) e paradas anunciadas seguem relevantes mesmo
+ * após uma queda curta do canal.
+ */
 export const PENDING_PUBLICATION_MAX_AGE_MS = 3 * 24 * 60 * 60_000;
 
+/**
+ * Avisos que valem por dias, e não pelo estado de agora de um serviço. O lembrete de Nota
+ * Técnica também, mas só até o fim do dia (`isStaleReminder`).
+ */
+const LASTING: ReadonlySet<NotificationEventDTO['type']> = new Set([
+  'TECHNICAL_NOTE',
+  'TECHNICAL_NOTE_REMINDER',
+  'OFFICIAL_PUBLICATION',
+  'MAINTENANCE_ANNOUNCED',
+  'MAINTENANCE_CHANGED',
+]);
+
 function maxAgeFor(type: NotificationEventDTO['type']): { ms: number; label: string } {
-  // O lembrete de Nota Técnica também, mas só até o fim do dia (`isStaleReminder`).
-  if (
-    type === 'TECHNICAL_NOTE' ||
-    type === 'TECHNICAL_NOTE_REMINDER' ||
-    type === 'OFFICIAL_PUBLICATION'
-  ) {
-    return { ms: PENDING_PUBLICATION_MAX_AGE_MS, label: '3 dias' };
-  }
+  if (LASTING.has(type)) return { ms: PENDING_PUBLICATION_MAX_AGE_MS, label: '3 dias' };
   return { ms: PENDING_MAX_AGE_MS, label: '1 h' };
+}
+
+/**
+ * A parada de um aviso de manutenção já acabou? Sem `payload.end`, conta o fim do dia dela
+ * em Brasília, como no site.
+ */
+function outageOver({ type, payload }: NotificationEventDTO, now: number): boolean {
+  if (type !== 'MAINTENANCE_ANNOUNCED' && type !== 'MAINTENANCE_CHANGED') return false;
+  const end =
+    typeof payload?.end === 'string'
+      ? Date.parse(payload.end)
+      : typeof payload?.date === 'string'
+        ? brasiliaTime(payload.date) + 24 * 60 * 60_000
+        : Number.NaN;
+  return end <= now;
 }
 
 /**
@@ -104,6 +128,8 @@ export function pendingToRetry(
       drop(channels, `tem mais de ${maxAge.label}`);
     } else if (isStaleReminder(event, now)) {
       drop(channels, 'o lembrete era de outro dia');
+    } else if (outageOver(event, now)) {
+      drop(channels, 'a parada já passou');
     } else if (state && !stillHolds(event, state)) {
       drop(channels, 'o serviço já mudou de estado');
     } else if (event.type === 'SERVICE_DOWN' && state && event.currentState !== state) {

@@ -138,6 +138,29 @@ import { TechnicalNotesProvider, createHttpTechnicalNotesFetcher } from '@monito
 const notes = await new TechnicalNotesProvider(createHttpTechnicalNotesFetcher()).fetch();
 ```
 
+## NFS-e Nacional
+
+Mede as APIs do Sistema Nacional da NFS-e (Sefin Nacional, que emite, e ADN, que guarda e
+distribui), em produção e em produção restrita. Não emite nota: abre a página pública de
+documentação de cada API, no mesmo servidor que atende as chamadas, e cronometra a conexão, o
+TLS e a resposta. A janela de 7 dias guarda as rodadas; dela saem o arquivo `nfse.json` do site,
+as quedas (duas rodadas seguidas fora do ar) e os avisos `NFSE_DOWN` e `NFSE_RECOVERED`.
+
+```ts
+import { checkNfse, nfseEvents, nfseFile, parseNfseWindow, recordNfse } from '@monitor-sefaz/core';
+
+const before = parseNfseWindow(null); // ou a janela guardada da rodada anterior
+const samples = await checkNfse();
+const at = new Date().toISOString();
+const window = recordNfse(before, at, samples);
+const events = nfseEvents(before, window, at);
+const file = nfseFile(window, samples, at);
+```
+
+Uma API que falhou sem nem abrir a conexão vem com `noConnection`: pode ser a rede de quem mede.
+O `confirmNfse` pergunta a uma sonda no Brasil, que você passa, se ela alcança o servidor; se
+alcança, a API fica sem leitura na rodada (`unread`) e não conta como queda.
+
 ## Aviso
 
 Depende do HTML de portais públicos, que muda sem aviso. O repositório roda uma

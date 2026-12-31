@@ -142,7 +142,8 @@ export class HybridDataSource implements DataSource {
   }
 
   public getNfse(): Promise<NfseFileDTO | null> {
-    // A NFS-e Nacional também só sai do Actions.
+    // A NFS-e Nacional vem do JSON estático: o do Pages, no site, ou o que o self-host mede e
+    // serve no mesmo endereço (/data/nfse.json).
     return this.history.getNfse();
   }
 

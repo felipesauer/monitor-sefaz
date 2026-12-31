@@ -1,6 +1,6 @@
 import { uptimeDay } from '@monitor-sefaz/contracts';
 import type { NfseDailyFile } from './nfseDaily.js';
-import { NFSE_APIS, nfseIncidents, type NfseApi, type NfseWindowFile } from './nfse.js';
+import { NFSE_APIS, nfseIncidents, type NfseApi, type NfseWindowFile } from '@monitor-sefaz/core';
 
 /** Daqui em diante a sonda no Brasil decide, rodada a rodada, se a falha é da SEFAZ (ADR-99). */
 export const NFSE_REPAIR_BEFORE = '2026-12-23T11:30:00.000Z';

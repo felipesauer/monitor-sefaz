@@ -32,6 +32,7 @@ describe('loadConfig', () => {
       rateLimitMax: 120,
       trustProxy: false,
       verifySefazTls: true,
+      nfseCheck: true,
     };
     expect(loadConfig({})).toMatchObject(defaults);
     const names = [
@@ -46,6 +47,7 @@ describe('loadConfig', () => {
       'RATE_LIMIT_MAX',
       'TRUST_PROXY',
       'SEFAZ_TLS_VERIFY',
+      'NFSE_CHECK',
     ];
     expect(loadConfig(Object.fromEntries(names.map((n) => [n, ' '])))).toMatchObject(defaults);
   });
@@ -55,6 +57,14 @@ describe('loadConfig', () => {
     expect(loadConfig({ SEFAZ_TLS_VERIFY: 'true' }).verifySefazTls).toBe(true);
     expect(() => loadConfig({ SEFAZ_TLS_VERIFY: 'não' })).toThrow(
       'SEFAZ_TLS_VERIFY não aceita "não": use true ou false.'
+    );
+  });
+
+  it('só desliga a medição da NFS-e Nacional com "false"', () => {
+    expect(loadConfig({ NFSE_CHECK: 'false' }).nfseCheck).toBe(false);
+    expect(loadConfig({ NFSE_CHECK: 'TRUE' }).nfseCheck).toBe(true);
+    expect(() => loadConfig({ NFSE_CHECK: 'off' })).toThrow(
+      'NFSE_CHECK não aceita "off": use true ou false.'
     );
   });
 

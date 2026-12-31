@@ -132,9 +132,27 @@ jobs:
         # maintenance.json e os eventos do manutencao-svrs.ics. Lê o portal no máximo
         # uma vez por hora, com a mesma nova tentativa do feed de notícias. Se falhar,
         # vale a última leitura. Fica depois da coleta para não atrasar o status.
+        # A parada nova, a que mudou de horário e a que saiu da agenda viram aviso
+        # (MAINTENANCE_ANNOUNCED e MAINTENANCE_CHANGED) pelos mesmos canais da coleta,
+        # comparando com o maintenance-state.json da rodada anterior, que vem no cache.
+        # O que não chegou a um canal fica no notifier-state.json para a próxima coleta.
         continue-on-error: true
-        timeout-minutes: 2
+        timeout-minutes: 3
         run: pnpm --filter @monitor-sefaz/collector maintenance "$GITHUB_WORKSPACE/$DATA_DIR"
+        env:
+          NOTIFY_DISCORD_WEBHOOK_URL: ${{ secrets.NOTIFY_DISCORD_WEBHOOK_URL }}
+          NOTIFY_SLACK_WEBHOOK_URL: ${{ secrets.NOTIFY_SLACK_WEBHOOK_URL }}
+          NOTIFY_TELEGRAM_BOT_TOKEN: ${{ secrets.NOTIFY_TELEGRAM_BOT_TOKEN }}
+          NOTIFY_TELEGRAM_CHAT_ID: ${{ secrets.NOTIFY_TELEGRAM_CHAT_ID }}
+          NOTIFY_TEAMS_WEBHOOK_URL: ${{ secrets.NOTIFY_TEAMS_WEBHOOK_URL }}
+          NOTIFY_GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.NOTIFY_GOOGLE_CHAT_WEBHOOK_URL }}
+          NOTIFY_NTFY_URL: ${{ secrets.NOTIFY_NTFY_URL }}
+          NOTIFY_NTFY_TOKEN: ${{ secrets.NOTIFY_NTFY_TOKEN }}
+          NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+          NOTIFY_WEBHOOK_SECRET: ${{ secrets.NOTIFY_WEBHOOK_SECRET }}
+          NOTIFY_EVENTS: ${{ vars.NOTIFY_EVENTS }}
+          # A parada é de documentos, e não de uma UF: o NOTIFY_UFS não vale para ela.
+          NOTIFY_DOCUMENTS: ${{ vars.NOTIFY_DOCUMENTS }}
 
       - name: Gravar a rodada e o histórico no KV do Worker
         id: kv
