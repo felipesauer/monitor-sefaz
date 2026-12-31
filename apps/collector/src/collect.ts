@@ -5,7 +5,15 @@ import {
   DetailCollector,
   HttpAvailabilityProvider,
   TechnicalNotesProvider,
+  checkNfse,
+  confirmNfse,
   createHttpTechnicalNotesFetcher,
+  describeNfse,
+  nfseEvents,
+  nfseFile,
+  nfseStates,
+  parseNfseWindow,
+  recordNfse,
   type AuthorizerDetail,
   type PageLog,
 } from '@monitor-sefaz/core';
@@ -76,17 +84,7 @@ import {
   recentGlobalping,
   rememberGlobalping,
 } from './globalping.js';
-import {
-  checkNfse,
-  confirmNfse,
-  describeNfse,
-  nfseEvents,
-  nfseFile,
-  nfseReachFromEnv,
-  nfseStates,
-  parseNfseWindow,
-  recordNfse,
-} from './nfse.js';
+import { nfseReachFromEnv } from './nfseReach.js';
 import { hostKey, probeHosts } from './latencyProbe.js';
 import { applyBrazilLatency, applyServerLatency } from './serverLatency.js';
 import {

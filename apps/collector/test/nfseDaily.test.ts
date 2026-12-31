@@ -6,7 +6,7 @@ import {
   recordNfseDaily,
   seedNfseDaily,
 } from '../src/nfseDaily.js';
-import type { NfseWindowFile } from '../src/nfse.js';
+import type { NfseWindowFile } from '@monitor-sefaz/core';
 
 const down = (api: string, since: string): NotificationEventDTO => ({
   type: 'NFSE_DOWN',
