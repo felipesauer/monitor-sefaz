@@ -24,3 +24,5 @@ export * from './nfse.js';
 export * from './monthly-report.js';
 export * from './nfse-municipalities.js';
 export * from './badge.js';
+export * from './months.js';
+export * from './agenda.js';

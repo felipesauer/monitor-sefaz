@@ -43,3 +43,18 @@ export {
   noteVersion,
 } from './note-versions.js';
 export { CLASS_TRIB_NEWS_PREFIX, CLASS_TRIB_PAGE_URL } from './class-trib-source.js';
+export { MONTH_ABBREVIATIONS, MONTH_NAMES } from './months.js';
+export {
+  AGENDA_KIND_LABEL,
+  agendaDocumentLabel,
+  agendaNotes,
+  compareAgendaEntries,
+  exactRolloutDate,
+  noteEntries,
+  rolloutDate,
+  rolloutDates,
+  type AgendaEntry,
+  type AgendaKind,
+  type AgendaNote,
+  type AgendaPart,
+} from './agenda.js';
