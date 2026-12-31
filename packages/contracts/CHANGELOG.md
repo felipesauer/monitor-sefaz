@@ -1,5 +1,12 @@
 # @monitor-sefaz/contracts
 
+## 0.33.0
+
+### Minor Changes
+
+- 28d5740: Dois tipos novos de aviso para as paradas que o Portal DF-e do SVRS anuncia: `MAINTENANCE_ANNOUNCED`, para a parada nova, e `MAINTENANCE_CHANGED`, para a que mudou de dia ou de horário (`payload.change` `rescheduled`, com o horário antigo em `payload.previous`) ou saiu da agenda do portal (`cancelled`). Os canais mostram os documentos, o dia, o horário em Brasília e o link do aviso. O `NOTIFY_DOCUMENTS` vale para eles pela lista `payload.documents`, e o `pendingToRetry` guarda o aviso não entregue por até 3 dias, descartando o da parada que já passou.
+- 94bdd46: Novo evento `TECHNICAL_NOTE_REMINDER`: o lembrete de que faltam poucos dias para a data de homologação ou de produção de uma Nota Técnica. O contracts passa a trazer a leitura dessas datas, que antes ficava só no site: `agendaNotes`, `noteEntries`, `rolloutDate`, `rolloutDates`, `exactRolloutDate`, `compareAgendaEntries`, `agendaDocumentLabel`, `AGENDA_KIND_LABEL`, `MONTH_NAMES` e `MONTH_ABBREVIATIONS`, também na entrada `lite`. O notifier escreve o lembrete em todos os canais ("NF-e e NFC-e, NT 2026.011 v1.10 entra em produção em 11/01/2027 (daqui a 7 dias)"), com o link da NT e uma linha a mais quando um aviso do portal mexe nas datas dela; o `pendingToRetry` só tenta de novo o lembrete no mesmo dia de Brasília. Quem filtra com `NOTIFY_EVENTS` recebe o lembrete só se incluir o tipo novo.
+
 ## 0.32.0
 
 ### Minor Changes
