@@ -1,5 +1,6 @@
 import { DOC_LABEL as CATALOG_DOC_LABEL } from '@monitor-sefaz/catalog';
 import {
+  brasiliaDay,
   countsAsIncident,
   type NotificationEventDTO,
   type NotificationEventType,
@@ -30,6 +31,8 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   BRAZIL_PROBE_RECOVERED: { title: '🟢 Medida de São Paulo normalizada', color: 0x2e_ca_8b },
   NFSE_DOWN: { title: '🔴 NFS-e Nacional fora do ar', color: 0xe4_3f_52 },
   NFSE_RECOVERED: { title: '🟢 NFS-e Nacional normalizada', color: 0x2e_ca_8b },
+  MAINTENANCE_ANNOUNCED: { title: '🛠️ Parada anunciada pelo SVRS', color: 0xf5_c5_18 },
+  MAINTENANCE_CHANGED: { title: '🔁 Parada do SVRS mudou', color: 0xf5_c5_18 },
 };
 
 /** SERVICE_DOWN de um serviço que responde, mas lento: não é queda. */
@@ -46,6 +49,12 @@ const BACK_VIA_CONTINGENCY: EventLabel = {
   title: '🟠 Voltou a autorizar, pela contingência',
   color: 0xf1_74_25,
 };
+
+/** MAINTENANCE_CHANGED de uma parada que passou para outro dia ou horário. */
+const RESCHEDULED: EventLabel = { title: '🔁 Parada do SVRS mudou de horário', color: 0xf5_c5_18 };
+
+/** MAINTENANCE_CHANGED de uma parada que saiu da agenda do portal. */
+const CANCELLED: EventLabel = { title: '❌ Parada do SVRS cancelada', color: 0x00_99_ff };
 
 /** Hora de Brasília, "14:05", para os eventos da NFS-e. Vazio se a data não vale. */
 function hourInBrasilia(iso: unknown): string {
@@ -105,10 +114,19 @@ export function backViaContingency(event: NotificationEventDTO): boolean {
   return event.type === 'SERVICE_RECOVERED' && event.currentState === 'CONTINGENCY';
 }
 
+/** A parada anunciada saiu da agenda do portal antes de acontecer? */
+export function maintenanceCancelled(event: NotificationEventDTO): boolean {
+  return event.type === 'MAINTENANCE_CHANGED' && event.payload?.change === 'cancelled';
+}
+
 /** Aparência de um evento: a do tipo, com a lentidão separada da queda. */
 export function labelForEvent(event: NotificationEventDTO): EventLabel {
   if (exitedWithProblem(event)) return EXITED_WITH_PROBLEM;
   if (backViaContingency(event)) return BACK_VIA_CONTINGENCY;
+  if (maintenanceCancelled(event)) return CANCELLED;
+  if (event.type === 'MAINTENANCE_CHANGED' && event.payload?.change === 'rescheduled') {
+    return RESCHEDULED;
+  }
   return isSlowdown(event) ? UNSTABLE : labelFor(event.type);
 }
 
@@ -148,6 +166,69 @@ export function serviceChange(event: NotificationEventDTO): { what: string; uf: 
   const shared = typeof authorizer === 'string' && authorizer !== uf;
   const doc = DOC_LABEL[document] ?? document;
   return { what: `${shared ? `${authorizer}: ` : ''}${doc} ${change} em `, uf };
+}
+
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** "domingo, 10/01/2027", de um dia `AAAA-MM-DD`. `null` se não for um dia. */
+function dayText(day: unknown): string | null {
+  const match = typeof day === 'string' ? DAY.exec(day) : null;
+  if (!match) return null;
+  const [, year, month, date] = match;
+  const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' }).format(
+    Date.UTC(Number(year), Number(month) - 1, Number(date))
+  );
+  return `${weekday}, ${date}/${month}/${year}`;
+}
+
+/**
+ * Quando é uma parada: "domingo, 10/01/2027, das 22:00 às 02:00 do dia 11/01 (horário de
+ * Brasília)". Sem horário no aviso, só o dia. `null` sem um dia que valha. `zone` diz se o
+ * fuso vai no fim: quem cita dois horários o escreve uma vez só.
+ */
+function outageWhen(schedule: unknown, zone = true): string | null {
+  if (typeof schedule !== 'object' || schedule === null) return null;
+  const { date, start, end } = schedule as Record<string, unknown>;
+  const day = dayText(date);
+  if (!day) return null;
+  const from = hourInBrasilia(start);
+  if (!from) return `${day}, sem horário no aviso`;
+  const brasilia = zone ? ' (horário de Brasília)' : '';
+  const to = hourInBrasilia(end);
+  if (!to) return `${day}, a partir das ${from}${brasilia}`;
+  // O fim cai em outro dia quando a parada vira a meia-noite.
+  const endDay = brasiliaDay(Date.parse(end as string));
+  const next = endDay === date ? '' : ` do dia ${endDay.slice(8, 10)}/${endDay.slice(5, 7)}`;
+  return `${day}, das ${from} às ${to}${next}${brasilia}`;
+}
+
+const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** As siglas dos documentos de `payload.documents`. */
+function documentLabels(documents: unknown): string[] {
+  return Array.isArray(documents)
+    ? documents.filter((d): d is string => typeof d === 'string').map((d) => DOC_LABEL[d] ?? d)
+    : [];
+}
+
+/**
+ * Uma parada do SVRS: os documentos, quando é e o título do aviso. Na mudança de horário
+ * vem o horário novo e o antigo; no cancelamento, o que a parada tinha. O resumo de várias
+ * (sem data) fica só com o título.
+ */
+function describeMaintenance(event: NotificationEventDTO): string {
+  const p = event.payload ?? {};
+  const title = typeof p.title === 'string' ? p.title : 'Aviso do SVRS';
+  const docs = documentLabels(p.documents);
+  const prefix = docs.length > 0 ? `[${docs.join(', ')}] ` : '';
+  const when = outageWhen(p);
+  if (!when) return prefix + title;
+  if (maintenanceCancelled(event)) {
+    return `${prefix}A parada de ${when} saiu da agenda do portal: ${title}`;
+  }
+  const before = event.type === 'MAINTENANCE_CHANGED' ? outageWhen(p.previous, false) : null;
+  if (before) return `${prefix}Passou para ${when}; era ${before}: ${title}`;
+  return `${prefix}${capitalize(when)}: ${title}`;
 }
 
 /** Quantas linhas de serviços com problema o resumo diário traz. */
@@ -196,13 +277,14 @@ export function describeEvent(event: NotificationEventDTO): string {
     // O título nem sempre diz o documento ("Nota Técnica 2026.004" do NF3e).
     return typeof document === 'string' ? `[${DOC_LABEL[document] ?? document}] ${title}` : title;
   }
+  if (event.type === 'MAINTENANCE_ANNOUNCED' || event.type === 'MAINTENANCE_CHANGED') {
+    return describeMaintenance(event);
+  }
   if (event.type === 'OFFICIAL_PUBLICATION') {
     const p = event.payload ?? {};
     const title = typeof p.title === 'string' ? p.title : 'Publicação';
     const kind = typeof p.category === 'string' ? PUBLICATION_LABEL[p.category] : undefined;
-    const docs = Array.isArray(p.documents)
-      ? p.documents.filter((d): d is string => typeof d === 'string').map((d) => DOC_LABEL[d] ?? d)
-      : [];
+    const docs = documentLabels(p.documents);
     const prefix = [kind, docs.length > 0 ? docs.join(', ') : undefined]
       .filter(Boolean)
       .join(' · ');

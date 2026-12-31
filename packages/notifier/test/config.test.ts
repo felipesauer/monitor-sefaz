@@ -291,6 +291,38 @@ describe('filtro por UF e documento', () => {
     expect(await passing({ NOTIFY_UFS: 'MT', NOTIFY_DOCUMENTS: 'NFe' }, others)).toHaveLength(4);
   });
 
+  it('NOTIFY_DOCUMENTS vale para as paradas do SVRS, pelos documentos delas', async () => {
+    const outage = (type: NotificationEventDTO['type'], documents: unknown) => ({
+      type,
+      occurredAt: AT,
+      payload: { documents },
+    });
+    const outages: NotificationEventDTO[] = [
+      outage('MAINTENANCE_ANNOUNCED', ['NFe', 'NFCe']),
+      outage('MAINTENANCE_CHANGED', ['CTe']),
+      outage('MAINTENANCE_ANNOUNCED', ['MDFe']),
+    ];
+    const kept = async (env: Record<string, string>) => {
+      const got: NotificationEventDTO[] = [];
+      const config = { ...parseNotifierConfig(env), channels: [fakeChannel('a', got)] };
+      await new Notifier(config).notify(outages);
+      return got.map((e) => e.payload?.documents);
+    };
+    expect(await kept({ NOTIFY_DOCUMENTS: 'NFCe' })).toEqual([['NFe', 'NFCe']]);
+    expect(await kept({ NOTIFY_DOCUMENTS: 'CT-e,MDFe' })).toEqual([['CTe'], ['MDFe']]);
+    // A UF não conta: a parada é do SVRS, e não de um estado.
+    expect(await kept({ NOTIFY_UFS: 'MT' })).toHaveLength(3);
+    expect(await kept({ NOTIFY_EVENTS: 'MAINTENANCE_CHANGED' })).toEqual([['CTe']]);
+    // Sem a lista de documentos, passa: não há como filtrar.
+    const got: NotificationEventDTO[] = [];
+    const config = {
+      ...parseNotifierConfig({ NOTIFY_DOCUMENTS: 'NFe' }),
+      channels: [fakeChannel('a', got)],
+    };
+    await new Notifier(config).notify([outage('MAINTENANCE_ANNOUNCED', 'NFe')]);
+    expect(got).toHaveLength(1);
+  });
+
   it('o pendente de antes de o filtro mudar também é filtrado', async () => {
     const got: NotificationEventDTO[] = [];
     const config = {

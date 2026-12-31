@@ -332,6 +332,8 @@ Eventos:
 | `BRAZIL_PROBE_STALE`                         | A medida de latência de São Paulo parou há 30 min ou mais. |
 | `BRAZIL_PROBE_RECOVERED`                     | A medida de São Paulo voltou depois de parar.              |
 | `NFSE_DOWN` / `NFSE_RECOVERED`               | A Sefin Nacional ou o ADN da NFS-e caiu / voltou.          |
+| `MAINTENANCE_ANNOUNCED`                      | O SVRS anunciou uma parada com data.                       |
+| `MAINTENANCE_CHANGED`                        | Uma parada anunciada mudou de horário ou foi cancelada.    |
 
 Canais: **Discord**, **Slack**, **Telegram**, **Microsoft Teams**, **Google Chat**,
 **ntfy** (push no celular, sem conta) e **webhook genérico** (recebe o evento como JSON cru; com `NOTIFY_WEBHOOK_SECRET`, cada envio
@@ -356,19 +358,21 @@ A coleta do GitHub Actions, com o Worker, manda todos os eventos da tabela. O
   a contagem;
 - `COLLECTION_RECOVERED`, quando ela volta, se o aviso da parada chegou a algum canal.
 
-As Notas Técnicas, as outras publicações, a fonte degradada, a NFS-e Nacional e a medida de São
-Paulo só são lidas na coleta do Actions, e o self-host não avisa sobre elas.
+As Notas Técnicas, as outras publicações, as paradas do SVRS, a fonte degradada, a NFS-e Nacional
+e a medida de São Paulo só são lidas na coleta do Actions, e o self-host não avisa sobre elas.
 
 Para receber só o que interessa, `NOTIFY_EVENTS` escolhe os tipos de aviso, `NOTIFY_UFS` as UFs
 (`MT,MS`) e `NOTIFY_DOCUMENTS` os documentos (`NFe,CTe`), em listas separadas por vírgula. As duas
-últimas valem para os avisos de um serviço: queda, volta e contingência. O resumo diário (que segue
-com os números do país todo), as Notas Técnicas e publicações, a coleta parada, a fonte degradada e
-a NFS-e Nacional saem sempre; para esses, use `NOTIFY_EVENTS`. Um valor que não existe é ignorado,
+últimas valem para os avisos de um serviço: queda, volta e contingência. A `NOTIFY_DOCUMENTS` vale
+também para as paradas do SVRS, que saem quando atingem um dos documentos da lista. O resumo diário
+(que segue com os números do país todo), as Notas Técnicas e publicações, a coleta parada, a fonte
+degradada e a NFS-e Nacional saem sempre; para esses, use `NOTIFY_EVENTS`. Um valor que não existe é ignorado,
 com um aviso no log. Os avisos de Nota Técnica e de publicação levam o link do documento; no ntfy,
 tocar no aviso abre a página.
 
 Se um canal estiver fora do ar na hora, o aviso é tentado de novo nas rodadas seguintes, só nele,
-por até 1 hora (3 dias, para as Notas Técnicas e publicações). O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
+por até 1 hora (3 dias, para as Notas Técnicas, as publicações e as paradas do SVRS, desde que a
+parada ainda não tenha passado). O que deixa de valer nesse meio-tempo (o serviço voltou) é descartado, com registro
 no log. No Actions, a fila passa de uma coleta para a outra no `notifier-state.json`, que é
 publicado: ela leva só o nome do canal e o evento. No self-host, fica na memória, com uma cópia no
 Redis: o aviso que um reinício interrompeu sai na primeira rodada depois dele, só nos canais que
@@ -382,6 +386,15 @@ o que já existe, e uma leitura com mais de 5 novas de uma vez (um lote do CONFA
 que mudou de formato) vira um aviso só, com a contagem e os primeiros títulos; no webhook,
 `payload.items` traz a lista inteira. As Notas Técnicas seguem no aviso próprio,
 `TECHNICAL_NOTE`, com o mesmo resumo por documento.
+
+Os avisos de parada do SVRS saem do passo que lê as paradas anunciadas no Portal DF-e, no máximo
+uma vez por hora. Cada parada nova vira um aviso (`MAINTENANCE_ANNOUNCED`) com os documentos, o
+dia, o horário em Brasília e o link do aviso; um aviso do portal com duas datas são duas paradas.
+Quando a parada muda de dia ou de horário, ou sai da agenda do portal antes de acontecer
+(cancelada, ou remarcada num aviso sem data clara), sai um `MAINTENANCE_CHANGED`, com o horário
+antigo. A primeira leitura só guarda a agenda, sem avisar, e o mesmo vale para a página de um
+documento lida pela primeira vez. Mais de 8 mudanças de uma vez viram um aviso só, com a contagem
+e os primeiros títulos. Uma parada que já passou não gera aviso nenhum.
 
 O aviso de fonte degradada (`SOURCE_DEGRADED`) sai uma vez, quando a fonte oficial passa 6
 coletas seguidas (meia hora) abaixo do piso de cobertura, e se repete a cada 6 horas enquanto ela seguir assim; quando

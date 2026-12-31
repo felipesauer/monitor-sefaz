@@ -25,7 +25,10 @@ export interface NotifierConfig {
   readonly eventFilter: Set<NotificationEventType> | null;
   /** UFs dos avisos de serviço (NOTIFY_UFS); `null` ou ausente = todas. */
   readonly ufFilter?: ReadonlySet<string> | null;
-  /** Documentos dos avisos de serviço (NOTIFY_DOCUMENTS); `null` ou ausente = todos. */
+  /**
+   * Documentos dos avisos de serviço e das paradas do SVRS (NOTIFY_DOCUMENTS); `null` ou
+   * ausente = todos.
+   */
   readonly documentFilter?: ReadonlySet<string> | null;
   /**
    * Erros de configuração que desligam avisos sem mais nenhum sinal, em linhas
@@ -189,7 +192,8 @@ function digestWarnings(
  * - NOTIFY_NTFY_URL (tópico do ntfy; + NOTIFY_NTFY_TOKEN opcional, para tópico protegido)
  * - NOTIFY_WEBHOOK_URL (+ NOTIFY_WEBHOOK_SECRET opcional, para assinar com HMAC-SHA256)
  * - NOTIFY_EVENTS (ex.: "SERVICE_DOWN,SERVICE_RECOVERED")
- * - NOTIFY_UFS (ex.: "MT,MS") e NOTIFY_DOCUMENTS (ex.: "NFe,CTe"): só nos avisos de serviço
+ * - NOTIFY_UFS (ex.: "MT,MS") e NOTIFY_DOCUMENTS (ex.: "NFe,CTe"): só nos avisos de serviço;
+ *   NOTIFY_DOCUMENTS vale também para as paradas anunciadas pelo SVRS
  * - NOTIFY_DIGEST_HOUR: quem agenda o resumo a lê com `parseDigestHour`; aqui, só os avisos
  */
 export function parseNotifierConfig(env: Env, opts: DeliveryOptions = {}): NotifierConfig {

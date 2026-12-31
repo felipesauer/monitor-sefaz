@@ -273,3 +273,33 @@ describe('pendingToRetry', () => {
     });
   });
 });
+
+describe('pendingToRetry com paradas do SVRS', () => {
+  const outage = (payload: Record<string, unknown>): NotificationEventDTO => ({
+    type: 'MAINTENANCE_ANNOUNCED',
+    occurredAt: AT,
+    payload,
+  });
+
+  it('tenta de novo até a parada acabar, por até 3 dias', () => {
+    const channels = ['slack'];
+    const end = Date.parse(AT) + 2 * 60 * 60_000;
+    const timed = outage({ date: AT.slice(0, 10), end: new Date(end).toISOString() });
+    expect(pendingToRetry([{ event: timed, channels }], at(undefined), end - 1).retry).toHaveLength(
+      1
+    );
+    expect(pendingToRetry([{ event: timed, channels }], at(undefined), end)).toEqual({
+      retry: [],
+      dropped: ['slack: aviso não entregue descartado, a parada já passou (1)'],
+    });
+    // Sem o fim, vale o dia inteiro em Brasília; e nada passa de 3 dias.
+    const allDay = outage({ date: '2027-02-01', end: null });
+    const later = Date.parse(AT) + PENDING_PUBLICATION_MAX_AGE_MS;
+    expect(pendingToRetry([{ event: allDay, channels }], at(undefined), later).retry).toHaveLength(
+      1
+    );
+    expect(pendingToRetry([{ event: allDay, channels }], at(undefined), later + 1).dropped).toEqual(
+      ['slack: aviso não entregue descartado, tem mais de 3 dias (1)']
+    );
+  });
+});
