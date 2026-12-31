@@ -112,6 +112,41 @@ describe('maintenanceEvents', () => {
     });
   });
 
+  it('no aviso com duas paradas no mesmo dia, só a que mudou vira mudança', () => {
+    const now = at('2026-12-23T12:00:00Z');
+    const outage = (hour: number): PlannedOutageDTO => ({
+      id: '3200-20270103',
+      title: TITLE,
+      link: null,
+      agency: 'SVRS',
+      documents: [DocumentType.NFe],
+      publishedAt: '2026-12-23',
+      text: '',
+      date: '2027-01-03',
+      start: `2027-01-03T${String(hour + 3).padStart(2, '0')}:00:00.000Z`,
+      end: `2027-01-03T${String(hour + 4).padStart(2, '0')}:00:00.000Z`,
+    });
+    const state = (outages: PlannedOutageDTO[]): MaintenanceState => ({
+      ...emptyMaintenanceState(),
+      pages: { NFe: { readAt: new Date(now).toISOString(), window: null, outages, notices: [] } },
+    });
+    // A das 14h passou para as 8h; a das 10h segue igual.
+    const result = maintenanceEvents(
+      state([outage(10), outage(14)]),
+      state([outage(8), outage(10)]),
+      now
+    );
+    expect(result.events).toHaveLength(1);
+    expect(result.events[0]).toMatchObject({
+      type: 'MAINTENANCE_CHANGED',
+      payload: {
+        change: 'rescheduled',
+        start: '2027-01-03T11:00:00.000Z',
+        previous: { start: '2027-01-03T17:00:00.000Z' },
+      },
+    });
+  });
+
   it('o cancelamento avisa, com o horário que a parada tinha', () => {
     const off = withNotice(
       PAGE,

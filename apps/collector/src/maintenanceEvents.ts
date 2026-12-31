@@ -68,8 +68,10 @@ function compareNotice(
     const index = left.findIndex(match);
     return index < 0 ? undefined : left.splice(index, 1)[0];
   };
-  for (const outage of now) {
-    if (take((o) => sameTime(o, outage))) continue;
+  // Primeiro as que seguem iguais: senão uma parada nova no mesmo dia tomaria o par de
+  // uma que não mudou, e as duas pareceriam remarcadas.
+  const changed = now.filter((outage) => !take((o) => sameTime(o, outage)));
+  for (const outage of changed) {
     const previous = take((o) => o.date === outage.date);
     if (previous) found.push({ outage, change: 'rescheduled', previous });
     else fresh.push(outage);
