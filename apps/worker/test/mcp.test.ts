@@ -109,6 +109,45 @@ describe('Worker /mcp', () => {
     vi.restoreAllMocks();
   });
 
+  it('busca a adesão municipal no mesmo JSON público do site', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            v: 1,
+            listDate: '2026-12-14',
+            checkedAt: '2026-12-15T12:00:00Z',
+            sourceUrl: 'https://www.gov.br/nfse/lista.xlsx',
+            ufs: {
+              PI: [['Bom Jesus', 'issuer', '2026-12-01']],
+              RN: [['Bom Jesus', 'active', null]],
+            },
+          })
+        )
+    );
+    try {
+      const res = await mcpPost(
+        {
+          jsonrpc: '2.0',
+          id: 7,
+          method: 'tools/call',
+          params: { name: 'find_nfse_municipality', arguments: { name: 'bom jesus' } },
+        },
+        { ...envWithRound(), GITHUB_REPOSITORY: 'dono/municipios' }
+      );
+      const body = (await res.json()) as { result: { structuredContent: unknown } };
+      expect(body.result.structuredContent).toMatchObject({
+        listDate: '2026-12-14',
+        matches: [expect.objectContaining({ uf: 'PI' }), expect.objectContaining({ uf: 'RN' })],
+      });
+      expect(String(fetchSpy.mock.calls[0]?.[0])).toBe(
+        'https://dono.github.io/municipios/data/nfse-municipalities.json'
+      );
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it('devolve 202 para notificação e 405 para GET', async () => {
     const env = envWithRound();
     expect(

@@ -6,6 +6,7 @@ import type {
   NewsFile,
   NewsItem,
   NfseFile,
+  NfseMunicipalitiesFile,
   PlannedOutage,
   StatusSnapshot,
   UptimeDaily,
@@ -289,6 +290,26 @@ export const NFSE: NfseFile = {
   ],
 };
 
+/** Lista pequena, sintética, com homônimos e as três situações de convênio. */
+export const NFSE_MUNICIPALITIES: NfseMunicipalitiesFile = {
+  v: 1,
+  listDate: '2026-12-14',
+  checkedAt: '2026-12-15T16:00:00.000Z',
+  sourceUrl: 'https://www.gov.br/nfse/pt-br/municipios/monitoramento-adesoes/lista.xlsx',
+  ufs: {
+    PI: [['Bom Jesus', 'issuer', '2026-12-01']],
+    RN: [['Bom Jesus', 'active', null]],
+    SP: [
+      ['São Paulo', 'active', '2026-12-01'],
+      ['Município Futuro', 'issuer', '2026-12-20'],
+    ],
+    MG: [
+      ['Município Inativo', 'inactive', '2026-12-01'],
+      ['Olho-d’Água', 'inactive', null],
+    ],
+  },
+};
+
 export function fakeData(overrides: Partial<DataSource> = {}): DataSource {
   return {
     siteUrl: 'https://monitor.example/',
@@ -299,6 +320,7 @@ export function fakeData(overrides: Partial<DataSource> = {}): DataSource {
     monthlyReports: async () => MONTHLY_REPORTS,
     maintenance: async () => MAINTENANCE,
     nfse: async () => NFSE,
+    nfseMunicipalities: async () => NFSE_MUNICIPALITIES,
     ...overrides,
   };
 }

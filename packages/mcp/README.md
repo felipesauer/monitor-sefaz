@@ -6,16 +6,17 @@ ar?" com os dados do monitor, atualizados a cada 5 minutos. Sem chave e sem cada
 
 ## Ferramentas
 
-| Ferramenta             | Responde                                                                                                                                                 |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `get_sefaz_status`     | O estado de cada documento numa UF, ou, sem UF, o que está fora do normal no Brasil                                                                      |
-| `list_sefaz_incidents` | Quedas e instabilidades dos últimos dias (até 90), com início, fim e duração                                                                             |
-| `get_sefaz_uptime`     | A disponibilidade em porcentagem num mês (`AAAA-MM`) ou nos últimos dias (até 180), por UF e documento, com as leituras no ar e no total                 |
-| `list_sefaz_changes`   | O que vai mudar e quando: prazo de homologação e produção de todos os documentos e, só no BP-e, eventos, rejeições e em que a Nota Técnica mexe          |
-| `get_sefaz_timeline`   | O que saiu sobre um documento, uma Nota Técnica ou um termo, e quando: as publicações agrupadas pela NT citada, em ordem de data, com fonte, tipo e link |
-| `list_sefaz_news`      | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias, com busca por palavra, período e reforma tributária                                        |
-| `get_svrs_maintenance` | A janela de manutenção do SVRS (domingos, 7h às 9h), o que o portal diz da próxima, as paradas anunciadas e o link do calendário                         |
-| `get_nfse_status`      | Se a NFS-e Nacional está no ar: a Sefin Nacional (emissão) e o ADN (consulta), com a disponibilidade e as quedas dos últimos 7 dias                      |
+| Ferramenta               | Responde                                                                                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_sefaz_status`       | O estado de cada documento numa UF, ou, sem UF, o que está fora do normal no Brasil                                                                                  |
+| `list_sefaz_incidents`   | Quedas e instabilidades dos últimos dias (até 90), com início, fim e duração                                                                                         |
+| `get_sefaz_uptime`       | A disponibilidade em porcentagem num mês (`AAAA-MM`) ou nos últimos dias (até 180), por UF e documento, com as leituras no ar e no total                             |
+| `list_sefaz_changes`     | O que vai mudar e quando: prazo de homologação e produção de todos os documentos e, só no BP-e, eventos, rejeições e em que a Nota Técnica mexe                      |
+| `get_sefaz_timeline`     | O que saiu sobre um documento, uma Nota Técnica ou um termo, e quando: as publicações agrupadas pela NT citada, em ordem de data, com fonte, tipo e link             |
+| `list_sefaz_news`        | Notas Técnicas, Informes Técnicos, Ajustes SINIEF e notícias, com busca por palavra, período e reforma tributária                                                    |
+| `get_svrs_maintenance`   | A janela de manutenção do SVRS (domingos, 7h às 9h), o que o portal diz da próxima, as paradas anunciadas e o link do calendário                                     |
+| `get_nfse_status`        | Se a NFS-e Nacional está no ar: a Sefin Nacional (emissão) e o ADN (consulta), com a disponibilidade e as quedas dos últimos 7 dias                                  |
+| `find_nfse_municipality` | Se o município aderiu ao convênio, já opera pelo padrão nacional, desde quando e se habilitou o emissor. Inclui a data da lista oficial e todos os homônimos sem UF. |
 
 Exemplos do que perguntar:
 
@@ -28,6 +29,7 @@ Exemplos do que perguntar:
 - "O BP-e caiu no Rio de Janeiro esta semana?"
 - "O que saiu sobre split payment no último mês?"
 - "A NFS-e Nacional está no ar?"
+- "Bom Jesus já usa a NFS-e Nacional? E se for no Piauí?"
 
 Todas só leem. Os horários das respostas estão no fuso de Brasília.
 
@@ -39,6 +41,12 @@ Quando o registro de ocorrências não cobre o período pedido, a resposta diz d
 datas são as previstas na Nota Técnica, e o portal pode adiar por aviso. "Mexe em imposto ou valor"
 classifica o texto da NT e não calcula custo. Não há fonte de manutenção programada dos
 autorizadores próprios (o BP-e de MG, MS, MT, PR e SP, por exemplo).
+
+A busca de municípios usa o nome completo (sem depender de acento, pontuação ou maiúsculas)
+e uma UF opcional. Distingue convênio ativo de início futuro e de emissor habilitado; um
+convênio não ativo pode ter uma data apenas prevista. A data da lista é informada mesmo quando
+nenhum município é encontrado; ausência na lista não comprova a situação do município. Se
+o monitor não consegue conferir a lista há mais de 21 dias, a resposta avisa.
 
 Parâmetro que a ferramenta não tem volta como erro, com os nomes aceitos.
 
@@ -78,7 +86,7 @@ Para clientes que abrem o servidor como um processo no computador. Requer Node 2
     claude mcp add monitor-sefaz -- npx -y @monitor-sefaz/mcp
 
 O servidor local lê os JSONs que o site publica (`data/status.json`, `data/incidents.json`,
-`data/news.json`) e guarda cada um por 1 minuto. Para ler de outra instância do Monitor
+`data/news.json`, `data/nfse-municipalities.json`, entre outros) e guarda cada um por 1 minuto. Para ler de outra instância do Monitor
 SEFAZ, passe `--url <site>` ou defina `MONITOR_SEFAZ_URL`; com usuário e senha no endereço
 (`https://usuario:senha@endereco`), eles vão só no cabeçalho da requisição.
 

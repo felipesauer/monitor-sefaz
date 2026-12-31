@@ -4,8 +4,10 @@ import {
   parseIncidents,
   parseMaintenance,
   parseNfse,
+  parseNfseMunicipalities,
   parseNews,
 } from '../src/data.js';
+import { NFSE_MUNICIPALITIES } from './helpers.js';
 
 const item = (over: Record<string, unknown> = {}) => ({
   id: 'nt',
@@ -162,5 +164,36 @@ describe('parseMaintenance', () => {
 
   it('recusa outro formato', () => {
     expect(() => parseMaintenance({ updatedAt: 'x' })).toThrow('formato inesperado');
+  });
+});
+
+describe('parseNfseMunicipalities', () => {
+  it('lê toda a lista oficial com suas datas e homônimos', () => {
+    expect(parseNfseMunicipalities(NFSE_MUNICIPALITIES)).toEqual(NFSE_MUNICIPALITIES);
+  });
+  it('recusa uma lista corrompida em vez de omitir silenciosamente um município', () => {
+    expect(() =>
+      parseNfseMunicipalities({
+        ...NFSE_MUNICIPALITIES,
+        ufs: {
+          PI: [
+            ['Bom Jesus', 'issuer', null],
+            ['Invalido', 'unknown', null],
+            ['Outra', 'active', null],
+          ],
+        },
+      })
+    ).toThrow('nfse-municipalities.json');
+  });
+  it.each([
+    { v: 2 },
+    { listDate: 'ontem' },
+    { checkedAt: 'inválida' },
+    { sourceUrl: 'https://other.example/lista.xlsx' },
+    { ufs: [] },
+  ])('recusa metadados fora do contrato: %j', (bad) => {
+    expect(() => parseNfseMunicipalities({ ...NFSE_MUNICIPALITIES, ...bad })).toThrow(
+      'nfse-municipalities.json'
+    );
   });
 });

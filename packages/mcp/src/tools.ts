@@ -4,6 +4,7 @@ import type {
   Maintenance,
   NewsItem,
   NfseService,
+  NfseMunicipalityStatus,
   PlannedOutage,
   ServiceStatus,
   State,
@@ -113,6 +114,8 @@ const ALIASES: Record<string, string> = {
   busca: 'query',
   impacto: 'impact',
   nota: 'note',
+  municipio: 'name',
+  nome: 'name',
 };
 
 /**
@@ -1403,6 +1406,117 @@ const getNfse: Tool = {
   },
 };
 
+/** A lista de adesão é conferida semanalmente, como no site. */
+const NFSE_LIST_STALE_MS = 21 * 24 * 60 * 60_000;
+
+const municipalityName = (name: string): string =>
+  fold(name)
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+const listDay = (date: string): string => date.split('-').reverse().join('/');
+
+function municipalityOperation(status: NfseMunicipalityStatus, date: string | null, today: string) {
+  const started = date !== null && date <= today;
+  if (status === 'inactive') {
+    return {
+      operating: false,
+      operatingSince: null,
+      answer:
+        'Ainda não; o convênio foi assinado, mas está não ativo na lista.' +
+        (date ? ` O início ${started ? 'estava' : 'está'} previsto para ${listDay(date)}.` : ''),
+    };
+  }
+  if (date === null) {
+    return {
+      operating: true,
+      operatingSince: null,
+      answer: 'Sim, mas a lista não diz desde quando.',
+    };
+  }
+  return started
+    ? { operating: true, operatingSince: date, answer: `Sim, desde ${listDay(date)}.` }
+    : {
+        operating: false,
+        operatingSince: null,
+        answer: `Ainda não. Início previsto para ${listDay(date)}.`,
+      };
+}
+
+const findNfseMunicipality: Tool = {
+  name: 'find_nfse_municipality',
+  title: 'Adesão do município à NFS-e Nacional',
+  description:
+    'Busca o nome exato do município, com ou sem acento, na lista oficial de convênios da NFS-e Nacional. ' +
+    'Diz se aderiu, se já opera, desde quando e se habilitou o emissor nacional. Sem UF, traz todos os ' +
+    'municípios homônimos; não confunda adesão com operação nem emissor não habilitado com falha.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'Nome completo do município, por exemplo "Bom Jesus".' },
+      uf: UF_PROPERTY,
+    },
+    required: ['name'],
+    additionalProperties: false,
+  },
+  annotations: { title: 'Adesão do município à NFS-e Nacional', ...READ_ONLY },
+  async run(args, ctx) {
+    const name = optionalText(args, 'name');
+    if (name === null || municipalityName(name).length < 2) {
+      throw new ToolInputError('Informe o nome do município, com pelo menos duas letras.');
+    }
+    const uf = optionalUf(args);
+    const file = await ctx.data.nfseMunicipalities();
+    const today = dayOf(ctx.now());
+    const query = municipalityName(name);
+    const matches = Object.entries(file.ufs)
+      .filter(([state]) => uf === null || state === uf)
+      .flatMap(([state, rows]) =>
+        rows
+          .filter(([municipality]) => municipalityName(municipality) === query)
+          .map(([municipality, status, date]) => ({
+            name: municipality,
+            uf: state,
+            status,
+            agreementDate: date,
+            issuerEnabled: status === 'issuer',
+            ...municipalityOperation(status, date, today),
+          }))
+      )
+      .sort((a, b) => a.uf.localeCompare(b.uf));
+    const stale = ctx.now() - Date.parse(file.checkedAt) > NFSE_LIST_STALE_MS;
+    const lines = [
+      `Lista oficial de municípios conveniados, de ${listDay(file.listDate)}, conferida em ${readingDate(file.checkedAt)} (Brasília).`,
+    ];
+    if (stale)
+      lines.push(
+        'Atenção: o monitor não consegue conferir a lista há mais de 21 dias; ela pode ter mudado.'
+      );
+    if (matches.length === 0) {
+      lines.push(
+        `Nenhum município com o nome "${portalText(name, MAX_QUERY)}"${uf === null ? '' : ` em ${uf}`} na lista oficial.`,
+        'Confira a escrita e a UF. A ausência de resultado não comprova a situação de adesão ou emissão.'
+      );
+    } else {
+      for (const item of matches) {
+        lines.push(
+          `- ${item.name} (${item.uf}): aderiu ao convênio. Em operação: ${item.answer} ` +
+            `Emissor nacional ${item.issuerEnabled ? 'habilitado' : 'não habilitado'} pelo município.`
+        );
+      }
+    }
+    const page = `${ctx.data.siteUrl}nfse-nacional/#municipios`;
+    lines.push(`Fonte: ${file.sourceUrl}`, `Mais detalhes: ${page}`);
+    return text(lines.join('\n'), {
+      listDate: file.listDate,
+      checkedAt: file.checkedAt,
+      sourceUrl: file.sourceUrl,
+      stale,
+      matches: matches.map(({ answer: _answer, ...item }) => ({ ...item, adhered: true })),
+      page,
+    });
+  },
+};
+
 /** Até quantos dias atrás a linha do tempo olha, sem o parâmetro. */
 const TIMELINE_DAYS = 90;
 
@@ -1563,4 +1677,5 @@ export const TOOLS: readonly Tool[] = [
   listNews,
   getMaintenance,
   getNfse,
+  findNfseMunicipality,
 ];

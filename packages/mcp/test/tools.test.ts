@@ -6,6 +6,7 @@ import {
   MAINTENANCE,
   MONTHLY_REPORTS,
   NFSE,
+  NFSE_MUNICIPALITIES,
   OUTAGE,
   STATUS,
   SUNDAY_8AM,
@@ -814,5 +815,119 @@ describe('list_sefaz_news com days nulo', () => {
     const nulls = await call('list_sefaz_news', { days: null }, WEDNESDAY_1PM, BPE);
     expect(nulls.structuredContent).toEqual(all.structuredContent);
     expect(nulls.structuredContent).toMatchObject({ total: 5 });
+  });
+});
+
+describe('find_nfse_municipality', () => {
+  it('traz todos os homônimos, sem depender de acento ou maiúsculas', async () => {
+    const r = await call('find_nfse_municipality', { name: 'BOM JESUS' });
+    expect(r.structuredContent?.matches).toEqual([
+      expect.objectContaining({
+        name: 'Bom Jesus',
+        uf: 'PI',
+        status: 'issuer',
+        adhered: true,
+        operating: true,
+        operatingSince: '2026-12-01',
+        issuerEnabled: true,
+      }),
+      expect.objectContaining({
+        name: 'Bom Jesus',
+        uf: 'RN',
+        status: 'active',
+        adhered: true,
+        operating: true,
+        operatingSince: null,
+        issuerEnabled: false,
+      }),
+    ]);
+    expect(r.text).toContain('Sim, desde 01/12/2026');
+    expect(r.text).toContain('a lista não diz desde quando');
+    expect(r.text).toContain('14/12/2026');
+    expect(r.structuredContent).toMatchObject({
+      listDate: NFSE_MUNICIPALITIES.listDate,
+      checkedAt: NFSE_MUNICIPALITIES.checkedAt,
+      stale: false,
+    });
+  });
+
+  it('filtra por UF e aceita o nome do estado', async () => {
+    const r = await call('find_nfse_municipality', { name: 'sao paulo', uf: 'São Paulo' });
+    expect(r.structuredContent?.matches).toEqual([
+      expect.objectContaining({ name: 'São Paulo', uf: 'SP', operating: true }),
+    ]);
+    const homonym = await call('find_nfse_municipality', { name: 'bom jesus', uf: 'RN' });
+    expect(homonym.structuredContent?.matches).toEqual([expect.objectContaining({ uf: 'RN' })]);
+  });
+
+  it('não confunde início previsto com operação nem emissor habilitado', async () => {
+    const future = await call('find_nfse_municipality', { name: 'municipio futuro' });
+    expect(future.structuredContent?.matches).toEqual([
+      expect.objectContaining({
+        status: 'issuer',
+        operating: false,
+        operatingSince: null,
+        agreementDate: '2026-12-20',
+        issuerEnabled: true,
+      }),
+    ]);
+    expect(future.text).toContain('Início previsto para 20/12/2026');
+    const inactive = await call('find_nfse_municipality', { name: 'municipio inativo' });
+    expect(inactive.structuredContent?.matches).toEqual([
+      expect.objectContaining({
+        status: 'inactive',
+        operating: false,
+        operatingSince: null,
+        issuerEnabled: false,
+      }),
+    ]);
+    expect(inactive.text).toContain('estava previsto');
+    const punctuation = await call('find_nfse_municipality', { name: 'OLHO D AGUA' });
+    expect(punctuation.structuredContent?.matches).toEqual([
+      expect.objectContaining({ name: 'Olho-d’Água', operating: false, agreementDate: null }),
+    ]);
+  });
+
+  it('usa a data de Brasília para o começo do convênio', async () => {
+    const args = { name: 'municipio futuro', uf: 'SP' };
+    const before = await call('find_nfse_municipality', args, Date.parse('2026-12-20T02:59:59Z'));
+    const at = await call('find_nfse_municipality', args, Date.parse('2026-12-20T03:00:00Z'));
+    expect(before.structuredContent?.matches).toEqual([
+      expect.objectContaining({ operating: false }),
+    ]);
+    expect(at.structuredContent?.matches).toEqual([
+      expect.objectContaining({ operating: true, operatingSince: '2026-12-20' }),
+    ]);
+  });
+
+  it('nome ausente não vira afirmação sobre adesão e preserva a data da lista', async () => {
+    const r = await call('find_nfse_municipality', { name: 'Não existe', uf: 'MG' });
+    expect(r.text).toContain('Nenhum município');
+    expect(r.text).toContain('não comprova');
+    expect(r.structuredContent).toMatchObject({ matches: [], listDate: '2026-12-14' });
+  });
+
+  it('avisa quando o monitor não confere a lista há mais de 21 dias', async () => {
+    const r = await call(
+      'find_nfse_municipality',
+      { name: 'Bom Jesus' },
+      Date.parse('2027-01-07T00:00:00Z')
+    );
+    expect(r.structuredContent).toMatchObject({ stale: true });
+    expect(r.text).toContain('Atenção');
+  });
+
+  it('recusa nome vazio e UF inválida antes de ler os dados', async () => {
+    const data = {
+      nfseMunicipalities: async () => {
+        throw new Error('não deve ler');
+      },
+    };
+    await expect(
+      call('find_nfse_municipality', { name: '  ' }, WEDNESDAY_1PM, data)
+    ).rejects.toThrow('nome do município');
+    await expect(
+      call('find_nfse_municipality', { name: 'Bom Jesus', uf: 'ZZ' }, WEDNESDAY_1PM, data)
+    ).rejects.toThrow('UF desconhecida');
   });
 });

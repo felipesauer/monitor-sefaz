@@ -34,7 +34,7 @@ jq -e '.result.serverInfo.name == "monitor-sefaz"' /tmp/init.json >/dev/null || 
 
 mcp '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' >/tmp/list.json
 tools=$(jq -r '[.result.tools[].name] | sort | join(",")' /tmp/list.json)
-[ "$tools" = "get_nfse_status,get_sefaz_status,get_sefaz_timeline,get_sefaz_uptime,get_svrs_maintenance,list_sefaz_changes,list_sefaz_incidents,list_sefaz_news" ] ||
+[ "$tools" = "find_nfse_municipality,get_nfse_status,get_sefaz_status,get_sefaz_timeline,get_sefaz_uptime,get_svrs_maintenance,list_sefaz_changes,list_sefaz_incidents,list_sefaz_news" ] ||
   fail "MCP tools/list: $tools"
 echo "mcp tools: $tools"
 
@@ -53,6 +53,7 @@ call list_sefaz_incidents '{}'
 call list_sefaz_news '{}'
 call get_svrs_maintenance '{}'
 call get_nfse_status '{}'
+call find_nfse_municipality '{"name":"São Paulo","uf":"SP"}'
 call list_sefaz_changes '{}'
 call get_sefaz_timeline '{}'
 call get_sefaz_uptime '{}'

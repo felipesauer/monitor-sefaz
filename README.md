@@ -715,11 +715,11 @@ código.
 
 O Claude, o ChatGPT, o Cursor e outros assistentes respondem "a SEFAZ-MT está no ar?" com os
 dados do monitor pelo servidor [MCP](https://modelcontextprotocol.io/)
-[`@monitor-sefaz/mcp`](packages/mcp). São oito ferramentas, todas só de leitura: o status
+[`@monitor-sefaz/mcp`](packages/mcp). São nove ferramentas, todas só de leitura: o status
 de uma UF (ou o que está fora do normal no Brasil), as quedas dos últimos dias, a
 disponibilidade num mês ou nos últimos dias, as mudanças
 previstas de cada documento com o prazo, a linha do tempo de um assunto, as notícias com busca,
-a manutenção do SVRS e o estado da NFS-e Nacional. Quando a coleta atrasa, a resposta diz a idade dos dados, em vez de
+a manutenção do SVRS, o estado das APIs da NFS-e Nacional e a adesão dos municípios. Quando a coleta atrasa, a resposta diz a idade dos dados, em vez de
 afirmar que não houve queda.
 
 - **Remoto**, sem instalar nada: o Worker serve o servidor em

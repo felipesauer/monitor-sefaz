@@ -53,6 +53,7 @@ export function workerDataSource(
     monthlyReports: () => site.monthlyReports(),
     maintenance: () => site.maintenance(),
     nfse: () => site.nfse(),
+    nfseMunicipalities: () => site.nfseMunicipalities(),
   };
 }
 

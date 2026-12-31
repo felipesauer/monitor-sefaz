@@ -2,7 +2,7 @@
  * Os dados que o servidor MCP lê: os mesmos JSONs que o site publica a cada
  * coleta (`data/status.json`, `data/incidents.json`, `data/news.json`,
  * `data/uptime-daily.json`, `data/monthly-reports.json`, `data/maintenance.json`,
- * `data/nfse.json`). Os tipos aqui são só o pedaço que o servidor usa; o formato completo está em
+ * `data/nfse.json`, `data/nfse-municipalities.json`). Os tipos aqui são só o pedaço que o servidor usa; o formato completo está em
  * `@monitor-sefaz/contracts`, que este pacote não importa para não ter dependências.
  */
 
@@ -185,6 +185,20 @@ export interface NfseFile {
   incidents: NfseIncident[] | null;
 }
 
+/** Adesão pela lista oficial de municípios conveniados. */
+export type NfseMunicipalityStatus = 'inactive' | 'active' | 'issuer';
+
+/** Nome, situação do convênio e início de vigência (ou data prevista). */
+export type NfseMunicipalityRow = [string, NfseMunicipalityStatus, string | null];
+
+export interface NfseMunicipalitiesFile {
+  v: 1;
+  listDate: string;
+  checkedAt: string;
+  sourceUrl: string;
+  ufs: Record<string, NfseMunicipalityRow[]>;
+}
+
 /** De onde o servidor tira os dados. O Worker usa a rodada do KV; o stdio, o site. */
 export interface DataSource {
   /** Endereço do site, usado nos links das respostas. */
@@ -196,6 +210,7 @@ export interface DataSource {
   monthlyReports(): Promise<MonthlyReport[]>;
   maintenance(): Promise<Maintenance>;
   nfse(): Promise<NfseFile>;
+  nfseMunicipalities(): Promise<NfseMunicipalitiesFile>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -502,6 +517,50 @@ export function parseNfse(body: unknown): NfseFile {
   };
 }
 
+/** Uma lista incompleta ou inválida não permite concluir que um município está ausente. */
+export function parseNfseMunicipalities(body: unknown): NfseMunicipalitiesFile {
+  const invalid = () => new Error('o nfse-municipalities.json veio num formato inesperado');
+  if (
+    !isRecord(body) ||
+    body.v !== 1 ||
+    !isDay(body.listDate) ||
+    !isInstant(body.checkedAt) ||
+    typeof body.sourceUrl !== 'string' ||
+    !URL.canParse(body.sourceUrl) ||
+    !isRecord(body.ufs) ||
+    Array.isArray(body.ufs)
+  ) {
+    throw invalid();
+  }
+  const source = new URL(body.sourceUrl);
+  if (
+    source.protocol !== 'https:' ||
+    source.hostname !== 'www.gov.br' ||
+    source.username ||
+    source.password
+  ) {
+    throw invalid();
+  }
+  const ufs: Record<string, NfseMunicipalityRow[]> = {};
+  for (const [uf, rows] of Object.entries(body.ufs)) {
+    if (!/^[A-Z]{2}$/.test(uf) || !Array.isArray(rows)) throw invalid();
+    ufs[uf] = rows.map((row: unknown): NfseMunicipalityRow => {
+      if (!Array.isArray(row) || row.length !== 3) throw invalid();
+      const [name, status, since] = row;
+      if (
+        typeof name !== 'string' ||
+        !cleanPortalText(name) ||
+        (status !== 'inactive' && status !== 'active' && status !== 'issuer') ||
+        (since !== null && !isDay(since))
+      ) {
+        throw invalid();
+      }
+      return [cleanPortalText(name), status, since];
+    });
+  }
+  return { v: 1, listDate: body.listDate, checkedAt: body.checkedAt, sourceUrl: source.href, ufs };
+}
+
 /** Normaliza o endereço do site para terminar em `/`. */
 export function normalizeSiteUrl(siteUrl: string): string {
   return siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`;
@@ -626,5 +685,6 @@ export function siteDataSource(
     monthlyReports: () => load('monthly-reports.json', parseMonthlyReports),
     maintenance: () => load('maintenance.json', parseMaintenance),
     nfse: () => load('nfse.json', parseNfse),
+    nfseMunicipalities: () => load('nfse-municipalities.json', parseNfseMunicipalities),
   };
 }
