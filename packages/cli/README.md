@@ -187,26 +187,69 @@ Com `--json`, `entries` traz as datas, cada uma com `type` (`maintenance`, `homo
 `documents`, `title` e `link`. `noticed` são as notas sem data adiante, mas com aviso recente do
 portal sobre as datas; `unread`, as que não foram lidas; `svrsWindow`, a próxima janela de domingo.
 
+## Disponibilidade de um mês
+
+`uptime` diz quanto tempo cada serviço ficou no ar num mês ou nos últimos dias. A conta é a do
+relatório mensal do site e da API (`/api/v1/uptime`): leituras no ar, contando a contingência, sobre
+as leituras com dado. A leitura que falhou não entra, nem como no ar nem como fora. A porcentagem tem
+duas casas cortadas, sem arredondar para cima: uma leitura fora do ar não deixa o mês em 100%.
+
+    npx @monitor-sefaz/cli uptime SP --doc nfe --month 2026-12
+
+    Disponibilidade da SEFAZ (SP; NF-e) · atualizado em 31/12/2026 às 13:00 (Brasília)
+    Período: dezembro de 2026 (de 01/12/2026 a 31/12/2026). Dias de Brasília.
+      NF-e em SP   99,87%  (8.907 de 8.918 leituras no ar)
+
+    npx @monitor-sefaz/cli uptime MT --days 30 --json
+
+Sem `--month` nem `--days`, é o mês em andamento, até hoje. Os dias são os de Brasília, e
+`--days 30` conta hoje. O site guarda 200 dias de medida, então `--days` vai de 1 a 200. Sem UF ou
+documento, entram todos.
+
+O número só vale para os dias medidos. Quando parte do período não foi medida (o mês em que o
+monitor começou a guardar, ou dias em que a coleta parou), o comando avisa desde que dia há medida e
+em quantos dias:
+
+    Atenção: período medido em parte: há medida em 21 dos 30 dias, desde 10/11/2026. O número vale para os dias medidos, e não para o período inteiro.
+
+Um período sem nenhuma medida não vira 0%: o comando diz que não há medida e de quando a quando o
+site guarda. Um serviço sem leitura no período sai em "Sem leitura no período", fora da conta. Ao
+lado de cada serviço, "em 20 dos 30 dias" diz quando ele teve leitura em menos dias que os medidos.
+A NFS-e Nacional não entra: a disponibilidade dela sai no relatório do mês, no site.
+
+O código de saída é `0` com o período medido por inteiro e todo o pedido com leitura; `2` com o
+período medido em parte ou sem medida, um serviço pedido sem leitura (a NF3e de MT, que não tem
+fonte, só conta quando pedida pelo nome) ou a coleta parada há mais de 20 minutos num período que
+chega até hoje; `1` em erro de uso, de leitura ou de formato do arquivo.
+
+Com `--json`, os avisos saem também no stderr. `from`, `to`, `complete`, `since`, `updatedAt` e
+`services` são os mesmos da API; cada serviço traz `id`, `document`, `uf`, `up`, `total`, `percent`
+e `days` (dias com leitura). Além deles: `month` ou `days` (o que foi pedido), `periodDays` e
+`measuredDays` (dias do período e dias com medida), `measuredFrom` e `measuredTo` (o primeiro e o
+último dia medido no período, ou `null`), `unread` (o que ficou sem leitura), `stale`, `incomplete` e
+`warnings`.
+
 ## Opções
 
-| Opção                  | O que faz                                                                                       |
-| ---------------------- | ----------------------------------------------------------------------------------------------- |
-| `--doc <documentos>`   | Só estes, separados por vírgula (`nfe,cte`), ou `nfse` sozinha e sem a UF no `status` e `watch` |
-| `--accept-contingency` | A contingência conta como no ar no código de saída                                              |
-| `--json`               | Imprime em JSON; no `watch`, um objeto por linha                                                |
-| `--days <dias>`        | Período em dias: em `incidents`, padrão 7, de 1 a 90; em `agenda`, os próximos, de 1 a 365      |
-| `--url <site>`         | Lê de outra instância do Monitor SEFAZ                                                          |
-| `-h`, `--help`         | Ajuda                                                                                           |
-| `-v`                   | Versão                                                                                          |
+| Opção                  | O que faz                                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `--doc <documentos>`   | Só estes, separados por vírgula (`nfe,cte`), ou `nfse` sozinha e sem a UF no `status` e `watch`                                 |
+| `--accept-contingency` | A contingência conta como no ar no código de saída                                                                              |
+| `--json`               | Imprime em JSON; no `watch`, um objeto por linha                                                                                |
+| `--days <dias>`        | Período em dias: em `incidents`, padrão 7, de 1 a 90; em `agenda`, os próximos, de 1 a 365; em `uptime`, os últimos, de 1 a 200 |
+| `--month <AAAA-MM>`    | Em `uptime`, um mês, como `2026-12`; não vai junto com `--days`                                                                 |
+| `--url <site>`         | Lê de outra instância do Monitor SEFAZ                                                                                          |
+| `-h`, `--help`         | Ajuda                                                                                                                           |
+| `-v`                   | Versão                                                                                                                          |
 
 As opções `--interval`, `--until-ok` e `--max-wait` são exclusivas do `watch`; `--days` só vale
-em `incidents`, que não aceita `--accept-contingency`. Usá-las em outro comando retorna código
-`1` e indica o correto.
+em `incidents`, `agenda` e `uptime`, que não aceitam `--accept-contingency`; `--month`, só em
+`uptime`. Usá-las em outro comando retorna código `1` e indica o correto.
 
 ## Em scripts
 
 No `status` e `watch`, o código de saída diz como está a SEFAZ, então dá para usar antes de uma
-rotina de emissão. `incidents` tem os códigos descritos na seção anterior:
+rotina de emissão (`incidents`, `agenda` e `uptime` têm os códigos descritos nas seções deles):
 
 | Código | Significado                                                                                            |
 | ------ | ------------------------------------------------------------------------------------------------------ |

@@ -13,6 +13,24 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "@monitor-sefaz/cli#typecheck": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/contracts/src/**",
+        "$TURBO_ROOT$/apps/web/src/lib/monthlyReport.ts",
+        "$TURBO_ROOT$/apps/web/src/lib/months.ts"
+      ]
+    },
+    "@monitor-sefaz/cli#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/contracts/src/**",
+        "$TURBO_ROOT$/apps/web/src/lib/monthlyReport.ts",
+        "$TURBO_ROOT$/apps/web/src/lib/months.ts"
+      ]
+    },
     "@monitor-sefaz/worker#test": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/lib/openapi.ts"]
