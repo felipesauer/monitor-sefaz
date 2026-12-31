@@ -7,6 +7,8 @@ export const LINK_TEXT = 'Abrir a publicação';
 const LINKED_TYPES: ReadonlySet<NotificationEventType> = new Set([
   'TECHNICAL_NOTE',
   'OFFICIAL_PUBLICATION',
+  'MAINTENANCE_ANNOUNCED',
+  'MAINTENANCE_CHANGED',
 ]);
 
 /** Linha que é só um endereço, como o `eventText` a escreve. Um cortado (`…`) não passa. */

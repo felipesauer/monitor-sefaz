@@ -180,7 +180,7 @@ const EMPTY_FILE: MaintenanceFileDTO = {
   notices: [],
 };
 
-const titleKey = (title: string): string => title.toLowerCase().replace(/\s+/g, ' ').trim();
+export const titleKey = (title: string): string => title.toLowerCase().replace(/\s+/g, ' ').trim();
 
 /**
  * Junta o mesmo aviso publicado na página de mais de um documento, com números
