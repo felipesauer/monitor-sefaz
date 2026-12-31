@@ -272,6 +272,22 @@ describe('pendingToRetry', () => {
       dropped: ['slack: aviso não entregue descartado, tem mais de 3 dias (2)'],
     });
   });
+
+  it('o lembrete de Nota Técnica só é tentado de novo no mesmo dia de Brasília', () => {
+    const channels = ['slack'];
+    // 12:00 UTC é 09:00 em Brasília: o dia acaba às 03:00 UTC do dia seguinte.
+    const reminder: NotificationEventDTO = { type: 'TECHNICAL_NOTE_REMINDER', occurredAt: AT };
+    const sameDay = Date.parse('2026-12-24T02:59:00.000Z');
+    expect(pendingToRetry([{ event: reminder, channels }], at(undefined), sameDay).retry).toEqual([
+      { event: reminder, channels },
+    ]);
+    expect(
+      pendingToRetry([{ event: reminder, channels }], at(undefined), sameDay + 60_000)
+    ).toEqual({
+      retry: [],
+      dropped: ['slack: aviso não entregue descartado, o lembrete era de outro dia (1)'],
+    });
+  });
 });
 
 describe('pendingToRetry com paradas do SVRS', () => {

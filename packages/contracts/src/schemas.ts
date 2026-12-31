@@ -199,6 +199,13 @@ export type SummaryDTO = z.infer<typeof summarySchema>;
  *   de DOWN/RECOVERED: contingência conta como "no ar", então os dois podem
  *   coexistir numa mesma coleta.
  * - TECHNICAL_NOTE: nova Nota Técnica publicada (Fase 6).
+ * - TECHNICAL_NOTE_REMINDER: faltam poucos dias (7 ou 1, contados no calendário de Brasília)
+ *   para a data de homologação ou de produção que a tabela da NT traz (veja `noteEntries`).
+ *   `payload.name` ("NF-e e NFC-e, NT 2025.002"), `payload.version`, `payload.kind`
+ *   (`homologation` ou `production`), `payload.date` (`AAAA-MM-DD`), `payload.until` (a
+ *   tabela diz "até" a data), `payload.daysBefore`, `payload.link`, `payload.documents` e,
+ *   quando um aviso do portal mexe nas datas da NT, `payload.notice` (`title`, `link` e
+ *   `publishedAt`).
  * - OFFICIAL_PUBLICATION: novo Ajuste SINIEF ou Informe Técnico no Portal da NF-e, ou
  *   mudança na tabela de cClassTrib do IBS/CBS, lidos pelo feed de notícias (a tabela
  *   sai como `technical-report`). `payload.category` (`legislation` ou
@@ -240,6 +247,7 @@ export const notificationEventTypeSchema = z.enum([
   'CONTINGENCY_ENTERED',
   'CONTINGENCY_EXITED',
   'TECHNICAL_NOTE',
+  'TECHNICAL_NOTE_REMINDER',
   'OFFICIAL_PUBLICATION',
   'SOURCE_DEGRADED',
   'SOURCE_RECOVERED',

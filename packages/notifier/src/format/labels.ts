@@ -1,5 +1,6 @@
 import { DOC_LABEL as CATALOG_DOC_LABEL } from '@monitor-sefaz/catalog';
 import {
+  AGENDA_KIND_LABEL,
   brasiliaDay,
   countsAsIncident,
   type NotificationEventDTO,
@@ -21,6 +22,7 @@ const LABELS: Record<NotificationEventType, EventLabel> = {
   CONTINGENCY_ENTERED: { title: '🟠 Entrou em contingência', color: 0xf1_74_25 },
   CONTINGENCY_EXITED: { title: '🟢 Saiu da contingência', color: 0x2e_ca_8b },
   TECHNICAL_NOTE: { title: '📄 Nova Nota Técnica', color: 0x00_99_ff },
+  TECHNICAL_NOTE_REMINDER: { title: '⏰ Lembrete de Nota Técnica', color: 0x00_99_ff },
   OFFICIAL_PUBLICATION: { title: '📰 Nova publicação oficial', color: 0x00_99_ff },
   SOURCE_DEGRADED: { title: '⚠️ Fonte oficial com falha', color: 0xf1_74_25 },
   SOURCE_RECOVERED: { title: '🟢 Fonte oficial normalizada', color: 0x2e_ca_8b },
@@ -90,6 +92,36 @@ const PUBLICATION_LABEL: Record<string, string> = {
   legislation: 'Ajuste SINIEF',
   'technical-report': 'Informe Técnico',
 };
+
+/** "11/01/2027" de "2027-01-11"; o que não for um dia fica como veio. */
+function dayLabel(date: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : date;
+}
+
+/**
+ * O lembrete de uma data de Nota Técnica: "NF-e e NFC-e, NT 2025.002 v1.10 entra em produção
+ * em 11/01/2027 (daqui a 7 dias)". Com um aviso do portal que mexe nas datas da NT, uma linha
+ * a mais diz isso, porque a data da tabela pode não valer mais.
+ */
+function reminderText(p: Record<string, unknown>): string {
+  const name = typeof p.name === 'string' && p.name ? p.name : 'Nota Técnica';
+  const version = typeof p.version === 'string' && p.version ? ` v${p.version}` : '';
+  const kind = AGENDA_KIND_LABEL[p.kind === 'homologation' ? 'homologation' : 'production'];
+  const date =
+    typeof p.date === 'string' ? ` ${p.until === true ? 'até' : 'em'} ${dayLabel(p.date)}` : '';
+  const days = typeof p.daysBefore === 'number' ? p.daysBefore : null;
+  const left = days === null ? '' : days === 1 ? ' (amanhã)' : ` (daqui a ${days} dias)`;
+  const lines = [`${name}${version} entra em ${kind.toLowerCase()}${date}${left}`];
+  const notice = p.notice;
+  if (notice !== null && typeof notice === 'object') {
+    const { title, publishedAt } = notice as Record<string, unknown>;
+    const when = typeof publishedAt === 'string' ? ` de ${dayLabel(publishedAt)}` : '';
+    const what = typeof title === 'string' && title ? `: ${title}` : '';
+    lines.push(`Atenção: um aviso do portal${when} mexe nas datas desta NT${what}`);
+  }
+  return lines.join('\n');
+}
 
 export function labelFor(type: NotificationEventType): EventLabel {
   return LABELS[type];
@@ -259,8 +291,8 @@ function digestProblemLines(problems: unknown): string[] {
 
 /**
  * Descrição de um evento, comum a todos os canais. Para eventos de serviço traz
- * "NF-e fora do ar em SP"; para os demais, usa o título/payload. Só o resumo diário tem
- * mais de uma linha.
+ * "NF-e fora do ar em SP"; para os demais, usa o título/payload. Só o resumo diário e o
+ * lembrete de Nota Técnica com aviso do portal têm mais de uma linha.
  */
 export function describeEvent(event: NotificationEventDTO): string {
   const change = serviceChange(event);
@@ -277,6 +309,7 @@ export function describeEvent(event: NotificationEventDTO): string {
     // O título nem sempre diz o documento ("Nota Técnica 2026.004" do NF3e).
     return typeof document === 'string' ? `[${DOC_LABEL[document] ?? document}] ${title}` : title;
   }
+  if (event.type === 'TECHNICAL_NOTE_REMINDER') return reminderText(event.payload ?? {});
   if (event.type === 'MAINTENANCE_ANNOUNCED' || event.type === 'MAINTENANCE_CHANGED') {
     return describeMaintenance(event);
   }

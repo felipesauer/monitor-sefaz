@@ -64,6 +64,17 @@ describe('parseNotifierConfig', () => {
     expect(cfg.warnings).toEqual([]);
   });
 
+  it('NOTIFY_EVENTS liga ou desliga o lembrete de Nota Técnica', () => {
+    const cfg = parseNotifierConfig({ NOTIFY_EVENTS: 'TECHNICAL_NOTE,technical_note_reminder' });
+    expect([...cfg.eventFilter!]).toEqual(['TECHNICAL_NOTE', 'TECHNICAL_NOTE_REMINDER']);
+    expect(cfg.warnings).toEqual([]);
+    expect(
+      parseNotifierConfig({ NOTIFY_EVENTS: 'TECHNICAL_NOTE' }).eventFilter!.has(
+        'TECHNICAL_NOTE_REMINDER'
+      )
+    ).toBe(false);
+  });
+
   it('avisa do tipo desconhecido e segue com os que valem', () => {
     const cfg = parseNotifierConfig({ NOTIFY_EVENTS: 'SERVICE_DOWN,SERVICE_UP' });
     expect([...cfg.eventFilter!]).toEqual(['SERVICE_DOWN']);

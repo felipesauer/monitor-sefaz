@@ -1,4 +1,5 @@
 import {
+  brasiliaDay,
   brasiliaTime,
   countsAsIncident,
   isUp,
@@ -24,9 +25,13 @@ export const PENDING_MAX_AGE_MS = 60 * 60_000;
  */
 export const PENDING_PUBLICATION_MAX_AGE_MS = 3 * 24 * 60 * 60_000;
 
-/** Avisos que valem por dias, e não pelo estado de agora de um serviço. */
+/**
+ * Avisos que valem por dias, e não pelo estado de agora de um serviço. O lembrete de Nota
+ * Técnica também, mas só até o fim do dia (`isStaleReminder`).
+ */
 const LASTING: ReadonlySet<NotificationEventDTO['type']> = new Set([
   'TECHNICAL_NOTE',
+  'TECHNICAL_NOTE_REMINDER',
   'OFFICIAL_PUBLICATION',
   'MAINTENANCE_ANNOUNCED',
   'MAINTENANCE_CHANGED',
@@ -86,6 +91,16 @@ function stillHolds(
 }
 
 /**
+ * O lembrete de Nota Técnica diz "amanhã" ou "daqui a 7 dias": só vale no dia de Brasília em
+ * que saiu. Um dia depois, a conta estaria errada, e o lembrete seguinte já vem.
+ */
+function isStaleReminder({ type, occurredAt }: NotificationEventDTO, now: number): boolean {
+  return (
+    type === 'TECHNICAL_NOTE_REMINDER' && brasiliaDay(Date.parse(occurredAt)) !== brasiliaDay(now)
+  );
+}
+
+/**
  * O que tentar de novo do que a rodada anterior não entregou (`NotifyResult.undelivered`),
  * para passar ao `Notifier.notify`. Cai o que é velho demais e o que já não vale, e
  * `dropped` traz uma linha de log por canal e motivo. A queda que virou lentidão sai como
@@ -111,6 +126,8 @@ export function pendingToRetry(
     const maxAge = maxAgeFor(event.type);
     if (!(now - Date.parse(event.occurredAt) <= maxAge.ms)) {
       drop(channels, `tem mais de ${maxAge.label}`);
+    } else if (isStaleReminder(event, now)) {
+      drop(channels, 'o lembrete era de outro dia');
     } else if (outageOver(event, now)) {
       drop(channels, 'a parada já passou');
     } else if (state && !stillHolds(event, state)) {

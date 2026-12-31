@@ -113,7 +113,8 @@ jobs:
         run: pnpm --filter @monitor-sefaz/collector news "$GITHUB_WORKSPACE/$DATA_DIR"
         env:
           # Ajuste SINIEF ou Informe Técnico novo vira aviso (OFFICIAL_PUBLICATION)
-          # pelos mesmos canais da coleta. Sem nenhum, é no-op.
+          # pelos mesmos canais da coleta, e a data de Nota Técnica que chega em 7
+          # dias ou 1 dia, lembrete (TECHNICAL_NOTE_REMINDER). Sem nenhum, é no-op.
           NOTIFY_DISCORD_WEBHOOK_URL: ${{ secrets.NOTIFY_DISCORD_WEBHOOK_URL }}
           NOTIFY_SLACK_WEBHOOK_URL: ${{ secrets.NOTIFY_SLACK_WEBHOOK_URL }}
           NOTIFY_TELEGRAM_BOT_TOKEN: ${{ secrets.NOTIFY_TELEGRAM_BOT_TOKEN }}

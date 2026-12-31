@@ -6,6 +6,7 @@ export const LINK_TEXT = 'Abrir a publicação';
 
 const LINKED_TYPES: ReadonlySet<NotificationEventType> = new Set([
   'TECHNICAL_NOTE',
+  'TECHNICAL_NOTE_REMINDER',
   'OFFICIAL_PUBLICATION',
   'MAINTENANCE_ANNOUNCED',
   'MAINTENANCE_CHANGED',

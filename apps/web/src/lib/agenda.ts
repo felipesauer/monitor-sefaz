@@ -1,60 +1,38 @@
 import type { NewsItemDTO } from '@monitor-sefaz/contracts';
 import {
+  agendaDocumentLabel,
+  agendaNotes,
+  compareAgendaEntries,
   DocumentType,
-  latestNotes,
+  exactRolloutDate,
   newsSortKey,
   NOTE_DATES_MAX_AGE_MS,
-  noteKey,
-  noteNumber,
-  noteVersion,
+  noteEntries,
+  rolloutDates,
+  type AgendaEntry,
+  type AgendaNote,
+  type AgendaPart,
 } from '@monitor-sefaz/contracts/lite';
-import { bpeObligations, rolloutDate, type Obligation } from './bpe.js';
-import { DOC_LABEL } from './labels.js';
+import { bpeObligations, type Obligation } from './bpe.js';
 import { joinList } from './list.js';
 import { MONTH_NAMES } from './months.js';
 
 /**
  * A agenda: o que vai mudar em cada documento, pelas datas que as próprias Notas Técnicas
  * trazem na tabela "Histórico de atualizações". Nenhuma data é deduzida: a célula sem data
- * ou com mais de uma fica de fora da lista e a NT aparece entre as sem data.
+ * ou com mais de uma fica de fora da lista e a NT aparece entre as sem data. A leitura das
+ * datas está no `@monitor-sefaz/contracts`, que a coleta usa nos lembretes.
  */
 
-export type AgendaKind = 'homologation' | 'production';
-
-export const AGENDA_KIND_LABEL: Record<AgendaKind, string> = {
-  homologation: 'Homologação',
-  production: 'Produção',
-};
-
-/** O que a tabela diz de uma linha: a versão e, quando ela separa, o que muda. */
-export interface AgendaPart {
-  readonly version: string;
-  readonly scope: string | null;
-}
-
-export interface AgendaNote {
-  readonly item: NewsItemDTO;
-  /** O que identifica a NT entre versões (ver `noteKey`). */
-  readonly key: string;
-  /** "NF-e e NFC-e, NT 2025.002"; sem número, o título. */
-  readonly name: string;
-  readonly version: string;
-  /** O aviso mais novo do portal que mexe nas datas desta NT, saído depois dela. */
-  readonly notice: NewsItemDTO | null;
-}
-
-/** Uma data de uma NT num ambiente, com as linhas da tabela que a trazem. */
-export interface AgendaEntry {
-  readonly note: AgendaNote;
-  readonly kind: AgendaKind;
-  /** `AAAA-MM-DD`, ou `AAAA-MM` quando a NT só diz o mês. */
-  readonly date: string;
-  /** A tabela diz "até" a data. */
-  readonly until: boolean;
-  readonly parts: readonly AgendaPart[];
-  /** Só linhas de versões anteriores trazem a data: a NT já foi republicada depois. */
-  readonly older: boolean;
-}
+export {
+  AGENDA_KIND_LABEL,
+  agendaNotes,
+  noteEntries,
+  type AgendaEntry,
+  type AgendaKind,
+  type AgendaNote,
+  type AgendaPart,
+} from '@monitor-sefaz/contracts/lite';
 
 /** Por que uma NT está sem data lida. */
 export type UnreadReason = 'queued' | 'failed' | 'no-table' | 'ambiguous';
@@ -73,41 +51,19 @@ export interface Agenda {
   readonly readAt: string | null;
 }
 
-/**
- * Os documentos do filtro. A NFC-e não tem linha própria: as Notas Técnicas dela saem na
- * lista da NF-e e valem para as duas.
- */
+/** Os documentos do filtro, com o nome que a agenda dá a cada um. */
 export const AGENDA_DOCUMENTS: readonly { value: DocumentType; label: string }[] = [
-  { value: DocumentType.NFe, label: 'NF-e e NFC-e' },
-  { value: DocumentType.CTe, label: DOC_LABEL.CTe! },
-  { value: DocumentType.MDFe, label: DOC_LABEL.MDFe! },
-  { value: DocumentType.DCe, label: DOC_LABEL.DCe! },
-  { value: DocumentType.BPe, label: DOC_LABEL.BPe! },
-  { value: DocumentType.NFCom, label: DOC_LABEL.NFCom! },
-  { value: DocumentType.NF3e, label: DOC_LABEL.NF3e! },
-];
+  DocumentType.NFe,
+  DocumentType.CTe,
+  DocumentType.MDFe,
+  DocumentType.DCe,
+  DocumentType.BPe,
+  DocumentType.NFCom,
+  DocumentType.NF3e,
+].map((value) => ({ value, label: agendaDocumentLabel(value) }));
 
 /** Um aviso mais velho que isto, com a data da NT já passada, não é mais novidade. */
 const NOTICE_DAYS = 60;
-
-const DATES = /(?:\d{1,2}\/)?\d{1,2}\/\d{4}|\d{1,2} (?:de )?\p{L}{3,} (?:de )?\d{4}/gu;
-
-const isRealDate = (date: string): boolean => {
-  const [y, m, d = 1] = date.split('-').map(Number);
-  const real = new Date(Date.UTC(y!, m! - 1, d));
-  return real.getUTCMonth() === m! - 1 && real.getUTCDate() === d;
-};
-
-/** As datas diferentes de uma célula. */
-const datesIn = (text: string | null): string[] => [
-  ...new Set((text?.match(DATES) ?? []).flatMap((m) => rolloutDate(m) ?? [])),
-];
-
-/** A data da célula, só quando há uma e ela existe no calendário. */
-function onlyDate(text: string | null): string | null {
-  const dates = datesIn(text);
-  return dates.length === 1 && isRealDate(dates[0]!) ? dates[0]! : null;
-}
 
 /** Se a data ainda não passou; só com o mês, enquanto o mês não acabar. */
 const isAhead = (date: string, today: string): boolean => date >= today.slice(0, date.length);
@@ -117,79 +73,12 @@ const isAhead = (date: string, today: string): boolean => date >= today.slice(0,
  * com uma adiante, ou é a da versão atual e está mal escrita ("31/10//2025").
  */
 function isUnclear(text: string | null, current: boolean, today: string): boolean {
-  if (text === null || onlyDate(text) !== null) return false;
-  const dates = datesIn(text);
+  if (text === null || exactRolloutDate(text) !== null) return false;
+  const dates = rolloutDates(text);
   return dates.length > 0
     ? dates.some((date) => isAhead(date, today))
     : current && /\d\/\d/.test(text);
 }
-
-const documentsLabel = (documents: readonly DocumentType[]): string =>
-  documents
-    .map((d) => AGENDA_DOCUMENTS.find((x) => x.value === d)?.label ?? DOC_LABEL[d] ?? d)
-    .join(', ');
-
-/** O aviso mais novo que muda datas da NT e saiu depois dela (ou no mesmo dia). */
-function laterNotice(item: NewsItemDTO, notices: readonly NewsItemDTO[]): NewsItemDTO | null {
-  const number = noteNumber(item.title);
-  if (!number) return null;
-  const since = newsSortKey(item);
-  return (
-    notices
-      .filter(
-        (n) =>
-          newsSortKey(n) >= since &&
-          n.dateNotice!.some((c) => c.number === number && item.documents.includes(c.document))
-      )
-      .sort((a, b) => newsSortKey(b).localeCompare(newsSortKey(a)))[0] ?? null
-  );
-}
-
-/** As Notas Técnicas na versão mais nova, com o aviso posterior de cada uma. */
-export function agendaNotes(items: readonly NewsItemDTO[]): AgendaNote[] {
-  const notices = items.filter((i) => i.dateNotice?.length);
-  return latestNotes(items).map((item) => {
-    const number = noteNumber(item.title);
-    const documents = documentsLabel(item.documents);
-    return {
-      item,
-      key: noteKey(item),
-      name: number ? `${documents ? `${documents}, ` : ''}NT ${number}` : item.title,
-      version: noteVersion(item.title),
-      notice: laterNotice(item, notices),
-    };
-  });
-}
-
-const plain = (version: string): string => version.replace(/\s/g, '').toLowerCase();
-
-/** Todas as datas de uma NT, as passadas também, da mais próxima para a mais distante. */
-export function noteEntries(note: AgendaNote): AgendaEntry[] {
-  const entries = new Map<string, AgendaEntry & { parts: AgendaPart[] }>();
-  const current = plain(note.version);
-  for (const row of note.item.rollout ?? []) {
-    const part = { version: row.version, scope: row.scope };
-    const older = current !== '' && plain(row.version) !== current;
-    for (const kind of ['homologation', 'production'] as const) {
-      const date = onlyDate(row[kind]);
-      if (!date) continue;
-      const key = `${kind}|${date}`;
-      const known = entries.get(key);
-      entries.set(key, {
-        note,
-        kind,
-        date,
-        until: (known?.until ?? true) && /^at[ée](?!\p{L})/iu.test(row[kind]!),
-        parts: [...(known?.parts ?? []), part],
-        older: (known?.older ?? true) && older,
-      });
-    }
-  }
-  return [...entries.values()].sort(byDate);
-}
-
-const byDate = (a: AgendaEntry, b: AgendaEntry): number =>
-  a.date.localeCompare(b.date) || a.note.name.localeCompare(b.note.name, 'pt-BR');
 
 function unreadReason({ item }: AgendaNote, today: string): UnreadReason | null {
   const rows = item.rollout;
@@ -231,7 +120,7 @@ export function buildAgenda(
       undated.push(note);
     }
   }
-  upcoming.sort(byDate);
+  upcoming.sort(compareAgendaEntries);
   return {
     production: upcoming.filter((e) => e.kind === 'production'),
     homologation: upcoming.filter((e) => e.kind === 'homologation'),
