@@ -38,6 +38,18 @@ describe('proxyHint', () => {
     expect(proxyHint(http, { HTTP_PROXY: PROXY }, '24.0.0')).toContain('HTTP_PROXY');
     const local = new URL('http://localhost:3333/data/status.json');
     expect(proxyHint(local, { HTTP_PROXY: PROXY }, '24.0.0')).toBe('');
+    expect(
+      proxyHint(new URL('http://127.0.0.1:3333/data/status.json'), { HTTP_PROXY: PROXY }, '24.0.0')
+    ).toBe('');
+    expect(
+      proxyHint(new URL('http://[::1]:3333/data/status.json'), { HTTP_PROXY: PROXY }, '24.0.0')
+    ).toBe('');
+    expect(
+      proxyHint(new URL('http://localhost.empresa/data/status.json'), { HTTP_PROXY: PROXY }, '24.0.0')
+    ).toContain('HTTP_PROXY');
+    expect(
+      proxyHint(new URL('http://127.empresa/data/status.json'), { HTTP_PROXY: PROXY }, '24.0.0')
+    ).toContain('HTTP_PROXY');
   });
 });
 
