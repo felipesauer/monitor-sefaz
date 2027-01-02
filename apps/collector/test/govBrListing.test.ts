@@ -93,6 +93,28 @@ describe('fonte receita-noticias', () => {
   });
 });
 
+describe('mês da Receita ainda sem notícia', () => {
+  // No começo do mês, antes da primeira notícia, o endereço do mês dá a página de
+  // "não encontrado" do gov.br, sem nenhum item da listagem.
+  const NOT_FOUND = '<html><head><title>Página não encontrada</title></head><body></body></html>';
+
+  it('a fonte do mês corrente fica vazia, sem contar como falha', () => {
+    const current = NEWS_SOURCES.find((s) => s.name === 'receita-noticias')!;
+    expect(sourceCandidates(current, NOT_FOUND)).toEqual([]);
+  });
+
+  it('a do mês anterior continua acusando a página sem publicação', () => {
+    const previous = NEWS_SOURCES.find((s) => s.name === 'receita-noticias-mes-anterior')!;
+    expect(() => sourceCandidates(previous, NOT_FOUND)).toThrow('nenhuma publicação reconhecida');
+  });
+
+  it('o filtro de segurança do site continua sendo erro', () => {
+    const current = NEWS_SOURCES.find((s) => s.name === 'receita-noticias')!;
+    const rejected = '<html><title>Request Rejected</title></html>';
+    expect(() => sourceCandidates(current, rejected)).toThrow('Request Rejected');
+  });
+});
+
 describe('página malformada', () => {
   it('não trava a leitura', () => {
     const page = `<h2 class="titulo">${'<a href="x'.repeat(100_000)}${'<'.repeat(1_000_000)}`;

@@ -52,6 +52,13 @@ export interface NewsSource {
    * filtro são abertas, e só no site da própria fonte.
    */
   readonly pageDate?: (html: string) => string | null;
+  /**
+   * A página pode vir sem nenhuma publicação sem que isso seja erro. Vale para a
+   * listagem do mês corrente do gov.br: no começo do mês, antes da primeira notícia,
+   * o endereço do mês ainda não existe. Quem vigia o formato é a fonte do mês anterior,
+   * que lê a mesma listagem e nunca vem vazia.
+   */
+  readonly mayBeEmpty?: boolean;
 }
 
 /**
@@ -126,6 +133,7 @@ const receitaNews = (name: string, monthsBack: number, now = new Date()): NewsSo
   parse: parseGovBrListing,
   take: 30,
   relevant: isAboutDfe,
+  mayBeEmpty: monthsBack === 0,
 });
 
 /**
@@ -219,7 +227,8 @@ export interface NewsFetchResult {
 /**
  * Publicações de uma fonte já como candidatas do feed. Uma página sem nenhuma
  * publicação reconhecida é erro, e não "nada novo": quase sempre é a fonte que
- * mudou de formato, e isso tem de aparecer no log.
+ * mudou de formato, e isso tem de aparecer no log. A exceção é a fonte marcada com
+ * `mayBeEmpty`.
  */
 export function sourceCandidates(source: NewsSource, body: string): NewsCandidate[] {
   // O filtro de segurança de alguns sites recusa o pedido com uma página de status 200.
@@ -228,6 +237,7 @@ export function sourceCandidates(source: NewsSource, body: string): NewsCandidat
   }
   const entries = source.parse(body);
   if (entries.length === 0) {
+    if (source.mayBeEmpty) return [];
     throw new Error('nenhuma publicação reconhecida na resposta');
   }
   const only = source.only;
