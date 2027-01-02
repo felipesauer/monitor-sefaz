@@ -3,7 +3,7 @@ const PROXY_VARS: Record<string, readonly string[]> = {
   'https:': ['HTTPS_PROXY', 'https_proxy'],
   'http:': ['HTTP_PROXY', 'http_proxy'],
 };
-const LOCAL = /^(localhost|127\.|\[::1\])/;
+const LOCAL = /^(localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])(?::\d+)?$/;
 
 /** O `fetch` deste Node sabe usar o proxy do ambiente? Desde o 22.21 e o 24.0. */
 function supportsEnvProxy(version: string): boolean {
